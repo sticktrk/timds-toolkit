@@ -113,7 +113,8 @@ the composer on that format, the kit, three steps, and every other way in.
 every page, with every entry of `src/formats.json` as a preset. When the host
 asks for a human check, the first message in a conversation needs a fresh
 check on each attempt. A failed check keeps the draft. Follow-up messages
-use the same conversation until the visitor selects **Start over**.
+use the same conversation until the visitor selects **Start over**. Print
+presets show the trim dimensions in inches alongside the PNG proof.
 `use/install` explains each way to consume the published system. The scaffold also carries
 a `CHANGELOG.md`: notes go under `## Unreleased`, a release rolls them under
 its dated version, the built system renders the history at `/changelog/`

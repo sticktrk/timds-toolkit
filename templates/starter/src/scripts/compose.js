@@ -83,7 +83,7 @@
     const preset = selected();
     input.placeholder = preset.prompt || "What is it about?";
     stage.setAttribute("style", preset.style);
-    size.textContent = `${preset.width} × ${preset.height}${preset.unit} · PNG`;
+    size.textContent = `${preset.width} × ${preset.height}${preset.unit} · ${preset.unit ? "PNG proof" : "PNG"}`;
     hint.textContent = `Your ${preset.name} appears here.`;
   };
   const clearPreview = () => {
