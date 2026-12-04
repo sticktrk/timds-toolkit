@@ -110,8 +110,12 @@ own page, a portal landing (`"layout": "landing"`, rendered without the side
 navigation): a hero, rails of asset cards from the format catalog that open
 the composer on that format, the kit, three steps, and every other way in.
 `use/compose` is the composer, promoted as "Start making" in the app bar of
-every page, with every entry of `src/formats.json` as a preset; `use/install`
-explains each way to consume the published system. The scaffold also carries
+every page, with every entry of `src/formats.json` as a preset. When the host
+asks for a human check, the first message in a conversation needs a fresh
+check on each attempt. A failed check keeps the draft. Follow-up messages
+use the same conversation until the visitor selects **Start over**. Print
+presets show the trim dimensions in inches alongside the PNG proof.
+`use/install` explains each way to consume the published system. The scaffold also carries
 a `CHANGELOG.md`: notes go under `## Unreleased`, a release rolls them under
 its dated version, the built system renders the history at `/changelog/`
 (linked from the version chip in the app bar) and publishes it as
