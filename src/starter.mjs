@@ -161,6 +161,9 @@ export const legacyStarterFileHashes = new Map([
     "348cb57f2160df9db77c9d1ba4626e616fc1114e82c143e12be213b7d0deb035", // v0.1.510
     "fa101103b57bd17354f209936b735cd2ad8a2b346c9c802d83058e4bb9d3e6f9", // v0.1.497
   ]],
+  ["src/scripts/compose.js", [
+    "0c28093d58d002b3817bcfcda1e92f05256ac8ef9d401b25f2b11e9a6691c610", // v0.1.497
+  ]],
   ["src/styles/viewer.css", [
     "0df3b332bd6cd5c92312ab14727bf484e3171dddbc94416dd37c55719bbb9bb7", // v0.1.497
     "c130004906cac7b7849fb73eec1d13a5988c8de693c14da93c39ea5b3662297b", // v0.1.498

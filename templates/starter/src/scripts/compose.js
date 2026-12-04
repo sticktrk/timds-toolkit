@@ -59,7 +59,6 @@
 
   let host = null;
   let conversation = null;
-  let challengeToken = null;
   let image = null;
   let replyText = "";
 
@@ -152,18 +151,51 @@
   };
 
   // ---- the human check, when the host asks for one ----
-  const askChallenge = (siteKey) => new Promise((resolve) => {
-    if (challengeToken) { resolve(challengeToken); return; }
+  const askChallenge = async (siteKey) => {
+    let widget, script, timer;
     challenge.hidden = false;
-    const render = () => window.turnstile.render(challenge, { sitekey: siteKey, callback: (token) => { challengeToken = token; challenge.hidden = true; resolve(token); } });
-    if (window.turnstile) { render(); return; }
-    const script = document.createElement("script");
-    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    script.async = true;
-    script.onload = render;
-    script.onerror = () => { challenge.hidden = true; resolve(null); };
-    document.head.append(script);
-  });
+    try {
+      return await new Promise((resolve, reject) => {
+        const loadFailed = () => reject(new Error("The human check could not load. Try again."));
+        const timedOut = () => reject(new Error("The human check timed out. Try again."));
+        const render = () => {
+          clearTimeout(timer);
+          timer = setTimeout(timedOut, 5 * 60 * 1000);
+          try {
+            widget = window.turnstile.render(challenge, {
+              sitekey: siteKey,
+              retry: "never",
+              callback: resolve,
+              "error-callback": (code) => {
+                const detail = /^\d{6}$/.test(code) ? ` (Cloudflare code ${code})` : "";
+                reject(new Error(`The human check failed${detail}. Try again.`));
+                return true;
+              },
+              "expired-callback": timedOut,
+              "timeout-callback": timedOut,
+              "unsupported-callback": () => reject(new Error("The human check needs a supported browser.")),
+            });
+          } catch { loadFailed(); }
+        };
+        if (window.turnstile) { render(); return; }
+        script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.onload = render;
+        script.onerror = loadFailed;
+        timer = setTimeout(loadFailed, 15000);
+        document.head.append(script);
+      });
+    } finally {
+      clearTimeout(timer);
+      if (script) {
+        script.onload = script.onerror = null;
+        if (!window.turnstile) script.remove();
+      }
+      if (widget != null) window.turnstile.remove(widget);
+      challenge.hidden = true;
+    }
+  };
 
   // ---- one message, streamed back ----
   const events = async function* (response) {
@@ -193,14 +225,25 @@
   const submit = async (text) => {
     const preset = selected();
     if (!text.trim() || app.dataset.state !== "ready") return;
-    if (host?.challenge?.siteKey && !challengeToken) {
-      const token = await askChallenge(host.challenge.siteKey);
-      if (!token) { message("note", "The human check could not load; try again in a moment."); return; }
-    }
     setState("busy");
     send.disabled = true;
-    input.value = "";
-    input.style.height = "";
+    reset.disabled = true;
+    let challengeToken = null;
+    if (!conversation && host?.challenge?.siteKey) {
+      try {
+        challengeToken = await askChallenge(host.challenge.siteKey);
+      } catch (error) {
+        message("note", error.message);
+        ready();
+        send.disabled = reset.disabled = false;
+        input.focus();
+        return;
+      }
+    }
+    if (input.value === text) {
+      input.value = "";
+      input.style.height = "";
+    }
     message("user", text.trim());
     const reply = message("assistant", "");
     reply.node.classList.add("is-live");
@@ -213,7 +256,7 @@
       reply.node.classList.remove("is-live");
       if (!replyText && reply.node.classList.contains("msg--assistant") && !reply.node.classList.contains("msg--error")) reply.node.remove();
       if (app.dataset.state === "busy") (spent ? exhausted : ready)();
-      send.disabled = false;
+      send.disabled = reset.disabled = false;
       input.focus();
     };
     try {
@@ -253,13 +296,14 @@
         } else if (event === "error") {
           if (data.code === "exhausted") { reply.node.remove(); replyText = ""; exhausted(data.message, data.action); return; }
           if (data.code === "off") { reply.node.remove(); replyText = ""; off(); return; }
-          if (data.code === "challenge") challengeToken = null;
+          if (data.code === "challenge" && !input.value) input.value = text;
           reply.node.classList.add("msg--error");
           replyText = data.message || "That did not work; try again.";
           reply.body.textContent = replyText;
         } else if (event === "done") break;
       }
     } catch (error) {
+      if (!input.value) input.value = text;
       reply.node.classList.add("msg--error");
       replyText = `Something went wrong: ${error.message} Try again in a moment.`;
       reply.body.textContent = replyText;
@@ -278,12 +322,12 @@
     chip.addEventListener("click", () => { input.value = chip.dataset.prompt || chip.textContent; input.dispatchEvent(new Event("input")); input.focus(); input.setSelectionRange(input.value.length, input.value.length); });
   }
   reset.addEventListener("click", () => {
+    if (app.dataset.state === "busy") return;
     conversation = null;
     transcript.querySelectorAll(".msg").forEach((node) => node.remove());
     empty.hidden = false;
     reset.hidden = true;
     clearPreview();
-    if (app.dataset.state === "busy") return;
     input.focus();
   });
   copy.addEventListener("click", async () => {
