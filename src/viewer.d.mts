@@ -38,7 +38,7 @@ export interface RenderedSite {
   postingBlocks: number | null;
   pages: number;
   planned: string[];
-  tokens: Record<string, Record<string, { value: string; description?: string }>>;
+  tokens: Record<string, Record<string, { value: string; description?: string; label?: string }>>;
   tokenCss: string;
   tokenCount: number;
   tokenGroups: number;

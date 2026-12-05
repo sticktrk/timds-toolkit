@@ -107,7 +107,8 @@ function previewFields(markup) {
 	function visit(node, field) {
 		const annotation = node.attrs?.find(({ name }) => name === "data-emdash-ref");
 		if (annotation) {
-			field = { ...JSON.parse(annotation.value), tag: node.tagName, text: "" };
+			const parentClass = node.parentNode?.attrs?.find(({ name }) => name === "class")?.value;
+			field = { ...JSON.parse(annotation.value), tag: node.tagName, parentClass, text: "" };
 			fields.push(field);
 		}
 		if (field && node.nodeName === "#text") field.text += node.value;
@@ -189,7 +190,10 @@ const { entry } = await getEmDashEntry("pages", "shared");
 	await publish(api, `/content/pages/${guide.item.id}`, guide._rev);
 	const fields = await fieldPreview(session, "articles", created.item);
 	const own = fields.filter(({ collection, id }) => collection === "articles" && id === created.item.id);
-	assert.deepEqual(own.map(({ field }) => field), ["title", "cover", "body_html", "body_html"]);
+	assert.deepEqual(own.slice(0, 2).map(({ field }) => field), ["title", "cover"]);
+	const htmlFields = own.slice(2);
+	assert.deepEqual(htmlFields.map(({ tag }) => tag), ["h2", "p", "figure", "iframe", "aside"]);
+	assert.ok(htmlFields.every(({ field, parentClass }) => field === "body_html" && parentClass === "prose"));
 	assert.equal(own[0].text, "Example articles");
 	assert.equal(own[1].tag, "img");
 	assert.match(own[2].text, /HTML source & anchor/);
@@ -260,12 +264,16 @@ const { entry } = await getEmDashEntry("pages", "shared");
 
 	const rejectedHtml = answerBox + bodyGuideLink + "<iframe srcdoc='<script>0</script>'></iframe>";
 	const unsafe = await create(api, "articles", "unsafe", {
+		body: [...body, text("continuation", "Portable continuation")],
 		body_html: rejectedHtml, short_answer: "Fallback answer", related_guide: relatedGuide,
 	});
 	await publish(api, `/content/articles/${unsafe.item.id}`, unsafe._rev);
 	assert.equal((await api(`/content/articles/${unsafe.item.id}`)).item.data.body_html, rejectedHtml);
 	const fallbackFields = await fieldPreview(session, "articles", unsafe.item);
-	assert.deepEqual(fallbackFields.filter(({ field }) => field.startsWith("body")).map(({ field, text }) => [field, text.trim()]), [["body", "Portable body"]]);
+	const fallbackBody = fallbackFields.filter(({ field }) => field.startsWith("body"));
+	assert.deepEqual(fallbackBody.map(({ field, tag, parentClass, text }) => [field, tag, parentClass, text.trim()]), [
+		["body", "p", "prose", "Portable body"], ["body", "p", "prose", "Portable continuation"],
+	]);
 	const invalid = await request("/articles/unsafe/");
 	assert.equal(invalid.status, 200);
 	assert.match(invalid.headers.get("content-type"), /^text\/html/);

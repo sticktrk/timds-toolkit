@@ -26,12 +26,19 @@ test("a TypeScript canvas client can use the packed session and render APIs", as
   const client = path.join(directory, "canvas.mts");
   await writeFile(client, `
 import { cleanPortalUrl, loginWithHost, resolveAccessToken } from "@dtconcepts/timds/auth";
-import { createHostProvider, materializeHostedSnapshot, runHostedCommand } from "@dtconcepts/timds/hosted";
+import { createHostProvider, materializeHostedSnapshot, runHostedCommand, type HostedFile, type SnapshotRevision } from "@dtconcepts/timds/hosted";
 import { renderSite } from "@dtconcepts/timds/viewer";
 import { renderDesigns } from "@dtconcepts/timds/designs";
 
 export async function signIn(portal: string, notify: (url: string, redirect: string) => void) {
   return loginWithHost(portal, { flow: "oauth", onAuthorization: auth => notify(auth.verificationUrl, auth.redirectUri) });
+}
+
+interface CachedDraft { apiVersion: 1; session: SnapshotRevision; files: HostedFile[] }
+
+export async function reopen(root: string, snapshot: CachedDraft, url: string) {
+  const restored = await materializeHostedSnapshot(root, snapshot, { kind: "hosted", apiVersion: 1, url });
+  return restored.session.baseRevision;
 }
 
 export async function join(portalUrl: string, root: string, sessionId: string): Promise<string> {
@@ -55,6 +62,7 @@ export async function preview(url: string, id: string, root: string) {
   if (!applied.applied) throw new Error("Could not apply " + revision);
   const published = await renderSite(root);
   const pages: Map<string, string> = published.files;
+  const tokenLabel: string | undefined = published.tokens.color?.ink?.label;
   const site = await renderSite(root, { sourceMap: true });
   const designs = await renderDesigns({ designSystemRoot: root, sourceMap: true });
   const entries = Object.values(site.sourceMap.entries);
@@ -62,7 +70,7 @@ export async function preview(url: string, id: string, root: string) {
   const substring = (source: string) => source.slice(entries[0].start, entries[0].end);
   // @ts-expect-error Source offsets are numbers.
   const badOffset: string = entries[0].end;
-  return { pages, entries, substring, encoding, draftSystem, apiVersion };
+  return { pages, entries, substring, encoding, draftSystem, apiVersion, tokenLabel };
 }
 
 if (cleanPortalUrl("https://example.test/path") !== "https://example.test") throw new Error("Unexpected portal");

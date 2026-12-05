@@ -1,10 +1,36 @@
 ---
 import type { FieldAnnotation } from "emdash";
+import { parseFragment } from "parse5";
 
 interface Props {
 	edit?: Partial<FieldAnnotation>;
 }
-const { edit } = Astro.props;
+
+// Keep the body's elements direct children of .prose on either side of a
+// presentation region. Patch only rendered root elements and bare text, so
+// authored markup and any nested field references retain their identity.
+function annotateRoots(html: string, ref: string): string {
+	const attribute = ' data-emdash-ref="' + ref.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;") + '"';
+	const fragment = parseFragment(html, { sourceCodeLocationInfo: true });
+	let output = "";
+	let cursor = 0;
+	for (const node of fragment.childNodes) {
+		const location = node.sourceCodeLocation;
+		if (!location) continue;
+		if ("tagName" in node && !node.attrs.some(attr => attr.name === "data-emdash-ref")) {
+			const afterName = location.startOffset + 1 + node.tagName.length;
+			output += html.slice(cursor, afterName) + attribute;
+			cursor = afterName;
+		} else if ("value" in node && node.value.trim()) {
+			output += html.slice(cursor, location.startOffset) + `<span${attribute}>${html.slice(location.startOffset, location.endOffset)}</span>`;
+			cursor = location.endOffset;
+		}
+	}
+	return output + html.slice(cursor);
+}
+
+const ref = Astro.props.edit?.["data-emdash-ref"];
+const annotated = ref && annotateRoots(await Astro.slots.render("default"), ref);
 ---
 
-{edit ? <div {...edit}><slot /></div> : <slot />}
+{ref ? <Fragment set:html={annotated} /> : <slot />}

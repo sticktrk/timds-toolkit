@@ -46,9 +46,10 @@
 import { parseJsonSource, findingError, sourceLine } from "./json-source.mjs";
 import { RenderSourceMap } from "./render-source-map.mjs";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { parse as parseHtml } from "parse5";
 import { constants as fsConstants, createReadStream, existsSync } from "node:fs";
-import { access, cp, lstat, mkdir, open, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, open, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -1031,7 +1032,7 @@ export async function renderSite(designSystemRoot, { sourceMap = false } = {}) {
     const headings = [...fragment.matchAll(/<h1[\s>]/gi)];
     if (headings.length !== 1) throw sourceError(`${file} must contain exactly one <h1>`, { path: file, line: sourceLine(fragment, headings[1]?.index ?? 0) });
     const presetState = { checked: false };
-    const template = map ? map.template(file, fragment, placeholder, slotSource) : fragment;
+    const template = map ? map.template(file, fragment, placeholder, slotSource, { releaseLabel: !manifest.version }) : fragment;
     const content = mergeSlotTables(fill(template, file, {
       ...shared,
       ...slotValues,
@@ -1072,7 +1073,7 @@ export async function renderSite(designSystemRoot, { sourceMap = false } = {}) {
     const layoutSource = (name, arg) => name === "title" && viewIndex >= 0
       ? map.json(sources.get("src/site.json"), ["views", viewIndex, "pages", model.views[viewIndex].pages.indexOf(page), "title"])
       : slotSource(name, arg);
-    const shell = map ? map.template("src/layout.html", layout, placeholder, layoutSource) : layout;
+    const shell = map ? map.template("src/layout.html", layout, placeholder, layoutSource, { releaseLabel: !manifest.version }) : layout;
     const chrome = page.view && page.view === frontView(model) ? markBrandCurrent(shell) : shell;
     const slotted = versionSlots(fill(chrome, "src/layout.html", {
       ...shared,
@@ -1395,8 +1396,15 @@ async function collectSourcePreviews(root, pages, originalViewerFiles) {
     }
     for (const [output, map] of pageMaps) {
       const file = path.join(root, "dist", output);
-      const original = result === site ? originalViewerFiles.get(output) : await readFile(file, "utf8");
-      pages.set(file, { original, html: result.files.get(output), map });
+      const original = result === site ? originalViewerFiles.get(output) : await readFile(file);
+      if (original === undefined) continue;
+      const json = JSON.stringify(map);
+      pages.set(file, {
+        original: Buffer.isBuffer(original) ? original : Buffer.from(original),
+        html: result.files.get(output),
+        json,
+        mapDigest: createHash("sha256").update(json).digest("hex"),
+      });
     }
   }
 }
@@ -1442,24 +1450,29 @@ export async function dev(designSystemRoot, {
         return;
       }
 
+      const details = await stat(filePath);
+      if (!details.isFile()) throw new Error("Not a file");
       if (sourcePreviews) {
         const preview = sourcePreviews.get(filePath);
-        const wantsMap = url.searchParams.has("timds-source-map");
-        if (preview && await readFile(filePath, "utf8") === preview.original) {
+        const requestedMap = url.searchParams.get("timds-source-map");
+        if (preview && details.size === preview.original.length && (await readFile(filePath)).equals(preview.original)) {
+          if (requestedMap && requestedMap !== preview.mapDigest) {
+            response.writeHead(409, { "Cache-Control": "no-store" }).end("Source map changed. Reload the preview.");
+            return;
+          }
+          const wantsMap = requestedMap !== null;
           response.writeHead(200, {
             "Cache-Control": "no-store",
             "Content-Type": contentTypes[wantsMap ? ".json" : ".html"],
-          }).end(wantsMap ? JSON.stringify(preview.map) : preview.html);
+            ...(!wantsMap && { Link: `<?timds-source-map=${preview.mapDigest}>; rel="describedby"; type="application/json"` }),
+          }).end(wantsMap ? preview.json : preview.html);
           return;
         }
-        if (wantsMap) {
+        if (requestedMap !== null) {
           response.writeHead(404, { "Cache-Control": "no-store" }).end("No source map for this output");
           return;
         }
       }
-      await access(filePath);
-      const details = await stat(filePath);
-      if (!details.isFile()) throw new Error("Not a file");
       response.writeHead(200, {
         "Cache-Control": "no-store",
         "Content-Type": contentTypes[path.extname(filePath)] || "application/octet-stream"

@@ -98,6 +98,43 @@ test("canvas selections resolve to their source revision across text edits and r
   assert.notEqual(repeated[0].id, repeated[1].id);
   for (const entry of repeated) await verifyRange(root, entry, design, "À propos", "html", true);
   await verifyRange(root, selections(designHtml, designs.sourceMap, "Common design menu")[0], "src/designs/website/layout.html", "Common design menu", "html", true);
+
+  // A browser reconstructs the open formatting element in the second paragraph.
+  const repair = "<p><em>First paragraph<p>Second paragraph</em></p>";
+  await writeFile(path.join(root, design), `<h1>Working draft</h1>${repair}`);
+  const draft = await renderDesigns({ designSystemRoot: root, sourceMap: true });
+  const draftHtml = draft.files.get(designOutput);
+  assert.ok(draftHtml.replace(/ data-timds-source="[^"]+"/g, "").includes(repair));
+  for (const value of ["First paragraph", "Second paragraph"]) {
+    await verifyRange(root, selections(draftHtml, draft.sourceMap, value)[0], design, "<em>", "generated", false);
+  }
+});
+
+test("release labels preserve selectable text and iframe fallback content", async t => {
+  const root = await fixture(t);
+  const manifestPath = path.join(root, "timds.json");
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  manifest.name = "Canvas studio";
+  delete manifest.version;
+  await writeFile(manifestPath, JSON.stringify(manifest));
+  await writeFile(path.join(root, fragment), [
+    "<h1>Selections</h1>",
+    "<p>Made by {{name}}. Release {{version}}.</p>",
+    '<iframe title="Example" src="about:blank">A {{name}} preview</iframe>',
+  ].join("\n"));
+  const unversioned = await renderSite(root, { sourceMap: true });
+  const html = unversioned.files.get(output);
+  await verifyRange(root, selections(html, unversioned.sourceMap, manifest.name)[0], "timds.json", '"Canvas studio"', "json", true);
+  assert.match(html, /<iframe\b[^>]*>A Canvas studio preview<\/iframe>/);
+  assert.match(html, /data-timds-version="Release "/);
+
+  manifest.version = "1.2.3";
+  await writeFile(manifestPath, JSON.stringify(manifest));
+  await writeFile(path.join(root, fragment), "<h1>Selections</h1><p>{{name}} release {{version}}</p>");
+  const versioned = await renderSite(root, { sourceMap: true });
+  const select = text => selections(versioned.files.get(output), versioned.sourceMap, text)[0];
+  await verifyRange(root, select(manifest.name), "timds.json", '"Canvas studio"', "json", true);
+  await verifyRange(root, select(manifest.version), "timds.json", '"1.2.3"', "json", true);
 });
 
 test("timds dev --source-map serves page-specific maps and keeps the publishable HTML clean", async t => {
@@ -126,13 +163,18 @@ test("timds dev --source-map serves page-specific maps and keeps the publishable
   });
   for (const [file, rendered, text] of [[output, plain, "Café au lait"], [designOutput, plainDesigns, "À propos"]]) {
     const page = origin + "/" + file.replace(/index\.html$/, "");
-    const html = await (await fetch(page)).text();
-    const res = await fetch(page + "?timds-source-map");
+    const response = await fetch(page);
+    const html = await response.text();
+    const link = /^<([^>]+)>; rel="describedby";/.exec(response.headers.get("link"));
+    assert.ok(link, "HTML identifies its exact map");
+    const res = await fetch(new URL(link[1], response.url));
     assert.equal(res.status, 200);
     const map = await res.json();
     assert.equal(map.version, 1);
     assert.ok(selections(html, map, text).length);
     assert.ok(Object.values(map.entries).every(entry => entry.output === file));
+    assert.deepEqual(await (await fetch(page + "?timds-source-map")).json(), map);
+    assert.equal((await fetch(page + "?timds-source-map=older-map")).status, 409);
     assert.equal(rendered.sourceMap, undefined);
     const published = await readFile(path.join(root, "dist", file), "utf8");
     assert.doesNotMatch(published, /data-timds-source/);

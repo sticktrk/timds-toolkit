@@ -26,21 +26,23 @@ A version 1 map has the shape `{ version: 1, entries: { [id]: entry } }`. IDs ar
 | `kind` | `html` identifies authored markup or text, `json` an authored JSON value, and `generated` the source behind computed output. |
 | `writable` | Whether an editor can replace this source range directly. A read-only range is a jump target. |
 
-Read the source file and check its digest before applying an edit. If the revision changed, rerender and resolve the ID again. A simple HTML text element points to its raw text, including entity spellings. A structural element can point to the whole tag or subtree. Inspect that range before replacing it. JSON string ranges include the quotes and escapes, so use `JSON.stringify(newValue)` when replacing one. A generated token value cell points into the authored token group (or `tokens.json` on a single-file system). Open that definition to edit the token.
+Read the source file and check its digest before applying an edit. If the revision changed, rerender and resolve the ID again. A simple HTML text element points to its raw text, including entity spellings. A structural element can point to the whole tag or subtree. Inspect that range before replacing it. If the browser reconstructs a misnested formatting element, the resulting occurrences share a read-only range for its authored tag. JSON string ranges include the quotes and escapes, so use `JSON.stringify(newValue)` when replacing one. A generated token value cell points into the authored token group (or `tokens.json` on a single-file system). Open that definition to edit the token.
 
 ## Using the dev server
 
-Start the stock viewer with `npm run timds -- dev --source-map` or `timds-cli dev --source-map`. Fetch the preview URL for HTML and add the `timds-source-map` query parameter for that page’s JSON map. For example, `/brand/color/` and `/brand/color/?timds-source-map` describe the same rendered page. Both responses work without JavaScript. A map request returns HTTP 404 for an unmapped output or a page replaced by a workspace build step.
-
-For example, a browser can resolve a click on the color page using the map accompanying that page.
+Start the stock viewer with `npm run timds -- dev --source-map` or `timds-cli dev --source-map`. Each mapped HTML response carries an HTTP `Link` header with `rel="describedby"`. Resolve its URL against the page URL to fetch the exact JSON map for that response. A server restarted with a different map returns HTTP 409 for the old URL. Reload the page and follow its new link before applying an edit.
 
 ```js
-const map = await fetch("?timds-source-map").then(response => response.json());
-document.addEventListener("click", event => {
-  const id = event.target.closest("[data-timds-source]")?.dataset.timdsSource;
-  if (id && map.entries[id]) openSource(map.entries[id]);
-});
+const page = await fetch("/brand/color/");
+const html = await page.text();
+const link = /<([^>]+)>; rel="describedby"/.exec(page.headers.get("link"));
+if (!link) throw new Error("This preview has no source map");
+const response = await fetch(new URL(link[1], page.url));
+if (!response.ok) throw new Error("Reload the preview before editing");
+const map = await response.json();
 ```
+
+For manual inspection, `/brand/color/?timds-source-map` returns the current map for `/brand/color/`. The HTML and JSON responses work without JavaScript. An unmapped page or a page replaced by a workspace build step returns HTTP 404 for a map request.
 
 The stock server builds once at startup. Restart it after editing source to get the next revision, or call the render functions again in an editor that manages its own preview. A custom dev command receives `TIMDS_DEV_SOURCE_MAP=1` when the flag is set. The server keeps the annotated HTML and maps in memory. Normal builds and static artifacts contain the published markup.
 

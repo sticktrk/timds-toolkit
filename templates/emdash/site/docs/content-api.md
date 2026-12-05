@@ -390,8 +390,9 @@ and resolve it through the same review flow as a stale REST revision.
 The title, displayed summary and cover each have a reference. The body
 reference names `body_html` when the site renders approved HTML and `body`
 when it renders Portable Text, including fallback from rejected HTML. When
-a site inserts a component within the body, the two segments share a field
-reference and the insertion sits between them. An entry card in a region
+a site inserts a component within the body, each top-level body element
+on either side carries the same field reference. The insertion sits outside
+that field. An entry card in a region
 has references to its own fields. To edit a field, read its value and
 revision through the content API. Each CMS-backed page in a declared
 section follows this contract. Pages compiled from Design System HTML

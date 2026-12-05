@@ -182,7 +182,9 @@ export function sessionChanges(root: string, state: Pick<HostedSnapshot<Snapshot
   files: Map<string, Buffer & { mode: NonNullable<HostedFile["mode"]> }>;
   changes: HostedChanges;
 }>;
-export function materializeHostedSnapshot<S extends SnapshotRevision>(root: string, snapshot: HostedSnapshot<S>, provider: HostedProviderConfig): Promise<AppliedSnapshot<S>>;
+/** The materializer also accepts a stored snapshot with just the wire fields it consumes. */
+type SnapshotInput = Pick<HostedSnapshot<SnapshotRevision>, "apiVersion" | "session" | "files" | "conflicts">;
+export function materializeHostedSnapshot<T extends SnapshotInput>(root: string, snapshot: T, provider: HostedProviderConfig): Promise<AppliedSnapshot<T["session"]>>;
 
 export interface HostedCommandOptions {
   root?: string;

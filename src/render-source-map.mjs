@@ -6,7 +6,12 @@ import { parse, parseFragment } from "parse5";
 
 const sha256 = text => createHash("sha256").update(text, "utf8").digest("hex");
 const scalarSlots = new Set(["name", "description", "version", "title", "copy", "media", "count", "page", "nearest", "canvas"]);
-const noInline = new Set(["script", "style", "textarea", "title", "option", "select", "table", "tr", "tbody", "thead", "tfoot", "colgroup", "noscript"]);
+// A span would become literal text in raw-text/RCDATA elements or be discarded
+// by the HTML parser in select/table content.
+const noInline = new Set([
+  "script", "style", "iframe", "xmp", "noembed", "noframes", "plaintext", "noscript",
+  "textarea", "title", "option", "optgroup", "select", "table", "tr", "tbody", "thead", "tfoot", "colgroup",
+]);
 
 function documentTree(html) {
   const parser = /<(!doctype|html|head|body)\b/i.test(html) ? parse : parseFragment;
@@ -52,10 +57,11 @@ export class RenderSourceMap {
   // A single scalar slot uses its element's marker. In mixed phrasing content
   // each occurrence gets its own span. Block slots can emit arbitrary markup;
   // temporary comment pairs mark their region without inserting a container.
-  template(path, text, pattern, lookup) {
+  template(path, text, pattern, lookup, { releaseLabel = false } = {}) {
     const revision = sha256(text);
     const html = (start, end) => ({ path, revision, start, end, kind: "html", writable: true });
     const edits = [];
+    const markedTags = new Map();
     const slot = (match, base) => lookup?.(match[1], match[2]) ??
       generated(html(base + match.index, base + match.index + match[0].length));
     const visit = node => {
@@ -80,7 +86,7 @@ export class RenderSourceMap {
         const { startOffset, endOffset } = child.sourceCodeLocation;
         const raw = text.slice(startOffset, endOffset);
         const matches = [...raw.matchAll(pattern)];
-        const versionSentence = matches.some(match => match[1] === "version");
+        const releaseSlots = releaseLabel ? matches.filter(match => match[1] === "version") : [];
         const whole = children.length === 1 && matches.length === 1 && raw.trim() === matches[0][0];
         if (origin && children.length === 1 && !matches.length && raw.trim()) origin = html(startOffset, endOffset);
         for (const match of matches) {
@@ -90,8 +96,14 @@ export class RenderSourceMap {
           if (whole && origin) origin = source;
           if (scalarSlots.has(name)) {
             if (whole && origin) continue;
-            // The version renderer owns the complete containing sentence.
-            if (versionSentence || noInline.has(node.tagName) || (node.namespaceURI && node.namespaceURI !== "http://www.w3.org/1999/xhtml")) {
+            // Leave the unversioned viewer's release-label sentence as one text
+            // run for versionSlots. Other sentences and versioned pages can
+            // expose each individual scalar.
+            const inReleaseSentence = releaseSlots.some(other => {
+              const between = raw.slice(Math.min(match.index, other.index), Math.max(match.index, other.index));
+              return !/[.!?]\s+/.test(between);
+            });
+            if (inReleaseSentence || noInline.has(node.tagName) || (node.namespaceURI && node.namespaceURI !== "http://www.w3.org/1999/xhtml")) {
               if (origin) origin = generated(origin);
               continue;
             }
@@ -103,7 +115,14 @@ export class RenderSourceMap {
         }
       }
       if (origin) {
-        edits.push({ start: attributeOffset(text, loc.startTag), text: this.attribute(origin) });
+        // The HTML parser can reconstruct an unclosed formatting element in
+        // another paragraph. Both DOM elements then share one source start tag.
+        if (markedTags.has(loc.startOffset)) {
+          this.origins[markedTags.get(loc.startOffset)] = generated(html(loc.startOffset, loc.startTag.endOffset));
+        } else {
+          markedTags.set(loc.startOffset, this.origins.length);
+          edits.push({ start: attributeOffset(text, loc.startTag), text: this.attribute(origin) });
+        }
       }
       for (const child of children) if (child.nodeName !== "#text") visit(child);
     };
@@ -132,6 +151,7 @@ export class RenderSourceMap {
       }
       return scopes[lo - 1]?.origin;
     };
+    const writtenTags = new Set();
     const visit = (node, position, parent, parentScope) => {
       const loc = node.sourceCodeLocation;
       let origin = parent, scope = parentScope;
@@ -140,14 +160,17 @@ export class RenderSourceMap {
         scope = scopeAt(loc.startOffset);
         const inherited = scope && scope !== parentScope ? scope : parent ?? scope;
         origin = attr ? this.origins[Number(attr.value)] : inherited && generated(inherited);
-        const existing = loc.attrs?.["data-timds-source"];
-        if (existing) edits.push({ start: existing.startOffset, end: existing.endOffset, text: "" });
-        if (origin) {
-          const id = sha256(output + "\0" + position).slice(0, 32);
-          this.result.entries[id] = { output, ...origin };
-          const marker = loc.attrs?.[this.marker];
-          if (marker) edits.push({ start: marker.startOffset, end: marker.endOffset, text: `data-timds-source="${id}"` });
-          else edits.push({ start: attributeOffset(html, loc.startTag), text: ` data-timds-source="${id}"` });
+        if (!writtenTags.has(loc.startOffset)) {
+          writtenTags.add(loc.startOffset);
+          const existing = loc.attrs?.["data-timds-source"];
+          if (existing) edits.push({ start: existing.startOffset, end: existing.endOffset, text: "" });
+          if (origin) {
+            const id = sha256(output + "\0" + position).slice(0, 32);
+            this.result.entries[id] = { output, ...origin };
+            const marker = loc.attrs?.[this.marker];
+            if (marker) edits.push({ start: marker.startOffset, end: marker.endOffset, text: `data-timds-source="${id}"` });
+            else edits.push({ start: attributeOffset(html, loc.startTag), text: ` data-timds-source="${id}"` });
+          }
         }
       }
       let index = 0;
