@@ -142,10 +142,22 @@ A system on an earlier release can list the file in `bundle.include`.
 Version 1 names a `speaker`, `guidance` paragraphs with stable `id` and
 `text`, literal terms to `avoid`, and one `signatureBlock`. Each opted-in
 block has its own `id`, a renderer `kind`, a `when` decision rule, an
-`evidence` requirement (`fact`, `proof` or `literature`) and a `dataSchema`.
+`evidence` value (`fact`, `proof`, `literature` or `none`) and a `dataSchema`.
 A system can keep these JSON Schemas under `$defs` and refer to them from
 its blocks. Link guidance paragraphs to the owning Voice page's block IDs and
 refresh their text when the guidance changes.
+
+Six block kinds require approved evidence to publish. For these kinds, the
+engine requires the declared type of evidence. If the block declares `none`,
+the engine uses the default for its kind.
+
+- `price-range`, `vendor-cards` and `calculator` require a `fact`.
+- `project-figure`, `gallery` and `before-after` require `proof`.
+
+For `persona-take`, `wrong-fit`, `timeline`, `do-skip-hand-off`, `comparison`,
+`checklist`, `printable-sheet` and `decision-tree`, the block can publish
+without evidence. Use `none` when the writer needs no source. A declared
+`fact`, for example, expresses a preference.
 
 The HTML profile's `article_blocks` field is an ordered JSON array. Each entry
 has `id`, `kind`, `title` and `data`. The site owns the markup and the
