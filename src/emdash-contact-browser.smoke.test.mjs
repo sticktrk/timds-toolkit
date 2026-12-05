@@ -25,7 +25,7 @@ test("marked contact forms preserve consent and share site-owned provider queues
       const fields = new URLSearchParams(body);
       submissions.push(fields);
       response.writeHead(failNext ? 503 : 200, { "Content-Type": "application/json" }).end(JSON.stringify({
-        receipt: fields.get("submission_id"), analytics: fields.get("analytics_consent") !== "no", marketing: fields.get("marketing_consent") !== "no",
+        receipt: fields.get("submission_id"), article: JSON.parse(fields.get("article_context") ?? "null"), analytics: fields.get("analytics_consent") !== "no", marketing: fields.get("marketing_consent") !== "no",
       }));
       failNext = false;
     } else {
@@ -66,6 +66,26 @@ test("marked contact forms preserve consent and share site-owned provider queues
       googleConsent: (window.dataLayer ?? []).filter(command => command[0] === "consent").map(command => command[1]),
       metaConsent: (window.pixelCalls ?? window.fbq?.queue ?? []).filter(command => command[0] === "consent").map(command => command[1]),
     }));
+
+    await visit("owner=auto&existing");
+    await choose(true, false);
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent("timds:article-block", { detail: {
+      name: "article_tool_complete", piece_id: "11111111-1111-4111-8111-111111111111",
+      article_revision: "a".repeat(64), block_id: "portion-lookup", placement: "after_body"
+    }})));
+    await visit("owner=auto&existing&next-page");
+    await choose(true, false);
+    assert.equal(await submit(), true);
+    const article = JSON.parse(submissions.at(-1).get("article_context"));
+    assert.equal(article.block_id, "portion-lookup");
+    assert.equal(article.revision, "a".repeat(64));
+    assert.equal(new URL(article.page_url).search, "");
+    const lead = await page.evaluate(() => (window.dataLayer ?? []).find(command => command[1] === "generate_lead")?.[2]);
+    assert.equal(lead.block_id, "portion-lookup");
+    assert.equal(lead.article_revision, article.revision);
+    await choose(false, false);
+    assert.equal(await submit(), true);
+    assert.equal(submissions.at(-1).has("article_context"), false);
 
     for (const required of ["", "&required"]) {
       await visit("owner=auto&existing" + required);

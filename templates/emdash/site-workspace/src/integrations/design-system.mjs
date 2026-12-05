@@ -946,6 +946,7 @@ export function virtualModuleSource(rendered, handlers, siteRoot, inventory = {}
   const layouts = (rendered.composition?.divisions ?? []).map(({ id, layout }) =>
     `  ${JSON.stringify(id)}: () => import(${JSON.stringify(path.join(siteRoot, layout).split(path.sep).join("/"))}),`);
   return [
+    `export const articleMedia = ${JSON.stringify(inventory.articleMedia ?? [])};`,
     `export const system = ${JSON.stringify(rendered.system)};`,
     `export const design = ${JSON.stringify(rendered.design)};`,
     `export const pages = ${JSON.stringify(rendered.pages.map(({ route, title, htmlAttributes, head, bodyAttributes, body, division }) => ({ route, title, htmlAttributes, head, bodyAttributes, body, ...(division ? { division } : {}) })))};`,
@@ -1093,7 +1094,12 @@ export default function designSystem({ design }) {
                 if (id !== RESOLVED_MODULE) return undefined;
                 const rendered = render();
                 for (const file of rendered.files) this.addWatchFile(file);
-                return virtualModuleSource(rendered, lastHandlers, siteRoot, { ...api, routeError });
+                const catalog = path.join(systemRoot, "media.json");
+                this.addWatchFile(catalog);
+                const assets = existsSync(catalog) ? readJson(catalog).assets : [];
+                const articleMedia = (Array.isArray(assets) ? assets : []).filter(asset => asset?.kind === "image")
+                  .map(({ key, id, kind, publicUrl }) => ({ key, id, kind, publicUrl }));
+                return virtualModuleSource(rendered, lastHandlers, siteRoot, { ...api, routeError, articleMedia });
               },
               configureServer(server) {
                 viteServer = server;

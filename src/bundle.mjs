@@ -145,7 +145,7 @@ export async function collectBundleFiles(designSystemRoot, config, { outputDirec
       }
       if (!entry.isFile()) continue;
       if (ownOutput && (relative.startsWith(`${ownOutput}/`) || relative === `${path.posix.dirname(ownOutput)}/${BUNDLE_MANIFEST_FILE}`.replace(/^\.\//, ""))) continue;
-      if (relative !== POSTING_SOURCE_FILE && !config.include.some((pattern) => matchesPattern(relative, pattern))) continue;
+      if (relative !== POSTING_SOURCE_FILE && relative !== "src/posting/article.json" && !config.include.some((pattern) => matchesPattern(relative, pattern))) continue;
       if (config.exclude.some((pattern) => matchesPattern(relative, pattern))) continue;
       found.push({ path: relative, absolutePath: path.join(directory, entry.name) });
     }

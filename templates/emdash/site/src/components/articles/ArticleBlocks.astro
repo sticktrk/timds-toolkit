@@ -1,0 +1,59 @@
+---
+import { articleBlocks } from "../../lib/articles/value-blocks.mjs";
+
+interface Props {
+  value: unknown;
+  pieceId?: string;
+  revision?: string;
+  assets?: Array<{ id?: string; key?: string; kind?: string; publicUrl?: string }>;
+}
+const blocks = articleBlocks(Astro.props.value, Astro.props.assets);
+---
+{blocks.map(({ id, kind, title, data, photos }) => (
+  <section id={`article-${id}`} data-article-block={id} data-piece-id={Astro.props.pieceId} data-article-revision={Astro.props.revision} data-block-kind={kind} aria-labelledby={`article-${id}-heading`}>
+    <h2 id={`article-${id}-heading`}>{title}</h2>
+    {(kind === "persona-take" || kind === "wrong-fit") && <p>{data.text}</p>}
+    {["price-range", "do-skip-hand-off", "comparison", "vendor-cards"].includes(kind) && (
+      <dl>{data.rows.map((row: { label: string; value: string }) => <div><dt><strong>{row.label}</strong></dt><dd>{row.value}</dd></div>)}</dl>
+    )}
+    {kind === "timeline" && <ol>{data.rows.map((row: { label: string; value: string }) => <li><strong>{row.label}</strong> {row.value}</li>)}</ol>}
+    {(kind === "gallery" || kind === "before-after" || kind === "project-figure") && (
+      <div>{photos.map((photo: { url: string; caption: string }) => (
+        <figure><a href={photo.url}><img src={photo.url} alt={photo.caption} loading="lazy" decoding="async" /></a><figcaption>{photo.caption}</figcaption></figure>
+      ))}</div>
+    )}
+    {(kind === "checklist" || kind === "printable-sheet") && (
+      <div><ul>{data.items.map((item: string) => <li><label><input type="checkbox" /> {item}</label></li>)}</ul>
+        {kind === "printable-sheet" && <article-print-sheet><button type="button">Print sheet</button></article-print-sheet>}
+      </div>
+    )}
+    {kind === "decision-tree" && (
+      <div><p>{data.question}</p>{data.choices.map((choice: { label: string; result: string }) => <details><summary>{choice.label}</summary><p>{choice.result}</p></details>)}</div>
+    )}
+    {kind === "calculator" && data.operation === "divide" && (
+      <article-divide-amount data-unit={data.unit}>
+        <label>{data.numeratorLabel} <input type="number" step="any" min="0" /></label>
+        <label>{data.denominatorLabel} <input type="number" step="1" min="1" /></label>
+        <output aria-live="polite">Enter both amounts to calculate.</output>
+      </article-divide-amount>
+    )}
+    {kind === "calculator" && !data.operation && (
+      <article-range-lookup>
+        <label>{data.inputLabel} ({data.unit}) <input type="number" step="any" /></label>
+        <output aria-live="polite"></output>
+        <details><summary>See the ranges</summary><table><thead><tr><th scope="col">Range ({data.unit})</th><th scope="col">Result</th></tr></thead>
+          <tbody>{data.rows.map((row: { min: number; max: number; result: string }) => <tr data-min={row.min} data-max={row.max}><th scope="row">{row.min === row.max ? row.min : `${row.min}–${row.max}`}</th><td>{row.result}</td></tr>)}</tbody>
+        </table></details>
+      </article-range-lookup>
+    )}
+  </section>
+))}
+<script>
+  import "../../lib/articles/article-interactions.js";
+</script>
+<style is:global>
+  @media print {
+    body:has([data-print-article-sheet]) :not(:has([data-print-article-sheet])):not([data-print-article-sheet]):not([data-print-article-sheet] *) { display: none !important; }
+    [data-print-article-sheet] article-print-sheet { display: none; }
+  }
+</style>

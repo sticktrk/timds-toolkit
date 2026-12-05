@@ -39,6 +39,9 @@ export interface ArticleData {
 	short_answer?: string | null;
 	state?: string | null;
 	video_id?: string | null;
+	article_piece_id?: string;
+	article_revision?: string;
+	article_blocks?: unknown;
 	related_guide?: { url: string; title: string } | null;
 	createdAt: Date;
 	updatedAt: Date;

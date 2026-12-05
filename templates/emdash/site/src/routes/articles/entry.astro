@@ -11,6 +11,8 @@
 import { decodeSlug, getEmDashEntry, getSeoMeta } from "emdash";
 
 import Layout from "__LAYOUT_IMPORT__";
+import { articleMedia } from "../../lib/articles/article-media";
+import ArticleBlocks from "../../components/articles/ArticleBlocks.astro";
 import ArticleBody from "../../components/articles/ArticleBody.astro";
 import ArticleMeta from "../../components/articles/ArticleMeta.astro";
 import TopicList from "../../components/articles/TopicList.astro";
@@ -188,6 +190,7 @@ const breadcrumbData = JSON.stringify({
 						</Fragment>
 					)}
 				</div>
+				<ArticleBlocks value={data.article_blocks} assets={articleMedia} pieceId={data.article_piece_id} revision={data.article_revision} />
 				<AfterBody {...region} />
 			</div>
 			<Sidebar {...region} />
