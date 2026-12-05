@@ -48,7 +48,7 @@ export function readManifestLike(designSystemRoot: string, manifest?: ManifestLi
 export function renderDesigns(options: { designSystemRoot: string; manifest?: ManifestLike | null }): Promise<RenderedDesigns | null>;
 export function buildDesigns(designSystemRoot: string, options?: { manifest?: ManifestLike | null }): Promise<{ designs: RenderedDesign[]; journeyCount: number; pageCount: number; stateCount: number; written: string[] }>;
 /** The check's result; `warnings` are the journey nudges (pages a visitor moves through that no journey shows), never failures. */
-export function checkDesigns(options: { designSystemRoot: string; manifest?: ManifestLike | null; artifactRoot?: string }): Promise<{ enabled: boolean; designCount: number; pageCount: number; stateCount: number; journeyCount: number; warnings: string[] }>;
+export function checkDesigns(options: { designSystemRoot: string; manifest?: ManifestLike | null; artifactRoot?: string; includeWarningFindings?: boolean }): Promise<{ enabled: boolean; designCount: number; pageCount: number; stateCount: number; journeyCount: number; warnings: string[]; warningFindings?: Array<{ message: string; path: string; line: number }> }>;
 export function journeyWarnings(designs: RenderedDesign[]): string[];
 export function rewriteDesignRoutes(html: string, routes: string[], basePrefix: string, designId: string): string;
 export function declaredClasses(css: string): Set<string>;

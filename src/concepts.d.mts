@@ -24,12 +24,13 @@ export type ConceptsDocument = {
   schemaVersion: 1; system: SystemStamp; base: string | null; url: string;
   usage: string; count: number; approved: string | null; concepts: DerivedConcept[];
 };
-export type ConceptSection = { document: ConceptsDocument | null; warnings: string[] };
+type ConceptFinding = { message: string; path: string; line: number };
+export type ConceptSection = { document: ConceptsDocument | null; warnings: string[]; warningFindings?: ConceptFinding[] };
 
 export function normalizeConcept(raw: unknown, options: {id: string; warnings?: string[]}): CatalogConcept;
 export function normalizeConcept(raw: unknown, options?: {warnings?: string[]}): Concept;
-export function readConcept(directory: string, options?: { id?: string }): Promise<{concept: CatalogConcept; warnings: string[]; files: Map<string, Buffer>}>;
-export function readConceptCatalog(root: string): Promise<{ exists: boolean; concepts: CatalogConcept[]; warnings: string[]; files: Map<string, Map<string, Buffer>> }>;
+export function readConcept(directory: string, options?: { id?: string }): Promise<{concept: CatalogConcept; warnings: string[]; warningFindings: ConceptFinding[]; files: Map<string, Buffer>}>;
+export function readConceptCatalog(root: string): Promise<{ exists: boolean; concepts: CatalogConcept[]; warnings: string[]; warningFindings: ConceptFinding[]; files: Map<string, Map<string, Buffer>> }>;
 export function conceptCard(concept: CatalogConcept, basePrefix?: string): string;
 export function buildConcepts(root: string, options?: { manifest?: ManifestLike | null }): Promise<ConceptSection>;
 export function readConceptsDocument(root: string, manifest?: ManifestLike | null): Promise<ConceptSection>;

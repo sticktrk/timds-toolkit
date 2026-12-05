@@ -43,11 +43,13 @@
 // Website designs under src/designs/ are whole pages on the system's own
 // stylesheets. build() invokes the package's design and changelog renderers;
 // the app bar links /designs/ and the overview's sitemap names each design.
+import { parseJsonSource, findingError, sourceLine } from "./json-source.mjs";
 import { spawn } from "node:child_process";
 import { parse as parseHtml } from "parse5";
-import { createReadStream, existsSync } from "node:fs";
-import { access, cp, lstat, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { constants as fsConstants, createReadStream, existsSync } from "node:fs";
+import { access, cp, lstat, mkdir, open, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { brandKitCopySamples, brandKitMediaSamples, brandKitSlots, brandKitLabels } from "./brand-kit.mjs";
 import { buildConcepts, conceptCard, CONCEPT_STATUSES, readConceptCatalog } from "./concepts.mjs";
@@ -66,7 +68,7 @@ function folders(root) {
 const copiedDirectories = ["assets", "scripts", "styles"];
 const placeholder = /\{\{\s*([a-z]+)(?::([a-z0-9.-]+(?:\/[a-z0-9.-]+)*))?\s*\}\}/g;
 const colorValue = /^(?:#|rgba?\(|hsla?\(|oklch\(|oklab\(|color\()/i;
-const colorLiteral = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\(/i;
+const colorLiteral = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\(/gi;
 
 function escapeHtml(value) {
   return String(value)
@@ -77,47 +79,56 @@ function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
-async function readRootJson(root, file) {
-  try {
-    return JSON.parse(await readFile(path.join(root, file), "utf8"));
-  } catch (error) {
-    throw new Error(`${file} could not be read as JSON: ${error.message}`);
-  }
+async function readRootJson(root, file, sources) {
+  const raw = await readFile(path.join(root, file), "utf8");
+  const source = parseJsonSource(raw, file);
+  sources?.set(file, source);
+  return source.value;
+}
+
+function sourceError(message, location) {
+  return findingError([{ message, ...location }]);
 }
 
 /** Copy stays a string map. Media keys resolve only to regular local assets,
  * never remote URLs or paths outside the published source asset directory. */
-async function readSlotData({ root, source }) {
-  const copy = existsSync(path.join(source, "copy.json")) ? await readRootJson(root, "src/copy.json") : {};
+async function readSlotData({ root, source }, sources = new Map()) {
+  const copy = existsSync(path.join(source, "copy.json")) ? await readRootJson(root, "src/copy.json", sources) : {};
   if (!copy || typeof copy !== "object" || Array.isArray(copy) || Object.values(copy).some(value => typeof value !== "string")) {
-    throw new Error("src/copy.json must be an object of string values");
+    const key = Object.keys(copy ?? {}).find(key => typeof copy[key] !== "string");
+    throw sourceError("src/copy.json must be an object of string values", sources.get("src/copy.json").location(...(key === undefined ? [] : [key])));
   }
   const media = new Map();
-  const add = (asset, key = asset?.key) => {
-    if (!asset || typeof asset !== "object" || typeof key !== "string" || key !== asset.key || media.has(key)) throw new Error("The media catalog has an invalid or duplicate slot key");
+  const locations = new Map();
+  const add = (asset, key, locate) => {
+    if (!asset || typeof asset !== "object" || typeof key !== "string" || key !== asset.key || media.has(key)) throw sourceError("The media catalog has an invalid or duplicate slot key", locate("key"));
     media.set(key, asset);
+    locations.set(key, locate);
   };
   if (existsSync(path.join(root, ".timds/contract-layout.json"))) {
     const groups = async directory => {
       for (const entry of await readdir(path.join(root, directory), { withFileTypes: true })) {
         if (entry.isDirectory()) await groups(`${directory}/${entry.name}`);
         else if (entry.isFile() && entry.name.endsWith(".json")) {
-          const values = await readRootJson(root, `${directory}/${entry.name}`);
-          if (!values || typeof values !== "object" || Array.isArray(values)) throw new Error("Media groups must be key maps");
-          for (const [key, asset] of Object.entries(values)) add(asset, key);
+          const file = `${directory}/${entry.name}`;
+          const values = await readRootJson(root, file, sources);
+          const { location } = sources.get(file);
+          if (!values || typeof values !== "object" || Array.isArray(values)) throw sourceError("Media groups must be key maps", location());
+          for (const [key, asset] of Object.entries(values)) add(asset, key, field => location(key, field));
         } else throw new Error(`Invalid media group file ${entry.name}`);
       }
     };
     await groups("media");
   } else if (existsSync(path.join(root, "media.json"))) {
-    for (const asset of (await readRootJson(root, "media.json")).assets || []) add(asset);
+    const catalog = await readRootJson(root, "media.json", sources);
+    for (const [index, asset] of (catalog.assets || []).entries()) add(asset, asset?.key, field => sources.get("media.json").location("assets", index, field));
   }
   const paths = new Map();
   for (const [key, asset] of media) {
     const explicit = asset.path !== undefined;
     const candidate = explicit ? asset.path : `src/assets/${asset.filename || ""}`;
     if (typeof candidate !== "string" || !/^src\/assets\/[a-zA-Z0-9._/-]+$/.test(candidate) || candidate.split("/").some(part => !part || part === "." || part === "..")) {
-      if (explicit) throw new Error(`Media ${key} path must name an exact file under src/assets/`);
+      if (explicit) throw sourceError(`Media ${key} path must name an exact file under src/assets/`, locations.get(key)("path"));
       continue;
     }
     let current = root, present = true;
@@ -126,18 +137,18 @@ async function readSlotData({ root, source }) {
       current = path.join(current, part);
       const info = await lstat(current).catch(error => { if (error.code === "ENOENT") return null; throw error; });
       if (!info) { present = false; break; }
-      if (info.isSymbolicLink() || (index === parts.length - 1 ? !info.isFile() : !info.isDirectory())) throw new Error(`Media ${key} local path must be a regular file without symbolic links`);
+      if (info.isSymbolicLink() || (index === parts.length - 1 ? !info.isFile() : !info.isDirectory())) throw sourceError(`Media ${key} local path must be a regular file without symbolic links`, locations.get(key)(explicit ? "path" : "filename"));
     }
     if (!present) {
-      if (explicit) throw new Error(`Media ${key} names a missing local asset: ${candidate}`);
+      if (explicit) throw sourceError(`Media ${key} names a missing local asset: ${candidate}`, locations.get(key)("path"));
       continue;
     }
     paths.set(key, `/${candidate.slice(4)}`);
   }
-  return { copy, media, paths };
+  return { copy, media, paths, locations };
 }
 
-function slotRenderers(data, tokens, fallbacks) {
+function slotRenderers(data, tokens, fallbacks, tokenLocation) {
   const shortKey = (key, prefix) => key?.startsWith(`${prefix}.`) ? key.slice(prefix.length + 1) : key;
   const resolveCopy = key => {
     key = shortKey(key, "copy");
@@ -170,7 +181,7 @@ function slotRenderers(data, tokens, fallbacks) {
       const key = slot.key.slice(slot.group.length + 1);
       const record = slot.kind === "token" ? tokens[slot.group]?.[key] : slot.kind === "media" ? data.media.get(key) : null;
       const label = record?.value === "initial" ? "unresolved" : record?.label || slot.label;
-      if (!brandKitLabels.includes(label)) throw new Error(`${slot.key} has an invalid label; use ${brandKitLabels.join(", ")}`);
+      if (!brandKitLabels.includes(label)) throw sourceError(`${slot.key} has an invalid label; use ${brandKitLabels.join(", ")}`, slot.kind === "token" ? tokenLocation(slot.group, key, "label") : data.locations.get(key)("label"));
       const value = slot.kind === "token" ? record?.value || "initial" : slot.kind === "copy" ? resolveCopy(key) : slot.kind === "media" ? resolveMedia(key) || "No asset; sample treatment" : slot.sample;
       return `<tr data-slot="${slot.key}"><td><code>${slot.key}</code></td><td>${escapeHtml(label)}</td><td>${escapeHtml(value)}</td><td>${escapeHtml(slot.source)}</td><td>${escapeHtml(slot.assumption)}</td><td>${escapeHtml(slot.guidance)}</td></tr>`;
     });
@@ -186,21 +197,21 @@ function mergeSlotTables(html) {
   return html.replace(/<\/tbody><\/table>\s*<table class="spec slot-table"><thead>[^]*?<\/thead><tbody>/g, "\n");
 }
 
-function compileTokens(tokens) {
-  const groups = Object.entries(tokens);
-  if (!groups.length) throw new Error("tokens.json must define at least one token group");
+function compileTokens(tokens, location) {
+  const groups = Object.entries(tokens ?? {});
+  if (!groups.length) throw sourceError("tokens.json must define at least one token group", location());
   const declarations = [];
 
   for (const [group, entries] of groups) {
     if (!entries || typeof entries !== "object" || Array.isArray(entries)) {
-      throw new Error(`Token group ${group} must be an object`);
+      throw sourceError(`Token group ${group} must be an object`, location(group));
     }
     for (const [name, token] of Object.entries(entries)) {
       if (!token || typeof token.value !== "string" || !token.value.trim()) {
-        throw new Error(`Token ${group}.${name} must have a non-empty string value`);
+        throw sourceError(`Token ${group}.${name} must have a non-empty string value`, location(group, name, "value"));
       }
       if (token.description !== undefined && typeof token.description !== "string") {
-        throw new Error(`Token ${group}.${name} description must be a string`);
+        throw sourceError(`Token ${group}.${name} description must be a string`, location(group, name, "description"));
       }
       declarations.push(`  ${tokenCssName(`${group}.${name}`)}: ${tokenCssValue(token.value)};`);
     }
@@ -210,34 +221,40 @@ function compileTokens(tokens) {
 }
 
 /** The site model: every declared page in navigation order, the overview first. */
-function readSiteModel(site) {
-  if (!Array.isArray(site.views) || !site.views.length) throw new Error("src/site.json must declare at least one view");
+function readSiteModel(site, locate) {
+  if (!Array.isArray(site?.views) || !site.views.length) throw sourceError("src/site.json must declare at least one view", locate("views"));
   const home = { id: "overview", view: null, title: "Overview", file: "index.html", href: "/", output: "index.html", planned: false };
   const pages = [home];
   const views = [];
 
-  for (const view of site.views) {
-    if (!slugPattern.test(view.id ?? "")) throw new Error(`src/site.json view id ${JSON.stringify(view.id)} must be lowercase words joined by hyphens`);
-    if (view.id === "concepts") throw new Error("src/site.json may not declare a view named concepts; /concepts/ is reserved for brand concepts");
-    if (views.some((existing) => existing.id === view.id)) throw new Error(`src/site.json declares the view ${view.id} twice`);
-    if (!view.label) throw new Error(`src/site.json view ${view.id} needs a label`);
-    if (!Array.isArray(view.pages) || !view.pages.length) throw new Error(`src/site.json view ${view.id} must declare at least one page`);
+  for (const [index, view] of site.views.entries()) {
+    const viewAt = (...fields) => locate("views", index, ...fields);
+    if (!view || typeof view !== "object") throw sourceError("src/site.json view must be an object", viewAt());
+    if (!slugPattern.test(view.id ?? "")) throw sourceError(`src/site.json view id ${JSON.stringify(view.id)} must be lowercase words joined by hyphens`, viewAt("id"));
+    if (view.id === "concepts") throw sourceError("src/site.json may not declare a view named concepts; /concepts/ is reserved for brand concepts", viewAt("id"));
+    if (views.some((existing) => existing.id === view.id)) throw sourceError(`src/site.json declares the view ${view.id} twice`, viewAt("id"));
+    if (!view.label) throw sourceError(`src/site.json view ${view.id} needs a label`, viewAt("label"));
+    if (!Array.isArray(view.pages) || !view.pages.length) throw sourceError(`src/site.json view ${view.id} must declare at least one page`, viewAt("pages"));
 
-    const viewPages = view.pages.map((page) => {
+    const viewPages = view.pages.map((page, pageIndex) => {
+      const pageAt = (...fields) => viewAt("pages", pageIndex, ...fields);
+      if (!page || typeof page !== "object") throw sourceError("src/site.json page must be an object", pageAt());
       const slug = page.slug ?? "";
       if (slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/.test(slug)) {
-        throw new Error(`src/site.json page slug ${JSON.stringify(slug)} in view ${view.id} must be lowercase words joined by hyphens`);
+        throw sourceError(`src/site.json page slug ${JSON.stringify(slug)} in view ${view.id} must be lowercase words joined by hyphens`, pageAt("slug"));
       }
-      if (slug.split("/").includes("index")) throw new Error(`src/site.json page slug ${slug} in view ${view.id} may not use the segment "index"; use an empty slug for the view's own page`);
-      if (!page.title) throw new Error(`src/site.json page ${view.id}/${slug} needs a title`);
+      if (typeof slug !== "string") throw sourceError(`src/site.json page slug in view ${view.id} must be a string`, pageAt("slug"));
+      if (slug.split("/").includes("index")) throw sourceError(`src/site.json page slug ${slug} in view ${view.id} may not use the segment "index"; use an empty slug for the view's own page`, pageAt("slug"));
+      if (!page.title) throw sourceError(`src/site.json page ${view.id}/${slug} needs a title`, pageAt("title"));
       const id = slug ? `${view.id}/${slug}` : view.id;
       // A landing page fills the shell's content area on its own: no side
       // navigation and no previous/next links, so a front page can lead with
       // a hero and rails the way a product's home does.
       const layout = page.layout ?? "page";
-      if (!["page", "landing"].includes(layout)) throw new Error(`src/site.json page ${id} layout must be "page" or "landing", not ${JSON.stringify(page.layout)}`);
-      if (pages.some((existing) => existing.id === id)) throw new Error(`src/site.json declares the page ${id} twice`);
+      if (!["page", "landing"].includes(layout)) throw sourceError(`src/site.json page ${id} layout must be "page" or "landing", not ${JSON.stringify(page.layout)}`, pageAt("layout"));
+      if (pages.some((existing) => existing.id === id)) throw sourceError(`src/site.json declares the page ${id} twice`, pageAt("slug"));
       const entry = {
+        locate: pageAt,
         id,
         view: view.id,
         title: page.title,
@@ -264,8 +281,8 @@ function readSiteModel(site) {
   if (site.home !== undefined) {
     const view = views.find((candidate) => candidate.id === site.home);
     const front = view?.pages.find((page) => page.id === view.id);
-    if (!front) throw new Error(`src/site.json home must name a declared view with a page whose slug is empty; ${JSON.stringify(site.home)} is not one`);
-    if (front.planned) throw new Error(`src/site.json home names ${front.id}, which is planned; author src/pages/${front.file} or choose another view`);
+    if (!front) throw sourceError(`src/site.json home must name a declared view with a page whose slug is empty; ${JSON.stringify(site.home)} is not one`, locate("home"));
+    if (front.planned) throw sourceError(`src/site.json home names ${front.id}, which is planned; author src/pages/${front.file} or choose another view`, locate("home"));
     Object.assign(front, { href: "/", output: "index.html" });
     Object.assign(home, { href: "/overview/", output: "overview/index.html" });
   }
@@ -276,40 +293,41 @@ function readSiteModel(site) {
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** The format catalog: every print sheet and screen canvas, each tied to the page that shows it. */
-function readFormats(catalog, model) {
+function readFormats(catalog, model, locate) {
   const groups = new Map();
   const byId = new Map();
   if (catalog === null) return { groups, byId };
-  if (!catalog || typeof catalog !== "object" || Array.isArray(catalog)) throw new Error("src/formats.json must be an object of format groups");
+  if (!catalog || typeof catalog !== "object" || Array.isArray(catalog)) throw sourceError("src/formats.json must be an object of format groups", locate());
   for (const [group, entry] of Object.entries(catalog)) {
     if (group.startsWith("$")) continue;
-    if (!slugPattern.test(group)) throw new Error(`src/formats.json group ${JSON.stringify(group)} must be lowercase words joined by hyphens`);
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error(`src/formats.json group ${group} must be an object with a unit and formats`);
-    if (!["in", "px"].includes(entry.unit)) throw new Error(`src/formats.json group ${group} needs a unit of "in" (print) or "px" (screen)`);
+    if (!slugPattern.test(group)) throw sourceError(`src/formats.json group ${JSON.stringify(group)} must be lowercase words joined by hyphens`, locate(group));
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw sourceError(`src/formats.json group ${group} must be an object with a unit and formats`, locate(group));
+    if (!["in", "px"].includes(entry.unit)) throw sourceError(`src/formats.json group ${group} needs a unit of "in" (print) or "px" (screen)`, locate(group, "unit"));
     const declared = entry.formats && typeof entry.formats === "object" && !Array.isArray(entry.formats) ? Object.entries(entry.formats) : [];
-    if (!declared.length) throw new Error(`src/formats.json group ${group} must declare at least one format`);
+    if (!declared.length) throw sourceError(`src/formats.json group ${group} must declare at least one format`, locate(group, "formats"));
     const formats = [];
     for (const [id, format] of declared) {
       const where = `src/formats.json format ${group}.${id}`;
-      if (!slugPattern.test(id)) throw new Error(`${where} must be named with lowercase words joined by hyphens`);
-      if (byId.has(id)) throw new Error(`src/formats.json declares the format ${id} twice; ids are shared across groups so {{canvas:${id}}} names one format`);
-      if (!format || typeof format !== "object" || Array.isArray(format)) throw new Error(`${where} must be an object`);
-      if (typeof format.name !== "string" || !format.name.trim()) throw new Error(`${where} needs a name`);
+      const formatAt = (...fields) => locate(group, "formats", id, ...fields);
+      if (!slugPattern.test(id)) throw sourceError(`${where} must be named with lowercase words joined by hyphens`, formatAt());
+      if (byId.has(id)) throw sourceError(`src/formats.json declares the format ${id} twice; ids are shared across groups so {{canvas:${id}}} names one format`, formatAt());
+      if (!format || typeof format !== "object" || Array.isArray(format)) throw sourceError(`${where} must be an object`, formatAt());
+      if (typeof format.name !== "string" || !format.name.trim()) throw sourceError(`${where} needs a name`, formatAt("name"));
       const number = (value, minimum) => typeof value === "number" && Number.isFinite(value) && value >= minimum;
-      for (const field of ["width", "height"]) if (!number(format[field], Number.MIN_VALUE)) throw new Error(`${where} needs a positive number for ${field}`);
-      if (!number(format.safe, 0)) throw new Error(`${where} needs a non-negative number for safe`);
-      for (const field of ["bleed", "maxKB"]) if (format[field] !== undefined && !number(format[field], 0)) throw new Error(`${where} ${field} must be a non-negative number`);
+      for (const field of ["width", "height"]) if (!number(format[field], Number.MIN_VALUE)) throw sourceError(`${where} needs a positive number for ${field}`, formatAt(field));
+      if (!number(format.safe, 0)) throw sourceError(`${where} needs a non-negative number for safe`, formatAt("safe"));
+      for (const field of ["bleed", "maxKB"]) if (format[field] !== undefined && !number(format[field], 0)) throw sourceError(`${where} ${field} must be a non-negative number`, formatAt(field));
       for (const [field, sides] of [["ui", ["top", "bottom", "left", "right"]], ["keepClear", ["left", "right"]]]) {
         const value = format[field];
         if (value === undefined) continue;
-        if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${where} ${field} must be an object of ${sides.join(", ")}`);
+        if (!value || typeof value !== "object" || Array.isArray(value)) throw sourceError(`${where} ${field} must be an object of ${sides.join(", ")}`, formatAt(field));
         for (const [side, amount] of Object.entries(value)) {
-          if (!sides.includes(side) || !number(amount, 0)) throw new Error(`${where} ${field}.${side} must be one of ${sides.join(", ")} with a non-negative number`);
+          if (!sides.includes(side) || !number(amount, 0)) throw sourceError(`${where} ${field}.${side} must be one of ${sides.join(", ")} with a non-negative number`, formatAt(field, side));
         }
       }
-      for (const field of ["stock", "file", "note"]) if (format[field] !== undefined && typeof format[field] !== "string") throw new Error(`${where} ${field} must be a string`);
+      for (const field of ["stock", "file", "note"]) if (format[field] !== undefined && typeof format[field] !== "string") throw sourceError(`${where} ${field} must be a string`, formatAt(field));
       const page = model.pages.find((candidate) => candidate.id === format.page);
-      if (!page) throw new Error(`${where} names the page ${JSON.stringify(format.page)}, which src/site.json does not declare; every format is shown on one page`);
+      if (!page) throw sourceError(`${where} names the page ${JSON.stringify(format.page)}, which src/site.json does not declare; every format is shown on one page`, formatAt("page"));
       const record = { ...format, id, group, unit: entry.unit, page };
       formats.push(record);
       byId.set(id, record);
@@ -330,8 +348,8 @@ async function designList({ root, source }) {
     const pages = existsSync(path.join(directory, entry.name, "pages")) ? await pageFiles(path.join(directory, entry.name, "pages")) : [];
     designs.push({
       id: entry.name,
-      title: design.title || entry.name,
-      summary: design.summary || "",
+      title: design?.title || entry.name,
+      summary: design?.summary || "",
       href: `/designs/${entry.name}/`,
       // A state file (contact.sent.html) belongs to its page (contact.html).
       pages: pages.filter((file) => !/\.[^./]+\.html$/.test(file)).length,
@@ -799,42 +817,55 @@ const agentPointers = {
 function withAgentPointers(html) {
   const head = /[ \t]*<\/head>/i;
   const body = /[ \t]*<\/body>/i;
-  if (!head.test(html) || !body.test(html)) throw new Error("src/layout.html must contain </head> and </body>");
+  if (!head.test(html) || !body.test(html)) throw sourceError("src/layout.html must contain </head> and </body>", { path: "src/layout.html", line: 1 });
   return html
     .replace(head, `${agentPointers.head.map((line) => `    ${line}`).join("\n")}\n  </head>`)
     .replace(body, `    ${agentPointers.body}\n  </body>`);
 }
 
 function fill(template, file, values) {
-  return template.replace(placeholder, (match, name, argument) => {
-    const value = values[name];
-    if (value === undefined) throw new Error(`${file} uses the unknown placeholder ${match}`);
-    return typeof value === "function" ? value(argument) : value;
+  return template.replace(placeholder, (match, name, argument, offset) => {
+    try {
+      const value = values[name];
+      if (value === undefined) throw new Error(`${file} uses the unknown placeholder ${match}`);
+      return typeof value === "function" ? value(argument) : value;
+    } catch (error) {
+      if (error.findings) throw error;
+      throw sourceError(error.message, { path: file, line: sourceLine(template, offset) });
+    }
   });
 }
 
 /** The token groups: authored group maps on an upgraded system, else the whole-file tokens.json. */
-async function readTokenGroups(root) {
-  const readJson = (file) => readRootJson(root, file);
+async function readTokenGroups(root, sources = new Map()) {
+  const readJson = (file) => readRootJson(root, file, sources);
   // Group maps are canonical on upgraded systems. Whole-file views remain
   // available to custom builds and are generated by the toolkit boundary.
   let tokens;
-  try {
+  const groupFiles = new Map();
+  if (existsSync(path.join(root, ".timds/contract-layout.json"))) {
     await readJson(".timds/contract-layout.json");
     tokens = {};
     async function readGroups(directory, prefix = "") {
       for (const entry of await readdir(path.join(root, directory), { withFileTypes: true })) {
         if (entry.isDirectory()) await readGroups(`${directory}/${entry.name}`, `${prefix}${entry.name}.`);
-        else if (entry.isFile() && entry.name.endsWith(".json")) tokens[`${prefix}${entry.name.slice(0, -5)}`] = await readJson(`${directory}/${entry.name}`);
-        else throw new Error(`Invalid token group file ${entry.name}`);
+        else if (entry.isFile() && entry.name.endsWith(".json")) {
+          const group = `${prefix}${entry.name.slice(0, -5)}`;
+          const file = `${directory}/${entry.name}`;
+          groupFiles.set(group, file);
+          tokens[group] = await readJson(file);
+        } else throw new Error(`Invalid token group file ${entry.name}`);
       }
     }
     await readGroups("tokens");
-  } catch (error) {
-    if (!error.message.includes("contract-layout.json")) throw error;
+  } else {
     tokens = await readJson("tokens.json");
   }
-  return tokens;
+  const tokenLocation = (group, ...keys) => {
+    if (groupFiles.has(group)) return sources.get(groupFiles.get(group)).location(...keys);
+    return sources.get("tokens.json")?.location(...(group === undefined ? [] : [group, ...keys]));
+  };
+  return { tokens, tokenLocation };
 }
 
 const themeMediaKeys = ["logo", "logo-on-dark", "mark", "favicon", "photo-1", "photo-2", "photo-3", "photo-4", "photo-5", "photo-6"];
@@ -852,7 +883,7 @@ async function renderThemes({ root, source, tokens, data }) {
 /** Build the website theme archives for the system at `designSystemRoot`, brand kit or not. */
 export async function buildWebsiteThemes(designSystemRoot) {
   const { root, source } = folders(designSystemRoot);
-  return renderThemes({ root, source, tokens: await readTokenGroups(root), data: await readSlotData({ root, source }) });
+  return renderThemes({ root, source, tokens: (await readTokenGroups(root)).tokens, data: await readSlotData({ root, source }) });
 }
 
 function formatDownloadSize(bytes) {
@@ -891,46 +922,52 @@ function renderThemeDownloads(themes) {
  */
 export async function renderSite(designSystemRoot) {
   const { root, source } = folders(designSystemRoot);
-  const readJson = (file) => readRootJson(root, file);
+  const sources = new Map();
+  const readJson = (file) => readRootJson(root, file, sources);
   const manifest = await readJson("timds.json");
-  const tokens = await readTokenGroups(root);
-  const compiled = compileTokens(tokens);
-  const model = readSiteModel(await readJson("src/site.json"));
-  const formats = readFormats(existsSync(path.join(source, "formats.json")) ? await readJson("src/formats.json") : null, model);
+  const { tokens, tokenLocation } = await readTokenGroups(root, sources);
+  const compiled = compileTokens(tokens, tokenLocation);
+  const model = readSiteModel(await readJson("src/site.json"), sources.get("src/site.json").location);
+  const formatCatalog = existsSync(path.join(source, "formats.json")) ? await readJson("src/formats.json") : null;
+  const formats = readFormats(formatCatalog, model, sources.get("src/formats.json")?.location);
   const designs = await designList({ root, source });
   const { concepts, exists: conceptsExist } = await readConceptCatalog(root);
   const posting = (await readPostingTemplate(root))?.template ?? null;
-  const data = await readSlotData({ root, source });
+  const data = await readSlotData({ root, source }, sources);
   const fallbacks = new Set();
-  const slotValues = slotRenderers(data, tokens, fallbacks);
-  const warnings = [];
+  const slotValues = slotRenderers(data, tokens, fallbacks, tokenLocation);
+  const warningFindings = [];
   const starter = existsSync(path.join(root, ".timds/starter.json")) ? await readJson(".timds/starter.json") : null;
-  if (starter?.starter === "brand-kit" && (!data.copy.voice?.trim() || data.copy.voice === brandKitCopySamples.voice)) warnings.push("Brand kit voice is assumed; replace copy.voice with evidence-backed guidance before publishing.");
+  if (starter?.starter === "brand-kit" && (!data.copy.voice?.trim() || data.copy.voice === brandKitCopySamples.voice)) {
+    warningFindings.push({ message: "Brand kit voice is assumed; replace copy.voice with evidence-backed guidance before publishing.", ...sources.get("src/copy.json")?.location("voice") });
+  }
   // Structure offshoots omit authored design source, including an empty
   // directory's marker. The selected kit still reserves its Designs section.
   const hasDesigns = starter?.starter === "brand-kit" || existsSync(path.join(source, "designs"));
   const hasConcepts = conceptsExist || starter?.starter === "brand-kit";
   // TimDS builds the designs to dist/designs/, so no view may claim that path.
-  if (hasDesigns && model.views.some((view) => view.id === "designs")) throw new Error("src/site.json may not declare a view named designs while src/designs/ exists or the brand-kit starter reserves that route; the designs are built there");
+  const designsView = model.views.findIndex((view) => view.id === "designs");
+  if (hasDesigns && designsView >= 0) throw sourceError("src/site.json may not declare a view named designs while src/designs/ exists or the brand-kit starter reserves that route; the designs are built there", sources.get("src/site.json").location("views", designsView, "id"));
+
   // The brand-kit starter record is the one signal for brand-kit-only behavior.
   const themes = [];
   if (starter?.starter === "brand-kit") {
     for (const theme of await renderThemes({ root, source, tokens, data })) {
       if (theme.bytes.length <= MAX_ARTIFACT_FILE_BYTES) themes.push(theme);
-      else warnings.push(`Skipping ${theme.filename} (${theme.bytes.length} bytes) because the artifact file limit is ${MAX_ARTIFACT_FILE_BYTES} bytes. timds themes still writes the complete archive.`);
+      else warningFindings.push({ message: `Skipping ${theme.filename} (${theme.bytes.length} bytes) because the artifact file limit is ${MAX_ARTIFACT_FILE_BYTES} bytes. timds themes still writes the complete archive.` });
     }
   }
   const layout = await readFile(path.join(source, "layout.html"), "utf8");
-  if (!/\{\{\s*content\s*\}\}/.test(layout)) throw new Error("src/layout.html must contain {{content}}");
+  if (!/\{\{\s*content\s*\}\}/.test(layout)) throw sourceError("src/layout.html must contain {{content}}", { path: "src/layout.html", line: 1 });
 
   const files = await pageFiles(path.join(source, "pages"));
   for (const page of model.pages) {
     const exists = files.includes(page.file);
-    if (page.planned && exists) throw new Error(`src/pages/${page.file} exists, so remove "planned": true from ${page.id} in src/site.json`);
-    if (!page.planned && !exists) throw new Error(`src/site.json declares ${page.id}, but src/pages/${page.file} is missing; author it or mark the page "planned": true`);
+    if (page.planned && exists) throw sourceError(`src/pages/${page.file} exists, so remove "planned": true from ${page.id} in src/site.json`, page.locate?.("planned"));
+    if (!page.planned && !exists) throw sourceError(`src/site.json declares ${page.id}, but src/pages/${page.file} is missing; author it or mark the page "planned": true`, page.locate?.("slug"));
   }
   for (const file of files) {
-    if (!model.pages.some((page) => page.file === file)) throw new Error(`src/pages/${file} is not declared in src/site.json; add it to a view so the navigation reaches it`);
+    if (!model.pages.some((page) => page.file === file)) throw sourceError(`src/pages/${file} is not declared in src/site.json; add it to a view so the navigation reaches it`, { path: `src/pages/${file}`, line: 1 });
   }
 
   const shared = {
@@ -947,7 +984,8 @@ export async function renderSite(designSystemRoot) {
   for (const page of authored) {
     const file = `src/pages/${page.file}`;
     const fragment = await readFile(path.join(source, "pages", page.file), "utf8");
-    if ((fragment.match(/<h1[\s>]/gi) || []).length !== 1) throw new Error(`${file} must contain exactly one <h1>`);
+    const headings = [...fragment.matchAll(/<h1[\s>]/gi)];
+    if (headings.length !== 1) throw sourceError(`${file} must contain exactly one <h1>`, { path: file, line: sourceLine(fragment, headings[1]?.index ?? 0) });
     const presetState = { checked: false };
     const content = mergeSlotTables(fill(fragment, file, {
       ...shared,
@@ -1001,7 +1039,8 @@ export async function renderSite(designSystemRoot) {
     designs,
     themes,
     fallbacks: [...fallbacks].sort(),
-    warnings,
+    warnings: warningFindings.map(({ message }) => message),
+    warningFindings,
     files: rendered,
     formatCount: formats.byId.size,
     formatGroups: formats.groups.size,
@@ -1016,20 +1055,25 @@ export async function renderSite(designSystemRoot) {
 }
 
 /** Colors live in tokens.json; a literal in a stylesheet would escape every retheme. */
-export async function colorLiterals(designSystemRoot) {
+async function colorLiteralFindings(designSystemRoot) {
   const directory = path.join(folders(designSystemRoot).source, "styles");
   const found = [];
   if (!existsSync(directory)) return found;
   for (const name of (await readdir(directory)).filter((entry) => entry.endsWith(".css")).sort()) {
-    const css = (await readFile(path.join(directory, name), "utf8")).replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
+    const css = (await readFile(path.join(directory, name), "utf8")).replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\r\n]/g, " "));
     // A declaration ends at ";" or "}"; a selector such as "a:hover #add" ends at "{" and is skipped.
     for (const declaration of css.matchAll(/(?:^|[{};])\s*[-\w]+\s*:([^;{}]+)(?=[;}]|$)/g)) {
-      if (!colorLiteral.test(declaration[1])) continue;
-      const line = css.slice(0, declaration.index + declaration[0].length).split("\n").length;
-      found.push(`src/styles/${name}:${line}`);
+      const valueStart = declaration.index + declaration[0].length - declaration[1].length;
+      for (const literal of declaration[1].matchAll(colorLiteral)) {
+        found.push({ path: `src/styles/${name}`, line: sourceLine(css, valueStart + literal.index), message: "Color literals belong in tokens.json; add a token and use its custom property instead" });
+      }
     }
   }
   return found;
+}
+
+export async function colorLiterals(designSystemRoot) {
+  return (await colorLiteralFindings(designSystemRoot)).map(({ path, line }) => `${path}:${line}`);
 }
 
 /** Replace only generated sections, keeping the rest of a custom build's HTML byte-for-byte. */
@@ -1055,7 +1099,7 @@ function updateThemeDownloadBlocks(html, themes) {
  * and extracted documents. Only shed a viewer-generated archive when those
  * files leave too little room. Keep the full CLI downloads independent.
  */
-export async function fitWebsiteThemeDownloads(root, { site, refreshDerived } = {}) {
+export async function fitWebsiteThemeDownloads(root, { site, refreshDerived, onWarning } = {}) {
   const { destination } = folders(root);
   const downloads = path.join(destination, "downloads");
   if (!existsSync(downloads) || (site && !site.themes.length)) return;
@@ -1086,6 +1130,8 @@ export async function fitWebsiteThemeDownloads(root, { site, refreshDerived } = 
     site.themes = linked;
     const warning = `Skipping ${theme.filename} to keep the published artifact within its size and file limits. timds themes still writes the complete archive.`;
     site.warnings.push(warning);
+    site.warningFindings?.push({ message: warning });
+    onWarning?.({ message: warning });
     console.warn(warning);
     // Both bundle digests and machine-readable guidance depend on the result.
     if (refreshDerived) await refreshDerived();
@@ -1132,16 +1178,22 @@ export async function buildViewer(designSystemRoot) {
  * build imports, so a system's extra step never couples it to renderer
  * internals. Returns `{ build: [] }` when absent; throws on any other shape.
  */
-export function normalizeWorkspaceAfter(value) {
+export function normalizeWorkspaceAfter(value, invalid = message => new Error(message)) {
   if (value === undefined || value === null) return { build: [] };
-  if (typeof value !== "object" || Array.isArray(value)) throw new Error("timds.json workspace.after must be an object such as { \"build\": [[\"node\", \"scripts/extra.mjs\"]] }");
+  if (typeof value !== "object" || Array.isArray(value)) throw invalid("timds.json workspace.after must be an object such as { \"build\": [[\"node\", \"scripts/extra.mjs\"]] }");
   const unknown = Object.keys(value).filter((key) => key !== "build");
-  if (unknown.length) throw new Error(`timds.json workspace.after supports only build; remove ${unknown.join(", ")}`);
+  if (unknown.length) throw invalid(`timds.json workspace.after supports only build; remove ${unknown.join(", ")}`, unknown[0]);
   const commands = value.build ?? [];
-  if (!Array.isArray(commands) || commands.some((command) => !Array.isArray(command) || !command.length || command.some((part) => typeof part !== "string" || !part.trim()))) {
-    throw new Error("timds.json workspace.after.build must be a list of commands, each a non-empty string array such as [\"node\", \"scripts/extra.mjs\"]");
-  }
-  return { build: commands.map((command) => command.map((part) => part.trim())) };
+  const message = "timds.json workspace.after.build must be a list of commands, each a non-empty string array such as [\"node\", \"scripts/extra.mjs\"]";
+  if (!Array.isArray(commands)) throw invalid(message, "build");
+  const build = commands.map((command, index) => {
+    if (!Array.isArray(command) || !command.length) throw invalid(message, "build", index);
+    return command.map((part, partIndex) => {
+      if (typeof part !== "string" || !part.trim()) throw invalid(message, "build", index, partIndex);
+      return part.trim();
+    });
+  });
+  return { build };
 }
 
 // `timds-cli run FILE` runs FILE on the executable's own Node, the way the
@@ -1175,7 +1227,7 @@ export async function runAfterBuild(designSystemRoot) {
  * and the changelog page, then the system's own `workspace.after.build`
  * commands. `timds check` builds the designs and changelog again itself.
  */
-export async function build(designSystemRoot) {
+async function buildStarter(designSystemRoot) {
   const { root } = folders(designSystemRoot);
   const site = await buildViewer(root);
   const { buildDesigns } = await import("./designs.mjs");
@@ -1187,16 +1239,17 @@ export async function build(designSystemRoot) {
   if (releaseCount) console.log(`Built the changelog with ${releaseCount} release${releaseCount === 1 ? "" : "s"} under dist/changelog/`);
   await runAfterBuild(root);
   await fitWebsiteThemeDownloads(root, { site });
+  return site;
 }
 
 /** The stock check: render every page in memory and refuse color literals outside tokens. */
-export async function check(designSystemRoot) {
+async function checkStarter(designSystemRoot) {
   const { root } = folders(designSystemRoot);
   const site = await renderSite(root);
 
-  const literals = await colorLiterals(root);
+  const literals = await colorLiteralFindings(root);
   if (literals.length) {
-    throw new Error(`Color literals belong in tokens.json; add a token and use its custom property instead (${literals.join(", ")})`);
+    throw Object.assign(new Error(`${literals[0].message} (${literals.map(({ path, line }) => `${path}:${line}`).join(", ")})`), { findings: literals });
   }
 
   console.log(`Validated ${site.tokenGroups} token groups, ${site.formatCount} formats, and ${site.pages} authored pages`);
@@ -1205,6 +1258,44 @@ export async function check(designSystemRoot) {
   for (const warning of site.warnings) console.warn(`Warning: ${warning}`);
   if (site.planned.length) console.log(`Planned pages not yet authored: ${site.planned.join(", ")}`);
   return site;
+}
+
+// One workspace command may run several viewers. Each writes a single JSON
+// line to the private file the parent opened for that command. Loss of the
+// diagnostic channel must never change the result of the build itself.
+async function appendCheckReport(file, report) {
+  const directory = path.dirname(file);
+  if (path.basename(file) !== "report.json" || path.dirname(directory) !== path.resolve(os.tmpdir()) || !/^timds-check-[a-z0-9]+$/i.test(path.basename(directory))) return;
+  let handle;
+  try {
+    if (!(await lstat(directory)).isDirectory()) return;
+    handle = await open(file, fsConstants.O_WRONLY | fsConstants.O_APPEND | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK);
+    const stat = await handle.stat();
+    if (stat.isFile() && stat.nlink === 1) await handle.write(JSON.stringify(report) + "\n");
+  } catch { /* Keep the workspace command's own outcome. */ }
+  finally { await handle?.close().catch(() => {}); }
+}
+
+async function reportWorkspaceDiagnostics(run) {
+  const file = process.env.TIMDS_CHECK_DIAGNOSTICS;
+  if (!file) return run();
+  let result;
+  try {
+    result = await run();
+  } catch (error) {
+    if (error?.findings?.length) await appendCheckReport(file, { errors: error.findings });
+    throw error;
+  }
+  if (result?.warningFindings?.length) await appendCheckReport(file, { warnings: result.warningFindings });
+  return result;
+}
+
+export async function build(root) {
+  await reportWorkspaceDiagnostics(() => buildStarter(root));
+}
+
+export function check(root) {
+  return reportWorkspaceDiagnostics(() => checkStarter(root));
 }
 
 const contentTypes = {

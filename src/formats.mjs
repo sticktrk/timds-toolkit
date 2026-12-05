@@ -13,8 +13,7 @@
 // formats document and nothing else changes. A catalog that names a page the
 // built artifact lacks is a warning unless src/site.json declares it planned.
 
-import fs from "node:fs/promises";
-import path from "node:path";
+import { findingError, readJsonSource } from "./json-source.mjs";
 
 export const FORMATS_SCHEMA_VERSION = 1;
 export const FORMATS_SOURCE_FILE = "src/formats.json";
@@ -31,37 +30,39 @@ const isNumber = (value, minimum) => typeof value === "number" && Number.isFinit
  * Validate a catalog object into ordered groups of formats. Throws with the
  * offending path, so a designer fixes the file rather than guessing.
  */
-export function normalizeFormatCatalog(input, { where = FORMATS_SOURCE_FILE } = {}) {
-  if (!isObject(input)) throw new Error(`${where} must be an object of format groups`);
+export function normalizeFormatCatalog(input, { where = FORMATS_SOURCE_FILE, source } = {}) {
+  const invalid = (message, ...keys) => findingError([{ message, ...source?.location(...keys) }]);
+  if (!isObject(input)) throw invalid(`${where} must be an object of format groups`);
   const groups = [];
   const seen = new Map();
   for (const [groupId, entry] of Object.entries(input)) {
     if (groupId.startsWith("$")) continue; // $comment and friends
-    if (!SLUG.test(groupId)) throw new Error(`${where} group ${JSON.stringify(groupId)} must be lowercase words joined by hyphens`);
-    if (!isObject(entry)) throw new Error(`${where} group ${groupId} must be an object with a unit and formats`);
-    if (!UNITS.has(entry.unit)) throw new Error(`${where} group ${groupId} needs a unit of "in" (print) or "px" (screen)`);
+    if (!SLUG.test(groupId)) throw invalid(`${where} group ${JSON.stringify(groupId)} must be lowercase words joined by hyphens`, groupId);
+    if (!isObject(entry)) throw invalid(`${where} group ${groupId} must be an object with a unit and formats`, groupId);
+    if (!UNITS.has(entry.unit)) throw invalid(`${where} group ${groupId} needs a unit of "in" (print) or "px" (screen)`, groupId, "unit");
     const declared = isObject(entry.formats) ? Object.entries(entry.formats) : [];
-    if (!declared.length) throw new Error(`${where} group ${groupId} must declare at least one format`);
+    if (!declared.length) throw invalid(`${where} group ${groupId} must declare at least one format`, groupId, "formats");
     const formats = [];
     for (const [id, format] of declared) {
       const at = `${where} format ${groupId}.${id}`;
-      if (!SLUG.test(id)) throw new Error(`${at} must be named with lowercase words joined by hyphens`);
-      if (seen.has(id)) throw new Error(`${where} declares the format ${id} twice (${seen.get(id)} and ${groupId}); ids are shared across groups`);
-      if (!isObject(format)) throw new Error(`${at} must be an object`);
-      if (typeof format.name !== "string" || !format.name.trim()) throw new Error(`${at} needs a name`);
-      for (const field of ["width", "height"]) if (!isNumber(format[field], Number.MIN_VALUE)) throw new Error(`${at} needs a positive number for ${field}`);
-      if (!isNumber(format.safe, 0)) throw new Error(`${at} needs a non-negative number for safe`);
-      for (const field of ["bleed", "maxKB"]) if (format[field] !== undefined && !isNumber(format[field], 0)) throw new Error(`${at} ${field} must be a non-negative number`);
+      const fieldError = (message, ...keys) => invalid(message, groupId, "formats", id, ...keys);
+      if (!SLUG.test(id)) throw fieldError(`${at} must be named with lowercase words joined by hyphens`);
+      if (seen.has(id)) throw fieldError(`${where} declares the format ${id} twice (${seen.get(id)} and ${groupId}); ids are shared across groups`);
+      if (!isObject(format)) throw fieldError(`${at} must be an object`);
+      if (typeof format.name !== "string" || !format.name.trim()) throw fieldError(`${at} needs a name`, "name");
+      for (const field of ["width", "height"]) if (!isNumber(format[field], Number.MIN_VALUE)) throw fieldError(`${at} needs a positive number for ${field}`, field);
+      if (!isNumber(format.safe, 0)) throw fieldError(`${at} needs a non-negative number for safe`, "safe");
+      for (const field of ["bleed", "maxKB"]) if (format[field] !== undefined && !isNumber(format[field], 0)) throw fieldError(`${at} ${field} must be a non-negative number`, field);
       for (const [field, sides] of Object.entries(SIDES)) {
         const value = format[field];
         if (value === undefined) continue;
-        if (!isObject(value)) throw new Error(`${at} ${field} must be an object of ${sides.join(", ")}`);
+        if (!isObject(value)) throw fieldError(`${at} ${field} must be an object of ${sides.join(", ")}`, field);
         for (const [side, amount] of Object.entries(value)) {
-          if (!sides.includes(side) || !isNumber(amount, 0)) throw new Error(`${at} ${field}.${side} must be one of ${sides.join(", ")} with a non-negative number`);
+          if (!sides.includes(side) || !isNumber(amount, 0)) throw fieldError(`${at} ${field}.${side} must be one of ${sides.join(", ")} with a non-negative number`, field, side);
         }
       }
-      for (const field of TEXT_FIELDS) if (format[field] !== undefined && typeof format[field] !== "string") throw new Error(`${at} ${field} must be a string`);
-      if (typeof format.page !== "string" || !format.page.trim()) throw new Error(`${at} must name the page that shows it`);
+      for (const field of TEXT_FIELDS) if (format[field] !== undefined && typeof format[field] !== "string") throw fieldError(`${at} ${field} must be a string`, field);
+      if (typeof format.page !== "string" || !format.page.trim()) throw fieldError(`${at} must name the page that shows it`, "page");
       seen.set(id, groupId);
       formats.push({
         id,
@@ -84,22 +85,21 @@ export function normalizeFormatCatalog(input, { where = FORMATS_SOURCE_FILE } = 
 }
 
 /** The catalog a Design System keeps at `src/formats.json`, validated; null when the system has none. */
-export async function readFormatCatalog(designSystemRoot) {
-  const filePath = path.join(designSystemRoot, ...FORMATS_SOURCE_FILE.split("/"));
-  let raw;
+export async function readFormatCatalog(designSystemRoot, onSource) {
+  let source;
   try {
-    raw = await fs.readFile(filePath, "utf8");
-  } catch (caught) {
-    if (caught?.code === "ENOENT") return null;
-    throw caught;
+    source = await readJsonSource(designSystemRoot, FORMATS_SOURCE_FILE);
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    if (error.findings) {
+      // Preserve the format catalog's existing parse-error wording.
+      error.message = error.message.replace("is invalid JSON", "is not valid JSON");
+      error.findings[0].message = error.message;
+    }
+    throw error;
   }
-  let parsed;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (caught) {
-    throw new Error(`${FORMATS_SOURCE_FILE} is not valid JSON: ${caught instanceof Error ? caught.message : String(caught)}`);
-  }
-  return normalizeFormatCatalog(parsed);
+  onSource?.(source);
+  return normalizeFormatCatalog(source.value, { source });
 }
 
 /**
@@ -108,7 +108,7 @@ export async function readFormatCatalog(designSystemRoot) {
  * index has that page; known planned pages are marked without a link, and
  * `warnings` names unbuilt pages that have not been declared planned.
  */
-export function formatsDocument(groups, manifest, { pages = [], plannedPages = [], basePrefix = "" } = {}) {
+export function formatsDocument(groups, manifest, { pages = [], plannedPages = [], basePrefix = "", source, warningFindings } = {}) {
   const byId = new Map(pages.map((page) => [page.id, page]));
   const planned = new Set(plannedPages);
   const warnings = [];
@@ -116,7 +116,11 @@ export function formatsDocument(groups, manifest, { pages = [], plannedPages = [
     ...group,
     formats: group.formats.map((format) => {
       const page = byId.get(format.page);
-      if (!page && !planned.has(format.page)) warnings.push(`format ${format.id} (${format.name}) names the page ${format.page}, which the built artifact does not contain; it is listed without a page link`);
+      if (!page && !planned.has(format.page)) {
+        const message = `format ${format.id} (${format.name}) names the page ${format.page}, which the built artifact does not contain; it is listed without a page link`;
+        warnings.push(message);
+        warningFindings?.push({ message, ...source?.location(group.id, "formats", format.id, "page") });
+      }
       return { ...format, ...(page ? { pageUrl: page.markdownUrl ?? `${page.url.replace(/\/+$/, "")}/index.md` } : planned.has(format.page) ? { planned: true } : {}) };
     }),
   }));

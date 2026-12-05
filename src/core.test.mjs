@@ -1211,7 +1211,7 @@ test("the starter viewer renders its site model, and its build guards pages, pla
   await assert.rejects(fs.access(path.join(repoRoot, "dist/use/index.html")));
   // The composer offers every format in the catalog, one tab per group, and deep-links from the front page.
   const compose = await read("dist/use/compose/index.html");
-  assert.match(compose, /<h1 class="page-title">Make something with Client &amp; Co<\/h1>/);
+  assert.match(compose, /<h1 class="page-title">Make a post, ad or flyer with Client &amp; Co<\/h1>/);
   assert.match(compose, /<script src="\/scripts\/compose\.js" defer><\/script>/, "the composer script is loaded from the copied scripts directory");
   await fs.access(path.join(repoRoot, "dist/scripts/compose.js"));
   assert.match(await read("dist/scripts/compose.js"), /new URLSearchParams\(location\.search\)\.get\("format"\)/);

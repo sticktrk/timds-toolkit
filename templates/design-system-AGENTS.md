@@ -57,6 +57,8 @@ repository root, so each one is also a slash command.
    with the fix for each gap. The ordinary starter passes with two expected
    warnings: no `brand/voice` page and no annotated logo. A brand kit authors
    its Voice page, reports its assumed sample voice, and still needs a logo.
+   `__TIMDS_CLI__ check --json` returns findings with the workspace-relative
+   path and one-based line when a validator identifies the authored value.
 4. Read `.agents/skills/timds-edit-design-system/SKILL.md` at the repository
    root before design work, and `.agents/skills/timds-create-video/SKILL.md`
    before video work. They hold the full procedures; this file holds the

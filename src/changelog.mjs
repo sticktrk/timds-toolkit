@@ -176,7 +176,7 @@ function finishEntry(lines) {
  * paragraph without a bullet is an entry too, so a hand-written file still
  * renders.
  */
-export function parseChangelog(markdown) {
+export function parseChangelog(markdown, onWarning) {
   const lines = String(markdown).replace(/\r\n?/g, "\n").split("\n");
   const result = { title: null, intro: [], unreleased: [], releases: [], problems: [] };
   let section = null;
@@ -194,7 +194,12 @@ export function parseChangelog(markdown) {
     introParagraph = [];
   };
 
-  for (const line of lines) {
+  const warn = (message, line) => {
+    result.problems.push(message);
+    onWarning?.({ message, path: CHANGELOG_FILE, line });
+  };
+
+  for (const [index, line] of lines.entries()) {
     const heading = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
     if (heading && heading[1].length === 1) {
       flushEntry();
@@ -211,8 +216,8 @@ export function parseChangelog(markdown) {
       }
       const version = label.replace(/^v(?=\d)/, "").split(/\s+/)[0];
       const parsed = parseDesignSystemVersion(version);
-      if (!parsed) result.problems.push(`heading "## ${label}" is not a Design System version (2026.10.12-1); it is listed as written`);
-      if (result.releases.some((release) => release.version === version)) result.problems.push(`version ${version} has two sections`);
+      if (!parsed) warn(`heading "## ${label}" is not a Design System version (2026.10.12-1); it is listed as written`, index + 1);
+      if (result.releases.some((release) => release.version === version)) warn(`version ${version} has two sections`, index + 1);
       section = { version, label, date: parsed?.kind === "dated" ? parsed.date : null, build: parsed?.kind === "dated" ? parsed.build : null, entries: [] };
       result.releases.push(section);
       continue;
@@ -367,7 +372,8 @@ export async function renderChangelog({ designSystemRoot, manifest = null }) {
   const entryDirectory = path.posix.dirname(String(resolved.artifact?.entry || "index.html"));
   const prefixDirectory = entryDirectory === "." ? "" : entryDirectory;
   const basePrefix = entryDirectory === "." ? "" : `/${entryDirectory}`;
-  const parsed = parseChangelog(markdown);
+  const warningFindings = [];
+  const parsed = parseChangelog(markdown, finding => warningFindings.push(finding));
   // The starter writes tokens.css into the artifact; the page takes the
   // system's custom properties from it when present and falls back otherwise.
   const stylesheets = [];
@@ -388,6 +394,7 @@ export async function renderChangelog({ designSystemRoot, manifest = null }) {
     entryCount: document.entryCount,
     unreleasedCount: parsed.unreleased.length,
     problems: parsed.problems,
+    warningFindings,
     url: document.url,
   };
 }

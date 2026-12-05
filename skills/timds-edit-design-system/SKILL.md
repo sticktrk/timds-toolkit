@@ -33,7 +33,10 @@ retain their declared prerequisites. The agent runs these steps for the designer
 6. Run `npm run timds -- doctor`, then `npm run timds -- check` and
    `npm run timds -- brand` to see what the system already provides and every
    brand-kit gap with its fix. Run `npm run timds -- dev` to open the
-   repository-declared authoring server.
+   repository-declared authoring server. To locate a failed check, read
+   `findings` from `npm --silent run timds -- check --json`. Open the
+   reported path at its one-based line. A grouped token belongs in the
+   reported group file.
 7. Treat the approved `@dtconcepts/timds` release line and resolved lockfile,
    `.timds/installation.json` and every other record under `.timds/` except
    the designer's `.timds/stock.json`, the managed skills under

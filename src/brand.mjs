@@ -218,9 +218,22 @@ export function auditBrandValues({ roles = {}, tokens = [] } = {}) {
  * stylesheet harvest found: the `@font-face` faces and the external
  * stylesheets the pages load, which fill each font role's sources.
  */
-export function buildBrandKit({ manifest, tokens, pages, renderBlock, fonts = {} }) {
-  const resolvedGuidance = resolveGuidance(pages, manifest.brand?.guidance ?? {}, renderBlock);
-  if (resolvedGuidance.errors.length) throw new Error(`timds.json brand.guidance does not match the built pages:\n${resolvedGuidance.errors.map((error) => `- ${error}`).join("\n")}`);
+export function buildBrandKit({ manifest, manifestSource, tokens, pages, renderBlock, fonts = {} }) {
+  const findings = [];
+  const nextRawIndex = new Map();
+  const resolvedGuidance = resolveGuidance(pages, manifest.brand?.guidance ?? {}, renderBlock, (group, reference, message) => {
+    const raw = manifestSource?.value.brand?.guidance?.[group];
+    const keys = ["brand", "guidance", group];
+    if (Array.isArray(raw)) {
+      // Resolution visits references in authored order, after dropping blanks.
+      let index = nextRawIndex.get(group) ?? 0;
+      while (index < raw.length && String(raw[index] ?? "").trim() !== reference) index++;
+      if (index < raw.length) keys.push(index);
+      nextRawIndex.set(group, index + 1);
+    }
+    findings.push({ message, ...manifestSource?.location(...keys) });
+  });
+  if (resolvedGuidance.errors.length) throw Object.assign(new Error(`timds.json brand.guidance does not match the built pages:\n${resolvedGuidance.errors.map((error) => `- ${error}`).join("\n")}`), { findings });
   const logos = [];
   const imagery = [];
   const byUrl = new Map();
@@ -285,18 +298,21 @@ export function buildBrandKit({ manifest, tokens, pages, renderBlock, fonts = {}
 }
 
 /** `timds.json brand.guidance`: group name → page or block references, validated. */
-export function normalizeBrandGuidance(input) {
+export function normalizeBrandGuidance(input, invalid = message => new Error(message)) {
   if (input === undefined || input === null) return {};
-  if (!input || Array.isArray(input) || typeof input !== "object") throw new Error("timds.json brand.guidance must be an object of group → block references");
+  if (!input || Array.isArray(input) || typeof input !== "object") throw invalid("timds.json brand.guidance must be an object of group → block references");
   const guidance = {};
   for (const [group, raw] of Object.entries(input)) {
-    if (!GROUP_NAME.test(group)) throw new Error(`timds.json brand.guidance ${group} must be a lowercase name such as voice or compliance`);
+    if (!GROUP_NAME.test(group)) throw invalid(`timds.json brand.guidance ${group} must be a lowercase name such as voice or compliance`, group);
     const list = Array.isArray(raw) ? raw : [raw];
-    const references = list.map((value) => String(value ?? "").trim()).filter(Boolean);
-    if (!references.length) throw new Error(`timds.json brand.guidance ${group} must list at least one page or page#block reference`);
-    for (const reference of references) {
-      if (!BLOCK_REFERENCE.test(reference)) throw new Error(`timds.json brand.guidance ${group} reference ${reference} must be page or page#block`);
+    const references = [];
+    for (const [index, value] of list.entries()) {
+      const reference = String(value ?? "").trim();
+      if (!reference) continue;
+      if (!BLOCK_REFERENCE.test(reference)) throw invalid(`timds.json brand.guidance ${group} reference ${reference} must be page or page#block`, group, ...(Array.isArray(raw) ? [index] : []));
+      references.push(reference);
     }
+    if (!references.length) throw invalid(`timds.json brand.guidance ${group} must list at least one page or page#block reference`, group);
     guidance[group] = references;
   }
   return guidance;
@@ -308,7 +324,7 @@ export function normalizeBrandGuidance(input) {
  * nothing is an error; an empty conventional `voice` is a warning, since
  * every brand has one somewhere.
  */
-export function resolveGuidance(pages, mapping = {}, renderBlock = () => undefined) {
+export function resolveGuidance(pages, mapping = {}, renderBlock = () => undefined, onError) {
   const byPage = new Map(pages.map((page) => [page.id, page]));
   const entry = (page, block) => ({ id: block.id, page: page.id, title: block.title || "", ...(renderBlock(block) ? { markdown: renderBlock(block) } : {}) });
   const guidance = {};
@@ -319,13 +335,14 @@ export function resolveGuidance(pages, mapping = {}, renderBlock = () => undefin
     for (const reference of references) {
       const [pageId, anchor] = reference.split("#", 2);
       const page = byPage.get(pageId);
+      const fail = message => { errors.push(message); onError?.(group, reference, message); };
       if (!page) {
-        errors.push(`guidance group ${group} references ${reference}, but the artifact has no page ${pageId}`);
+        fail(`guidance group ${group} references ${reference}, but the artifact has no page ${pageId}`);
         continue;
       }
       const matched = anchor ? page.blocks.filter((block) => block.id === `${pageId}#${anchor}`) : page.blocks;
       if (!matched.length) {
-        errors.push(`guidance group ${group} references ${reference}, but page ${pageId} has no block #${anchor}`);
+        fail(`guidance group ${group} references ${reference}, but page ${pageId} has no block #${anchor}`);
         continue;
       }
       for (const block of matched) if (!blocks.some((existing) => existing.id === block.id)) blocks.push(entry(page, block));

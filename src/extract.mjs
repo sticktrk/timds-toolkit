@@ -76,27 +76,31 @@ export function parseSelector(input) {
   return { tag: match[1]?.toLowerCase() ?? null, className: match[2] ?? null };
 }
 
-const selectorList = (input) => {
-  if (input === undefined || input === null) return [];
-  const values = Array.isArray(input) ? input : [input];
-  return values.map((value) => parseSelector(value)).filter(Boolean);
-};
-
 const matches = (node, selector) =>
   (!selector.tag || node.tag === selector.tag) && (!selector.className || hasClass(node, selector.className));
 
 const matchesAny = (node, selectors) => selectors.some((selector) => matches(node, selector));
 
-export function normalizeMachineConfig(input = {}) {
+export function normalizeMachineConfig(input = {}, invalid) {
   if (input === false) return { enabled: false };
   const config = input && typeof input === "object" ? input : {};
+  const selectorList = key => {
+    const raw = config[key];
+    const values = Array.isArray(raw) ? raw : [raw];
+    return values.map((value, index) => {
+      try { return parseSelector(value); }
+      catch (error) {
+        throw invalid ? invalid(error.message, key, ...(Array.isArray(raw) ? [index] : [])) : error;
+      }
+    }).filter(Boolean);
+  };
   return {
     enabled: config.enabled !== false,
-    root: selectorList(config.root),
-    block: selectorList(config.block),
-    note: selectorList(config.note),
-    code: selectorList(config.code),
-    ignore: selectorList(config.ignore),
+    root: selectorList("root"),
+    block: selectorList("block"),
+    note: selectorList("note"),
+    code: selectorList("code"),
+    ignore: selectorList("ignore"),
   };
 }
 
@@ -621,7 +625,7 @@ export async function deriveTokensFromArtifact({ artifactRoot, manifest }) {
  * system keeps none; its page is history, not guidance, and is skipped by the
  * walk while its document is written beside index.json.
  */
-export async function extractArtifact({ artifactRoot, manifest, mediaCatalog = { assets: [] }, lineage = null, video = null, designs = null, concepts = null, formats = null, bundle = null, changelog = null, plannedPages = [], write = true }) {
+export async function extractArtifact({ artifactRoot, manifest, manifestSource, formatSource, mediaCatalog = { assets: [] }, lineage = null, video = null, designs = null, concepts = null, formats = null, bundle = null, changelog = null, plannedPages = [], write = true }) {
   const config = normalizeMachineConfig(manifest.machine);
   if (!config.enabled) return { enabled: false, pages: [], written: [] };
 
@@ -682,14 +686,15 @@ export async function extractArtifact({ artifactRoot, manifest, mediaCatalog = {
   pages.sort((left, right) => left.id.localeCompare(right.id));
 
   const harvested = await harvestStylesheets(pageFiles, baseDirectory, artifactRoot);
-  const tokens = buildTokensDocument({ manifest, stylesheets: harvested.stylesheets, records: harvested.records });
+  const tokens = buildTokensDocument({ manifest, manifestSource, stylesheets: harvested.stylesheets, records: harvested.records });
   const tokensUrl = `${basePrefix}/tokens.json`;
-  const { kit: brand, warnings: brandWarnings } = buildBrandKit({ manifest, tokens, pages, renderBlock: blockToMarkdown, fonts: harvested.fonts });
+  const { kit: brand, warnings: brandWarnings } = buildBrandKit({ manifest, manifestSource, tokens, pages, renderBlock: blockToMarkdown, fonts: harvested.fonts });
   const brandUrl = `${basePrefix}/brand.json`;
   const designsUrl = designs ? `${basePrefix}/designs.json` : null;
   const designsDoc = designs ? designsDocument(designs, manifest) : null;
   const formatsUrl = formats ? `${basePrefix}/formats.json` : null;
-  const formatsResult = formats ? formatsDocument(formats, manifest, { pages, plannedPages, basePrefix }) : null;
+  const warningFindings = [];
+  const formatsResult = formats ? formatsDocument(formats, manifest, { pages, plannedPages, basePrefix, source: formatSource, warningFindings }) : null;
   const formatsDoc = formatsResult?.document ?? null;
   const fullUrl = `${basePrefix}/llms-full.txt`;
   const bundleUrl = bundle ? `${basePrefix}/bundle.json` : null;
@@ -798,5 +803,5 @@ export async function extractArtifact({ artifactRoot, manifest, mediaCatalog = {
     ...(formatsResult?.warnings ?? []),
   ];
 
-  return { enabled: true, brand, bundle, changelog: changelogDoc, counts, concepts, designs: designsDoc, formats: formatsDoc, index, pages, tokens, warnings, written };
+  return { enabled: true, ...(warningFindings.length ? { warningFindings } : {}), brand, bundle, changelog: changelogDoc, counts, concepts, designs: designsDoc, formats: formatsDoc, index, pages, tokens, warnings, written };
 }

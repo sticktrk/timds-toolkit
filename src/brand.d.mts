@@ -12,7 +12,7 @@ export const GUIDANCE_CONVENTIONS: Readonly<Record<string, (page: IndexPage) => 
 
 export function parseAnnotation(node: unknown): BrandAnnotation | null;
 export function annotationFor(node: unknown, parents: Map<unknown, unknown>): BrandAnnotation | null;
-export function normalizeBrandGuidance(input: unknown): Record<string, string[]>;
+export function normalizeBrandGuidance(input: unknown, invalid?: (message: string, ...keys: (string | number)[]) => Error): Record<string, string[]>;
 export function resolveGuidance(pages: IndexPage[], mapping?: Record<string, string[]>, renderBlock?: (block: IndexBlock) => string | undefined): { guidance: Record<string, GuidanceGroup>; errors: string[]; warnings: string[] };
 /** The file format a media URL implies (`svg`, `png`, …), or null. */
 export function mediaFormat(url: string | null | undefined): string | null;

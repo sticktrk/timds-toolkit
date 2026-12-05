@@ -32,8 +32,7 @@
 // The template is optional: a system without the file publishes none and
 // nothing else changes.
 
-import fs from "node:fs/promises";
-import path from "node:path";
+import { findingError, readJsonSource } from "./json-source.mjs";
 
 export const POSTING_SCHEMA_VERSION = 1;
 export const POSTING_TEMPLATE_KIND = "blog";
@@ -55,112 +54,113 @@ const KNOWN = Object.freeze({
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[character]);
 
-function text(value, limit, at) {
-  if (typeof value !== "string" || !value.trim()) throw new Error(`${at} must be text`);
-  const trimmed = value.replace(/\s+/g, " ").trim();
-  if (trimmed.length > limit) throw new Error(`${at} is ${trimmed.length} characters; the limit is ${limit}`);
-  return trimmed;
-}
+// Diagnostic metadata stays out of the public, serializable template model.
+const templateSources = new WeakMap();
 
 /**
  * Validate a template object. Throws with the offending path, so a designer
  * fixes the file rather than guessing. `unknown` lists the keys this toolkit
  * does not know: they are kept out of the result and never an error.
  */
-export function normalizePostingTemplate(input, { where = POSTING_SOURCE_FILE } = {}) {
-  if (!isObject(input)) throw new Error(`${where} must be a JSON object`);
-  const unknown = [];
-  const note = (object, known, prefix) => {
-    for (const key of Object.keys(object)) if (!known.includes(key)) unknown.push(`${prefix}${key}`);
+export function normalizePostingTemplate(input, { where = POSTING_SOURCE_FILE, source } = {}) {
+  const fail = (keys, message) => source ? findingError([{ message, ...source.location(...keys) }]) : new Error(message);
+  function text(value, limit, at, keys) {
+    if (typeof value !== "string" || !value.trim()) throw fail(keys, `${at} must be text`);
+    const trimmed = value.replace(/\s+/g, " ").trim();
+    if (trimmed.length > limit) throw fail(keys, `${at} is ${trimmed.length} characters; the limit is ${limit}`);
+    return trimmed;
+  }
+  if (!isObject(input)) throw fail([], `${where} must be a JSON object`);
+  const unknown = [], unknownPaths = [];
+  const note = (object, known, prefix, keys) => {
+    for (const key of Object.keys(object)) if (!known.includes(key)) {
+      unknown.push(`${prefix}${key}`);
+      unknownPaths.push([...keys, key]);
+    }
   };
-  note(input, KNOWN.root, "");
-  if (input.schemaVersion !== POSTING_SCHEMA_VERSION) throw new Error(`${where} schemaVersion must be ${POSTING_SCHEMA_VERSION}; the structure grows by new optional keys, never by a new version`);
-  if (input.template !== POSTING_TEMPLATE_KIND) throw new Error(`${where} template must be "${POSTING_TEMPLATE_KIND}"`);
+  note(input, KNOWN.root, "", []);
+  if (input.schemaVersion !== POSTING_SCHEMA_VERSION) throw fail(["schemaVersion"], `${where} schemaVersion must be ${POSTING_SCHEMA_VERSION}; the structure grows by new optional keys, never by a new version`);
+  if (input.template !== POSTING_TEMPLATE_KIND) throw fail(["template"], `${where} template must be "${POSTING_TEMPLATE_KIND}"`);
 
   const supplies = [];
   if (input.page !== undefined) {
-    if (!isObject(input.page)) throw new Error(`${where} page must be an object`);
-    note(input.page, KNOWN.page, "page.");
+    if (!isObject(input.page)) throw fail(["page"], `${where} page must be an object`);
+    note(input.page, KNOWN.page, "page.", ["page"]);
     if (input.page.supplies !== undefined) {
-      if (!Array.isArray(input.page.supplies)) throw new Error(`${where} page.supplies must be a list of what the page shows by itself`);
-      if (input.page.supplies.length > LIMITS.supplies) throw new Error(`${where} page.supplies lists ${input.page.supplies.length} entries; the limit is ${LIMITS.supplies}`);
-      input.page.supplies.forEach((entry, index) => supplies.push(text(entry, LIMITS.supply, `${where} page.supplies[${index}]`)));
+      if (!Array.isArray(input.page.supplies)) throw fail(["page", "supplies"], `${where} page.supplies must be a list of what the page shows by itself`);
+      if (input.page.supplies.length > LIMITS.supplies) throw fail(["page", "supplies"], `${where} page.supplies lists ${input.page.supplies.length} entries; the limit is ${LIMITS.supplies}`);
+      input.page.supplies.forEach((entry, index) => supplies.push(text(entry, LIMITS.supply, `${where} page.supplies[${index}]`, ["page", "supplies", index])));
     }
   }
 
   const classes = [];
   if (input.html !== undefined) {
-    if (!isObject(input.html)) throw new Error(`${where} html must be an object`);
-    note(input.html, KNOWN.html, "html.");
+    if (!isObject(input.html)) throw fail(["html"], `${where} html must be an object`);
+    note(input.html, KNOWN.html, "html.", ["html"]);
     if (input.html.classes !== undefined) {
-      if (!Array.isArray(input.html.classes)) throw new Error(`${where} html.classes must be a list of classes with a name and a use`);
-      if (input.html.classes.length > LIMITS.classes) throw new Error(`${where} html.classes lists ${input.html.classes.length} classes; the limit is ${LIMITS.classes}`);
+      if (!Array.isArray(input.html.classes)) throw fail(["html", "classes"], `${where} html.classes must be a list of classes with a name and a use`);
+      if (input.html.classes.length > LIMITS.classes) throw fail(["html", "classes"], `${where} html.classes lists ${input.html.classes.length} classes; the limit is ${LIMITS.classes}`);
       input.html.classes.forEach((entry, index) => {
         const at = `${where} html.classes[${index}]`;
-        if (!isObject(entry)) throw new Error(`${at} must be an object with a name and a use`);
-        note(entry, KNOWN.class, `html.classes[${index}].`);
-        if (typeof entry.name !== "string" || !NAME.test(entry.name)) throw new Error(`${at} name must be lowercase letters, digits and hyphens, starting with a letter`);
-        if (classes.some((item) => item.name === entry.name)) throw new Error(`${where} html.classes names ${entry.name} twice`);
-        classes.push({ name: entry.name, use: text(entry.use, LIMITS.use, `${at} use`) });
+        if (!isObject(entry)) throw fail(["html", "classes", index], `${at} must be an object with a name and a use`);
+        note(entry, KNOWN.class, `html.classes[${index}].`, ["html", "classes", index]);
+        if (typeof entry.name !== "string" || !NAME.test(entry.name)) throw fail(["html", "classes", index, "name"], `${at} name must be lowercase letters, digits and hyphens, starting with a letter`);
+        if (classes.some((item) => item.name === entry.name)) throw fail(["html", "classes", index, "name"], `${where} html.classes names ${entry.name} twice`);
+        classes.push({ name: entry.name, use: text(entry.use, LIMITS.use, `${at} use`, ["html", "classes", index, "use"]) });
       });
     }
   }
 
-  if (!Array.isArray(input.blocks) || !input.blocks.length) throw new Error(`${where} blocks must list at least one block`);
-  if (input.blocks.length > LIMITS.blocks) throw new Error(`${where} lists ${input.blocks.length} blocks; the limit is ${LIMITS.blocks}`);
+  if (!Array.isArray(input.blocks) || !input.blocks.length) throw fail(["blocks"], `${where} blocks must list at least one block`);
+  if (input.blocks.length > LIMITS.blocks) throw fail(["blocks"], `${where} lists ${input.blocks.length} blocks; the limit is ${LIMITS.blocks}`);
   const blocks = input.blocks.map((entry, index) => {
     const at = `${where} blocks[${index}]`;
-    if (!isObject(entry)) throw new Error(`${at} must be an object with an id`);
-    if (typeof entry.id !== "string" || !NAME.test(entry.id)) throw new Error(`${at} id must be lowercase letters, digits and hyphens, starting with a letter`);
-    note(entry, KNOWN.block, `blocks.${entry.id}.`);
-    if (entry.element !== undefined && !ELEMENTS.includes(entry.element)) throw new Error(`${where} block ${entry.id} element must be one of ${ELEMENTS.join(", ")}`);
+    if (!isObject(entry)) throw fail(["blocks", index], `${at} must be an object with an id`);
+    if (typeof entry.id !== "string" || !NAME.test(entry.id)) throw fail(["blocks", index, "id"], `${at} id must be lowercase letters, digits and hyphens, starting with a letter`);
+    note(entry, KNOWN.block, `blocks.${entry.id}.`, ["blocks", index]);
+    if (entry.element !== undefined && !ELEMENTS.includes(entry.element)) throw fail(["blocks", index, "element"], `${where} block ${entry.id} element must be one of ${ELEMENTS.join(", ")}`);
     for (const field of ["required", "plain"]) {
-      if (entry[field] !== undefined && typeof entry[field] !== "boolean") throw new Error(`${where} block ${entry.id} ${field} must be true or false`);
+      if (entry[field] !== undefined && typeof entry[field] !== "boolean") throw fail(["blocks", index, field], `${where} block ${entry.id} ${field} must be true or false`);
     }
     return {
       id: entry.id,
       element: entry.element ?? "section",
-      heading: entry.heading === undefined ? "" : text(entry.heading, LIMITS.heading, `${where} block ${entry.id} heading`),
+      heading: entry.heading === undefined ? "" : text(entry.heading, LIMITS.heading, `${where} block ${entry.id} heading`, ["blocks", index, "heading"]),
       required: entry.required === true,
       plain: entry.plain === true,
-      write: entry.write === undefined ? "" : text(entry.write, LIMITS.write, `${where} block ${entry.id} write`),
+      write: entry.write === undefined ? "" : text(entry.write, LIMITS.write, `${where} block ${entry.id} write`, ["blocks", index, "write"]),
     };
   });
   const seen = new Set();
-  for (const block of blocks) {
-    if (seen.has(block.id)) throw new Error(`${where} declares the block ${block.id} twice; an id is used once`);
+  for (const [index, block] of blocks.entries()) {
+    if (seen.has(block.id)) throw fail(["blocks", index, "id"], `${where} declares the block ${block.id} twice; an id is used once`);
     seen.add(block.id);
   }
 
-  return {
+  const result = {
     template: {
       schemaVersion: POSTING_SCHEMA_VERSION,
       template: POSTING_TEMPLATE_KIND,
-      name: input.name === undefined ? "" : text(input.name, LIMITS.name, `${where} name`),
+      name: input.name === undefined ? "" : text(input.name, LIMITS.name, `${where} name`, ["name"]),
       supplies,
       classes,
       blocks,
     },
     unknown,
   };
+  if (source) templateSources.set(result, { location: source.location, unknownPaths });
+  return result;
 }
 
 /** The template a Design System keeps at `src/posting/blog.json`, validated; null when the system has none. */
 export async function readPostingTemplate(designSystemRoot) {
-  let raw;
   try {
-    raw = await fs.readFile(path.join(designSystemRoot, ...POSTING_SOURCE_FILE.split("/")), "utf8");
+    const source = await readJsonSource(designSystemRoot, POSTING_SOURCE_FILE);
+    return normalizePostingTemplate(source.value, { source });
   } catch (caught) {
     if (caught?.code === "ENOENT") return null;
     throw caught;
   }
-  let parsed;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (caught) {
-    throw new Error(`${POSTING_SOURCE_FILE} is not valid JSON: ${caught instanceof Error ? caught.message : String(caught)}`);
-  }
-  return normalizePostingTemplate(parsed);
 }
 
 /**
@@ -210,12 +210,29 @@ export function renderPostingTable(template) {
  * texts of the sheets a website loads; `bundlePaths` the files the consumer
  * bundle holds, or null when the manifest declares no bundle.
  */
-export function postingTemplateWarnings({ template, unknown }, { stylesheets = [], bundlePaths = null } = {}) {
+export function postingTemplateWarnings(read, { stylesheets = [], bundlePaths = null, warningFindings, manifestLocation } = {}) {
+  const { template, unknown } = read;
+  const source = templateSources.get(read);
   const warnings = [];
-  if (unknown.length) warnings.push(`${POSTING_SOURCE_FILE} has ${unknown.length === 1 ? "a key" : "keys"} this toolkit does not know (${unknown.join(", ")}); readers ignore ${unknown.length === 1 ? "it" : "them"}, so check the spelling`);
+  if (unknown.length) {
+    const message = `${POSTING_SOURCE_FILE} has ${unknown.length === 1 ? "a key" : "keys"} this toolkit does not know (${unknown.join(", ")}); readers ignore ${unknown.length === 1 ? "it" : "them"}, so check the spelling`;
+    warnings.push(message);
+    for (const keys of source?.unknownPaths ?? []) warningFindings?.push({ message, ...source.location(...keys) });
+  }
   const unstyled = stylesheets.length ? unstyledPostingBlocks(template, stylesheets) : [];
-  if (unstyled.length) warnings.push(`${POSTING_SOURCE_FILE} names ${unstyled.length === 1 ? "a block" : "blocks"} no stylesheet styles (${unstyled.map((id) => `#${id}`).join(", ")}); a site shows ${unstyled.length === 1 ? "it" : "them"} as ordinary text until a rule such as .${POSTING_BODY_CLASS} #${unstyled[0]} exists`);
-  if (!bundlePaths) warnings.push(`${POSTING_SOURCE_FILE} is not published: timds.json declares no bundle; add "${POSTING_SOURCE_FILE}" to bundle.include so a release carries it`);
-  else if (!bundlePaths.includes(POSTING_SOURCE_FILE)) warnings.push(`${POSTING_SOURCE_FILE} is not published: a bundle.exclude pattern in timds.json leaves it out; remove that pattern so a release carries it`);
+  if (unstyled.length) {
+    const message = `${POSTING_SOURCE_FILE} names ${unstyled.length === 1 ? "a block" : "blocks"} no stylesheet styles (${unstyled.map((id) => `#${id}`).join(", ")}); a site shows ${unstyled.length === 1 ? "it" : "them"} as ordinary text until a rule such as .${POSTING_BODY_CLASS} #${unstyled[0]} exists`;
+    warnings.push(message);
+    for (const [index, block] of template.blocks.entries()) {
+      if (source && unstyled.includes(block.id)) warningFindings?.push({ message, ...source.location("blocks", index, "id") });
+    }
+  }
+  if (!bundlePaths || !bundlePaths.includes(POSTING_SOURCE_FILE)) {
+    const message = !bundlePaths
+      ? `${POSTING_SOURCE_FILE} is not published: timds.json declares no bundle; add "${POSTING_SOURCE_FILE}" to bundle.include so a release carries it`
+      : `${POSTING_SOURCE_FILE} is not published: a bundle.exclude pattern in timds.json leaves it out; remove that pattern so a release carries it`;
+    warnings.push(message);
+    if (manifestLocation) warningFindings?.push({ message, ...manifestLocation("bundle", ...(bundlePaths ? ["exclude"] : [])) });
+  }
   return warnings;
 }

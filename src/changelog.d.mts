@@ -30,7 +30,8 @@ export type ParsedChangelog = { title: string | null; intro: string[]; unrelease
 
 export function inlineHtml(markdown: string): string;
 export function plainText(markdown: string): string;
-export function parseChangelog(markdown: string): ParsedChangelog;
+export type ChangelogWarning = { message: string; path: "CHANGELOG.md"; line: number };
+export function parseChangelog(markdown: string, onWarning?: (finding: ChangelogWarning) => void): ParsedChangelog;
 
 export type ManifestLike = { systemId?: string; name?: string; description?: string; version?: string; artifact?: { entry?: string } };
 
@@ -47,6 +48,7 @@ export type RenderedChangelog = {
   entryCount: number;
   unreleasedCount: number;
   problems: string[];
+  warningFindings: ChangelogWarning[];
   url: string;
 };
 

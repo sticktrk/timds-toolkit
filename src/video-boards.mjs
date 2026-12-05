@@ -229,26 +229,31 @@ function normalizeKind(id, input, label) {
  * validates to itself, so a producer can accept either the raw boards.json or
  * the catalog a workspace already loaded.
  */
-export function validateBoardCatalog(input, { label = "video boards" } = {}) {
+export function validateBoardCatalog(input, { label = "video boards", location } = {}) {
+  const invalid = (message, ...keys) => {
+    const error = new Error(message);
+    if (location) error.findings = [{ message, ...location(...keys) }];
+    return error;
+  };
   const catalog = requireObject(input, label);
   const known = new Set(["schemaVersion", "formats", "cadence", "motifs", "kinds", "layoutPreset"]);
-  for (const key of Object.keys(catalog)) if (!known.has(key)) throw new Error(`${label} has unknown field ${key}`);
-  if (catalog.schemaVersion !== BOARDS_SCHEMA_VERSION) throw new Error(`${label} schemaVersion must be ${BOARDS_SCHEMA_VERSION}`);
-  if (catalog.layoutPreset !== undefined && !BOARD_LAYOUT_PRESETS.includes(catalog.layoutPreset)) throw new Error(`${label}.layoutPreset must be ${BOARD_LAYOUT_PRESETS.join(" or ")}`);
+  for (const key of Object.keys(catalog)) if (!known.has(key)) throw invalid(`${label} has unknown field ${key}`, key);
+  if (catalog.schemaVersion !== BOARDS_SCHEMA_VERSION) throw invalid(`${label} schemaVersion must be ${BOARDS_SCHEMA_VERSION}`, "schemaVersion");
+  if (catalog.layoutPreset !== undefined && !BOARD_LAYOUT_PRESETS.includes(catalog.layoutPreset)) throw invalid(`${label}.layoutPreset must be ${BOARD_LAYOUT_PRESETS.join(" or ")}`, "layoutPreset");
   const formats = requireObject(catalog.formats ?? {}, `${label}.formats`);
-  for (const key of Object.keys(formats)) if (!["longform", "short"].includes(key)) throw new Error(`${label}.formats has unknown format ${key}`);
+  for (const key of Object.keys(formats)) if (!["longform", "short"].includes(key)) throw invalid(`${label}.formats has unknown format ${key}`, "formats", key);
   const cadence = requireObject(catalog.cadence ?? {}, `${label}.cadence`);
   for (const key of Object.keys(cadence)) {
-    if (!["maxConsecutiveFootageFree", "chapterReturnsToFootage", "minimumChapters", "maxBoardWords"].includes(key)) throw new Error(`${label}.cadence has unknown rule ${key}`);
+    if (!["maxConsecutiveFootageFree", "chapterReturnsToFootage", "minimumChapters", "maxBoardWords"].includes(key)) throw invalid(`${label}.cadence has unknown rule ${key}`, "cadence", key);
   }
   let motifs = null;
   if (catalog.motifs !== undefined && catalog.motifs !== null) {
     const raw = requireObject(catalog.motifs, `${label}.motifs`);
-    for (const key of Object.keys(raw)) if (key !== "mount") throw new Error(`${label}.motifs has unknown field ${key}`);
+    for (const key of Object.keys(raw)) if (key !== "mount") throw invalid(`${label}.motifs has unknown field ${key}`, "motifs", key);
     motifs = { mount: requireText(raw.mount, `${label}.motifs.mount`).replace(/^\/+|\/+$/gu, "") };
   }
   const kinds = requireObject(catalog.kinds, `${label}.kinds`);
-  if (!Object.keys(kinds).length) throw new Error(`${label}.kinds must declare at least one board kind`);
+  if (!Object.keys(kinds).length) throw invalid(`${label}.kinds must declare at least one board kind`, "kinds");
   const normalizedKinds = Object.fromEntries(Object.entries(kinds).map(([id, kind]) => [id, normalizeKind(id, {...kind, ...(catalog.layoutPreset ? {layoutPreset: kind.layoutPreset ?? catalog.layoutPreset} : {})}, label)]));
   // A motif field without a mount is allowed: a fresh system can declare the
   // field before it has an illustration library, and the walker then accepts

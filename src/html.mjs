@@ -80,7 +80,7 @@ export function decodeEntities(value) {
   });
 }
 
-function parseAttributes(source) {
+function parseAttributes(source, offsets, start) {
   const attrs = {};
   const pattern = /([^\s"'=/<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
   let match;
@@ -88,6 +88,11 @@ function parseAttributes(source) {
     const name = match[1].toLowerCase();
     if (name === "/") continue;
     const raw = match[2] ?? match[3] ?? match[4] ?? "";
+    if (offsets) {
+      const quoted = match[2] !== undefined || match[3] !== undefined;
+      const valueStart = raw ? match[0].length - raw.length - Number(quoted) : 0;
+      offsets[name] = { start: start + match.index + valueStart, raw };
+    }
     attrs[name] = decodeEntities(raw);
   }
   return attrs;
@@ -99,7 +104,7 @@ const element = (tag, attrs) => ({ type: "element", tag, attrs, children: [] });
  * Parse an HTML document into a lightweight tree.
  * Nodes are `{type:"element", tag, attrs, children}` or `{type:"text", value}`.
  */
-export function parseHtml(html) {
+export function parseHtml(html, { offsets } = {}) {
   const root = element("#root", {});
   const stack = [root];
   const top = () => stack[stack.length - 1];
@@ -165,7 +170,10 @@ export function parseHtml(html) {
       continue;
     }
     const tag = nameMatch[1].toLowerCase();
-    const attrs = parseAttributes(inner.slice(nameMatch[1].length));
+    const attributeOffsets = offsets && Object.create(null);
+    const attrs = parseAttributes(inner.slice(nameMatch[1].length), attributeOffsets, next + 1 + nameMatch[1].length);
+    const node = element(tag, attrs);
+    offsets?.set(node, { start: next, attributes: attributeOffsets });
     const selfClosing = inner.trimEnd().endsWith("/");
 
     const closes = CLOSED_BY[tag];
@@ -173,13 +181,12 @@ export function parseHtml(html) {
     if (top().tag === "p" && CLOSES_PARAGRAPH.has(tag)) closeTag("p");
 
     if (VOID_ELEMENTS.has(tag) || selfClosing) {
-      top().children.push(element(tag, attrs));
+      top().children.push(node);
       index = end + 1;
       continue;
     }
 
     if (RAW_TEXT_ELEMENTS.has(tag)) {
-      const node = element(tag, attrs);
       top().children.push(node);
       const closer = new RegExp(`</${tag}\\s*>`, "i");
       const rest = html.slice(end + 1);
@@ -190,7 +197,7 @@ export function parseHtml(html) {
       continue;
     }
 
-    push(element(tag, attrs));
+    push(node);
     index = end + 1;
   }
   return root;

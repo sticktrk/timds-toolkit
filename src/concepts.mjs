@@ -6,6 +6,7 @@ import { CONCEPTS_DIRECTORY_MARKER, MAX_CONCEPTS_DOCUMENT_BYTES, checkConceptPat
 import { readManifestLike, toolkitPage } from "./designs.mjs";
 import { normalizeMachineConfig } from "./extract.mjs";
 import { escapeHtml, markdownInline } from "./html.mjs";
+import { findingError, parseJsonSource } from "./json-source.mjs";
 import { stylesheetReferences } from "./tokens.mjs";
 
 export const CONCEPT_KINDS = Object.freeze(["website", "logo", "card", "social", "photo", "merch", "pattern", "other"]);
@@ -19,97 +20,105 @@ const idPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const encoded = file => file.split("/").map(encodeURIComponent).join("/");
 const own = (object, key) => Object.hasOwn(object, key);
 
-function text(value, label) {
-  if (typeof value !== "string" || !value.trim()) throw new Error(`${label} must be nonempty text`);
-  return value.trim();
-}
-
-function shape(value, keys, label, warnings) {
-  if (typeof value !== "object" || !value || Array.isArray(value)) throw new Error(`${label} must be an object`);
-  for (const key of Object.keys(value)) if (!keys.includes(key)) warnings.push(`${label}: ignored unknown key ${key}`);
-}
-
-function swatch(value, label) {
-  if (typeof value !== "string" || !hex.test(value)) throw new Error(`${label} must be #RRGGBB`);
-  return value;
-}
-
-export function normalizeConcept(raw, { id, warnings = [] } = {}) {
+export function normalizeConcept(raw, { id, warnings = [], source, warningFindings = [] } = {}) {
   const label = `src/concepts/${id ?? "<id>"}/concept.json`;
+  const describe = keys => label + keys.map(key => typeof key === "number" ? `[${key}]` : `.${key}`).join("");
+  const fail = (keys, reason) => {
+    const message = `${describe(keys)} ${reason}`;
+    return source ? findingError([{ message, ...source.location(...keys) }]) : new Error(message);
+  };
+  const warn = (keys, message) => {
+    warnings.push(message);
+    if (source) warningFindings.push({ message, ...source.location(...keys) });
+  };
+  const text = (value, keys) => {
+    if (typeof value !== "string" || !value.trim()) throw fail(keys, "must be nonempty text");
+    return value.trim();
+  };
+  const shape = (value, allowed, keys) => {
+    if (typeof value !== "object" || !value || Array.isArray(value)) throw fail(keys, "must be an object");
+    for (const key of Object.keys(value)) if (!allowed.includes(key)) warn([...keys, key], `${describe(keys)}: ignored unknown key ${key}`);
+  };
+  const swatch = (value, keys) => {
+    if (typeof value !== "string" || !hex.test(value)) throw fail(keys, "must be #RRGGBB");
+    return value;
+  };
   if (id !== undefined && !idPattern.test(id)) throw new Error(`${label}: expected a lowercase, hyphenated concept id`);
-  shape(raw, ["schemaVersion", "title", "summary", "status", "decided", "colors", "fonts", "voice", "pieces"], label, warnings);
-  if (raw.schemaVersion !== 1) throw new Error(`${label}.schemaVersion must be 1`);
+  shape(raw, ["schemaVersion", "title", "summary", "status", "decided", "colors", "fonts", "voice", "pieces"], []);
+  if (raw.schemaVersion !== 1) throw fail(["schemaVersion"], "must be 1");
   const status = own(raw, "status") ? raw.status : "proposed";
-  if (!CONCEPT_STATUSES.includes(status)) throw new Error(`${label}.status must be one of ${CONCEPT_STATUSES.join(", ")}`);
-  const concept = { schemaVersion: 1, ...(id === undefined ? {} : { id }), title: text(raw.title, `${label}.title`), summary: text(raw.summary, `${label}.summary`), status };
+  if (!CONCEPT_STATUSES.includes(status)) throw fail(["status"], `must be one of ${CONCEPT_STATUSES.join(", ")}`);
+  const concept = { schemaVersion: 1, ...(id === undefined ? {} : { id }), title: text(raw.title, ["title"]), summary: text(raw.summary, ["summary"]), status };
   if (own(raw, "decided")) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw.decided) || !Number.isFinite(Date.parse(raw.decided)) || new Date(raw.decided).toISOString().slice(0, 10) !== raw.decided) throw new Error(`${label}.decided must be a date in YYYY-MM-DD form`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw.decided) || !Number.isFinite(Date.parse(raw.decided)) || new Date(raw.decided).toISOString().slice(0, 10) !== raw.decided) throw fail(["decided"], "must be a date in YYYY-MM-DD form");
     concept.decided = raw.decided;
   }
   if (own(raw, "colors")) {
     const colors = raw.colors;
-    shape(colors, ["roles", "palette"], `${label}.colors`, warnings);
+    shape(colors, ["roles", "palette"], ["colors"]);
     concept.colors = {};
     if (own(colors, "roles")) {
       const roles = Object.keys(brandKitFoundationTokens.color);
-      shape(colors.roles, roles, `${label}.colors.roles`, warnings);
-      concept.colors.roles = Object.fromEntries(roles.filter(key => own(colors.roles, key)).map(key => [key, swatch(colors.roles[key], `${label}.colors.roles.${key}`)]));
+      shape(colors.roles, roles, ["colors", "roles"]);
+      concept.colors.roles = Object.fromEntries(roles.filter(key => own(colors.roles, key)).map(key => [key, swatch(colors.roles[key], ["colors", "roles", key])]));
     }
     if (own(colors, "palette")) {
-      if (!Array.isArray(colors.palette)) throw new Error(`${label}.colors.palette must be a list`);
+      if (!Array.isArray(colors.palette)) throw fail(["colors", "palette"], "must be a list");
       concept.colors.palette = colors.palette.map((entry, i) => {
-        const field = `${label}.colors.palette[${i}]`;
-        shape(entry, ["name", "hex"], field, warnings);
-        return { name: text(entry.name, field + ".name"), hex: swatch(entry.hex, field + ".hex") };
+        const field = ["colors", "palette", i];
+        shape(entry, ["name", "hex"], field);
+        return { name: text(entry.name, [...field, "name"]), hex: swatch(entry.hex, [...field, "hex"]) };
       });
     }
   }
   if (own(raw, "fonts")) {
-    shape(raw.fonts, ["display", "body", "label"], label + ".fonts", warnings);
+    shape(raw.fonts, ["display", "body", "label"], ["fonts"]);
     concept.fonts = {};
     for (const role of ["display", "body", "label"]) {
       if (role === "label" && !own(raw.fonts, role)) continue;
-      const field = `${label}.fonts.${role}`;
+      const field = ["fonts", role];
       const font = raw.fonts[role];
-      shape(font, ["family", "weight"], field, warnings);
-      if (!Number.isInteger(Number(font.weight)) || Number(font.weight) < 1 || Number(font.weight) > 1000 || !["string", "number"].includes(typeof font.weight)) throw new Error(`${field}.weight must be a font weight from 1 to 1000`);
-      concept.fonts[role] = { family: text(font.family, field + ".family"), weight: Number(font.weight) };
+      shape(font, ["family", "weight"], field);
+      if (!Number.isInteger(Number(font.weight)) || Number(font.weight) < 1 || Number(font.weight) > 1000 || !["string", "number"].includes(typeof font.weight)) throw fail([...field, "weight"], "must be a font weight from 1 to 1000");
+      concept.fonts[role] = { family: text(font.family, [...field, "family"]), weight: Number(font.weight) };
     }
   }
   if (own(raw, "voice")) {
-    if (!Array.isArray(raw.voice)) throw new Error(`${label}.voice must be a list of words`);
-    concept.voice = raw.voice.map((item, i) => text(item, `${label}.voice[${i}]`));
+    if (!Array.isArray(raw.voice)) throw fail(["voice"], "must be a list of words");
+    concept.voice = raw.voice.map((item, i) => text(item, ["voice", i]));
   }
-  if (!Array.isArray(raw.pieces) || !raw.pieces.length || raw.pieces.length > 60) throw new Error(`${label}.pieces must contain 1 to 60 pieces`);
+  if (!Array.isArray(raw.pieces) || !raw.pieces.length || raw.pieces.length > 60) throw fail(["pieces"], "must contain 1 to 60 pieces");
   concept.pieces = raw.pieces.map((entry, i) => {
-    const field = `${label}.pieces[${i}]`;
+    const field = ["pieces", i];
     const captions = ["alt", "ground", "side", "caption", "label"];
-    shape(entry, ["kind", "file", "height", ...captions], field, warnings);
-    if (!CONCEPT_KINDS.includes(entry.kind)) throw new Error(`${field}.kind must be one of ${CONCEPT_KINDS.join(", ")}`);
-    try { checkConceptPath(entry.file); } catch (caught) { throw new Error(`${field}.file (${entry.file}): ${caught.message}`); }
+    shape(entry, ["kind", "file", "height", ...captions], field);
+    if (!CONCEPT_KINDS.includes(entry.kind)) throw fail([...field, "kind"], `must be one of ${CONCEPT_KINDS.join(", ")}`);
+    try { checkConceptPath(entry.file); } catch (caught) { throw fail([...field, "file"], `(${entry.file}): ${caught.message}`); }
     const piece = { kind: entry.kind, file: entry.file };
-    for (const key of captions) if (own(entry, key)) piece[key] = text(entry[key], field + "." + key);
+    for (const key of captions) if (own(entry, key)) piece[key] = text(entry[key], [...field, key]);
     if (own(entry, "height")) {
-      if (!Number.isSafeInteger(entry.height) || entry.height < 1) throw new Error(`${field}.height must be a positive integer`);
+      if (!Number.isSafeInteger(entry.height) || entry.height < 1) throw fail([...field, "height"], "must be a positive integer");
       piece.height = entry.height;
     }
-    if (image.test(piece.file) && !piece.alt) warnings.push(`${field}: ${piece.file} has no alt text`);
+    if (image.test(piece.file) && !piece.alt) warn([...field, "file"], `${describe(field)}: ${piece.file} has no alt text`);
     return piece;
   });
   return concept;
 }
 
-export async function readConcept(directory, { id = path.basename(path.resolve(directory)) } = {}) {
+export async function readConcept(directory, { id = path.basename(path.resolve(directory)), onApproved } = {}) {
   const label = `src/concepts/${id}`;
-  let raw;
+  let bytes;
   try {
     if (!(await fs.lstat(directory)).isDirectory()) throw new Error("expected a directory, not a link");
-    raw = JSON.parse(await readConceptFile(directory, "concept.json", 512 * 1024));
+    bytes = await readConceptFile(directory, "concept.json", 512 * 1024);
   } catch (caught) { throw new Error(`${label}/concept.json: ${caught.message}`); }
-  const warnings = [];
-  const concept = normalizeConcept(raw, { id, warnings });
-  const files = await readConceptAssets(directory, concept.pieces, label);
-  return { concept, warnings, files };
+  const source = parseJsonSource(bytes.toString("utf8"), `${label}/concept.json`);
+  const warnings = [], warningFindings = [];
+  const concept = normalizeConcept(source.value, { id, warnings, warningFindings, source });
+  const files = await readConceptAssets(directory, concept.pieces, label, source.location);
+  if (concept.status === "approved") onApproved?.(() => source.location("status"));
+  return { concept, warnings, warningFindings, files };
 }
 
 async function optionalStat(file) {
@@ -119,21 +128,26 @@ async function optionalStat(file) {
 export async function readConceptCatalog(designSystemRoot) {
   const source = path.join(designSystemRoot, "src", "concepts");
   const stat = await optionalStat(source);
-  const result = { exists: Boolean(stat), concepts: [], warnings: [], files: new Map() };
+  const result = { exists: Boolean(stat), concepts: [], warnings: [], warningFindings: [], files: new Map() };
   if (!stat) return result;
   if (!stat.isDirectory() || !(await fs.lstat(path.dirname(source))).isDirectory()) throw new Error("src/concepts must be a directory without symbolic links");
   const entries = await fs.readdir(source, { withFileTypes: true });
+  const approvedSources = [];
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name, "en"))) {
     // Plain files (a README, notes) may sit beside the concepts, as beside designs.
     if (entry.isFile()) continue;
     if (!entry.isDirectory()) throw new Error(`src/concepts/${entry.name}: expected a concept directory`);
-    const { concept, warnings, files } = await readConcept(path.join(source, entry.name));
+    const { concept, warnings, warningFindings, files } = await readConcept(path.join(source, entry.name), { onApproved: locate => approvedSources.push(locate) });
     result.concepts.push(concept);
     result.files.set(concept.id, files);
     result.warnings.push(...warnings);
+    result.warningFindings.push(...warningFindings);
   }
   const approved = result.concepts.filter(entry => entry.status === "approved");
-  if (approved.length > 1) throw new Error(`src/concepts: multiple approved concepts: ${approved.map(entry => entry.id).join(", ")}`);
+  if (approved.length > 1) {
+    const message = `src/concepts: multiple approved concepts: ${approved.map(entry => entry.id).join(", ")}`;
+    throw findingError(approvedSources.map(locate => ({ message, ...locate() })));
+  }
   result.concepts.sort((a, b) => Number(b.status === "approved") - Number(a.status === "approved"));
   return result;
 }
@@ -199,7 +213,7 @@ async function prepareSection(root, suppliedManifest) {
       if (error.code === "ENOENT") return null;
       throw error;
     });
-    if (starter?.starter !== "brand-kit") return { document: null, warnings: [], base, basePrefix, machine };
+    if (starter?.starter !== "brand-kit") return { document: null, warnings: [], warningFindings: [], base, basePrefix, machine };
   }
   const concepts = catalog.concepts.map(concept => {
     const files = catalog.files.get(concept.id);
@@ -221,7 +235,7 @@ async function prepareSection(root, suppliedManifest) {
     url: basePrefix + "/concepts.json", base: null, usage: CONCEPT_USAGE, count: concepts.length, approved, concepts,
   };
   checkCatalogSize(document);
-  return { document, warnings: catalog.warnings, base, basePrefix, entry, machine, files: catalog.files };
+  return { document, warnings: catalog.warnings, warningFindings: catalog.warningFindings, base, basePrefix, entry, machine, files: catalog.files };
 }
 
 const grouped = value => value.toLocaleString("en-US");
@@ -300,7 +314,7 @@ async function writeSection(directory, section, stylesheets) {
 
 export async function buildConcepts(root, { manifest = null } = {}) {
   const section = await prepareSection(root, manifest);
-  const { document, warnings, base } = section;
+  const { document, warnings, warningFindings, base } = section;
   let parent = root;
   for (const part of ["dist", ...base.split("/").filter(part => part !== ".")]) {
     parent = path.join(parent, part);
@@ -314,7 +328,7 @@ export async function buildConcepts(root, { manifest = null } = {}) {
   // TimDS rendered earlier is removed.
   if (!document) {
     if (generated) await fs.rm(directory, { recursive: true });
-    return { document, warnings };
+    return { document, warnings, ...(warningFindings.length ? { warningFindings } : {}) };
   }
   if (existing && !generated) throw new Error(directory + " is reserved for concepts and already contains workspace output");
   const entryHtml = await fs.readFile(path.join(root, "dist", section.entry), "utf8").catch(error => {
@@ -334,10 +348,10 @@ export async function buildConcepts(root, { manifest = null } = {}) {
   } finally {
     await fs.rm(stage, { recursive: true, force: true });
   }
-  return { document, warnings };
+  return { document, warnings, ...(warningFindings.length ? { warningFindings } : {}) };
 }
 
 export async function readConceptsDocument(root, manifest = null) {
-  const { document, warnings } = await prepareSection(root, manifest);
-  return { document, warnings };
+  const { document, warnings, warningFindings } = await prepareSection(root, manifest);
+  return { document, warnings, ...(warningFindings.length ? { warningFindings } : {}) };
 }

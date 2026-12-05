@@ -46,8 +46,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { disableUnconnectedForms } from "../templates/emdash/site-workspace/src/integrations/design-system.mjs";
+import { parseJsonSource, findingError, sourceLine } from "./json-source.mjs";
 import { agentPointerHead, agentPointerNote } from "./agent-pointers.mjs";
-import { attr, classList, escapeHtml, findAll, findOne, parseHtml, textOf, walk } from "./html.mjs";
+import { attr, classList, decodeEntities, escapeHtml, findAll, findOne, parseHtml, textOf, walk } from "./html.mjs";
 import { importReferences, stylesheetReferences } from "./tokens.mjs";
 import { DEFAULT_STATE } from "./read-documents.mjs";
 export { DEFAULT_STATE } from "./read-documents.mjs";
@@ -82,7 +83,7 @@ const isJourneysRoute = (route) => route === `/${JOURNEYS_OUTPUT_DIRECTORY}` || 
 
 /* ── catalog ────────────────────────────────────────────────────────────── */
 
-async function readJson(filePath, label) {
+async function readJsonDocument(filePath, label) {
   let raw;
   try {
     raw = await fs.readFile(filePath, "utf8");
@@ -90,11 +91,7 @@ async function readJson(filePath, label) {
     if (caught?.code === "ENOENT") throw new Error(`${label} is required`);
     throw caught;
   }
-  try {
-    return JSON.parse(raw);
-  } catch (caught) {
-    throw new Error(`${label} is invalid JSON: ${caught.message}`);
-  }
+  return parseJsonSource(raw, label);
 }
 
 async function htmlFiles(directory, prefix = "") {
@@ -119,14 +116,15 @@ export function parsePageFile(relative, source) {
   const segments = relative.split("/");
   const name = segments.pop().replace(/\.html$/, "");
   const parts = name.split(".");
-  if (parts.length > 2) throw new Error(`${source} must be named <route>.html or <route>.<state>.html`);
+  const invalid = message => findingError([{ message, path: source, line: 1 }]);
+  if (parts.length > 2) throw invalid(`${source} must be named <route>.html or <route>.<state>.html`);
   const [base, state = DEFAULT_STATE] = parts;
   for (const segment of segments) {
-    if (!ID.test(segment)) throw new Error(`${source}: directory ${JSON.stringify(segment)} must be lowercase words joined by hyphens`);
+    if (!ID.test(segment)) throw invalid(`${source}: directory ${JSON.stringify(segment)} must be lowercase words joined by hyphens`);
   }
-  if (base !== "index" && !ID.test(base)) throw new Error(`${source}: route ${JSON.stringify(base)} must be lowercase words joined by hyphens, or index for the directory's own page`);
-  if (!ID.test(state)) throw new Error(`${source}: state ${JSON.stringify(state)} must be lowercase words joined by hyphens`);
-  if (state === "index") throw new Error(`${source}: a state may not be named index`);
+  if (base !== "index" && !ID.test(base)) throw invalid(`${source}: route ${JSON.stringify(base)} must be lowercase words joined by hyphens, or index for the directory's own page`);
+  if (!ID.test(state)) throw invalid(`${source}: state ${JSON.stringify(state)} must be lowercase words joined by hyphens`);
+  if (state === "index") throw invalid(`${source}: a state may not be named index`);
   const routeSegments = base === "index" ? segments : [...segments, base];
   return { route: `/${routeSegments.join("/")}`, state };
 }
@@ -138,50 +136,52 @@ export function parsePageFile(relative, source) {
  * step with at least one screen; branches are the screens a visitor meets
  * instead of the step's own. Returns [] when the manifest declares none.
  */
-function readJourneys(manifest, label, pages) {
+function readJourneys(manifest, label, pages, invalid) {
   if (manifest.journeys === undefined) return [];
-  if (!Array.isArray(manifest.journeys)) throw new Error(`${label} journeys must be an array of journeys ({ id, title, steps })`);
+  if (!Array.isArray(manifest.journeys)) throw invalid(`${label} journeys must be an array of journeys ({ id, title, steps })`, "journeys");
   const routes = [...pages.keys()].sort((left, right) => left.localeCompare(right)).join(", ");
-  const readScreen = (raw, where) => {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error(`${where} must be an object with a page ({ "page": "/route" })`);
-    if (typeof raw.page !== "string" || !raw.page.trim()) throw new Error(`${where} needs a page: one of the design's routes (${routes})`);
+  const readScreen = (raw, where, keys) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw invalid(`${where} must be an object with a page ({ "page": "/route" })`, ...keys);
+    if (typeof raw.page !== "string" || !raw.page.trim()) throw invalid(`${where} needs a page: one of the design's routes (${routes})`, ...keys, "page");
     const route = normalizeRoute(raw.page);
     const page = pages.get(route);
-    if (!page) throw new Error(`${where} names the route ${route}, which the design has no page for; routes: ${routes}`);
-    if (raw.state !== undefined && (typeof raw.state !== "string" || !raw.state.trim())) throw new Error(`${where} state must be the name of a state of ${route}`);
+    if (!page) throw invalid(`${where} names the route ${route}, which the design has no page for; routes: ${routes}`, ...keys, "page");
+    if (raw.state !== undefined && (typeof raw.state !== "string" || !raw.state.trim())) throw invalid(`${where} state must be the name of a state of ${route}`, ...keys, "state");
     const state = raw.state === undefined ? DEFAULT_STATE : raw.state.trim();
     if (!page.states.some((candidate) => candidate.name === state)) {
-      throw new Error(`${where} names state ${JSON.stringify(state)} of ${route}, which that route does not have; states: ${page.states.map((candidate) => candidate.name).join(", ")}`);
+      throw invalid(`${where} names state ${JSON.stringify(state)} of ${route}, which that route does not have; states: ${page.states.map((candidate) => candidate.name).join(", ")}`, ...keys, "state");
     }
     for (const field of ["label", "note"]) {
-      if (raw[field] !== undefined && typeof raw[field] !== "string") throw new Error(`${where} ${field} must be a string`);
+      if (raw[field] !== undefined && typeof raw[field] !== "string") throw invalid(`${where} ${field} must be a string`, ...keys, field);
     }
     return { page: route, state, label: String(raw.label ?? "").trim() || null, note: String(raw.note ?? "").trim() || null };
   };
   const ids = new Set();
   return manifest.journeys.map((raw, index) => {
     const where = `${label} journeys[${index}]`;
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error(`${where} must be an object with id, title, and steps`);
+    const keys = ["journeys", index];
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw invalid(`${where} must be an object with id, title, and steps`, ...keys);
     const id = String(raw.id ?? "").trim();
-    if (!ID.test(id)) throw new Error(`${where} id ${JSON.stringify(raw.id ?? "")} must be lowercase words joined by hyphens`);
-    if (ids.has(id)) throw new Error(`${label} declares the journey ${id} twice; give each journey its own id`);
+    if (!ID.test(id)) throw invalid(`${where} id ${JSON.stringify(raw.id ?? "")} must be lowercase words joined by hyphens`, ...keys, "id");
+    if (ids.has(id)) throw invalid(`${label} declares the journey ${id} twice; give each journey its own id`, ...keys, "id");
     ids.add(id);
     const title = String(raw.title ?? "").trim();
-    if (!title) throw new Error(`${where} (${id}) needs a title`);
-    if (raw.summary !== undefined && typeof raw.summary !== "string") throw new Error(`${where} (${id}) summary must be a string`);
-    if (!Array.isArray(raw.steps) || !raw.steps.length) throw new Error(`${where} (${id}) needs steps: at least one step with at least one screen`);
+    if (!title) throw invalid(`${where} (${id}) needs a title`, ...keys, "title");
+    if (raw.summary !== undefined && typeof raw.summary !== "string") throw invalid(`${where} (${id}) summary must be a string`, ...keys, "summary");
+    if (!Array.isArray(raw.steps) || !raw.steps.length) throw invalid(`${where} (${id}) needs steps: at least one step with at least one screen`, ...keys, "steps");
     const steps = raw.steps.map((step, stepIndex) => {
       const at = `${where} (${id}) steps[${stepIndex}]`;
-      if (!step || typeof step !== "object" || Array.isArray(step)) throw new Error(`${at} must be an object with a title and screens`);
+      const stepKeys = [...keys, "steps", stepIndex];
+      if (!step || typeof step !== "object" || Array.isArray(step)) throw invalid(`${at} must be an object with a title and screens`, ...stepKeys);
       const stepTitle = String(step.title ?? "").trim();
-      if (!stepTitle) throw new Error(`${at} needs a title`);
-      if (step.summary !== undefined && typeof step.summary !== "string") throw new Error(`${at} summary must be a string`);
-      if (!Array.isArray(step.screens) || !step.screens.length) throw new Error(`${at} needs screens: at least one { "page": "/route" }, with "state" for a route's other states`);
-      const screens = step.screens.map((entry, screenIndex) => readScreen(entry, `${at} screens[${screenIndex}]`));
+      if (!stepTitle) throw invalid(`${at} needs a title`, ...stepKeys, "title");
+      if (step.summary !== undefined && typeof step.summary !== "string") throw invalid(`${at} summary must be a string`, ...stepKeys, "summary");
+      if (!Array.isArray(step.screens) || !step.screens.length) throw invalid(`${at} needs screens: at least one { "page": "/route" }, with "state" for a route's other states`, ...stepKeys, "screens");
+      const screens = step.screens.map((entry, screenIndex) => readScreen(entry, `${at} screens[${screenIndex}]`, [...stepKeys, "screens", screenIndex]));
       let branches = [];
       if (step.branches !== undefined) {
-        if (!Array.isArray(step.branches) || !step.branches.length) throw new Error(`${at} branches must list at least one screen a visitor meets instead, or be left out`);
-        branches = step.branches.map((entry, branchIndex) => readScreen(entry, `${at} branches[${branchIndex}]`));
+        if (!Array.isArray(step.branches) || !step.branches.length) throw invalid(`${at} branches must list at least one screen a visitor meets instead, or be left out`, ...stepKeys, "branches");
+        branches = step.branches.map((entry, branchIndex) => readScreen(entry, `${at} branches[${branchIndex}]`, [...stepKeys, "branches", branchIndex]));
       }
       return { title: stepTitle, summary: String(step.summary ?? "").trim(), screens, branches };
     });
@@ -209,21 +209,22 @@ export async function readDesignCatalog(designSystemRoot) {
     if (!ID.test(entry.name)) throw new Error(`${DESIGNS_SOURCE_DIRECTORY}/${entry.name} must be lowercase words joined by hyphens`);
     const directory = path.join(source, entry.name);
     const label = `${DESIGNS_SOURCE_DIRECTORY}/${entry.name}/design.json`;
-    const manifest = await readJson(path.join(directory, "design.json"), label);
-    if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) throw new Error(`${label} must be an object`);
+    const { value: manifest, location } = await readJsonDocument(path.join(directory, "design.json"), label);
+    const invalid = (message, ...keys) => findingError([{ message, ...location(...keys) }]);
+    if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) throw invalid(`${label} must be an object`);
     const title = String(manifest.title ?? "").trim();
-    if (!title) throw new Error(`${label} needs a title`);
-    if (manifest.summary !== undefined && typeof manifest.summary !== "string") throw new Error(`${label} summary must be a string`);
+    if (!title) throw invalid(`${label} needs a title`, "title");
+    if (manifest.summary !== undefined && typeof manifest.summary !== "string") throw invalid(`${label} summary must be a string`, "summary");
     // Optional page titles by route, for a home page whose <h1> is a headline rather than a name.
     const titles = new Map(), siteRoles = new Map();
     if (manifest.pages !== undefined) {
-      if (!manifest.pages || typeof manifest.pages !== "object" || Array.isArray(manifest.pages)) throw new Error(`${label} pages must be an object keyed by route`);
+      if (!manifest.pages || typeof manifest.pages !== "object" || Array.isArray(manifest.pages)) throw invalid(`${label} pages must be an object keyed by route`, "pages");
       for (const [route, page] of Object.entries(manifest.pages)) {
         const title = typeof page === "string" ? page : page?.title;
-        if (typeof title !== "string" || !title.trim()) throw new Error(`${label} pages[${JSON.stringify(route)}] needs a title`);
+        if (typeof title !== "string" || !title.trim()) throw invalid(`${label} pages[${JSON.stringify(route)}] needs a title`, "pages", route, "title");
         titles.set(normalizeRoute(route), title.trim());
         if (page?.site !== undefined) {
-          if (page.site !== "reference") throw new Error(`${label} pages[${JSON.stringify(route)}].site must be "reference" when supplied`);
+          if (page.site !== "reference") throw invalid(`${label} pages[${JSON.stringify(route)}].site must be "reference" when supplied`, "pages", route, "site");
           siteRoles.set(normalizeRoute(route), page.site);
         }
       }
@@ -236,15 +237,16 @@ export async function readDesignCatalog(designSystemRoot) {
     for (const relative of files) {
       const file = `${DESIGNS_SOURCE_DIRECTORY}/${entry.name}/pages/${relative}`;
       const { route, state } = parsePageFile(relative, file);
-      if (isJourneysRoute(route)) throw new Error(`${file}: the route ${route} is reserved for journey storyboards (/designs/${entry.name}/${JOURNEYS_OUTPUT_DIRECTORY}/<journey>/); name the route differently`);
+      if (isJourneysRoute(route)) throw findingError([{ path: file, line: 1, message: `${file}: the route ${route} is reserved for journey storyboards (/designs/${entry.name}/${JOURNEYS_OUTPUT_DIRECTORY}/<journey>/); name the route differently` }]);
       const page = pages.get(route) ?? { route, title: titles.get(route) ?? null, ...(siteRoles.has(route) ? { site: siteRoles.get(route) } : {}), states: [] };
       const existing = page.states.find((candidate) => candidate.name === state);
-      if (existing) throw new Error(`${file} and ${existing.source} both describe route ${route}${state === DEFAULT_STATE ? "" : ` state ${state}`}; keep one`);
+      if (existing) throw findingError([{ path: file, line: 1, message: `${file} and ${existing.source} both describe route ${route}${state === DEFAULT_STATE ? "" : ` state ${state}`}; keep one` }]);
       page.states.push({ name: state, path: path.join(pagesDirectory, ...relative.split("/")), source: file });
       pages.set(route, page);
     }
-    for (const route of titles.keys()) {
-      if (!pages.has(route)) throw new Error(`${label} names the route ${route}, which has no page under pages/`);
+    for (const authoredRoute of Object.keys(manifest.pages ?? {})) {
+      const route = normalizeRoute(authoredRoute);
+      if (!pages.has(route)) throw invalid(`${label} names the route ${route}, which has no page under pages/`, "pages", authoredRoute);
     }
     for (const page of pages.values()) {
       if (!page.states.some((state) => state.name === DEFAULT_STATE)) {
@@ -260,7 +262,7 @@ export async function readDesignCatalog(designSystemRoot) {
       summary: String(manifest.summary ?? "").trim(),
       layout: existsSync(layout) ? layout : null,
       pages: [...pages.values()].sort((left, right) => left.route.localeCompare(right.route)),
-      journeys: readJourneys(manifest, label, pages),
+      journeys: readJourneys(manifest, label, pages, invalid),
     });
   }
   return { exists: true, source, designs };
@@ -273,16 +275,17 @@ function transformMarkup(html, transform) {
   let end = 0;
   let result = "";
   for (const match of html.matchAll(/(<script\b[^>]*>)([\s\S]*?)(<\/script\s*>|$)/gi)) {
-    result += transform(html.slice(end, match.index) + match[1]) + match[2] + match[3];
+    result += transform(html.slice(end, match.index) + match[1], end) + match[2] + match[3];
     end = match.index + match[0].length;
   }
-  return result + transform(html.slice(end));
+  return result + transform(html.slice(end), end);
 }
 
-function fill(template, file, values) {
-  return transformMarkup(template, (markup) => markup.replace(PLACEHOLDER, (match, name) => {
+function fill(template, file, values, edits) {
+  return transformMarkup(template, (markup, start) => markup.replace(PLACEHOLDER, (match, name, offset) => {
     const value = values[name];
-    if (value === undefined) throw new Error(`${file} uses the unknown placeholder ${match}`);
+    if (value === undefined) throw findingError([{ message: `${file} uses the unknown placeholder ${match}`, path: file, line: sourceLine(template, start + offset) }]);
+    edits?.push({ start: start + offset, length: match.length, replacement: value.length, name });
     return value;
   }));
 }
@@ -434,16 +437,18 @@ function renderJourney({ name, basePrefix, design, journey, stylesheets }) {
  * their artifact location. A reference that is not one of the design's routes
  * (a stylesheet, an asset, another design) is left exactly as written.
  */
-export function rewriteDesignRoutes(html, routes, basePrefix, designId) {
+export function rewriteDesignRoutes(html, routes, basePrefix, designId, edits) {
   const known = new Set(routes);
-  return transformMarkup(html, (markup) => markup.replace(/\b(href|src|action)=("|')([^"']*)\2/g, (match, name, quote, value) => {
+  return transformMarkup(html, (markup, start) => markup.replace(/\b(href|src|action)=("|')([^"']*)\2/g, (match, name, quote, value, offset) => {
     if (!value.startsWith("/") || value.startsWith("//")) return match;
     const end = value.search(/[?#]/);
     const target = end === -1 ? value : value.slice(0, end);
     const suffix = end === -1 ? "" : value.slice(end);
     const route = target.length > 1 ? target.replace(/\/+$/, "") : target;
     if (!known.has(route)) return match;
-    return `${name}=${quote}${pageUrl(basePrefix, designId, route, DEFAULT_STATE)}${suffix}${quote}`;
+    const rewritten = `${name}=${quote}${pageUrl(basePrefix, designId, route, DEFAULT_STATE)}${suffix}${quote}`;
+    edits?.push({ start: start + offset, length: match.length, replacement: rewritten.length });
+    return rewritten;
   }));
 }
 
@@ -463,7 +468,7 @@ function fileReferences(html) {
 /** The manifest fields the renderers need, from the workspace when given or from timds.json at the root. */
 export async function readManifestLike(designSystemRoot, manifest) {
   if (manifest) return manifest;
-  const raw = await readJson(path.join(designSystemRoot, "timds.json"), "timds.json");
+  const { value: raw } = await readJsonDocument(path.join(designSystemRoot, "timds.json"), "timds.json");
   return { systemId: raw.systemId, name: raw.name, description: raw.description, version: raw.version, artifact: { entry: raw.artifact?.entry || "index.html" }, machine: raw.machine };
 }
 
@@ -533,17 +538,30 @@ function renderDirectory({ name, basePrefix, designs, stylesheets }) {
   });
 }
 
+// Map a rendered position back through one pass of left-to-right replacements.
+// Content inserted at a layout placeholder is mapped again into the page fragment.
+function beforeEdits(edits, offset) {
+  let delta = 0;
+  for (const edit of edits) {
+    const start = edit.start + delta;
+    if (offset < start) break;
+    if (offset < start + edit.replacement) return { offset: edit.start, name: edit.name, inside: offset - start };
+    delta += edit.replacement - edit.length;
+  }
+  return { offset: offset - delta };
+}
+
 /**
  * Render every design in memory. Returns null when the system has no designs
  * directory, except a brand kit keeps its empty directory page after a
  * structure offshoot omits authored design source. `files` maps artifact-relative
  * output paths to HTML and CSS, the directory page and its stylesheet included.
  */
-export async function renderDesigns({ designSystemRoot, manifest = null }) {
+export async function renderDesigns({ designSystemRoot, manifest = null }, sourceByState) {
   const catalog = await readDesignCatalog(designSystemRoot);
   if (!catalog.exists) {
     const recordPath = path.join(designSystemRoot, ".timds/starter.json");
-    const starter = existsSync(recordPath) ? await readJson(recordPath, ".timds/starter.json") : null;
+    const starter = existsSync(recordPath) ? (await readJsonDocument(recordPath, ".timds/starter.json")).value : null;
     if (starter?.starter !== "brand-kit") return null;
   }
   const resolved = await readManifestLike(designSystemRoot, manifest);
@@ -566,7 +584,7 @@ export async function renderDesigns({ designSystemRoot, manifest = null }) {
     const routes = design.pages.map((page) => page.route);
     const layoutFile = design.layout ? `${DESIGNS_SOURCE_DIRECTORY}/${design.id}/layout.html` : null;
     const layout = design.layout ? await fs.readFile(design.layout, "utf8") : null;
-    if (layout !== null && !/\{\{\s*content\s*\}\}/.test(layout)) throw new Error(`${layoutFile} must contain {{content}}`);
+    if (layout !== null && !/\{\{\s*content\s*\}\}/.test(layout)) throw findingError([{ message: `${layoutFile} must contain {{content}}`, path: layoutFile, line: 1 }]);
     const pages = [];
     for (const page of design.pages) {
       const states = [];
@@ -574,11 +592,15 @@ export async function renderDesigns({ designSystemRoot, manifest = null }) {
         const authored = await fs.readFile(state.path, "utf8");
         // The declared title names the page; a state keeps its own heading.
         const title = state.name === DEFAULT_STATE && page.title ? page.title : pageTitle(authored, page.route);
-        const content = fill(authored, state.source, shared);
+        // Checks alone retain the offsets changed by substitution and route rewriting.
+        const pageEdits = sourceByState && [];
+        const layoutEdits = sourceByState && [];
+        const routeEdits = sourceByState && [];
+        const content = fill(authored, state.source, shared, pageEdits);
         const document = layout === null
           ? content
-          : fill(layout, layoutFile, { ...shared, title: escapeHtml(title), content: content.trim() });
-        const html = rewriteDesignRoutes(document, routes, basePrefix, design.id);
+          : fill(layout, layoutFile, { ...shared, title: escapeHtml(title), content: content.trim() }, layoutEdits);
+        const html = rewriteDesignRoutes(document, routes, basePrefix, design.id, routeEdits);
         const output = outputPath(prefixDirectory, design.id, page.route, state.name);
         const references = fileReferences(html);
         for (const reference of stylesheetReferences(html).links) {
@@ -590,6 +612,18 @@ export async function renderDesigns({ designSystemRoot, manifest = null }) {
           ? disableUnconnectedForms(html, { route: page.route, contactPreview: true })
           : html);
         states.push({ name: state.name, title, url: pageUrl(basePrefix, design.id, page.route, state.name), output, source: state.source, html, references });
+        if (sourceByState) {
+          const trim = content.length - content.trimStart().length;
+          sourceByState.set(states.at(-1), offset => {
+            let position = beforeEdits(routeEdits, offset).offset;
+            if (layout !== null) {
+              const origin = beforeEdits(layoutEdits, position);
+              if (origin.name !== "content") return { path: layoutFile, line: sourceLine(layout, origin.offset) };
+              position = trim + origin.inside;
+            }
+            return { path: state.source, line: sourceLine(authored, beforeEdits(pageEdits, position).offset) };
+          });
+        }
         stateCount += 1;
       }
       pages.push({ route: page.route, title: states[0].title, url: states[0].url, output: states[0].output, states });
@@ -658,31 +692,44 @@ export function declaredClasses(css) {
   return found;
 }
 
-async function linkedClasses(links, artifactRoot, problems, source) {
+async function linkedClasses(links, artifactRoot, designSystemRoot, problem) {
   const declared = new Set();
-  const queue = links.map((href) => ({ href, from: null }));
+  const queue = [...links];
   const seen = new Set();
   while (queue.length) {
-    const { href, from } = queue.shift();
+    const { href, from, location } = queue.shift();
     const clean = href.split(/[?#]/, 1)[0];
     let relative;
     if (clean.startsWith("/")) relative = path.posix.normalize(clean.replace(/^\/+/, ""));
     else if (from) relative = path.posix.normalize(path.posix.join(path.posix.dirname(from), clean));
     else {
-      problems.push(`${source}: links the stylesheet ${href} by a relative path; link it by site-absolute path such as /styles/system.css`);
+      problem(`links the stylesheet ${href} by a relative path; link it by site-absolute path such as /styles/system.css`, location);
       continue;
     }
     if (seen.has(relative)) continue;
-    seen.add(relative);
     let css;
     try {
       css = await fs.readFile(path.join(artifactRoot, ...relative.split("/")), "utf8");
     } catch {
-      problems.push(`${source}: links /${relative}, which the built artifact does not contain`);
+      problem(`links /${relative}, which the built artifact does not contain`, location);
       continue;
     }
+    seen.add(relative);
     for (const name of declaredClasses(css)) declared.add(name);
-    for (const reference of importReferences(css)) queue.push({ href: reference, from: relative });
+    const imports = [];
+    importReferences(css, (href, offset) => imports.push({ href, offset }));
+    if (imports.length) {
+      // A custom build may generate its CSS. Attribute imports only when the
+      // workspace contains the exact source stylesheet consumed by the check.
+      const source = `src/${relative}`;
+      const stockPath = relative.startsWith("styles/") && !relative.split("/").includes("..");
+      const authored = stockPath && await fs.readFile(path.join(designSystemRoot, source), "utf8").catch(() => null);
+      for (const entry of imports) queue.push({
+        href: entry.href,
+        from: relative,
+        location: authored === css ? () => ({ path: source, line: sourceLine(css, entry.offset) }) : null,
+      });
+    }
   }
   return declared;
 }
@@ -724,53 +771,80 @@ export function journeyWarnings(designs) {
  * them in one pass. Returns the counts for the check summary, with the
  * journey nudges as warnings.
  */
-export async function checkDesigns({ designSystemRoot, manifest = null, artifactRoot = path.join(designSystemRoot, "dist") }) {
-  const rendered = await renderDesigns({ designSystemRoot, manifest });
+export async function checkDesigns({ designSystemRoot, manifest = null, artifactRoot = path.join(designSystemRoot, "dist"), includeWarningFindings = false }) {
+  const sourceByState = new WeakMap();
+  const rendered = await renderDesigns({ designSystemRoot, manifest }, sourceByState);
   if (!rendered) return { enabled: false, designCount: 0, pageCount: 0, stateCount: 0, journeyCount: 0, warnings: [] };
-  const problems = [];
+  // Several rendered pages may share one offending line of their layout.
+  const problems = new Map();
   for (const design of rendered.designs) {
     for (const page of design.pages) {
       for (const state of page.states) {
-        const { source, html } = state;
-        const document = parseHtml(html);
+        const offsets = new WeakMap();
+        const document = parseHtml(state.html, { offsets });
         const elements = [...walk(document)].filter((node) => node.type === "element");
-        const styles = elements.filter((node) => node.tag === "style").length;
-        if (styles) problems.push(`${source}: contains ${styles} <style> element${styles === 1 ? "" : "s"}; add the rules to the system's stylesheet instead`);
-        const styled = elements.filter((node) => attr(node, "style") !== undefined).length;
-        if (styled) problems.push(`${source}: ${styled} element${styled === 1 ? " has a" : "s have a"} style attribute; use classes the system's stylesheet declares`);
-
-        const { links } = stylesheetReferences(html);
-        if (!links.length) problems.push(`${source}: links no local stylesheet; link the system's stylesheet by site-absolute path such as /styles/system.css`);
-        const declared = await linkedClasses(links, artifactRoot, problems, source);
-        const unknown = new Set();
+        const locate = (node, attribute, valueOffset) => {
+          const { start, attributes } = offsets.get(node);
+          const field = attributes[attribute];
+          const offset = field ? field.start + (valueOffset ?? Math.max(0, field.raw.search(/\S/))) : start;
+          return sourceByState.get(state)(offset);
+        };
+        const problem = (detail, location) => {
+          const position = location?.();
+          const finding = { message: position ? `${position.path}: ${detail}` : detail, ...position };
+          problems.set(JSON.stringify(finding), finding);
+        };
+        const links = [];
         for (const node of elements) {
-          for (const name of classList(node)) if (!declared.has(name)) unknown.add(name);
+          if (node.tag === "style") problem("contains 1 <style> element; add the rules to the system's stylesheet instead", () => locate(node));
+          if (attr(node, "style") !== undefined) problem("1 element has a style attribute; use classes the system's stylesheet declares", () => locate(node, "style"));
+          if (node.tag !== "link" || !String(attr(node, "rel") ?? "").toLowerCase().split(/\s+/).includes("stylesheet")) continue;
+          const href = String(attr(node, "href") ?? "").trim();
+          if (href && !isExternal(href)) links.push({ href, location: () => locate(node, "href") });
         }
-        if (unknown.size && links.length) {
-          problems.push(`${source}: uses classes the linked stylesheets do not declare (${[...unknown].sort().join(", ")}); add them to the system's stylesheet or use what it has`);
+        if (!links.length) {
+          const head = elements.find(node => node.tag === "head");
+          problem("links no local stylesheet; link the system's stylesheet by site-absolute path such as /styles/system.css", () => head ? locate(head) : { path: state.source, line: 1 });
         }
-
-        const relative = new Set();
+        const declared = await linkedClasses(links, artifactRoot, designSystemRoot, problem);
         for (const node of elements) {
+          if (links.length) {
+            const raw = offsets.get(node).attributes.class?.raw;
+            if (raw && classList(node).some(name => !declared.has(name))) {
+              // A multiline class attribute can contain a bad binding on each
+              // line. Match authored tokens before decoding character references.
+              for (const token of raw.matchAll(/\S+/g)) {
+                const unknown = decodeEntities(token[0]).split(/\s+/).filter(name => name && !declared.has(name));
+                if (unknown.length) problem(`uses classes the linked stylesheets do not declare (${unknown.join(", ")}); add them to the system's stylesheet or use what it has`, () => locate(node, "class", token.index));
+              }
+            }
+          }
           for (const name of REFERENCE_ATTRIBUTES) {
             const value = String(attr(node, name) ?? "").trim();
-            if (!value || value.startsWith("#") || value.startsWith("?")) continue;
-            if (value.startsWith("/") || isExternal(value)) continue;
-            relative.add(value);
+            if (!value || value.startsWith("#") || value.startsWith("?") || value.startsWith("/") || isExternal(value)) continue;
+            problem(`uses relative references (${value}) that no consumer can resolve; use a site-absolute path such as /assets/logo.svg or the asset's public URL`, () => locate(node, name));
           }
-        }
-        if (relative.size) {
-          problems.push(`${source}: uses relative references (${[...relative].sort().join(", ")}) that no consumer can resolve; use a site-absolute path such as /assets/logo.svg or the asset's public URL`);
         }
       }
     }
   }
-  if (problems.length) {
-    const shown = problems.slice(0, MAX_REPORTED_PROBLEMS).map((problem) => `- ${problem}`);
-    if (problems.length > MAX_REPORTED_PROBLEMS) shown.push(`- and ${problems.length - MAX_REPORTED_PROBLEMS} more`);
-    throw new Error(`Website designs must use only what the system defines:\n${shown.join("\n")}`);
+  const findings = [...problems.values()];
+  if (findings.length) {
+    const shown = findings.slice(0, MAX_REPORTED_PROBLEMS).map(({ message }) => `- ${message}`);
+    if (findings.length > MAX_REPORTED_PROBLEMS) shown.push(`- and ${findings.length - MAX_REPORTED_PROBLEMS} more`);
+    throw Object.assign(new Error(`Website designs must use only what the system defines:\n${shown.join("\n")}`), { findings });
   }
-  return { enabled: true, designCount: rendered.designs.length, pageCount: rendered.pageCount, stateCount: rendered.stateCount, journeyCount: rendered.journeyCount, warnings: journeyWarnings(rendered.designs) };
+  const warnings = [];
+  const warningFindings = [];
+  for (const design of rendered.designs) {
+    const messages = journeyWarnings([design]);
+    warnings.push(...messages);
+    if (!includeWarningFindings || !messages.length) continue;
+    const source = `${DESIGNS_SOURCE_DIRECTORY}/${design.id}/design.json`;
+    const { location } = await readJsonDocument(path.join(designSystemRoot, source), source);
+    for (const message of messages) warningFindings.push({ message, ...location("journeys") });
+  }
+  return { enabled: true, designCount: rendered.designs.length, pageCount: rendered.pageCount, stateCount: rendered.stateCount, journeyCount: rendered.journeyCount, warnings, ...(includeWarningFindings ? { warningFindings } : {}) };
 }
 
 /* ── derived document ───────────────────────────────────────────────────── */

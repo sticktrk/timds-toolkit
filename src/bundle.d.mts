@@ -10,7 +10,7 @@ export const BUNDLE_VERSION_PREFIX: "v";
 /** `timds.json bundle`, validated: include and exclude globs relative to the Design System root. */
 export type BundleConfig = { include: string[]; exclude: string[] };
 
-export function normalizeBundleConfig(input: unknown): BundleConfig | null;
+export function normalizeBundleConfig(input: unknown, invalid?: (message: string, ...keys: (string | number)[]) => Error): BundleConfig | null;
 export function globToRegExp(pattern: string): RegExp;
 export function matchesPattern(filePath: string, pattern: string): boolean;
 export function collectBundleFiles(designSystemRoot: string, config: BundleConfig, options?: { outputDirectory?: string | null }): Promise<{ files: Array<{ path: string; absolutePath: string; bytes: number; sha256: string }>; skipped: string[]; empty: string[] }>;
