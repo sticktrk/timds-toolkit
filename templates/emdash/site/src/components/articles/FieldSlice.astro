@@ -1,0 +1,10 @@
+---
+import type { FieldAnnotation } from "emdash";
+
+interface Props {
+	edit?: Partial<FieldAnnotation>;
+}
+const { edit } = Astro.props;
+---
+
+{edit ? <div {...edit}><slot /></div> : <slot />}

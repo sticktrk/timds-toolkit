@@ -8,12 +8,13 @@
  * unpublished or a missing article. The status check below repeats that rule
  * so a change upstream cannot leak a draft to an anonymous visitor.
  */
-import { decodeSlug, getEmDashEntry, getSeoMeta } from "emdash";
+import { createEditable, decodeSlug, getEmDashEntry, getRequestContext, getSeoMeta } from "emdash";
 
 import Layout from "__LAYOUT_IMPORT__";
 import { articleMedia } from "../../lib/articles/article-media";
 import ArticleBlocks from "../../components/articles/ArticleBlocks.astro";
 import ArticleBody from "../../components/articles/ArticleBody.astro";
+import FieldSlice from "../../components/articles/FieldSlice.astro";
 import ArticleMeta from "../../components/articles/ArticleMeta.astro";
 import TopicList from "../../components/articles/TopicList.astro";
 import ArticleHead from "../../components/articles/regions/Head.astro";
@@ -57,6 +58,12 @@ if (!isPreview && !isSignedIn(Astro.locals) && entry.data.status !== "published"
 if (Astro.request.method !== "GET" && Astro.request.method !== "HEAD") return new Response("This address accepts GET and HEAD.", { status: 405, headers: { Allow: "GET, HEAD", "Cache-Control": "no-store" } });
 
 const { data } = entry;
+// EmDash validates preview links in middleware and matches the entry in getEmDashEntry.
+// A signed preview can render fields even when no editor session or toolbar is present.
+const preview = getRequestContext()?.preview;
+const fieldPreview = isPreview && preview?.collection === section.collection && preview.id === data.id;
+Astro.locals.timdsFieldPreview = fieldPreview;
+const edit = fieldPreview ? createEditable(section.collection, data.id) : entry.edit;
 const origin = siteOrigin(Astro.url, Astro.site, Astro.request);
 let html: ReturnType<typeof articleHtml> | undefined;
 try {
@@ -102,7 +109,14 @@ const region: ArticleRegionProps = {
 };
 const htmlIndex = html ? insertionIndex(html.boundaries.length, articlePresentation.withinBody) : undefined;
 const htmlBoundary = htmlIndex === undefined ? undefined : html?.boundaries[htmlIndex - 1];
-const textBoundary = html ? undefined : portableTextBoundary(data.body, articlePresentation.withinBody);
+// The edit-mode array carries EmDash's interactive editor metadata. A signed
+// preview needs the server-rendered blocks even if the editor is also signed in.
+const portableBody = Array.isArray(data.body) ? data.body : [];
+const blocks = fieldPreview ? portableBody.slice() : portableBody;
+const body = html?.source ?? blocks;
+const boundary = html ? htmlBoundary : portableTextBoundary(blocks, articlePresentation.withinBody);
+const parts = boundary === undefined ? [body] : [body.slice(0, boundary), body.slice(boundary)];
+const bodyEdit = fieldPreview ? edit[html ? "body_html" : "body"] : undefined;
 
 // Escaped so the JSON can never close its own script element.
 const structuredData = JSON.stringify({
@@ -152,8 +166,8 @@ const breadcrumbData = JSON.stringify({
 	<article>
 		<header class="hero">
 			<TopicList topics={topicsOf(data)} />
-			<h1 {...entry.edit.title}>{data.title}</h1>
-			{data.summary && !showsShortAnswer && <p {...entry.edit.summary}>{data.summary}</p>}
+			<h1 {...edit.title}>{data.title}</h1>
+			{data.summary && !showsShortAnswer && <p {...edit.summary}>{data.summary}</p>}
 			<ArticleMeta data={data} />
 			<ArticleHeader {...region} />
 			{
@@ -164,7 +178,7 @@ const breadcrumbData = JSON.stringify({
 						width={data.cover?.width}
 						height={data.cover?.height}
 						fetchpriority="high"
-						{...entry.edit.cover}
+						{...edit.cover}
 					/>
 				)
 			}
@@ -173,22 +187,15 @@ const breadcrumbData = JSON.stringify({
 		<div class="article-content">
 			<div>
 				<BeforeBody {...region} />
-				<div class="prose">
-					{html ? (
-						htmlBoundary === undefined ? <Fragment set:html={html.source} /> : (
-							<Fragment>
-								<Fragment set:html={html.source.slice(0, htmlBoundary)} />
-								<WithinBody {...region} />
-								<Fragment set:html={html.source.slice(htmlBoundary)} />
-							</Fragment>
-						)
-					) : textBoundary === undefined ? <ArticleBody value={data.body} /> : (
+				<div class="prose" {...(parts.length === 1 && bodyEdit)}>
+					{parts.map((part, index) => (
 						<Fragment>
-							<ArticleBody value={data.body?.slice(0, textBoundary)} />
-							<WithinBody {...region} />
-							<ArticleBody value={data.body?.slice(textBoundary)} />
+							{index > 0 && <WithinBody {...region} />}
+							<FieldSlice edit={parts.length > 1 ? bodyEdit : undefined}>
+								{typeof part === "string" ? <Fragment set:html={part} /> : <ArticleBody value={part} />}
+							</FieldSlice>
 						</Fragment>
-					)}
+					))}
 				</div>
 				<ArticleBlocks value={data.article_blocks} assets={articleMedia} pieceId={data.article_piece_id} revision={data.article_revision} />
 				<AfterBody {...region} />

@@ -2032,7 +2032,7 @@ function parseArguments(argv) {
     const rawName = separator < 0 ? argument : argument.slice(0, separator);
     const inlineValue = separator < 0 ? undefined : argument.slice(separator + 1);
     const name = ({ h: "help", m: "message", p: "port" })[rawName] || rawName.replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase());
-    if (["json", "apply", "binary", "autoRelease", "dryRun", "force", "global", "help", "install", "list", "ownRuntime", "dependencyPrs", "noBuild", "noOpen", "noBrowser", "oauth", "device", "noPr", "noPush", "noWait", "plan", "prepare", "publish", "render", "requireCleanDist", "serve", "silent", "skipBuild", "skipPush", "standalone", "waitSite", "yes"].includes(name)) {
+    if (["json", "apply", "binary", "autoRelease", "dryRun", "force", "global", "help", "install", "list", "ownRuntime", "dependencyPrs", "noBuild", "noOpen", "noBrowser", "oauth", "device", "noPr", "noPush", "noWait", "plan", "prepare", "publish", "render", "requireCleanDist", "serve", "silent", "skipBuild", "skipPush", "sourceMap", "standalone", "waitSite", "yes"].includes(name)) {
       options[name] = true;
       continue;
     }
@@ -2273,7 +2273,7 @@ Usage:
   timds doctor [--root PATH] [--json]
   timds brand [--root PATH] [--json]
   timds themes [--root PATH] [--out DIR]
-  timds dev [--root PATH] [--port PORT]
+  timds dev [--root PATH] [--port PORT] [--source-map]
   timds check [--root PATH] [--skip-build] [--require-clean-dist] [--json]
   timds extract [--root PATH] [--skip-build]
   timds preview [--root PATH] [--port PORT] [--no-build]
@@ -3259,9 +3259,13 @@ export async function runCli(argv) {
     if (workspace.manifest.workspace.dev) {
       const port = options.port === undefined ? undefined : Number(options.port);
       if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) throw new Error("Dev port must be between 1 and 65535");
-      await runWorkspaceCommand(workspace, "dev", port === undefined ? {} : { env: { ...process.env, PORT: String(port) } });
+      const env = { ...process.env };
+      if (port !== undefined) env.PORT = String(port);
+      if (options.sourceMap) env.TIMDS_DEV_SOURCE_MAP = "1";
+      await runWorkspaceCommand(workspace, "dev", { env });
       return;
     }
+    if (options.sourceMap) throw new Error("Source maps require a workspace.dev command that runs the TimDS viewer.");
     return runCli(["preview", "--root", workspace.repoRoot, "--no-build", ...(options.port ? ["--port", String(options.port)] : [])]);
   }
   if (command === "diff") {

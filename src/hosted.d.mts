@@ -1,0 +1,253 @@
+import type { Buffer } from "node:buffer";
+
+export const HOST_API_VERSION: 1;
+export const SESSION_FILE: ".timds/session.json";
+
+export interface HostedProviderConfig {
+  kind: "hosted";
+  url: string;
+  apiVersion: 1;
+}
+export type WorkspaceProvider = HostedProviderConfig | { kind: "local" | "git" };
+
+export interface HostedFile {
+  path: string;
+  encoding: "base64";
+  content: string;
+  mode?: "100644" | "100755" | "120000";
+}
+
+/** Drafts are materialized from a session-shaped revision that may omit the system identity. */
+export interface SnapshotRevision {
+  id: string;
+  systemId?: string;
+  baseRevision: string;
+  status?: string;
+  lastUpdateHash?: string | null;
+  sourceId?: string;
+  liveUrl?: string | null;
+  expiresAt?: string | null;
+}
+
+export interface HostedSession extends SnapshotRevision {
+  systemId: string;
+  status: string;
+}
+
+export type HostedConflict = string | { path: string; key?: string; base?: unknown; mine?: unknown; theirs?: unknown };
+
+/** Versioned responses may contain additional fields supplied by the host. */
+export interface HostResponse {
+  apiVersion: 1;
+  [field: string]: unknown;
+}
+
+export interface HostedSnapshot<S extends SnapshotRevision = HostedSession> extends HostResponse {
+  session: S;
+  files: HostedFile[];
+  conflicts?: HostedConflict[];
+}
+
+export type AppliedSnapshot<S extends SnapshotRevision = HostedSession> = HostedSnapshot<S> & { applied: boolean; conflicts: HostedConflict[] };
+
+export interface HostedChanges {
+  baseRevision: string;
+  lastUpdateHash: string;
+  changedFiles: HostedFile[];
+  deletedPaths: string[];
+  note?: string;
+  mainRevision?: string;
+  resolvedPaths?: string[];
+}
+
+export interface HostedChangeResult extends HostResponse {
+  session?: HostedSession;
+  files?: HostedFile[];
+  submission?: { id: string; previewUrl?: string | null };
+  conflicts?: HostedConflict[];
+  mainRevision?: string;
+  stale?: boolean;
+  applied?: boolean;
+}
+
+export interface HostPrincipal {
+  id: string;
+  name: string;
+  type: string;
+  admin?: boolean;
+}
+export interface HostedSystem {
+  id: string;
+  systemId: string;
+  name: string;
+  stage?: string;
+}
+
+type HostObject = Record<string, unknown>;
+type SignalOptions = { signal?: AbortSignal };
+type SessionStatus = HostResponse & {
+  session: Omit<HostedSession, "baseRevision"> & { baseRevision?: string };
+  submissions?: Array<{ id: string; status: string; previewUrl?: string | null }>;
+};
+type EventPageOptions = { after?: number; limit?: number };
+type SessionDiagnostics = HostResponse & {
+  /** The provider normalizes the version header into apiVersion for header-only responses. */
+  state: string;
+  dev?: { state?: string; site?: string; reason?: string; exitCode?: number | null; output?: string } | null;
+  dependencyCache?: { state: string } | null;
+  siteDependencyCache?: { state: string } | null;
+  wakeStartedAt?: string | null;
+  wakePhases?: Record<string, number> | null;
+};
+type HostAgent = { id: string; key: string; name: string; createdAt?: string; createdBy?: string | null };
+type AgentResponse = HostResponse & { sourceId: string; agent: HostAgent };
+type AgentEventInput = { eventId: string; kind: string; body?: string; refs?: HostObject };
+type EventPage = HostResponse & { events: Array<HostObject & { seq: number }>; latestSeq: number; hasMore: boolean };
+type AgentSnapshot = HostResponse & { sourceId: string; seq: number | null; at?: string | null; redactedAt?: string | null; files: Record<string, string> };
+type AgentSettings = Partial<Record<"agentSoul" | "agentModel" | "agentWakeMinSeconds" | "agentWakeMaxSeconds", string | null>>;
+type SettingsResponse = HostResponse & { revision: number; updatedAt: string | null; settings: Partial<Record<keyof AgentSettings, { value: string | null; default: string | null; effective: string | null }>> };
+
+export interface HostProvider {
+  me(): Promise<HostResponse & { principal: HostPrincipal }>;
+  systems(): Promise<HostResponse & { systems: HostedSystem[] }>;
+  source(id: string, options?: SignalOptions): Promise<HostResponse & { source?: { id: string; systemId?: string; name?: string }; currentVersion?: HostObject | null; versions?: HostObject[] }>;
+  site(id: string, options?: SignalOptions): Promise<HostResponse>;
+  retrySite(id: string, input: { operationId: string }): Promise<HostResponse>;
+  siteSecrets(id: string): Promise<HostResponse>;
+  changeSiteSecret(id: string, input: HostObject): Promise<HostResponse>;
+  siteWebhook(id: string): Promise<HostResponse>;
+  changeSiteWebhook(id: string, input: HostObject): Promise<HostResponse>;
+  siteContactStatus(id: string): Promise<HostResponse>;
+  redriveSiteContact(id: string, job: string): Promise<HostResponse>;
+  consumers(id: string): Promise<HostResponse>;
+  registerConsumer(id: string, input: HostObject): Promise<HostResponse>;
+  consumer(id: string, consumerId: string): Promise<HostResponse>;
+  consumerUpdates(id: string, consumerId: string): Promise<HostResponse>;
+  consumerUpdate(id: string, consumerId: string, label: string): Promise<HostResponse>;
+  consumerInstall(consumerId: string): Promise<HostResponse & { installUrl: string }>;
+  releaseSource(id: string, version?: string): Promise<HostResponse & { parent: { systemId: string; sourceId: string; version: string; commit: string }; files: HostedFile[] }>;
+  principals(id: string): Promise<HostResponse & { principals: HostPrincipal[] }>;
+  rollback(id: string, input: { version: string; dryRun?: boolean; expectedCurrentVersionId?: string }): Promise<HostResponse>;
+  activeWork(id: string): Promise<HostResponse>;
+  claim(id: string, input: { patterns: string[]; note?: string }): Promise<HostResponse>;
+  join(id: string, input?: { principalId?: string }): Promise<HostResponse & { session?: HostedSession; files?: HostedFile[] }>;
+  draftCreate(id: string, input: { name: string; from?: string; idempotencyKey?: string }): Promise<HostResponse>;
+  draftList(id: string): Promise<HostResponse>;
+  draftClose(id: string, ref: string): Promise<HostResponse>;
+  draftSnapshot(id: string, ref: string): Promise<HostedSnapshot<SnapshotRevision>>;
+  agents(id: string): Promise<HostResponse & { sourceId: string; agents: HostAgent[] }>;
+  createAgent(id: string, input: { key: string; name: string }): Promise<AgentResponse>;
+  deleteAgent(id: string, key: string): Promise<AgentResponse>;
+  agentStatus(id: string, key: string): Promise<HostResponse>;
+  agentEvents(id: string, key: string, options?: EventPageOptions): Promise<EventPage>;
+  appendAgentEvent(id: string, key: string, input: AgentEventInput): Promise<HostResponse>;
+  redactAgentEvent(id: string, key: string, seq: number): Promise<HostResponse>;
+  renameAgent(id: string, key: string, input: { name: string }): Promise<AgentResponse>;
+  agentSnapshot(id: string, key: string): Promise<AgentSnapshot>;
+  agentSettings(): Promise<SettingsResponse>;
+  updateAgentSettings(changes: AgentSettings): Promise<SettingsResponse>;
+  streamEvents(id: string, options?: EventPageOptions): Promise<EventPage>;
+  streamSenders(id: string): Promise<HostResponse>;
+  createStreamSender(id: string, input: { key: string; kind: "http" | "email" }): Promise<HostResponse>;
+  deleteStreamSender(id: string, key: string): Promise<HostResponse>;
+  start(input: { systemId: string; idempotencyKey?: string; draft?: string; on?: string[]; note?: string }): Promise<HostedSnapshot>;
+  pull(id: string): Promise<HostedSnapshot>;
+  submit(id: string, input: HostedChanges): Promise<HostedChangeResult>;
+  update(id: string, input: HostedChanges): Promise<HostedChangeResult>;
+  status(id: string): Promise<SessionStatus>;
+  diagnostics(id: string): Promise<SessionDiagnostics>;
+  history(id: string): Promise<HostResponse>;
+  close(id: string): Promise<HostResponse>;
+  publish(id: string, input: { preflight?: boolean; dryRun?: boolean; kitApprovalId?: string }): Promise<HostResponse>;
+  publication(id: string): Promise<HostResponse>;
+}
+
+type ResolveHostToken = (options?: { signal?: AbortSignal; rejectedToken?: string }) => string | null | Promise<string | null>;
+
+export type HostProviderOptions = {
+  url: string;
+  fetchImpl?: typeof fetch;
+  retryClock?: { now(): number; sleep(milliseconds: number): Promise<void> };
+} & ({ token: string; resolveToken?: ResolveHostToken } | { token?: string; resolveToken: ResolveHostToken });
+
+export function createHostProvider(options: HostProviderOptions): HostProvider;
+export function sessionReference(value: string): { sessionId: string; portalUrl?: string };
+export function hostedPath(value: string): string;
+export function normalizeProvider(value: unknown, invalid?: (message: string, field: string) => Error): WorkspaceProvider | null;
+export function findHostedRoot(start?: string): Promise<string>;
+export function workspaceProvider(root: string): Promise<WorkspaceProvider | null>;
+export function sessionIgnoredMatcher(root: string): Promise<(name: string) => boolean>;
+export function sessionWorkPaths(root: string): Promise<string[]>;
+export function sessionChanges(root: string, state: Pick<HostedSnapshot<SnapshotRevision>, "session" | "files">, note?: string): Promise<{
+  files: Map<string, Buffer & { mode: NonNullable<HostedFile["mode"]> }>;
+  changes: HostedChanges;
+}>;
+export function materializeHostedSnapshot<S extends SnapshotRevision>(root: string, snapshot: HostedSnapshot<S>, provider: HostedProviderConfig): Promise<AppliedSnapshot<S>>;
+
+export interface HostedCommandOptions {
+  root?: string;
+  fixedRoot?: boolean;
+  systemId?: string;
+  sourceId?: string;
+  sessionId?: string;
+  principalId?: string;
+  portalUrl?: string;
+  token?: string;
+  credentialsPath?: string;
+  fetchImpl?: typeof fetch;
+  note?: string;
+  on?: string | string[];
+  patterns?: string[];
+  draft?: string;
+  name?: string;
+  from?: string;
+  version?: string;
+  expectedCurrentVersionId?: string;
+  dryRun?: boolean;
+  resolve?: string | string[];
+  idempotencyKey?: string;
+  submission?: string;
+  kitApprovalId?: string;
+  yes?: boolean;
+  noWait?: boolean;
+  publicationId?: string;
+  confirm?: (summary: HostObject) => boolean | Promise<boolean>;
+  onSummary?: (summary: HostObject) => void;
+  onAccepted?: (publication: HostObject) => void;
+  onPublished?: (publication: HostObject) => void;
+  wait?: (milliseconds: number) => Promise<void>;
+  pollIntervalMs?: number;
+  timeoutMs?: number;
+  staleRetries?: number;
+  reportSite?: boolean;
+  waitSite?: boolean;
+  siteTimeoutMs?: number;
+  siteCommit?: string;
+  agent?: {
+    key?: string;
+    name?: string;
+    kind?: "http" | "email";
+    after?: number;
+    limit?: number;
+    seq?: number;
+    event?: AgentEventInput;
+    settings?: AgentSettings;
+    onAgentSelected?: (key: string) => void | Promise<void>;
+  };
+}
+
+export function runHostedCommand(command: "start" | "pull", options?: HostedCommandOptions): Promise<AppliedSnapshot>;
+export function runHostedCommand(command: "join", options?: HostedCommandOptions & { principalId?: undefined }): Promise<AppliedSnapshot>;
+export function runHostedCommand(command: "status", options?: HostedCommandOptions): Promise<SessionStatus & { sitePreviewUrl?: string }>;
+export function runHostedCommand(command: "diagnostics", options?: HostedCommandOptions): ReturnType<HostProvider["diagnostics"]>;
+export function runHostedCommand(command: "principals", options?: HostedCommandOptions): ReturnType<HostProvider["principals"]>;
+export function runHostedCommand(command: "systems", options?: HostedCommandOptions): Promise<HostResponse & { portal: string; systems: HostedSystem[] }>;
+export function runHostedCommand(command: "whoami", options?: HostedCommandOptions): Promise<HostResponse & { portal: string; principal: HostPrincipal }>;
+export function runHostedCommand(command: "submit", options: HostedCommandOptions & { dryRun: true }): Promise<HostResponse & { dryRun: true } & HostedChanges>;
+export function runHostedCommand(command: "submit" | "update", options?: HostedCommandOptions): Promise<HostedChangeResult>;
+export function runHostedCommand(command: "agent-list", options?: HostedCommandOptions): ReturnType<HostProvider["agents"]>;
+export function runHostedCommand(command: "agent-create" | "agent-delete" | "agent-rename", options?: HostedCommandOptions): Promise<AgentResponse>;
+export function runHostedCommand(command: "agent-settings" | "agent-settings-update", options?: HostedCommandOptions): Promise<SettingsResponse>;
+export function runHostedCommand(command: "stream-events" | "agent-events", options?: HostedCommandOptions): Promise<EventPage>;
+export function runHostedCommand(command: "agent-snapshot", options?: HostedCommandOptions): Promise<AgentSnapshot>;
+export function runHostedCommand(command: string, options?: HostedCommandOptions): Promise<HostResponse>;

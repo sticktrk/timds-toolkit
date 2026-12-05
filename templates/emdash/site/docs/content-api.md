@@ -372,6 +372,31 @@ input schemas.
 Read with `content_get` and send the returned `_rev`. Record `CONFLICT`
 and resolve it through the same review flow as a stale REST revision.
 
+## Read the fields in a private preview
+
+1. With an EmDash credential permitted to read drafts, send
+   `POST /_emdash/api/content/{collection}/{id}/preview-url` with a JSON
+   body of `{}`. Use the database entry ID from the content API.
+2. Resolve the response's `data.url` against the site origin and `GET` it,
+   including its signed `_preview` query. The link authorizes the preview
+   until `data.expiresAt`. The HTML response is private and carries the
+   rendered content with JavaScript disabled.
+3. From a selected element, find its closest `[data-emdash-ref]` ancestor
+   (including itself) and parse the attribute as JSON. Its `collection`,
+   `id` and `field` identify the CMS field. For example,
+   `{"collection":"articles","id":"<database entry id>","field":"body_html"}`
+   identifies the HTML field regardless of the entry's slug.
+
+The title, displayed summary and cover each have a reference. The body
+reference names `body_html` when the site renders approved HTML and `body`
+when it renders Portable Text, including fallback from rejected HTML. When
+a site inserts a component within the body, the two segments share a field
+reference and the insertion sits between them. An entry card in a region
+has references to its own fields. To edit a field, read its value and
+revision through the content API. Each CMS-backed page in a declared
+section follows this contract. Pages compiled from Design System HTML
+are authored in the Design System.
+
 ## What visitors see
 
 - Each declared prefix lists its published entries, newest first, 20 to a page.

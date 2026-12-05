@@ -1,5 +1,5 @@
 // Keep JSON.parse semantics. Build the JSON-path index only for a document
-// that actually produces a diagnostic, against the same bytes we validated.
+// used for a diagnostic or an editor span, against the same bytes we validated.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { visit } from 'jsonc-parser';
@@ -23,11 +23,11 @@ export function parseJsonSource(text, relativePath) {
     throw findingError([{ message: `${relativePath} is invalid JSON: ${error.message}`, path: relativePath, line: firstLine ?? 1 }]);
   }
   let root;
-  function location(...keys) {
+  function indexedRoot() {
     if (!root) {
       const parents = [];
-      function record(_offset, _length, line, _column, getPath) {
-        const node = { line: line + 1 };
+      function record(offset, length, line, _column, getPath) {
+        const node = { line: line + 1, start: offset, end: offset + length };
         if (parents.length) parents.at(-1).children.set(getPath().at(-1), node);
         else root = node;
         return node;
@@ -37,14 +37,17 @@ export function parseJsonSource(text, relativePath) {
         node.children = new Map();
         parents.push(node);
       };
-      const end = () => { parents.pop(); };
+      const end = (offset, length) => { parents.pop().end = offset + length; };
       visit(text, {
         onObjectBegin: begin, onArrayBegin: begin,
         onObjectEnd: end, onArrayEnd: end,
         onLiteralValue: (_value, ...args) => { record(...args); },
       }, options);
     }
-    let node = root;
+    return root;
+  }
+  function location(...keys) {
+    let node = indexedRoot();
     // A missing required field belongs to the enclosing record. Repeated
     // object keys take their last value and its children, like JSON.parse.
     for (const key of keys) {
@@ -54,7 +57,15 @@ export function parseJsonSource(text, relativePath) {
     }
     return { path: relativePath, line: node.line };
   }
-  return { value, location };
+  function span(...keys) {
+    let node = indexedRoot();
+    for (const key of keys) {
+      node = node.children?.get(key);
+      if (!node) return;
+    }
+    return { path: relativePath, start: node.start, end: node.end };
+  }
+  return { value, location, span, text };
 }
 
 export async function readJsonSource(root, relativePath) {

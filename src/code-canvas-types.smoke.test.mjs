@@ -1,0 +1,75 @@
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+const exec = promisify(execFile);
+const packageRoot = fileURLToPath(new URL("../", import.meta.url));
+const require = createRequire(import.meta.url);
+
+test("a TypeScript canvas client can use the packed session and render APIs", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "timds-canvas-types-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { stdout } = await exec("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", directory], {
+    cwd: packageRoot, maxBuffer: 10 * 1024 * 1024,
+  });
+  const installed = path.join(directory, "node_modules/@dtconcepts/timds");
+  await mkdir(installed, { recursive: true });
+  await exec("tar", ["-xzf", path.join(directory, JSON.parse(stdout)[0].filename), "-C", installed, "--strip-components=1"]);
+  // Reuse the locked dependency installation. Both tsc and Node resolve the toolkit from the tarball.
+  await symlink(path.join(packageRoot, "node_modules"), path.join(installed, "node_modules"), "dir");
+  await symlink(path.join(packageRoot, "node_modules/@types"), path.join(directory, "node_modules/@types"), "dir");
+  const client = path.join(directory, "canvas.mts");
+  await writeFile(client, `
+import { cleanPortalUrl, loginWithHost, resolveAccessToken } from "@dtconcepts/timds/auth";
+import { createHostProvider, materializeHostedSnapshot, runHostedCommand } from "@dtconcepts/timds/hosted";
+import { renderSite } from "@dtconcepts/timds/viewer";
+import { renderDesigns } from "@dtconcepts/timds/designs";
+
+export async function signIn(portal: string, notify: (url: string, redirect: string) => void) {
+  return loginWithHost(portal, { flow: "oauth", onAuthorization: auth => notify(auth.verificationUrl, auth.redirectUri) });
+}
+
+export async function join(portalUrl: string, root: string, sessionId: string): Promise<string> {
+  const joined = await runHostedCommand("join", { portalUrl, root, sessionId });
+  return joined.session.id;
+}
+
+export async function preview(url: string, id: string, root: string) {
+  const portal = cleanPortalUrl(url);
+  const host = createHostProvider({ url: portal, resolveToken: options => resolveAccessToken(portal, options) });
+  const snapshot = await host.pull(id);
+  const draft = await host.draftSnapshot(snapshot.session.systemId, "draft");
+  const draftSystem: string | undefined = draft.session.systemId;
+  const diagnostics = await host.diagnostics(id);
+  const apiVersion: 1 = diagnostics.apiVersion;
+  const revision: string = snapshot.session.baseRevision;
+  const encoding: "base64" = snapshot.files[0].encoding;
+  // @ts-expect-error File content is encoded text.
+  const invalid: Uint8Array = snapshot.files[0].content;
+  const applied = await materializeHostedSnapshot(root, snapshot, { kind: "hosted", url: portal, apiVersion: 1 });
+  if (!applied.applied) throw new Error("Could not apply " + revision);
+  const published = await renderSite(root);
+  const pages: Map<string, string> = published.files;
+  const site = await renderSite(root, { sourceMap: true });
+  const designs = await renderDesigns({ designSystemRoot: root, sourceMap: true });
+  const entries = Object.values(site.sourceMap.entries);
+  if (designs) entries.push(...Object.values(designs.sourceMap.entries));
+  const substring = (source: string) => source.slice(entries[0].start, entries[0].end);
+  // @ts-expect-error Source offsets are numbers.
+  const badOffset: string = entries[0].end;
+  return { pages, entries, substring, encoding, draftSystem, apiVersion };
+}
+
+if (cleanPortalUrl("https://example.test/path") !== "https://example.test") throw new Error("Unexpected portal");
+`);
+  await exec(process.execPath, [
+    require.resolve("typescript/bin/tsc"), "--strict", "--module", "NodeNext",
+    "--target", "ES2023", "--types", "node", client,
+  ], { cwd: directory });
+  await exec(process.execPath, ["canvas.mjs"], { cwd: directory });
+});

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { parse } from "parse5";
 
 const cli = fileURLToPath(new URL("../bin/timds.mjs", import.meta.url));
 const root = await realpath(await mkdtemp(path.join(tmpdir(), "timds-article-publishing-")));
@@ -84,7 +85,7 @@ async function serve(site) {
 				assert.equal(response.status, status, `${method} ${address}: ${text}`);
 				return text ? JSON.parse(text).data : undefined;
 			};
-			return { api, request };
+			return { api, request, cookie };
 		}
 		await setup?.body?.cancel();
 		await delay(300);
@@ -99,17 +100,43 @@ const body = [text("body", "Portable body")];
 const create = (api, collection, slug, data) => api(`/content/${collection}`, { method: "POST", data: { slug, data: { title: `Example ${collection}`, body, ...data } }, status: 201 });
 const publish = (api, address, _rev) => api(`${address}/publish`, { method: "POST", data: { _rev } });
 
+// Parse the HTTP response without running Astro islands or EmDash's inline editor.
+// Attribute each text node to its closest field, as a canvas selection would.
+function previewFields(markup) {
+	const fields = [];
+	function visit(node, field) {
+		const annotation = node.attrs?.find(({ name }) => name === "data-emdash-ref");
+		if (annotation) {
+			field = { ...JSON.parse(annotation.value), tag: node.tagName, text: "" };
+			fields.push(field);
+		}
+		if (field && node.nodeName === "#text") field.text += node.value;
+		for (const child of node.childNodes ?? []) visit(child, field);
+	}
+	visit(parse(markup, { scriptingEnabled: false }));
+	return fields;
+}
+
+async function fieldPreview({ api, request }, collection, item, headers) {
+	const { url } = await api(`/content/${collection}/${item.id}/preview-url`, { method: "POST", data: {} });
+	const preview = new URL(url, PUBLIC_ORIGIN);
+	const response = await request(preview.pathname + preview.search, { headers });
+	assert.equal(response.status, 200);
+	assert.match(response.headers.get("cache-control"), /private, no-store/);
+	return previewFields(await response.text());
+}
+
 try {
 	const plain = await scaffold("portable", "brand-kit", "portable-text");
 	const site = await scaffold("html", "starter", "html");
 	const sectionsFile = path.join(site, "sections.json");
 	const sections = await load(sectionsFile);
-	sections.sections.push({ collection: "manuals", prefix: "/guides/", label: "Guides", singularLabel: "Guide", feed: true });
+	sections.sections.push({ collection: "pages", prefix: "/guides/", label: "Guides", singularLabel: "Guide", feed: true });
 	await save(sectionsFile, sections);
 	await save(path.join(site, "divisions.json"), {
 		schemaVersion: 1, systems: { main: { workspace: true } }, divisions: [{
 			id: "studio", prefix: "/studio/", system: "main", design: "website", pages: "src/divisions/studio/pages",
-			layout: "src/layouts/Studio.astro", collections: ["manuals"],
+			layout: "src/layouts/Studio.astro", collections: ["pages"],
 		}],
 	});
 	await mkdir(path.join(site, "src/divisions/studio/pages"), { recursive: true });
@@ -117,7 +144,17 @@ try {
 	await writeFile(path.join(site, "src/layouts/Studio.astro"), '<html lang="en"><head><title>{Astro.props.title}</title><slot name="head" /></head><body><header>Division layout</header><main><slot /></main></body></html>\n');
 	const presentation = path.join(site, "src/lib/articles/presentation.ts");
 	await writeFile(presentation, (await readFile(presentation, "utf8")).replace("ArticlePresentation = {};", 'ArticlePresentation = { withinBody: 0.25, organization: { name: "Example Studio" } };'));
-	await writeFile(path.join(site, "src/components/articles/regions/WithinBody.astro"), '<aside class="article-note"><a href="/contact/">Site call to action</a></aside>\n');
+	await writeFile(path.join(site, "src/components/articles/regions/WithinBody.astro"), `---
+import { getEmDashEntry } from "emdash";
+import { sections } from "../../../lib/articles/index";
+import ArticleCard from "../ArticleCard.astro";
+const section = sections.find(({ collection }) => collection === "pages");
+const { entry } = await getEmDashEntry("pages", "shared");
+---
+<aside class="article-note"><a href="/contact/">Site call to action</a>
+{section && entry && <ul><ArticleCard {section} {entry} /></ul>}
+</aside>
+`);
 	for (const fixture of [plain, site]) {
 		const seedFile = path.join(fixture, "seed/seed.json");
 		const seed = await load(seedFile);
@@ -128,9 +165,10 @@ try {
 	}
 
 	await writeFile(path.join(site, ".dev.vars"), `EMDASH_SITE_URL=${PUBLIC_ORIGIN}\n`);
-	const { api, request } = await serve(site);
+	const session = await serve(site);
+	const { api, request } = session;
 	const schema = await api("/schema");
-	assert.deepEqual(schema.collections.find(({ slug }) => slug === "manuals").fields.map(({ slug }) => slug), HTML_FIELDS);
+	assert.deepEqual(schema.collections.find(({ slug }) => slug === "pages").fields.map(({ slug }) => slug), HTML_FIELDS);
 	const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2NkYAAAAASUVORK5CYII=", "base64");
 	const media = new FormData();
 	media.set("file", new Blob([image], { type: "image/png" }), "example.png");
@@ -144,24 +182,33 @@ try {
 	const source = firstNode + rest;
 	const block = { id: "serving-size", kind: "calculator", title: "Split the daily amount",
 		data: { operation: "divide", numeratorLabel: "Daily grams", denominatorLabel: "Meals per day", unit: "grams per meal" } };
-	const created = await create(api, "articles", "shared", { article_blocks: [block], article_piece_id: "11111111-1111-4111-8111-111111111111", article_revision: "a".repeat(64), summary: "Summary beside the answer", body_html: source, short_answer: "<b>Plain answer</b>", video_id: "ABCDEFGHIJK", related_guide: { url: "/guides/shared/", title: "Guide title" } });
-	const guide = await create(api, "manuals", "shared", { body_html: '<p class="article-lede">Guide source</p>' });
+	const created = await create(api, "articles", "shared", { article_blocks: [block], article_piece_id: "11111111-1111-4111-8111-111111111111", article_revision: "a".repeat(64), summary: "Summary beside the answer", cover: { id: upload.item.id, src: upload.item.url, alt: "Cover" }, body_html: source, short_answer: "<b>Plain answer</b>", video_id: "ABCDEFGHIJK", related_guide: { url: "/guides/shared/", title: "Guide title" } });
+	const guide = await create(api, "pages", "shared", { summary: "Nested page summary", body_html: '<p class="article-lede">Guide source</p>' });
 	const entryPath = `/content/articles/${created.item.id}`;
 	assert.equal((await request("/articles/shared/")).status, 404);
-	const previewLink = await api(`${entryPath}/preview-url`, { method: "POST", data: {} });
-	const preview = new URL(previewLink.url, PUBLIC_ORIGIN);
-	const draft = await request(preview.pathname + preview.search);
-	assert.equal(draft.status, 200);
-	assert.match(draft.headers.get("cache-control"), /private, no-store/);
-	assert.ok((await draft.text()).includes(firstNode));
+	await publish(api, `/content/pages/${guide.item.id}`, guide._rev);
+	const fields = await fieldPreview(session, "articles", created.item);
+	const own = fields.filter(({ collection, id }) => collection === "articles" && id === created.item.id);
+	assert.deepEqual(own.map(({ field }) => field), ["title", "cover", "body_html", "body_html"]);
+	assert.equal(own[0].text, "Example articles");
+	assert.equal(own[1].tag, "img");
+	assert.match(own[2].text, /HTML source & anchor/);
+	assert.match(own[3].text, /The original lead/);
+	assert.ok(fields.every(({ text }) => !text.includes("Site call to action")), "the inserted region sits outside both body segments");
+	const nested = fields.filter(({ collection, id }) => collection === "pages" && id === guide.item.id);
+	assert.deepEqual(nested.map(({ field, text }) => [field, text]), [["title", "Example pages"], ["summary", "Nested page summary"]]);
+	const pageFields = await fieldPreview(session, "pages", guide.item);
+	assert.deepEqual(pageFields.map(({ id, collection, field }) => [id, collection, field]), ["title", "summary", "body_html"].map((field) => [guide.item.id, "pages", field]));
+	assert.match(pageFields[2].text, /Guide source/);
 	await publish(api, entryPath, created._rev);
-	await publish(api, `/content/manuals/${guide.item.id}`, guide._rev);
 	const read = await api(entryPath);
 	assert.equal(read.item.data.body_html, source);
 	assert.deepEqual(read.item.data.article_blocks, [block]);
 	const entry = await request("/articles/shared/");
 	assert.equal(entry.status, 200);
 	const page = await entry.text();
+	assert.deepEqual(previewFields(page), []);
+	assert.deepEqual(previewFields(await (await request("/articles/shared/?_preview=invalid")).text()), []);
 	const beforeCta = page.indexOf(firstNode);
 	const cta = page.indexOf("Site call to action", beforeCta);
 	const afterCta = page.indexOf(rest, cta);
@@ -198,6 +245,12 @@ try {
 		summary: "Summary under the title", body_html: answerBox + bodyGuideLink, short_answer: "Answer from the field", related_guide: relatedGuide,
 	});
 	await publish(api, `/content/articles/${duplicates.item.id}`, duplicates._rev);
+	const { url: otherPreview } = await api(`${entryPath}/preview-url`, { method: "POST", data: {} });
+	for (const path of ["/articles/body-regions/", "/guides/shared/"]) {
+		const unrelated = await request(path + new URL(otherPreview, PUBLIC_ORIGIN).search);
+		assert.equal(unrelated.status, 200);
+		assert.deepEqual(previewFields(await unrelated.text()), [], "the preview link belongs to a different entry");
+	}
 	const deduplicated = await request("/articles/body-regions/");
 	assert.equal(deduplicated.status, 200);
 	const deduplicatedPage = await deduplicated.text();
@@ -211,6 +264,8 @@ try {
 	});
 	await publish(api, `/content/articles/${unsafe.item.id}`, unsafe._rev);
 	assert.equal((await api(`/content/articles/${unsafe.item.id}`)).item.data.body_html, rejectedHtml);
+	const fallbackFields = await fieldPreview(session, "articles", unsafe.item);
+	assert.deepEqual(fallbackFields.filter(({ field }) => field.startsWith("body")).map(({ field, text }) => [field, text.trim()]), [["body", "Portable body"]]);
 	const invalid = await request("/articles/unsafe/");
 	assert.equal(invalid.status, 200);
 	assert.match(invalid.headers.get("content-type"), /^text\/html/);
@@ -234,12 +289,20 @@ try {
 	const portable = await serve(plain);
 	const portableSchema = await portable.api("/schema");
 	assert.deepEqual(portableSchema.collections.find(({ slug }) => slug === "articles").fields.map(({ slug }) => slug), PORTABLE_FIELDS);
-	const original = await create(portable.api, "articles", "plain", {});
+	const original = await create(portable.api, "articles", "plain", { summary: "Portable summary" });
+	for (const headers of [undefined, { Cookie: `${portable.cookie}; emdash-edit-mode=true` }]) {
+		const fields = await fieldPreview(portable, "articles", original.item, headers);
+		assert.deepEqual(fields.map(({ collection, id, field, text }) => [collection, id, field, text.trim()]), [
+			["articles", original.item.id, "title", "Example articles"],
+			["articles", original.item.id, "summary", "Portable summary"],
+			["articles", original.item.id, "body", "Portable body"],
+		]);
+	}
 	await publish(portable.api, `/content/articles/${original.item.id}`, original._rev);
 	const portablePage = await portable.request("/articles/plain/");
 	assert.equal(portablePage.status, 200);
 	assert.match(await portablePage.text(), /<p>Portable body<\/p>/);
-	console.log("Fresh article publishing passed for both profiles, including exact HTML, Portable Text fallback, region deduplication, revisions, canonical identity, drafts and native 410s.");
+	console.log("Fresh article publishing passed for both profiles, including exact HTML, Portable Text fallback, region deduplication, revisions, canonical identity, script-free private field previews and native 410s.");
 } catch (error) {
 	console.error(output);
 	throw error;

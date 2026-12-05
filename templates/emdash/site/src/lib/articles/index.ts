@@ -9,6 +9,15 @@ import type { ContentBylineCredit, PortableTextBlock, TaxonomyTerm } from "emdas
 
 import { runtimeSiteUrl } from "./site-environment";
 import { sections as declaredSections } from "./sections-data";
+declare global {
+	namespace App {
+		interface Locals {
+			/** The current entry route verified its signed preview for this request. */
+			timdsFieldPreview?: boolean;
+		}
+	}
+}
+
 export interface Section { collection: string; prefix: string; label: string; singularLabel: string; feed: boolean; urlPattern: string; }
 export const sections: Section[] = declaredSections;
 /** Compatibility alias: new callers pass their section's collection. */
