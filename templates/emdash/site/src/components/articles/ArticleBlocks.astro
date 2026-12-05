@@ -28,7 +28,7 @@ const blocks = articleBlocks(Astro.props.value, Astro.props.assets);
     )}
     {kind === "timeline" && <ol>{data.rows.map((row: { label: string; value: string }) => <li><strong>{row.label}</strong> {row.value}</li>)}</ol>}
     {kind === "before-after" && photos.map((photo: { url: string; caption: string }, index: number) => (
-      <details open={index === 0}><summary>{index === 0 ? "Before" : "After"}</summary>
+      <details><summary>{index === 0 ? "Before" : "After"}</summary>
         <figure><a href={photo.url}><img src={photo.url} alt={photo.caption} loading="lazy" decoding="async" /></a><figcaption>{photo.caption}</figcaption></figure>
       </details>
     ))}
