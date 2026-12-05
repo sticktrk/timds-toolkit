@@ -39,6 +39,14 @@ continuations. Put a closing CTA in `AfterBody.astro` when it should always
 be visible. Keep contact destinations, disclaimer copy and organizational
 identity in the site's Design System and region components.
 
+In a signed preview, the top-level body elements on either side of
+`WithinBody` carry the same EmDash field reference and remain direct
+children of `.prose`. To show another entry inside a
+region, pass its own `entry` and `section` to `ArticleCard`. The card
+reads the enclosing route’s verified preview from the request context.
+Its title, summary and cover identify the nested entry. Obtain the preview
+URL through the site's content API. [Private preview requests](content-api.md#read-the-fields-in-a-private-preview)
+
 An author card can use the article's EmDash bylines:
 
 ```astro

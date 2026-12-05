@@ -3,7 +3,7 @@
  * One article in a list, as `li > article.article-card`: the cover when it
  * has one, the linked title, the summary, the date and byline, the topics.
  */
-import type { ContentEntry } from "emdash";
+import { createEditable, type ContentEntry } from "emdash";
 
 import { articlePath, imageFieldUrl, topicsOf, type Section, type ArticleData } from "../../lib/articles/index";
 import ArticleMeta from "./ArticleMeta.astro";
@@ -16,6 +16,7 @@ interface Props {
 
 const { entry, section } = Astro.props;
 const { data } = entry;
+const edit = Astro.locals.timdsFieldPreview ? createEditable(section.collection, data.id) : entry.edit;
 const cover = imageFieldUrl(data.cover, Astro.locals);
 ---
 
@@ -30,11 +31,12 @@ const cover = imageFieldUrl(data.cover, Astro.locals);
 					height={data.cover?.height}
 					loading="lazy"
 					decoding="async"
+					{...edit.cover}
 				/>
 			)
 		}
-		<h2><a href={articlePath(entry.id, section)}>{data.title}</a></h2>
-		{data.summary && <p>{data.summary}</p>}
+		<h2><a href={articlePath(entry.id, section)} {...edit.title}>{data.title}</a></h2>
+		{data.summary && <p {...edit.summary}>{data.summary}</p>}
 		<ArticleMeta data={data} />
 		<TopicList topics={topicsOf(data)} />
 	</article>

@@ -1,5 +1,5 @@
 {
-  "version": 12,
+  "version": 13,
   "dependencies": {
     "all": {
       "emdash": "1.4.0",

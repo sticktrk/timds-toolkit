@@ -68,7 +68,10 @@ shipped template, not toolkit code). Hand-written `.d.mts` files ship type
 declarations for the data-contract modules consumers import (brand, bundle,
 changelog, derived, designs, formats, tokens, runtime, offshoot-contract,
 brand-kit, release-metadata, and the video producer, transport, boards, footage and board
-layouts); the CLI, MCP, consumer and hosted exports have none.
+layouts). Code Canvas uses the typed `@dtconcepts/timds/auth`,
+`@dtconcepts/timds/hosted` and `@dtconcepts/timds/viewer` entry points.
+When changing one, verify its declaration through
+`node --test src/code-canvas-types.smoke.test.mjs`.
 `package.json` `exports` and `files` are curated allowlists; a new public module
 must be added to both.
 

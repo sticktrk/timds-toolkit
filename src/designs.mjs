@@ -47,6 +47,7 @@ import path from "node:path";
 
 import { disableUnconnectedForms } from "../templates/emdash/site-workspace/src/integrations/design-system.mjs";
 import { parseJsonSource, findingError, sourceLine } from "./json-source.mjs";
+import { RenderSourceMap } from "./render-source-map.mjs";
 import { agentPointerHead, agentPointerNote } from "./agent-pointers.mjs";
 import { attr, classList, decodeEntities, escapeHtml, findAll, findOne, parseHtml, textOf, walk } from "./html.mjs";
 import { importReferences, stylesheetReferences } from "./tokens.mjs";
@@ -194,7 +195,7 @@ function readJourneys(manifest, label, pages, invalid) {
  * stable order. `exists` is false when the system has no designs directory, which is
  * not an error: designs are optional.
  */
-export async function readDesignCatalog(designSystemRoot) {
+export async function readDesignCatalog(designSystemRoot, sources) {
   const source = path.join(designSystemRoot, ...DESIGNS_SOURCE_DIRECTORY.split("/"));
   let entries;
   try {
@@ -209,7 +210,9 @@ export async function readDesignCatalog(designSystemRoot) {
     if (!ID.test(entry.name)) throw new Error(`${DESIGNS_SOURCE_DIRECTORY}/${entry.name} must be lowercase words joined by hyphens`);
     const directory = path.join(source, entry.name);
     const label = `${DESIGNS_SOURCE_DIRECTORY}/${entry.name}/design.json`;
-    const { value: manifest, location } = await readJsonDocument(path.join(directory, "design.json"), label);
+    const document = await readJsonDocument(path.join(directory, "design.json"), label);
+    sources?.set(label, document);
+    const { value: manifest, location } = document;
     const invalid = (message, ...keys) => findingError([{ message, ...location(...keys) }]);
     if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) throw invalid(`${label} must be an object`);
     const title = String(manifest.title ?? "").trim();
@@ -466,9 +469,11 @@ function fileReferences(html) {
 }
 
 /** The manifest fields the renderers need, from the workspace when given or from timds.json at the root. */
-export async function readManifestLike(designSystemRoot, manifest) {
+export async function readManifestLike(designSystemRoot, manifest, sources) {
   if (manifest) return manifest;
-  const { value: raw } = await readJsonDocument(path.join(designSystemRoot, "timds.json"), "timds.json");
+  const document = await readJsonDocument(path.join(designSystemRoot, "timds.json"), "timds.json");
+  sources?.set("timds.json", document);
+  const raw = document.value;
   return { systemId: raw.systemId, name: raw.name, description: raw.description, version: raw.version, artifact: { entry: raw.artifact?.entry || "index.html" }, machine: raw.machine };
 }
 
@@ -556,15 +561,20 @@ function beforeEdits(edits, offset) {
  * directory, except a brand kit keeps its empty directory page after a
  * structure offshoot omits authored design source. `files` maps artifact-relative
  * output paths to HTML and CSS, the directory page and its stylesheet included.
+ * sourceMap annotates the preview HTML of authored states in files. State HTML
+ * stays suitable for the portable designs document. Directory and journey
+ * chrome has no authored HTML selections.
  */
-export async function renderDesigns({ designSystemRoot, manifest = null }, sourceByState) {
-  const catalog = await readDesignCatalog(designSystemRoot);
+export async function renderDesigns({ designSystemRoot, manifest = null, sourceMap = false }, sourceByState) {
+  const map = sourceMap ? new RenderSourceMap() : null;
+  const sources = map && new Map();
+  const catalog = await readDesignCatalog(designSystemRoot, sources);
   if (!catalog.exists) {
     const recordPath = path.join(designSystemRoot, ".timds/starter.json");
     const starter = existsSync(recordPath) ? (await readJsonDocument(recordPath, ".timds/starter.json")).value : null;
     if (starter?.starter !== "brand-kit") return null;
   }
-  const resolved = await readManifestLike(designSystemRoot, manifest);
+  const resolved = await readManifestLike(designSystemRoot, manifest, sources);
   const entryDirectory = path.posix.dirname(String(resolved.artifact?.entry || "index.html"));
   const prefixDirectory = entryDirectory === "." ? "" : entryDirectory;
   const basePrefix = entryDirectory === "." ? "" : `/${entryDirectory}`;
@@ -596,11 +606,14 @@ export async function renderDesigns({ designSystemRoot, manifest = null }, sourc
         const pageEdits = sourceByState && [];
         const layoutEdits = sourceByState && [];
         const routeEdits = sourceByState && [];
-        const content = fill(authored, state.source, shared, pageEdits);
-        const document = layout === null
-          ? content
-          : fill(layout, layoutFile, { ...shared, title: escapeHtml(title), content: content.trim() }, layoutEdits);
-        const html = rewriteDesignRoutes(document, routes, basePrefix, design.id, routeEdits);
+        const compose = (fragment, shell, fragmentChanges, shellChanges, routeChanges) => {
+          const content = fill(fragment, state.source, shared, fragmentChanges);
+          const document = shell === null ? content : fill(shell, layoutFile, {
+            ...shared, title: escapeHtml(title), content: content.trim(),
+          }, shellChanges);
+          return { content, html: rewriteDesignRoutes(document, routes, basePrefix, design.id, routeChanges) };
+        };
+        const { content, html } = compose(authored, layout, pageEdits, layoutEdits, routeEdits);
         const output = outputPath(prefixDirectory, design.id, page.route, state.name);
         const references = fileReferences(html);
         for (const reference of stylesheetReferences(html).links) {
@@ -608,9 +621,24 @@ export async function renderDesigns({ designSystemRoot, manifest = null }, sourc
         }
         // The displayed reference has no POST handler. Keep the enabled design
         // in designs.json so sites consuming the markup can connect it.
-        files.set(output, /data-timds-contact\b/i.test(html)
-          ? disableUnconnectedForms(html, { route: page.route, contactPreview: true })
-          : html);
+        let preview = html;
+        if (map) {
+          const document = sources.get(`${DESIGNS_SOURCE_DIRECTORY}/${design.id}/design.json`);
+          const declaredRoute = Object.keys(document.value.pages ?? {}).findLast(route => normalizeRoute(route) === page.route);
+          const slotSource = name => {
+            if (name === "title" && state.name === DEFAULT_STATE && declaredRoute !== undefined) {
+              const keys = ["pages", declaredRoute];
+              if (typeof document.value.pages[declaredRoute] !== "string") keys.push("title");
+              return map.json(document, keys);
+            }
+            if (["name", "description", "version"].includes(name) && resolved[name]) return map.json(sources.get("timds.json"), [name]);
+          };
+          const pageTemplate = map.template(state.source, authored, PLACEHOLDER, slotSource);
+          const shell = layout === null ? null : map.template(layoutFile, layout, PLACEHOLDER, slotSource);
+          preview = compose(pageTemplate, shell).html;
+        }
+        if (/data-timds-contact\b/i.test(preview)) preview = disableUnconnectedForms(preview, { route: page.route, contactPreview: true });
+        files.set(output, map ? map.finish(output, preview) : preview);
         states.push({ name: state.name, title, url: pageUrl(basePrefix, design.id, page.route, state.name), output, source: state.source, html, references });
         if (sourceByState) {
           const trim = content.length - content.trimStart().length;
@@ -650,6 +678,7 @@ export async function renderDesigns({ designSystemRoot, manifest = null }, sourc
     catalog,
     designs,
     files,
+    ...(map && { sourceMap: map.result }),
     journeyCount,
     outputDirectory,
     pageCount,
