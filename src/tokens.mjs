@@ -338,14 +338,14 @@ export function classifyToken(value) {
 /* ── brand roles ────────────────────────────────────────────────────────── */
 
 /** `timds.json brand.roles`: role name → custom property name, validated. */
-export function normalizeBrandRoles(input) {
+export function normalizeBrandRoles(input, invalid = message => new Error(message)) {
   if (input === undefined || input === null) return {};
-  if (!input || Array.isArray(input) || typeof input !== "object") throw new Error("timds.json brand.roles must be an object of role → token name");
+  if (!input || Array.isArray(input) || typeof input !== "object") throw invalid("timds.json brand.roles must be an object of role → token name");
   const roles = {};
   for (const [role, token] of Object.entries(input)) {
-    if (!ROLE_PATTERN.test(role)) throw new Error(`timds.json brand.roles ${role} must be color.<name> or font.<name>`);
+    if (!ROLE_PATTERN.test(role)) throw invalid(`timds.json brand.roles ${role} must be color.<name> or font.<name>`, role);
     const name = String(token ?? "").trim();
-    if (!TOKEN_NAME_PATTERN.test(name)) throw new Error(`timds.json brand.roles ${role} must name a CSS custom property such as --color-accent`);
+    if (!TOKEN_NAME_PATTERN.test(name)) throw invalid(`timds.json brand.roles ${role} must name a CSS custom property such as --color-accent`, role);
     roles[role] = name;
   }
   return roles;

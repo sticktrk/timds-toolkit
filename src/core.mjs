@@ -29,7 +29,7 @@ import { parentLineage, readParentRecord, regularPath, validateOffshootRecords }
 import { loadOffshootSource, readOffshootSourceFile, severOffshoot, shootOffshoot } from "./offshoots.mjs";
 import { describeFeed, feedOffshoot } from "./feed.mjs";
 import { requireCleanPaths } from "./clean-tree.mjs";
-import { findingError, parseJsonSource, readJsonSource, sourceLine } from "./json-source.mjs";
+import { findingError, parseJsonSource, readJsonSource } from "./json-source.mjs";
 import os from "node:os";
 import { constants as fsConstants } from "node:fs";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -349,42 +349,44 @@ function safeArtifactPath(value, label = "artifact path") {
   return normalized;
 }
 
-function objectValue(value, label) {
-  if (!value || Array.isArray(value) || typeof value !== "object") throw new Error(`${label} must be a JSON object`);
+function objectValue(value, label, invalid = message => new Error(message)) {
+  if (!value || Array.isArray(value) || typeof value !== "object") throw invalid(`${label} must be a JSON object`);
   return value;
 }
 
-function normalizeWorkspaceCommand(value, label) {
+function normalizeWorkspaceCommand(value, label, invalid) {
   if (value === undefined) return null;
-  if (!Array.isArray(value) || !value.length || value.some((part) => typeof part !== "string" || !part.trim())) {
-    throw new Error(`timds.json workspace.${label} must be a non-empty string array`);
-  }
-  return value.map((part) => part.trim());
+  const message = `timds.json workspace.${label} must be a non-empty string array`;
+  if (!Array.isArray(value) || !value.length) throw invalid(message);
+  return value.map((part, index) => {
+    if (typeof part !== "string" || !part.trim()) throw invalid(message, index);
+    return part.trim();
+  });
 }
 
-function normalizeLive(value) {
+function normalizeLive(value, invalid) {
   if (value === undefined || value === null) return null;
-  const live = objectValue(value, "timds.json live");
-  if (live.strategy !== "hmr") throw new Error('timds.json live.strategy must be "hmr"');
+  const live = objectValue(value, "timds.json live", invalid);
+  if (live.strategy !== "hmr") throw invalid('timds.json live.strategy must be "hmr"', "strategy");
   if (!Array.isArray(live.restartOn) || live.restartOn.length > 100) {
-    throw new Error("timds.json live.restartOn must be an array of at most 100 exact relative paths");
+    throw invalid("timds.json live.restartOn must be an array of at most 100 exact relative paths", "restartOn", ...(Array.isArray(live.restartOn) ? [100] : []));
   }
-  for (const relative of live.restartOn) {
+  for (const [index, relative] of live.restartOn.entries()) {
     if (typeof relative !== "string" || !relative.length || relative.length > 500
       || /[\x00-\x1f\x7f\\:*?\[\]{}]/u.test(relative)
       || relative.split("/").some((segment) => !segment || segment === "." || segment === "..")) {
-      throw new Error("timds.json live.restartOn entries must be exact relative paths without globs, backslashes, or traversal");
+      throw invalid("timds.json live.restartOn entries must be exact relative paths without globs, backslashes, or traversal", "restartOn", index);
     }
   }
   return { strategy: "hmr", restartOn: [...new Set(live.restartOn)] };
 }
 
-function normalizeConsumer(value) {
+function normalizeConsumer(value, invalid = message => new Error(message)) {
   if (value === undefined || value === null) return null;
-  const consumer = objectValue(value, "timds.json consumer");
+  const consumer = objectValue(value, "timds.json consumer", invalid);
   const repository = String(consumer.repository || "").trim();
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
-    throw new Error("timds.json consumer.repository must be a GitHub OWNER/REPOSITORY name");
+    throw invalid("timds.json consumer.repository must be a GitHub OWNER/REPOSITORY name", "repository");
   }
   const branch = String(consumer.branch || "main").trim();
   if (
@@ -393,7 +395,7 @@ function normalizeConsumer(value) {
     || branch.includes("//")
     || branch.endsWith("/")
   ) {
-    throw new Error("timds.json consumer.branch must be a safe Git branch name");
+    throw invalid("timds.json consumer.branch must be a safe Git branch name", "branch");
   }
   const submodulePath = String(consumer.path || "design-system").trim().replace(/\\/g, "/");
   if (
@@ -402,13 +404,14 @@ function normalizeConsumer(value) {
     || submodulePath.endsWith("/")
     || submodulePath.split("/").some((segment) => !segment || segment === "." || segment === "..")
   ) {
-    throw new Error("timds.json consumer.path must be a relative repository path");
+    throw invalid("timds.json consumer.path must be a relative repository path", "path");
   }
   return { branch, path: submodulePath, repository };
 }
 
 export function validateManifest(input, source) {
   const invalid = (message, ...keys) => findingError([{ message, ...source?.location(...keys) }]);
+  const invalidAt = (...prefix) => (message, ...keys) => invalid(message, ...prefix, ...keys);
   const field = (keys, validate) => {
     try { return validate(); }
     catch (error) {
@@ -460,35 +463,38 @@ export function validateManifest(input, source) {
     }
   }
   const commands = Object.fromEntries(
-    workspaceCommandNames.map((commandName) => [commandName, field(["workspace", commandName], () => normalizeWorkspaceCommand(workspace[commandName], commandName))]),
+    workspaceCommandNames.map((commandName) => [commandName, normalizeWorkspaceCommand(workspace[commandName], commandName, invalidAt("workspace", commandName))]),
   );
   // The stock build runs these after itself (src/viewer.mjs reads them there);
   // validated here so doctor and check refuse a bad shape before any build.
-  const after = field(["workspace", "after", "build"], () => normalizeWorkspaceAfter(workspace.after));
+  const after = normalizeWorkspaceAfter(workspace.after, invalidAt("workspace", "after"));
   if (after.build.length) commands.after = after;
   // Validated with the contract so an unusable selector fails `doctor`/`check`
   // immediately rather than part-way through a build.
-  const machine = field(["machine"], () => normalizeMachineConfig(manifest.machine));
+  const machine = normalizeMachineConfig(manifest.machine, invalidAt("machine"));
   // Brand roles name which derived token plays which part; conventions fill
   // the rest, so most systems declare nothing here.
   const brandInput = manifest.brand === undefined || manifest.brand === null ? {} : field(["brand"], () => objectValue(manifest.brand, "timds.json brand"));
-  const brand = { guidance: field(["brand", "guidance"], () => normalizeBrandGuidance(brandInput.guidance)), roles: field(["brand", "roles"], () => normalizeBrandRoles(brandInput.roles)) };
+  const brand = {
+    guidance: normalizeBrandGuidance(brandInput.guidance, invalidAt("brand", "guidance")),
+    roles: normalizeBrandRoles(brandInput.roles, invalidAt("brand", "roles")),
+  };
   return {
     artifact: { entry: artifactEntry, publishRef: artifactPublishRef },
     brand,
     // The files a website loads from the system, as globs; null builds no bundle.
-    bundle: field(["bundle"], () => normalizeBundleConfig(manifest.bundle)),
-    consumer: field(["consumer"], () => normalizeConsumer(manifest.consumer)),
-    provider: field(["provider"], () => normalizeProvider(manifest.provider)),
+    bundle: normalizeBundleConfig(manifest.bundle, invalidAt("bundle")),
+    consumer: normalizeConsumer(manifest.consumer, invalidAt("consumer")),
+    provider: normalizeProvider(manifest.provider, invalidAt("provider")),
     description: String(manifest.description || "").trim(),
-    live: field(["live"], () => normalizeLive(manifest.live)),
+    live: normalizeLive(manifest.live, invalidAt("live")),
     machine,
     name,
     media: { portalUrl: mediaPortalUrl },
     schemaVersion,
     systemId,
     version,
-    video: field(["video"], () => normalizeVideoManifest(manifest.video)),
+    video: normalizeVideoManifest(manifest.video, invalidAt("video")),
     workspace: commands,
   };
 }
@@ -515,8 +521,19 @@ export async function resolveCheckTarget(repoRootInput) {
   return { repoRoot, ...resolveDesignSystemRoot(repoRoot) };
 }
 
-export async function loadWorkspace(repoRootInput = process.cwd(), { editing = false, allowVersionMismatch = false, allowNpm = false, onTokenSource, tokenSources } = {}) {
-  const { repoRoot, designSystemRoot, layout, scopePath } = await resolveCheckTarget(repoRootInput);
+export async function loadWorkspace(repoRootInput = process.cwd(), options = {}) {
+  const target = await resolveCheckTarget(repoRootInput);
+  try {
+    return await readWorkspace(target, options);
+  } catch (error) {
+    // A host may load its selected draft before calling run_check. Retain
+    // the repository scope even when an invalid document prevents loading it.
+    error.checkScopePath = target.scopePath;
+    throw error;
+  }
+}
+
+async function readWorkspace({ repoRoot, designSystemRoot, layout, scopePath }, { editing = false, allowVersionMismatch = false, allowNpm = false, onTokenSource, tokenSources }) {
   await assertBinaryInstallation(designSystemRoot, { allowMismatch: allowVersionMismatch, allowNpm: allowNpm || allowVersionMismatch });
   const manifestPath = path.join(designSystemRoot, "timds.json");
   const manifestSource = await readJsonSource(designSystemRoot, "timds.json").catch(error => {
@@ -561,18 +578,26 @@ function referenceCandidates(reference, sourcePath, entryPath) {
   return candidates;
 }
 
-function artifactReferences(file) {
+function* artifactReferences(file) {
   const extension = path.posix.extname(file.path).toLowerCase();
-  if (![".css", ".html"].includes(extension)) return [];
+  if (![".css", ".html"].includes(extension)) return;
   const content = file.content.toString("utf8");
-  const references = [];
   const patterns = extension === ".html"
     ? [/(?:href|src|action|poster)\s*=\s*["']([^"']+)["']/gi, /url\(\s*["']?([^)'"\s]+)["']?\s*\)/gi]
     : [/url\(\s*["']?([^)'"\s]+)["']?\s*\)/gi, /@import\s+["']([^"']+)["']/gi];
   for (const pattern of patterns) {
-    for (const match of content.matchAll(pattern)) references.push({ reference: match[1], offset: match.index + match[0].lastIndexOf(match[1]) });
+    const newlines = /\r\n|[\r\n]/g;
+    let line = 1;
+    let nextBreak = newlines.exec(content);
+    for (const match of content.matchAll(pattern)) {
+      const offset = match.index + match[0].lastIndexOf(match[1]);
+      while (nextBreak && nextBreak.index < offset) {
+        line++;
+        nextBreak = newlines.exec(content);
+      }
+      yield { reference: match[1], line };
+    }
   }
-  return references;
 }
 
 export async function validateArtifact(designSystemRoot, manifest, { manifestLocation } = {}) {
@@ -600,7 +625,7 @@ export async function validateArtifact(designSystemRoot, manifest, { manifestLoc
   for (const file of artifact.files) {
     if (file.path.startsWith(historyDirectory)) continue;
     let source;
-    for (const { reference, offset } of artifactReferences(file)) {
+    for (const { reference, line } of artifactReferences(file)) {
       if (!reference || externalReference(reference)) continue;
       const candidates = referenceCandidates(reference, file.path, manifest.artifact.entry);
       if (candidates.length && !candidates.some((candidate) => paths.has(candidate))) {
@@ -614,7 +639,7 @@ export async function validateArtifact(designSystemRoot, manifest, { manifestLoc
             if (candidate && (await fs.stat(candidate)).size === file.bytes && (await fs.readFile(candidate)).equals(file.content)) source = relative;
           }
         }
-        broken.push({ message: `${file.path} -> ${reference}`, ...(source ? { path: source, line: sourceLine(file.content.toString("utf8"), offset) } : {}) });
+        broken.push({ message: `${file.path} -> ${reference}`, ...(source ? { path: source, line } : {}) });
       }
     }
   }

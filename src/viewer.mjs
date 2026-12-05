@@ -1178,16 +1178,22 @@ export async function buildViewer(designSystemRoot) {
  * build imports, so a system's extra step never couples it to renderer
  * internals. Returns `{ build: [] }` when absent; throws on any other shape.
  */
-export function normalizeWorkspaceAfter(value) {
+export function normalizeWorkspaceAfter(value, invalid = message => new Error(message)) {
   if (value === undefined || value === null) return { build: [] };
-  if (typeof value !== "object" || Array.isArray(value)) throw new Error("timds.json workspace.after must be an object such as { \"build\": [[\"node\", \"scripts/extra.mjs\"]] }");
+  if (typeof value !== "object" || Array.isArray(value)) throw invalid("timds.json workspace.after must be an object such as { \"build\": [[\"node\", \"scripts/extra.mjs\"]] }");
   const unknown = Object.keys(value).filter((key) => key !== "build");
-  if (unknown.length) throw new Error(`timds.json workspace.after supports only build; remove ${unknown.join(", ")}`);
+  if (unknown.length) throw invalid(`timds.json workspace.after supports only build; remove ${unknown.join(", ")}`, unknown[0]);
   const commands = value.build ?? [];
-  if (!Array.isArray(commands) || commands.some((command) => !Array.isArray(command) || !command.length || command.some((part) => typeof part !== "string" || !part.trim()))) {
-    throw new Error("timds.json workspace.after.build must be a list of commands, each a non-empty string array such as [\"node\", \"scripts/extra.mjs\"]");
-  }
-  return { build: commands.map((command) => command.map((part) => part.trim())) };
+  const message = "timds.json workspace.after.build must be a list of commands, each a non-empty string array such as [\"node\", \"scripts/extra.mjs\"]";
+  if (!Array.isArray(commands)) throw invalid(message, "build");
+  const build = commands.map((command, index) => {
+    if (!Array.isArray(command) || !command.length) throw invalid(message, "build", index);
+    return command.map((part, partIndex) => {
+      if (typeof part !== "string" || !part.trim()) throw invalid(message, "build", index, partIndex);
+      return part.trim();
+    });
+  });
+  return { build };
 }
 
 // `timds-cli run FILE` runs FILE on the executable's own Node, the way the

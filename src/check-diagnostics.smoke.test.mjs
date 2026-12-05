@@ -5,8 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { loadWorkspace } from "./core.mjs";
-import { runStructuredCheck } from "@dtconcepts/timds/mcp";
+import { registerDesignSystemTools, runStructuredCheck } from "@dtconcepts/timds/mcp";
 
 const cli = fileURLToPath(new URL("../bin/timds.mjs", import.meta.url));
 
@@ -44,6 +47,68 @@ test("grouped token findings open each authored value, including nested groups i
   })));
 });
 
+test("an embedded draft that fails to load produces the same finding in the CLI and remote MCP", async t => {
+  const workspace = await fixture(t, true);
+  await fs.writeFile(workspace.manifestPath, [
+    "{", '  "name": "Example",', '  "systemId": "example/system",', '  "bundle": {',
+    '    "include": [', '      "src/styles",', '      "../invalid"', "    ]", "  }", "}",
+  ].join("\n"));
+  const [finding] = await reports(workspace, "failed");
+  assert.equal(finding.path, "design-system/timds.json");
+  assert.equal(finding.line, 7);
+
+  const server = new McpServer({ name: "timds-test", version: "1" });
+  registerDesignSystemTools(server, {
+    hooks: { remote: true },
+    resolveWorkspace({ draftId }) {
+      if (draftId !== "example") throw new Error("Unknown draft");
+      return loadWorkspace(workspace.repoRoot);
+    },
+  });
+  const client = new Client({ name: "timds-test", version: "1" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  t.after(() => client.close());
+  const check = draftId => client.callTool({ name: "run_check", arguments: { draftId } });
+  const result = await check("example");
+  assert.equal(result.structuredContent?.status, "failed");
+  assert.deepEqual(result.structuredContent.findings, [finding]);
+  assert.equal((await check("unknown")).isError, true);
+});
+
+test("check --json returns a failed report when the supplied root is a file", () => {
+  const result = spawnSync(process.execPath, [cli, "check", "--json", "--root", cli], { encoding: "utf8" });
+  assert.equal(result.status, 1);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.status, "failed");
+  assert.deepEqual(report.findings, [{ severity: "error", message: report.errors[0] }]);
+});
+
+test("repeated brand guidance references point to each authored occurrence", async t => {
+  const workspace = await fixture(t);
+  const manifest = JSON.parse(await fs.readFile(workspace.manifestPath, "utf8"));
+  manifest.brand = { guidance: { voice: ["", "missing-page", "missing-page"] } };
+  const source = JSON.stringify(manifest, null, 2);
+  await fs.writeFile(workspace.manifestPath, source);
+  const findings = (await reports(workspace, "failed")).filter(finding => finding.severity === "error");
+  const lines = source.split("\n").flatMap((line, index) => line.includes('"missing-page"') ? [index + 1] : []);
+  assert.deepEqual(findings.map(({ path, line }) => [path, line]), lines.map(line => ["timds.json", line]));
+});
+
+test("multiline concept asset references open the authored URL", async t => {
+  const workspace = await fixture(t);
+  const file = "src/concepts/sample/journal.html";
+  for (const markup of [
+    '<img srcset="&#10;\r\n  trail.svg 1x,\r\n  missing.png 2x">',
+    '<p style="&#10;\r\n  display: block;\r\n  background: url(missing.png)">Example</p>',
+  ]) {
+    await fs.writeFile(path.join(workspace.designSystemRoot, file), markup);
+    const [finding] = (await reports(workspace, "failed")).filter(finding => finding.severity === "error");
+    assert.match(finding.message, /missing\.png/);
+    assert.deepEqual([finding.path, finding.line], [file, 3]);
+  }
+});
+
 test("single-file token diagnostics select the authored field, preserving CSS-supplied variables", async t => {
   const workspace = await fixture(t);
   const root = workspace.designSystemRoot;
@@ -66,6 +131,24 @@ test("single-file token diagnostics select the authored field, preserving CSS-su
 
 });
 
+test("prebuilt systems can reference nested and custom single-file token values", async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "timds-custom-tokens-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.writeFile(path.join(root, "timds.json"), JSON.stringify({ schemaVersion: 2, systemId: "example/nested", name: "Nested tokens" }));
+  await fs.mkdir(path.join(root, "dist"));
+  await fs.writeFile(path.join(root, "dist/index.html"), '<link rel="stylesheet" href="/site.css"><main>Example</main>');
+  await fs.writeFile(path.join(root, "dist/site.css"), ':root { --color-brand-ink: #123; --color-primary: var(--color-brand-ink); }');
+
+  for (const ink of [{ value: "#123" }, { $value: [17, 34, 51] }]) {
+    const tokens = { color: { brand: { ink }, primary: { value: "{color.brand.ink}" } } };
+    await fs.writeFile(path.join(root, "tokens.json"), JSON.stringify(tokens, null, 2));
+    const check = spawnSync(process.execPath, [cli, "check", "--json", "--skip-build", "--root", root], { encoding: "utf8" });
+    assert.equal(check.status, 0, check.stderr);
+    const { findings } = JSON.parse(check.stdout);
+    assert.deepEqual(findings.filter(finding => finding.path === "tokens.json"), []);
+  }
+});
+
 test("child viewer diagnostics open the authored HTML, while a workspace command failure has no invented location", async t => {
   const workspace = await fixture(t);
   const source = "src/pages/index.html";
@@ -84,6 +167,31 @@ test("child viewer diagnostics open the authored HTML, while a workspace command
   assert.equal(workspaceErrors.length, 1);
   assert.match(workspaceErrors[0].message, /exit code 7/);
   assert.deepEqual(Object.keys(workspaceErrors[0]).sort(), ["message", "severity"]);
+});
+
+test("nested manifest diagnostics select the authored option or command argument", async t => {
+  const workspace = await fixture(t);
+  const manifest = JSON.parse(await fs.readFile(workspace.manifestPath, "utf8"));
+  const cases = [
+    [{ workspace: { build: ["node", 4321] } }, "4321"],
+    [{ workspace: { after: { build: [["node", "ok.mjs"], ["node", 4321]] } } }, "4321"],
+    [{ workspace: { after: { build: [], unsupported: [] } } }, '"unsupported"'],
+    [{ machine: { ignore: [".valid", "*[hidden]"] } }, '"*[hidden]"'],
+    [{ brand: { roles: { "color.accent": "invalid-property" } } }, '"invalid-property"'],
+    [{ brand: { guidance: { voice: ["", "brand/voice", "too many words"] } } }, '"too many words"'],
+    [{ provider: { kind: "hosted", url: "ftp://example.org" } }, '"ftp://example.org"'],
+    [{ consumer: { repository: "example/app", branch: "bad..branch" } }, '"bad..branch"'],
+    [{ live: { strategy: "hmr", restartOn: ["src/layout.html", "*.css"] } }, '"*.css"'],
+    [{ video: { assets: "../outside.json" } }, '"../outside.json"'],
+  ];
+  for (const [change, marker] of cases) {
+    const text = JSON.stringify({ ...manifest, ...change }, null, 2);
+    await fs.writeFile(workspace.manifestPath, text);
+    const line = text.split("\n").findIndex(row => row.includes(marker)) + 1;
+    assert.ok(line > 0, marker);
+    const errors = (await reports(workspace, "failed")).filter(f => f.severity === "error");
+    assert.deepEqual(errors.map(f => [f.path, f.line]), [["timds.json", line]], marker);
+  }
 });
 
 test("design diagnostics link to the shared layout, the page fragment and the source CSS import", async t => {
@@ -107,7 +215,7 @@ test("design diagnostics link to the shared layout, the page fragment and the so
       '<p class="example', '  missing-page-class">Overview</p>',
     ].join("\n"),
     [base + "/pages/about.html"]: "<h1>About</h1>",
-    [sheet]: '/* Shared by both pages */\n@import url("absent.css");\n.example { display: block; }\n',
+    [sheet]: '/* Shared by both pages */\n@import url("absent.css") screen;\n@import url("absent.css") print;\n.example { display: block; }\n',
   };
   for (const [name, content] of Object.entries(files)) {
     const target = path.join(workspace.designSystemRoot, name);
@@ -116,8 +224,15 @@ test("design diagnostics link to the shared layout, the page fragment and the so
   }
   const errors = (await reports(workspace, "failed")).filter(f => f.severity === "error");
   assert.deepEqual(errors.map(({ path, line }) => `${path}:${line}`).sort(), [
-    layout + ":3", page + ":6", sheet + ":2",
+    layout + ":3", page + ":6", sheet + ":2", sheet + ":3",
   ].sort());
+
+  await fs.writeFile(path.join(workspace.designSystemRoot, layout), [
+    "<html>", "<head><title>{{title}}</title></head>", "<body>{{content}}</body></html>",
+  ].join("\n"));
+  const missingSheet = (await reports(workspace, "failed")).filter(f => f.severity === "error");
+  assert.deepEqual(missingSheet.map(({ path, line }) => [path, line]), [[layout, 2]]);
+  assert.match(missingSheet[0].message, /links no local stylesheet/);
 });
 
 test("offshoot warnings open the authored placeholder and invalid stock paths open their declaration", async t => {

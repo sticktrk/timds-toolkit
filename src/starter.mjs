@@ -52,8 +52,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { readFileSync } from "node:fs";
-import { readParentRecord } from "./offshoot-contract.mjs";
 import { findSitePage, runStarterSteps, starterStepApplies, validateStarterSteps } from "./starter-steps.mjs";
+
+// Packed release metadata imports this module without installing workspace validators.
+async function readStarterParent(root) {
+  const { readParentRecord } = await import("./offshoot-contract.mjs");
+  return readParentRecord(root);
+}
 
 const templatesRoot = fileURLToPath(new URL("../templates/", import.meta.url));
 
@@ -718,7 +723,7 @@ export async function syncStarter({ designSystemRoot, version, check = null, dec
   // An offshoot's structural stock comes from its parent, through `feed`.
   // A toolkit upgrade still keeps its engine current, but must not append
   // the seed's catalogs or author its fragments into the child's structure.
-  if (parent === undefined) parent = await readParentRecord(designSystemRoot);
+  if (parent === undefined) parent = await readStarterParent(designSystemRoot);
   const kind = starterKind(record.starter);
   const stock = await stockStarter(kind);
   const level = record.level;
@@ -982,7 +987,7 @@ export async function starterStatus(options) {
  */
 export async function starterStatusPlan({ designSystemRoot, version, record = undefined, parent = undefined }) {
   if (record === undefined) record = await readStarterRecord(designSystemRoot);
-  if (parent === undefined) parent = await readParentRecord(designSystemRoot);
+  if (parent === undefined) parent = await readStarterParent(designSystemRoot);
   if (starterBelowFloor(record)) return { plan: null, status: describeStarterStatus(record, { offshoot: Boolean(parent) }) };
   const plan = await syncStarter({ designSystemRoot, version, record, parent, dryRun: true });
   return { plan, status: describeStarterStatus(record, { conflicts: plan.levels.conflicts, offshoot: Boolean(parent) }) };

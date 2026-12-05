@@ -707,7 +707,6 @@ async function linkedClasses(links, artifactRoot, designSystemRoot, problem) {
       continue;
     }
     if (seen.has(relative)) continue;
-    seen.add(relative);
     let css;
     try {
       css = await fs.readFile(path.join(artifactRoot, ...relative.split("/")), "utf8");
@@ -715,6 +714,7 @@ async function linkedClasses(links, artifactRoot, designSystemRoot, problem) {
       problem(`links /${relative}, which the built artifact does not contain`, location);
       continue;
     }
+    seen.add(relative);
     for (const name of declaredClasses(css)) declared.add(name);
     const imports = [];
     importReferences(css, (href, offset) => imports.push({ href, offset }));
@@ -802,7 +802,10 @@ export async function checkDesigns({ designSystemRoot, manifest = null, artifact
           const href = String(attr(node, "href") ?? "").trim();
           if (href && !isExternal(href)) links.push({ href, location: () => locate(node, "href") });
         }
-        if (!links.length) problem("links no local stylesheet; link the system's stylesheet by site-absolute path such as /styles/system.css", () => ({ path: state.source, line: 1 }));
+        if (!links.length) {
+          const head = elements.find(node => node.tag === "head");
+          problem("links no local stylesheet; link the system's stylesheet by site-absolute path such as /styles/system.css", () => head ? locate(head) : sourceByState.get(state)(0));
+        }
         const declared = await linkedClasses(links, artifactRoot, designSystemRoot, problem);
         for (const node of elements) {
           if (links.length) {

@@ -48,8 +48,7 @@ async function groupFiles(root, type) {
 function validateTokenReferences(records, mediaKeys, { aggregate = false, cssWarningChecks } = {}) {
   const byCss = new Map(), byName = new Map();
   const errors = [], warnings = [];
-  const graph = records.map(({ group, key, token, location }) => {
-    const name = `${group}.${key}`;
+  const graph = records.map(({ name, token, location }) => {
     const css = tokenCssName(name);
     if (byCss.has(css)) (aggregate ? warnings : errors).push({ message: `Token CSS name collision: ${css}`, ...location() });
     const edges = [...token.value.matchAll(/\{([a-zA-Z0-9_.-]+)\}/g)]
@@ -119,7 +118,7 @@ export async function readContractGroups(root, { mediaLocation, tokenSources } =
       safeGroup(key, location);
       object(token, `Token ${group}.${key}`, location);
       if (typeof token.value !== 'string' || !token.value.trim()) throw invalid(`Token ${group}.${key} needs a string value`, () => location('value'));
-      records.push({ group, key, token, location });
+      records.push({ name: `${group}.${key}`, token, location });
     }
   }
   if (!Object.keys(tokens).length) throw new Error('tokens/ must contain at least one JSON group');
@@ -144,14 +143,21 @@ export async function readContractGroups(root, { mediaLocation, tokenSources } =
 export async function checkSingleFileTokens(root, mediaCatalog, source, cssWarningChecks) {
   source ??= await readJsonSource(root, 'tokens.json');
   const records = [];
-  for (const [group, entries] of Object.entries(source.value)) {
-    // Aggregate systems can use a custom token schema and build command.
-    if (!entries || typeof entries !== 'object' || Array.isArray(entries)) continue;
-    for (const [key, token] of Object.entries(entries)) {
-      if (typeof token?.value !== 'string') continue;
-      records.push({ group, key, token, location: (...fields) => source.location(group, key, ...fields) });
+  function collect(entries, parents) {
+    for (const [key, entry] of Object.entries(entries)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+      const keys = [...parents, key];
+      if (typeof entry.value === 'string') {
+        records.push({ name: keys.join('.'), token: entry, location: (...fields) => source.location(...keys, ...fields) });
+      } else if (!collect(entry, keys)) {
+        return false;
+      }
     }
+    return true;
   }
+  // Single-file systems may have nested groups or an entirely custom schema.
+  // Only resolve aliases when the entire map can be indexed as string tokens.
+  if (!collect(source.value, [])) return [];
   return validateTokenReferences(records, new Set(mediaCatalog.assets.map(asset => asset.key)), { aggregate: true, cssWarningChecks });
 }
 

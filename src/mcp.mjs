@@ -26,7 +26,7 @@ import {
   loadWorkspace,
   setOutputStream,
 } from "./core.mjs";
-import { runStructuredCheck } from "./check-report.mjs";
+import { failedCheckReport, runStructuredCheck } from "./check-report.mjs";
 export { runStructuredCheck };
 import { readDerivedLayer, summarizeBrandKit } from "./derived.mjs";
 import { readMediaCatalog } from "./media.mjs";
@@ -789,7 +789,15 @@ export function registerDesignSystemTools(server, { resolveWorkspace, resolveChe
     title: "Check the Design System",
     annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false, readOnlyHint: false },
     description: "Build, validate, and derive the Design System (timds check). Returns status passed, warnings, or failed with source findings (repository-relative path and one-based line), errors, warnings, artifact counts, brand kit gaps, and the tail of the build log. Regenerates dist/ and the derived layer.",
-  }, async (args) => runStructuredCheck(resolveCheckWorkspace ? await resolveCheckWorkspace(args) : await workspaceFor(args)));
+  }, async (args) => {
+    let target;
+    try { target = resolveCheckWorkspace ? await resolveCheckWorkspace(args) : await workspaceFor(args); }
+    catch (error) {
+      if (typeof error?.checkScopePath === "string") return failedCheckReport(error, error.checkScopePath);
+      throw error;
+    }
+    return runStructuredCheck(target);
+  });
 
   tool("read_derived", {
     title: "Read the derived layer",

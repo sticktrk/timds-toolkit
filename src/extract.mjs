@@ -76,27 +76,31 @@ export function parseSelector(input) {
   return { tag: match[1]?.toLowerCase() ?? null, className: match[2] ?? null };
 }
 
-const selectorList = (input) => {
-  if (input === undefined || input === null) return [];
-  const values = Array.isArray(input) ? input : [input];
-  return values.map((value) => parseSelector(value)).filter(Boolean);
-};
-
 const matches = (node, selector) =>
   (!selector.tag || node.tag === selector.tag) && (!selector.className || hasClass(node, selector.className));
 
 const matchesAny = (node, selectors) => selectors.some((selector) => matches(node, selector));
 
-export function normalizeMachineConfig(input = {}) {
+export function normalizeMachineConfig(input = {}, invalid) {
   if (input === false) return { enabled: false };
   const config = input && typeof input === "object" ? input : {};
+  const selectorList = key => {
+    const raw = config[key];
+    const values = Array.isArray(raw) ? raw : [raw];
+    return values.map((value, index) => {
+      try { return parseSelector(value); }
+      catch (error) {
+        throw invalid ? invalid(error.message, key, ...(Array.isArray(raw) ? [index] : [])) : error;
+      }
+    }).filter(Boolean);
+  };
   return {
     enabled: config.enabled !== false,
-    root: selectorList(config.root),
-    block: selectorList(config.block),
-    note: selectorList(config.note),
-    code: selectorList(config.code),
-    ignore: selectorList(config.ignore),
+    root: selectorList("root"),
+    block: selectorList("block"),
+    note: selectorList("note"),
+    code: selectorList("code"),
+    ignore: selectorList("ignore"),
   };
 }
 

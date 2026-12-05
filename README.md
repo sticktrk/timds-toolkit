@@ -773,6 +773,9 @@ A host that serves drafts remotely imports the same tools from
 hooks })` registers them on an `McpServer`. With `hooks.remote` set, every
 tool takes a `draftId` that is passed to `resolveWorkspace`, and
 `hooks.afterWrite(workspace, { paths, note })` runs after each write or delete.
+`run_check` returns a failed report when `loadWorkspace` finds invalid draft
+files. Hosts can also supply `resolveCheckWorkspace({ draftId })` to return
+the authorized draft's repository root before loading its files.
 `isProtectedPath` and `authoredSurfaceRoot` expose the same guard.
 
 ## Reading a system through MCP

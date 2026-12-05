@@ -48,9 +48,34 @@ function reportFinding(finding, severity, scopePath) {
   return located ? { severity, message, path: path.posix.join(scopePath, file), line } : { severity, message };
 }
 
+function checkReport(findings, log, checked, derived) {
+  const errors = findings.filter(item => item.severity === "error").map(item => item.message);
+  const warnings = findings.filter(item => item.severity === "warning").map(item => item.message);
+  return {
+    status: errors.length ? "failed" : warnings.length ? "warnings" : "passed",
+    findings, errors, warnings,
+    artifact: checked ? { fileCount: checked.artifact.fileCount, totalBytes: checked.artifact.totalBytes, entryPath: checked.artifact.entryPath } : null,
+    machine: checked?.machine?.enabled ? { counts: checked.machine.counts } : null,
+    video: checked?.video ? { productionCount: checked.video.productionCount } : null,
+    brand: derived ? brandGaps(derived) : null,
+    log,
+  };
+}
+
+export function failedCheckReport(error, scope = "", findings = [], log = []) {
+  for (const warning of error?.warnings ?? []) findings.push(reportFinding(warning, "warning", scope));
+  const errors = error?.findings?.length ? error.findings : [{ message: error instanceof Error ? error.message : String(error) }];
+  for (const finding of errors) findings.push(reportFinding(finding, "error", scope));
+  return checkReport(findings, log);
+}
+
 /** Return the same check report to CLI, MCP and programmatic consumers. */
 export async function runStructuredCheck(workspace, options = {}) {
-  const target = typeof workspace === "string" ? await resolveCheckTarget(workspace) : workspace;
+  let target = workspace;
+  if (typeof workspace === "string") {
+    try { target = await resolveCheckTarget(workspace); }
+    catch (error) { return failedCheckReport(error); }
+  }
   return serialized(target.designSystemRoot, async () => {
     const log = [];
     const sink = (line) => {
@@ -66,22 +91,10 @@ export async function runStructuredCheck(workspace, options = {}) {
         onWarning: warning => findings.push(reportFinding(warning, "warning", scope)),
       }));
     } catch (caught) {
-      for (const warning of caught?.warnings ?? []) findings.push(reportFinding(warning, "warning", scope));
-      const errors = caught?.findings?.length ? caught.findings : [{ message: caught instanceof Error ? caught.message : String(caught) }];
-      for (const error of errors) findings.push(reportFinding(error, "error", scope));
+      return failedCheckReport(caught, scope, findings, log);
     }
-    const errors = findings.filter(item => item.severity === "error").map(item => item.message);
-    const warnings = findings.filter(item => item.severity === "warning").map(item => item.message);
-    const derived = checked && await readDerivedLayer(checked.designSystemRoot, checked.manifest, { parentRecord: checked.parentRecord })
+    const derived = await readDerivedLayer(checked.designSystemRoot, checked.manifest, { parentRecord: checked.parentRecord })
       .catch(() => ({ brand: null, stale: false }));
-    return {
-      status: errors.length ? "failed" : warnings.length ? "warnings" : "passed",
-      findings, errors, warnings,
-      artifact: checked ? { fileCount: checked.artifact.fileCount, totalBytes: checked.artifact.totalBytes, entryPath: checked.artifact.entryPath } : null,
-      machine: checked?.machine?.enabled ? { counts: checked.machine.counts } : null,
-      video: checked?.video ? { productionCount: checked.video.productionCount } : null,
-      brand: derived ? brandGaps(derived) : null,
-      log,
-    };
+    return checkReport(findings, log, checked, derived);
   });
 }

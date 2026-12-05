@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { MAX_ARTIFACT_FILE_BYTES, MAX_ARTIFACT_FILES, MAX_ARTIFACT_TOTAL_BYTES } from "./artifact-files.mjs";
 import { findingError, sourceLine } from "./json-source.mjs";
-import { parse as parseHtml } from "parse5";
+import { parse as parseHtml, parseFragment } from "parse5";
 import * as css from "css-tree";
 import { SaxesParser } from "saxes";
 
@@ -79,24 +79,61 @@ export async function readConceptFile(directory, file, maxBytes) {
 
 const atLine = (message, line) => Object.assign(new Error(message), { line });
 
-function cssReferences(source, references, context = "stylesheet", startLine = 1, attribute = false) {
+// CSS and srcset offsets refer to the parser-decoded attribute. Index its
+// physical lines, counting character references by their decoded length.
+function attributeLocation(field, startLine) {
+  const prefix = /^[^=]*=[\t\n\f\r ]*(["']?)/.exec(field);
+  if (!prefix) return { line: startLine, lineAt: () => startLine };
+  const quote = prefix[1];
+  const line = startLine + sourceLine(prefix[0], Infinity) - 1;
+  const raw = field.slice(prefix[0].length, quote ? -1 : undefined);
+  if (!/[\r\n]/.test(raw)) return { line, lineAt: () => line };
+  const starts = [0];
+  const segments = raw.split(/\r\n|[\r\n]/);
+  for (const segment of segments.slice(0, -1)) {
+    // Each line is still in the original quote context. XML character
+    // references are a subset of HTML's here, with the same UTF-16 lengths.
+    const length = segment.includes("&")
+      ? parseFragment("<i a=" + quote + segment + quote + ">").childNodes[0].attrs[0].value.length
+      : segment.length;
+    starts.push(starts.at(-1) + length + 1);
+  }
+  function lineAt(offset) {
+    let low = 0;
+    let high = starts.length;
+    while (low + 1 < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (starts[middle] <= offset) low = middle;
+      else high = middle;
+    }
+    return line + low;
+  }
+  return { line, lineAt };
+}
+
+function cssReferences(source, references, context = "stylesheet", startLine = 1, lineAt) {
   if (!source.trim()) return;
   // Strings and url() tokens are decoded by the CSS parser. Keep function
   // names and at-rules literal so every resource-bearing construct is recognized.
   if (source.includes("\\")) css.tokenize(source, (type, start, end) => {
     if ([css.tokenTypes.Function, css.tokenTypes.AtKeyword].includes(type) && source.slice(start, end).includes("\\")) {
-      throw atLine("use literal CSS function and at-rule names", attribute ? startLine : startLine + sourceLine(source, start) - 1);
+      throw atLine("use literal CSS function and at-rule names", lineAt ? lineAt(start) : startLine + sourceLine(source, start) - 1);
     }
   });
-  // An HTML/XML attribute can contain decoded character references; its
-  // physical value line remains authoritative for that embedded CSS.
-  const line = node => attribute ? startLine : node.loc.start.line;
+  const line = node => lineAt ? lineAt(node.loc.start.offset) : node.loc.start.line;
   const tree = css.parse(source, { context, parseCustomProperty: true, positions: true, line: startLine, onParseError(error) {
-    if (attribute) error.line = startLine;
+    if (lineAt) error.line = lineAt(error.offset);
     throw error;
   } });
+  const urlPrefix = /url\([\t\n\f\r ]*["']?[\t\n\f\r ]*/iy;
   css.walk(tree, node => {
-    if (node.type === "Url") references.push({ value: node.value, line: line(node) });
+    if (node.type === "Url") {
+      const start = node.loc.start;
+      urlPrefix.lastIndex = start.offset;
+      const prefix = urlPrefix.exec(source)?.[0] ?? "";
+      const valueLine = lineAt ? lineAt(start.offset + prefix.length) : start.line + sourceLine(prefix, Infinity) - 1;
+      references.push({ value: node.value, line: valueLine });
+    }
     if (node.type === "Atrule" && node.name.toLowerCase() === "import") {
       const target = node.prelude?.children.first;
       if (target?.type === "String") references.push({ value: target.value, line: line(target) });
@@ -117,17 +154,20 @@ function cssReferences(source, references, context = "stylesheet", startLine = 1
 function inspectElement(tagName, attributes, references, tagLine) {
   const tag = tagName.toLowerCase();
   if (forbiddenElements.has(tag)) throw atLine(`<${tagName}> is not passive mockup content`, tagLine);
-  for (const { name, value, prefix, line } of attributes) {
+  for (const { name, value, prefix, line, lineAt = () => line } of attributes) {
     const key = name.toLowerCase();
     if (key.startsWith("on") || ["srcdoc", "ping", "http-equiv", "codebase", "archive", "attributionsrc"].includes(key) || (key === "base" && prefix === "xml")) {
       throw atLine(`attribute ${name} is not passive mockup content`, line);
     }
     if (key === "charset" && !/^utf-?8$/i.test(value)) throw atLine("mockups must use UTF-8", line);
     if (key === "srcset" || key === "imagesrcset") {
-      for (const entry of value.split(",")) references.push({ value: entry.trim().split(/\s+/)[0], line });
-    } else if (urlAttributes.has(key)) references.push({ value, line });
-    else if (key === "style") cssReferences(value, references, "declarationList", line, true);
-    else if (key !== "class" && /url\s*\(/i.test(value)) cssReferences(value, references, "value", line, true);
+      for (const entry of value.matchAll(/[^,]+/g)) {
+        const url = /\S+/.exec(entry[0]);
+        if (url) references.push({ value: url[0], line: lineAt(entry.index + url.index) });
+      }
+    } else if (urlAttributes.has(key)) references.push({ value, line: lineAt(Math.max(0, value.search(/\S/))) });
+    else if (key === "style") cssReferences(value, references, "declarationList", line, lineAt);
+    else if (key !== "class" && /url\s*\(/i.test(value)) cssReferences(value, references, "value", line, lineAt);
   }
 }
 
@@ -140,9 +180,8 @@ function htmlReferences(source, references) {
       const attrs = node.attrs.map(attr => {
         const name = attr.prefix ? `${attr.prefix}:${attr.name}` : attr.name;
         const field = loc?.attrs?.[name.toLowerCase()];
-        const raw = field ? source.slice(field.startOffset, field.endOffset) : "";
-        const prefix = raw.match(/^[^=]*=\s*/)?.[0] ?? "";
-        return { ...attr, line: field ? field.startLine + sourceLine(prefix, prefix.length) - 1 : loc?.startLine };
+        const location = field ? attributeLocation(source.slice(field.startOffset, field.endOffset), field.startLine) : { line: loc?.startLine };
+        return { ...attr, ...location };
       });
       inspectElement(node.tagName, attrs, references, loc?.startLine);
       if (node.tagName === "style") cssReferences(node.childNodes.map(child => child.value ?? "").join(""), references, "stylesheet", loc?.startTag?.endLine);
@@ -155,16 +194,16 @@ function htmlReferences(source, references) {
 function svgReferences(source, references) {
   const parser = new SaxesParser({ xmlns: true });
   let root = true, style = null, styleLine, tagLine, attributeOffset;
-  const attributeLines = new Map();
+  const attributeLocations = new Map();
   const currentLineAt = offset => parser.line - sourceLine(source.slice(offset, parser.position), Infinity) + 1;
   parser.on("opentagstart", () => {
     tagLine = currentLineAt(source.lastIndexOf("<", parser.position - 1));
     attributeOffset = parser.position;
-    attributeLines.clear();
+    attributeLocations.clear();
   });
   parser.on("attribute", attr => {
     const field = source.slice(attributeOffset, parser.position);
-    attributeLines.set(attr.name, currentLineAt(attributeOffset + field.search(/["']/)));
+    attributeLocations.set(attr.name, attributeLocation(field, currentLineAt(attributeOffset)));
     attributeOffset = parser.position;
   });
   parser.on("doctype", () => { throw new Error("an SVG cannot declare a DTD"); });
@@ -175,7 +214,7 @@ function svgReferences(source, references) {
   parser.on("opentag", tag => {
     if (tag.uri !== svg || (root && tag.local !== "svg")) throw atLine("expected a static SVG document", tagLine);
     root = false;
-    inspectElement(tag.local, Object.values(tag.attributes).map(attr => ({ ...attr, name: attr.local, line: attributeLines.get(attr.name) })), references, tagLine);
+    inspectElement(tag.local, Object.values(tag.attributes).map(attr => ({ ...attr, name: attr.local, ...attributeLocations.get(attr.name) })), references, tagLine);
     if (tag.local === "style") { style = ""; styleLine = parser.line; }
   });
   parser.on("text", text => { if (style !== null) style += text; });

@@ -56,20 +56,20 @@ const MAX_PATTERNS = 100;
 const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const sha256Of = (data) => createHash("sha256").update(data).digest("hex");
 
-function normalizePattern(value, where) {
+function normalizePattern(value, where, invalid) {
   // A trailing slash names a directory and everything under it; the match treats a plain path that way already.
   const pattern = String(value ?? "").trim().replace(/^\.\//, "").replace(/\/+$/, "");
-  if (!pattern || !PATTERN.test(pattern)) throw new Error(`${where} must be a relative path or glob`);
+  if (!pattern || !PATTERN.test(pattern)) throw invalid(`${where} must be a relative path or glob`);
   if (pattern.startsWith("/") || pattern.split("/").some((segment) => !segment || segment === "." || segment === "..")) {
-    throw new Error(`${where} ${JSON.stringify(pattern)} must be relative to the Design System root with no . or .. segments`);
+    throw invalid(`${where} ${JSON.stringify(pattern)} must be relative to the Design System root with no . or .. segments`);
   }
   return pattern;
 }
 
 /** `timds.json bundle`: include and exclude globs, validated; null when the manifest declares none. */
-export function normalizeBundleConfig(input) {
+export function normalizeBundleConfig(input, invalid = message => new Error(message)) {
   if (input === undefined || input === null || input === false) return null;
-  if (!isObject(input)) throw new Error("timds.json bundle must be an object with an include list");
+  if (!isObject(input)) throw invalid("timds.json bundle must be an object with an include list");
   const lists = {};
   for (const name of ["include", "exclude"]) {
     const raw = input[name];
@@ -77,11 +77,11 @@ export function normalizeBundleConfig(input) {
       lists[name] = [];
       continue;
     }
-    if (!Array.isArray(raw)) throw new Error(`timds.json bundle.${name} must be an array of paths or globs`);
-    if (raw.length > MAX_PATTERNS) throw new Error(`timds.json bundle.${name} lists more than ${MAX_PATTERNS} patterns`);
-    lists[name] = raw.map((value, index) => normalizePattern(value, `timds.json bundle.${name}[${index}]`));
+    if (!Array.isArray(raw)) throw invalid(`timds.json bundle.${name} must be an array of paths or globs`, name);
+    if (raw.length > MAX_PATTERNS) throw invalid(`timds.json bundle.${name} lists more than ${MAX_PATTERNS} patterns`, name, MAX_PATTERNS);
+    lists[name] = raw.map((value, index) => normalizePattern(value, `timds.json bundle.${name}[${index}]`, message => invalid(message, name, index)));
   }
-  if (!lists.include.length) throw new Error("timds.json bundle.include must name at least one file or glob");
+  if (!lists.include.length) throw invalid("timds.json bundle.include must name at least one file or glob", "include");
   return { include: lists.include, exclude: lists.exclude };
 }
 

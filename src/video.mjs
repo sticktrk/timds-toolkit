@@ -114,8 +114,8 @@ export function fitCoverHeadline(value: string, options: CoverHeadlineFitOptions
   return step;
 }`;
 
-const object = (value, label) => {
-  if (!value || Array.isArray(value) || typeof value !== "object") throw new Error(`${label} must be a JSON object`);
+const object = (value, label, invalid = message => new Error(message)) => {
+  if (!value || Array.isArray(value) || typeof value !== "object") throw invalid(`${label} must be a JSON object`);
   return value;
 };
 
@@ -173,22 +173,26 @@ async function readJson(filePath, label, { required = true, sourcePath, onSource
   }
 }
 
-export function normalizeVideoManifest(value) {
+export function normalizeVideoManifest(value, invalid) {
   if (value === undefined || value === null || value === false) return null;
-  const video = value === true ? {} : object(value, "timds.json video");
+  const video = value === true ? {} : object(value, "timds.json video", invalid);
+  const videoPath = (key, fallback) => {
+    const raw = video[key] || fallback;
+    if (!raw) return null;
+    try { return safeRelativePath(raw, `timds.json video.${key}`); }
+    catch (error) { throw invalid ? invalid(error.message, key) : error; }
+  };
   return {
-    contract: safeRelativePath(video.contract || "video/contract.json", "timds.json video.contract"),
-    assets: safeRelativePath(video.assets || "video/assets.json", "timds.json video.assets"),
-    verticalMetadata: video.verticalMetadata ? safeRelativePath(video.verticalMetadata, "timds.json video.verticalMetadata") : null,
-    productions: safeRelativePath(video.productions || "video/productions", "timds.json video.productions"),
-    local: safeRelativePath(video.local || "video-local", "timds.json video.local"),
-    lab: safeRelativePath(video.lab || "video/lab", "timds.json video.lab"),
-    components: video.components
-      ? safeRelativePath(video.components, "timds.json video.components")
-      : null,
+    contract: videoPath("contract", "video/contract.json"),
+    assets: videoPath("assets", "video/assets.json"),
+    verticalMetadata: videoPath("verticalMetadata"),
+    productions: videoPath("productions", "video/productions"),
+    local: videoPath("local", "video-local"),
+    lab: videoPath("lab", "video/lab"),
+    components: videoPath("components"),
     // Null means "not named": the loader then reads video/boards.json when it
     // exists. A named catalog is required.
-    boards: video.boards ? safeRelativePath(video.boards, "timds.json video.boards") : null,
+    boards: videoPath("boards"),
   };
 }
 

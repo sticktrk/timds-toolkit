@@ -35,12 +35,15 @@ export function hostedPath(value) {
   return value;
 }
 
-export function normalizeProvider(value) {
+export function normalizeProvider(value, invalid) {
   if (value === undefined || value === null) return null;
   const provider = typeof value === "string" ? { kind: value } : value;
-  if (!provider || !["local", "git", "hosted"].includes(provider.kind)) throw new Error("timds.json provider.kind must be local, git, or hosted");
-  if (provider.kind === "hosted" && !provider.url) throw new Error(NO_HOST);
-  return provider.kind === "hosted" ? { kind: "hosted", url: cleanPortalUrl(provider.url), apiVersion: HOST_API_VERSION } : { kind: provider.kind };
+  const fail = invalid ?? (message => new Error(message));
+  if (!provider || !["local", "git", "hosted"].includes(provider.kind)) throw fail("timds.json provider.kind must be local, git, or hosted", "kind");
+  if (provider.kind !== "hosted") return { kind: provider.kind };
+  if (!provider.url) throw fail(NO_HOST, "url");
+  try { return { kind: "hosted", url: cleanPortalUrl(provider.url), apiVersion: HOST_API_VERSION }; }
+  catch (error) { throw invalid ? invalid(error.message, "url") : error; }
 }
 
 async function readJson(file) {
