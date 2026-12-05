@@ -5,7 +5,7 @@
   "type": "module",
   "hostContract": 2,
   "emdashTemplate": {
-    "version": 11,
+    "version": 12,
     "history": [
       {
         "version": 1,
@@ -81,6 +81,12 @@
         "version": 11,
         "changes": [
           "Keeps explicit contact form consent choices, reuses existing browser tags and lets the site designate who manages shared Google and Meta consent."
+        ]
+      },
+      {
+        "version": 12,
+        "changes": [
+          "Adds site-rendered article blocks to the HTML content profile, including range lookups, decision tools and print sheets. Workspace sites resolve approved photographs through their Design System media catalog."
         ]
       }
     ]

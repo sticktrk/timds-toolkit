@@ -69,6 +69,9 @@ Report skipped fields without treating them as publishing failures.
 | `short_answer` | Field | `text` | Optional plain text shown in the article header, in place of the summary line, unless the rendered HTML already contains `<section id="answer-box">`. |
 | `state` | Field | `string` | Optional two uppercase letters. Omit the field when the article has no applicable geography. |
 | `video_id` | Field | `string` | Optional 11-character YouTube video identifier. The site builds the player outside the body. |
+| `article_piece_id` | Field | `string` | Stable article ID from the publisher. |
+| `article_revision` | Field | `string` | SHA-256 of the article plan that produced these blocks. |
+| `article_blocks` | Field | `json` | Ordered array of Design System blocks, each with `id`, `kind`, `title` and structured `data`. Rendered by the site after the article body. |
 | `related_guide` | Field | `json` | Optional `{"url":"/guides/example/","title":"Example guide"}`. The URL is a same-site path with no query or fragment. The card is hidden when the rendered HTML already links to that path. |
 
 The collection supports drafts, revisions, previews, scheduling, search and

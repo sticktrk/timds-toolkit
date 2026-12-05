@@ -61,9 +61,10 @@ test("an unversioned Design System builds, checks, publishes without a version, 
   await writeJson(manifestPath, manifest);
   await fs.writeFile(path.join(root, "CHANGELOG.md"), "# Changelog\n\n## Unreleased\n\n- Foundations: start the unversioned system.\n");
 
+  await writeJson(path.join(root, "src/posting/article.json"), { schemaVersion: 1, speaker: "We" });
   const checked = timds("check", "--root", root);
   assert.match(checked, /TimDS check passed/);
-  assert.match(checked, /Consumer bundle: 3 files/);
+  assert.match(checked, /Consumer bundle: 4 files/);
 
   // Every derived document names the system without a version, the bundle
   // sits only at its current path, and no built file carries the label.
@@ -73,7 +74,7 @@ test("an unversioned Design System builds, checks, publishes without a version, 
     assert.deepEqual(document.system, { id: "timds-example/unversioned", name: manifest.name }, `${name}.json carries no version`);
   }
   const bundle = JSON.parse(await fs.readFile(path.join(dist, "bundle.json"), "utf8"));
-  assert.deepEqual([bundle.versioned, bundle.directory, bundle.files.map((file) => file.path)], [null, "/bundle", ["dist/styles/system.css", "dist/tokens.css", "src/posting/blog.json"]]);
+  assert.deepEqual([bundle.versioned, bundle.directory, bundle.files.map((file) => file.path)], [null, "/bundle", ["dist/styles/system.css", "dist/tokens.css", "src/posting/article.json", "src/posting/blog.json"]]);
   const builtFiles = await walk(dist);
   assert.ok(!builtFiles.some((file) => file.startsWith("v/")), "no v/<version>/ copy is built");
   for (const file of builtFiles) {
@@ -137,7 +138,7 @@ test("an unversioned Design System builds, checks, publishes without a version, 
   git(product, "commit", "-q", "-m", "Product");
 
   const pinned = await syncConsumerBundle(product, { fetchImpl: cdnFetch });
-  assert.deepEqual([pinned.status, pinned.version, pinned.downloaded], ["synced", HOST_LABEL, 3]);
+  assert.deepEqual([pinned.status, pinned.version, pinned.downloaded], ["synced", HOST_LABEL, 4]);
   for (const file of bundle.files) {
     assert.deepEqual(await fs.readFile(path.join(product, "design-system", file.path)), await fs.readFile(path.join(dist, "bundle", file.path)));
   }

@@ -8,6 +8,7 @@ declare module "virtual:timds/design-system" {
 		head: string;
 		bodyAttributes: Attributes;
 	}
+	export const articleMedia: Array<{ id?: string; key?: string; kind?: string; publicUrl?: string }>;
 	export const system: { id: string; name: string; description: string; version: string };
 	export const design: { id: string; title: string; layout: boolean };
 	export const pages: Array<DesignDocument & { route: string; title: string; body: string; division?: string }>;

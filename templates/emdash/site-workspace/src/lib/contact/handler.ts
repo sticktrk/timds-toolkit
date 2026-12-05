@@ -53,10 +53,34 @@ async function verifyTurnstile(runtime: ContactEnv, token: string, request: Requ
   return proof.success === true && proof.hostname === new URL(request.url).hostname && proof.action === "contact";
 }
 
+interface ArticleContext {
+  piece_id: string;
+  revision: string;
+  placement: "after_body" | "article_form";
+  page_url: string;
+  block_id?: string;
+}
+
+function readArticleContext(raw: string | null, origin: string): ArticleContext | null {
+  if (!raw || raw.length > 2400) return null;
+  try {
+    const value = JSON.parse(raw);
+    if (!value || typeof value.piece_id !== "string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value.piece_id)
+      || typeof value.revision !== "string" || !/^[a-f0-9]{64}$/.test(value.revision)
+      || !["article_form", "after_body"].includes(value.placement)
+      || (value.placement === "after_body" && (typeof value.block_id !== "string" || !/^[a-z][a-z0-9-]{0,63}$/.test(value.block_id)))
+      || typeof value.page_url !== "string") return null;
+    const page = new URL(value.page_url);
+    if (page.origin !== origin || page.username || page.password || page.search || page.hash) return null;
+    return { piece_id: value.piece_id.toLowerCase(), revision: value.revision, placement: value.placement,
+      page_url: page.origin + page.pathname, ...(value.placement === "after_body" ? { block_id: value.block_id } : {}) };
+  } catch { return null; }
+}
+
 type Receipt = { id: string; fingerprint: string; analytics: number; marketing: number };
-function saved(receipt: Receipt, fingerprint: string) {
+function saved(receipt: Receipt, fingerprint: string, article: ArticleContext | null) {
   return receipt.fingerprint === fingerprint
-    ? response(200, { receipt: receipt.id, analytics: Boolean(receipt.analytics), marketing: Boolean(receipt.marketing) })
+    ? response(200, { receipt: receipt.id, analytics: Boolean(receipt.analytics), marketing: Boolean(receipt.marketing), ...(article ? { article } : {}) })
     : response(409, { error: "submission_conflict" });
 }
 
@@ -116,10 +140,13 @@ export const contactPost: APIRoute = async ({ request }) => {
     const now = Date.now();
     const submittedForm = fields.get("form_id");
     const formId = submittedForm && /^[a-z0-9][a-z0-9._:-]{0,127}$/i.test(submittedForm) ? submittedForm : url.pathname;
-    const fingerprint = await digest(JSON.stringify([name, email, phone, message, analytics, marketing, formId]));
+    const mode = contactDelivery(runtime, requestOrigin);
+    const attribution = mode === "production" && analytics && contact.attribution;
+    const article = attribution ? readArticleContext(fields.get("article_context"), origin) : null;
+    const fingerprint = await digest(JSON.stringify([name, email, phone, message, analytics, marketing, formId, ...(article ? [article] : [])]));
     const receipt = db.prepare("SELECT id, fingerprint, analytics, marketing FROM timds_contact_leads WHERE request_key = ?").bind(key);
     const existing = await receipt.first<Receipt>();
-    if (existing) return saved(existing, fingerprint);
+    if (existing) return saved(existing, fingerprint, article);
 
     const ip = request.headers.get("CF-Connecting-IP") ?? "";
     const bucket = Math.floor(now / BUCKET_MS);
@@ -130,15 +157,13 @@ export const contactPost: APIRoute = async ({ request }) => {
     if (!rate) return response(429, { error: "rate_limit" }, { "Retry-After": String(Math.ceil(((bucket + 1) * BUCKET_MS - now) / 1000)) });
     if (!await verifyTurnstile(runtime, fields.get("cf-turnstile-response") ?? "", request, ip, key)) {
       const replay = await receipt.first<Receipt>();
-      return replay ? saved(replay, fingerprint) : response(400, { error: "verification" });
+      return replay ? saved(replay, fingerprint, article) : response(400, { error: "verification" });
     }
 
     const id = crypto.randomUUID();
-    const mode = contactDelivery(runtime, requestOrigin);
     const pageUrl = contactUrl(fields.get("page_url"), origin)
       ?? contactUrl(request.headers.get("Referer"), origin) ?? contactUrl(origin + url.pathname, origin);
     if (!pageUrl) return response(400, { error: "invalid_fields" });
-    const attribution = mode === "production" && analytics && contact.attribution;
     const referrer = attribution ? contactUrl(fields.get("referrer")) : null;
     const touch = (field: string) => attribution ? readTouch(fields.get(field), origin, now, Boolean(marketing)) : null;
     const firstTouch = touch("first_touch");
@@ -173,6 +198,7 @@ export const contactPost: APIRoute = async ({ request }) => {
         referrer,
         fields: { fullName: name, email, phone, message },
         meta: { first_touch: firstTouch, last_touch: lastTouch },
+        ...(article ? { metadata: { article } } : {}),
       }, destination?.revision ?? UNBOUND_WEBHOOK_DESTINATION));
     }
     if (mode === "test" || notification) statements.push(enqueue(notification ? "resend" : "test-resend", notification ?? {}));
@@ -192,7 +218,7 @@ export const contactPost: APIRoute = async ({ request }) => {
       }));
     }
     const results = await db.batch<Receipt>([...statements, receipt]);
-    return saved(results.at(-1)!.results[0]!, fingerprint);
+    return saved(results.at(-1)!.results[0]!, fingerprint, article);
   } catch {
     return response(503, { error: "contact_unavailable" });
   }

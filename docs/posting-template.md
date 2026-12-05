@@ -131,3 +131,40 @@ Validation, the style and publication warnings and the bundle entry need only
 the file and `timds check`. The two placeholders belong to the starter
 viewer; a system with its own build shows the template its own way, or calls
 `renderPostingPreview` from its build.
+
+## Article voice and site-rendered tools
+
+A system can publish an article contract at `src/posting/article.json`. Its
+consumer bundle names the bytes and SHA-256 alongside the blog template. Give
+the publishing engine the bundle identity and digest with every article plan.
+A system on an earlier release can list the file in `bundle.include`.
+
+Version 1 names a `speaker`, `guidance` paragraphs with stable `id` and
+`text`, literal terms to `avoid`, and one `signatureBlock`. Each opted-in
+block has its own `id`, a renderer `kind`, a `when` decision rule, an
+`evidence` requirement (`fact`, `proof` or `literature`) and a `dataSchema`.
+A system can keep these JSON Schemas under `$defs` and refer to them from
+its blocks. Link guidance paragraphs to the owning Voice page's block IDs and
+refresh their text when the guidance changes.
+
+The HTML profile's `article_blocks` field is an ordered JSON array. Each entry
+has `id`, `kind`, `title` and `data`. The site owns the markup and the
+controls, and exposes a wrapper ID of `article-` plus the block's ID.
+
+| Kind | Fields in `data` |
+| --- | --- |
+| `persona-take`, `wrong-fit` | `text` |
+| `price-range`, `timeline`, `do-skip-hand-off`, `comparison`, `vendor-cards` | `rows` of `{label, value}` |
+| `checklist`, `printable-sheet` | `items` of plain text |
+| `calculator` | `inputLabel`, `unit` and inclusive, disjoint `rows` of `{min, max, result}`. An open-ended value outside the source intervals has no result. Alternatively, `operation: "divide"`, `numeratorLabel`, `denominatorLabel` and output `unit` split a reader's positive amount into a reader-specified whole number of shares. |
+| `decision-tree` | `question` and `choices` of `{label, result}` |
+| `project-figure` | `media` and `caption` |
+| `gallery`, `before-after` | `images` of `{media, caption}`. Before/after has exactly two images. |
+
+Workspace sites resolve media by Design System image key, ID or catalog URL.
+Standalone sites can supply their pinned image catalog through
+`src/lib/articles/article-media.ts`. The HTML profile includes
+`article_piece_id` and `article_revision` (plan SHA-256). Workspace tracking
+sends consented `article_block_impression` and `article_tool_complete` events
+with the piece ID, revision, block ID and placement. Reader-entered values
+stay in the browser.

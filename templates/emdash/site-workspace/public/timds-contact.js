@@ -10,7 +10,7 @@ const requests = new WeakMap();
 const converted = new Set();
 const submissionFields = new Set([
   "cf-turnstile-response", "submission_id",
-  "page_url", "form_id", "referrer", "first_touch", "last_touch",
+  "page_url", "form_id", "referrer", "first_touch", "last_touch", "article_context",
 ]);
 const campaignParams = [
   "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id",
@@ -201,7 +201,11 @@ function conversions(receipt) {
   converted.add(receipt.receipt);
   const allowed = consent();
   if (allowed.analytics && receipt.analytics && enabled.has(tags.analytics)) {
-    google("event", "generate_lead", { send_to: tags.analytics });
+    const article = receipt.article;
+    google("event", "generate_lead", { send_to: tags.analytics, ...(article ? {
+      piece_id: article.piece_id, article_revision: article.revision, placement: article.placement,
+      ...(article.block_id ? { block_id: article.block_id } : {})
+    } : {}) });
   }
   if (allowed.marketing && receipt.marketing) {
     pixel?.("trackSingle", tags.pixel, "Lead", {}, { eventID: receipt.receipt });
@@ -221,7 +225,7 @@ async function submit(form, target, submitter) {
   const previous = requests.get(form);
   const choices = window.timdsConsent;
   const pending = previous?.signature === signature ? previous : {
-    id: crypto.randomUUID(), signature, consent: { analytics: choices?.analytics, marketing: choices?.marketing },
+    id: crypto.randomUUID(), signature, article: articleContext(), consent: { analytics: choices?.analytics, marketing: choices?.marketing },
   };
   requests.set(form, pending);
   for (const category of ["analytics", "marketing"]) {
@@ -232,6 +236,8 @@ async function submit(form, target, submitter) {
     if (!values.length && typeof choice === "boolean") fields.set(field, choice ? "yes" : "no");
     else if (values.length === 1 && values[0] === "yes" && choice === false) fields.set(field, "no");
   }
+  fields.delete("article_context");
+  if (pending.article && consent().analytics) fields.set("article_context", JSON.stringify(pending.article));
   fields.set("submission_id", pending.id);
   fields.set("page_url", location.origin + location.pathname);
   if (formId) fields.set("form_id", formId);
@@ -307,3 +313,41 @@ window.addEventListener("timds:consent", () => {
 });
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", readTracking, { once: true });
 else readTracking();
+
+// Within one browser tab, a completed tool can assist a later contact form.
+const articleStorageKey = "timds:contact:article";
+const articleLifetime = 30 * 60 * 1000;
+const piecePattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+const revisionPattern = /^[a-f0-9]{64}$/;
+function articleContext() {
+  if (!captureAttribution || !consent().analytics) {
+    try { sessionStorage.removeItem(articleStorageKey); } catch {}
+    return null;
+  }
+  let last;
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(articleStorageKey) ?? "null");
+    if (stored && stored.at <= Date.now() && Date.now() - stored.at < articleLifetime) last = stored.context;
+  } catch {}
+  const block = document.querySelector("[data-article-block][data-piece-id]");
+  if (block && piecePattern.test(block.dataset.pieceId) && revisionPattern.test(block.dataset.articleRevision)) {
+    if (last?.piece_id === block.dataset.pieceId && last.revision === block.dataset.articleRevision) return last;
+    return { piece_id: block.dataset.pieceId, revision: block.dataset.articleRevision,
+      placement: "article_form", page_url: location.origin + location.pathname };
+  }
+  return last ?? null;
+}
+window.addEventListener("timds:consent", articleContext);
+document.addEventListener("timds:article-block", event => {
+  if (!consent().analytics) return;
+  const { name, piece_id, article_revision, block_id, placement } = event.detail ?? {};
+  if (!["article_block_impression", "article_tool_complete"].includes(name)) return;
+  if (name === "article_tool_complete" && captureAttribution && piecePattern.test(piece_id)
+    && revisionPattern.test(article_revision) && /^[a-z][a-z0-9-]{0,63}$/.test(block_id)) {
+    const context = { piece_id, revision: article_revision, block_id, placement, page_url: location.origin + location.pathname };
+    try { sessionStorage.setItem(articleStorageKey, JSON.stringify({ at: Date.now(), context })); } catch {}
+  }
+  if (tags?.analytics && enabled.has(tags.analytics)) {
+    google("event", name, { send_to: tags.analytics, piece_id, article_revision, block_id, placement });
+  }
+});
