@@ -13,11 +13,26 @@ const blocks = articleBlocks(Astro.props.value, Astro.props.assets);
   <section id={`article-${id}`} data-article-block={id} data-piece-id={Astro.props.pieceId} data-article-revision={Astro.props.revision} data-block-kind={kind} aria-labelledby={`article-${id}-heading`}>
     <h2 id={`article-${id}-heading`}>{title}</h2>
     {(kind === "persona-take" || kind === "wrong-fit") && <p>{data.text}</p>}
-    {["price-range", "do-skip-hand-off", "comparison", "vendor-cards"].includes(kind) && (
+    {(kind === "price-range" || kind === "comparison") && (
+      <table aria-label={title}><tbody>{data.rows.map((row: { label: string; value: string }) =>
+        <tr><th scope="row">{row.label}</th><td>{row.value}</td></tr>
+      )}</tbody></table>
+    )}
+    {kind === "vendor-cards" && (
+      <div>{data.rows.map((row: { label: string; value: string }) =>
+        <details><summary>{row.label}</summary><p>{row.value}</p></details>
+      )}</div>
+    )}
+    {kind === "do-skip-hand-off" && (
       <dl>{data.rows.map((row: { label: string; value: string }) => <div><dt><strong>{row.label}</strong></dt><dd>{row.value}</dd></div>)}</dl>
     )}
     {kind === "timeline" && <ol>{data.rows.map((row: { label: string; value: string }) => <li><strong>{row.label}</strong> {row.value}</li>)}</ol>}
-    {(kind === "gallery" || kind === "before-after" || kind === "project-figure") && (
+    {kind === "before-after" && photos.map((photo: { url: string; caption: string }, index: number) => (
+      <details open={index === 0}><summary>{index === 0 ? "Before" : "After"}</summary>
+        <figure><a href={photo.url}><img src={photo.url} alt={photo.caption} loading="lazy" decoding="async" /></a><figcaption>{photo.caption}</figcaption></figure>
+      </details>
+    ))}
+    {(kind === "gallery" || kind === "project-figure") && (
       <div>{photos.map((photo: { url: string; caption: string }) => (
         <figure><a href={photo.url}><img src={photo.url} alt={photo.caption} loading="lazy" decoding="async" /></a><figcaption>{photo.caption}</figcaption></figure>
       ))}</div>

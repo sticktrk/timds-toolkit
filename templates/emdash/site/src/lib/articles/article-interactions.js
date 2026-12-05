@@ -24,7 +24,7 @@ if ("IntersectionObserver" in window) {
 }
 document.addEventListener("toggle", event => {
   const node = event.target;
-  if (node instanceof HTMLDetailsElement && node.open && node.closest('[data-block-kind="decision-tree"]')) complete(node);
+  if (node instanceof HTMLDetailsElement && node.open && node.closest('[data-block-kind="decision-tree"], [data-block-kind="vendor-cards"], [data-block-kind="before-after"]')) complete(node);
 }, true);
 document.addEventListener("change", event => {
   const node = event.target;
