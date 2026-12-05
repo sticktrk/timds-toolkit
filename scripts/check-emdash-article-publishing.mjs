@@ -16,7 +16,7 @@ const timds = (cwd, ...args) => command(cwd, process.execPath, cli, ...args);
 const load = async (file) => JSON.parse(await readFile(file, "utf8"));
 const save = (file, value) => writeFile(file, `${JSON.stringify(value, null, 2)}\n`);
 const PORTABLE_FIELDS = ["title", "summary", "body", "cover"];
-const HTML_FIELDS = [...PORTABLE_FIELDS, "body_html", "short_answer", "state", "video_id", "related_guide"];
+const HTML_FIELDS = [...PORTABLE_FIELDS, "body_html", "short_answer", "state", "video_id", "related_guide", "article_blocks", "article_piece_id", "article_revision"];
 const PUBLIC_ORIGIN = "https://example.org";
 
 async function scaffold(name, kind, profile) {
@@ -142,7 +142,9 @@ try {
 	const firstNode = "\n <H2 id='evidence'>HTML source &amp; anchor</H2>";
 	const rest = `\r\n <p class="article-lede">The original lead. <a href="https://example.com/guides/shared/">External guide</a></p>\n <figure><img src="${upload.item.url}" alt="Body image"><figcaption>Image note</figcaption></figure>\n <iframe title="Example embed" src="https://www.youtube-nocookie.com/embed/abcdefghijk" allowfullscreen></iframe>\n <aside id="clock-to-watch"><p>Deadline note</p></aside>\n`;
 	const source = firstNode + rest;
-	const created = await create(api, "articles", "shared", { summary: "Summary beside the answer", body_html: source, short_answer: "<b>Plain answer</b>", video_id: "ABCDEFGHIJK", related_guide: { url: "/guides/shared/", title: "Guide title" } });
+	const block = { id: "serving-size", kind: "calculator", title: "Split the daily amount",
+		data: { operation: "divide", numeratorLabel: "Daily grams", denominatorLabel: "Meals per day", unit: "grams per meal" } };
+	const created = await create(api, "articles", "shared", { article_blocks: [block], article_piece_id: "11111111-1111-4111-8111-111111111111", article_revision: "a".repeat(64), summary: "Summary beside the answer", body_html: source, short_answer: "<b>Plain answer</b>", video_id: "ABCDEFGHIJK", related_guide: { url: "/guides/shared/", title: "Guide title" } });
 	const guide = await create(api, "manuals", "shared", { body_html: '<p class="article-lede">Guide source</p>' });
 	const entryPath = `/content/articles/${created.item.id}`;
 	assert.equal((await request("/articles/shared/")).status, 404);
@@ -156,6 +158,7 @@ try {
 	await publish(api, `/content/manuals/${guide.item.id}`, guide._rev);
 	const read = await api(entryPath);
 	assert.equal(read.item.data.body_html, source);
+	assert.deepEqual(read.item.data.article_blocks, [block]);
 	const entry = await request("/articles/shared/");
 	assert.equal(entry.status, 200);
 	const page = await entry.text();
@@ -163,6 +166,7 @@ try {
 	const cta = page.indexOf("Site call to action", beforeCta);
 	const afterCta = page.indexOf(rest, cta);
 	assert.ok(beforeCta >= 0 && cta > beforeCta && afterCta > cta, "the CTA sits between intact source fragments");
+	assert.ok(page.includes('data-article-block="serving-size"') && page.includes('data-unit="grams per meal"'));
 	assert.ok(!page.includes("Portable body"));
 	assert.ok(page.includes("&lt;b&gt;Plain answer&lt;/b&gt;"));
 	assert.ok(page.includes('content="Summary beside the answer"') && !page.includes(">Summary beside the answer<"), "the answer card takes the summary's place under the title");
