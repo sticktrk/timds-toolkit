@@ -804,7 +804,7 @@ export async function checkDesigns({ designSystemRoot, manifest = null, artifact
         }
         if (!links.length) {
           const head = elements.find(node => node.tag === "head");
-          problem("links no local stylesheet; link the system's stylesheet by site-absolute path such as /styles/system.css", () => head ? locate(head) : sourceByState.get(state)(0));
+          problem("links no local stylesheet; link the system's stylesheet by site-absolute path such as /styles/system.css", () => head ? locate(head) : { path: state.source, line: 1 });
         }
         const declared = await linkedClasses(links, artifactRoot, designSystemRoot, problem);
         for (const node of elements) {
