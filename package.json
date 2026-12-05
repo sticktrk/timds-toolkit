@@ -137,6 +137,7 @@
     "./publication-snapshot": "./src/publication-snapshot.mjs",
     "./brand-kit": "./src/brand-kit.mjs",
     "./viewer": "./src/viewer.mjs",
+    "./themes": "./src/themes.mjs",
     "./release-metadata": "./src/release-metadata.mjs"
   },
   "scripts": {
@@ -207,6 +208,7 @@
     "src/tokens.d.mts",
     "src/brand.mjs",
     "src/tokens.mjs",
+    "src/token-values.mjs",
     "src/video-producer.mjs",
     "src/video-boards.mjs",
     "src/video-crops.mjs",
@@ -249,6 +251,11 @@
     "src/brand-kit.mjs",
     "src/brand-kit.d.mts",
     "src/viewer.mjs",
+    "src/themes.mjs",
+    "src/themes.d.mts",
+    "src/themes-util.mjs",
+    "src/themes-shopify.mjs",
+    "src/themes-wordpress.mjs",
     "src/site-proxy.mjs",
     "src/workspace-site.mjs",
     "src/starter-steps.mjs",
