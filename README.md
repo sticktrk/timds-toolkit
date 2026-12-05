@@ -226,6 +226,22 @@ report. When capturing JSON through npm, use
 Read the installed skill for the authorized edit surface and delivery
 steps; a proposed command in a design document is not an available capability.
 
+`check --json` writes one JSON report to standard output, including on a failed
+check. The CLI and `runStructuredCheck` from `@dtconcepts/timds/mcp` share
+the report. Its `status` is `passed`, `warnings`, or `failed`. A failed CLI
+check exits nonzero. Read `findings` to display a diagnostic or open its source.
+
+```json
+{"severity":"error","message":"Unknown token reference --missing","path":"tokens/color.json","line":4}
+```
+
+Paths start at the workspace repository root and lines start at one. Grouped
+token findings link to their authored group file. Single-file systems link to
+`tokens.json`. A CSS variable supplied outside a single-file token map can
+produce a warning. Workspace failures and build tools that supply only a message
+have no source coordinates. The `errors` and `warnings` arrays retain text
+messages for existing readers. The report also includes the tail of the build log.
+
 ## Machine-readable artifacts
 
 A design system is read by agents and downstream pipelines as well as by people.

@@ -12,7 +12,7 @@
 // that works through MCP rather than a shell.
 
 import { randomBytes, createHash } from "node:crypto";
-import { lstatSync, promises as fs } from "node:fs";
+import { existsSync, lstatSync, promises as fs } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -20,13 +20,14 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import * as z from "zod/v4";
 import {
   brandReport,
-  checkWorkspace,
+  resolveCheckTarget,
   execute,
   findRepositoryRoot,
   loadWorkspace,
-  runWithOutputSink,
   setOutputStream,
 } from "./core.mjs";
+import { runStructuredCheck } from "./check-report.mjs";
+export { runStructuredCheck };
 import { readDerivedLayer, summarizeBrandKit } from "./derived.mjs";
 import { readMediaCatalog } from "./media.mjs";
 import { runHostedCommand, sessionIgnoredMatcher } from "./hosted.mjs";
@@ -40,7 +41,6 @@ const MAX_TEXT_BYTES = 2_000_000;
 const MAX_BINARY_READ_BYTES = 256_000;
 const MAX_WRITE_BYTES = 2_000_000;
 const MAX_LISTED_FILES = 2_000;
-const MAX_LOG_LINES = 200;
 
 // Protected relative to the Design System root. Directories protect
 // everything beneath them; files protect exactly that path.
@@ -514,74 +514,6 @@ async function atomicWrite(absolutePath, buffer) {
   }
 }
 
-function brandGaps(derived) {
-  const kit = derived.brand;
-  if (!kit) {
-    return { derived: false, stale: false, missingRoles: [], logos: 0, primaryLogo: null, missingGuidance: [], gaps: ["Brand kit not derived: the check did not produce brand.json."] };
-  }
-  const summary = summarizeBrandKit(kit);
-  const missingGuidance = ["voice", "compliance"].filter((group) => !kit.guidance?.[group]);
-  const gaps = [];
-  for (const role of summary.roles.missing) gaps.push(`Brand role ${role} is unfilled; it needs a timds.json brand.roles mapping to an existing token.`);
-  if (!summary.logos) gaps.push('No logos: annotate the logo images on the page that presents them with data-timds-role="logo" ("logo primary" on the default).');
-  else if (!summary.primaryLogo) gaps.push('No primary logo: mark the default logo variant with data-timds-role="logo primary".');
-  if (missingGuidance.includes("voice")) gaps.push("No voice guidance: write the brand/voice page.");
-  return {
-    derived: true,
-    stale: derived.stale,
-    missingRoles: summary.roles.missing,
-    logos: summary.logos,
-    primaryLogo: summary.primaryLogo,
-    imagery: summary.imagery,
-    missingGuidance,
-    gaps,
-  };
-}
-
-// One check at a time per Design System: builds write the same dist/.
-const checkQueues = new Map();
-function serialized(key, task) {
-  const previous = checkQueues.get(key) ?? Promise.resolve();
-  const next = previous.catch(() => {}).then(task);
-  const settled = next.catch(() => {});
-  checkQueues.set(key, settled);
-  settled.then(() => { if (checkQueues.get(key) === settled) checkQueues.delete(key); });
-  return next;
-}
-
-/** Run `checkWorkspace` and report structured findings instead of printing or throwing. */
-export async function runStructuredCheck(workspace) {
-  return serialized(workspace.designSystemRoot, async () => {
-    const log = [];
-    const sink = (line) => {
-      log.push(line);
-      if (log.length > MAX_LOG_LINES) log.shift();
-    };
-    let checked = null;
-    const errors = [];
-    try {
-      checked = await runWithOutputSink(sink, () => checkWorkspace(workspace.repoRoot));
-    } catch (caught) {
-      errors.push(caught instanceof Error ? caught.message : String(caught));
-    }
-    const warnings = [...(checked?.machine?.warnings ?? []), ...(checked?.video?.warnings ?? [])];
-    const derived = await readDerivedLayer(workspace.designSystemRoot, checked?.manifest ?? workspace.manifest, {parentRecord: checked?.parentRecord ?? workspace.parentRecord})
-      .catch(() => ({ brand: null, stale: false }));
-    return {
-      status: errors.length ? "failed" : warnings.length ? "warnings" : "passed",
-      errors,
-      warnings,
-      artifact: checked
-        ? { fileCount: checked.artifact.fileCount, totalBytes: checked.artifact.totalBytes, entryPath: checked.artifact.entryPath }
-        : null,
-      machine: checked?.machine?.enabled ? { counts: checked.machine.counts } : null,
-      video: checked?.video ? { productionCount: checked.video.productionCount } : null,
-      brand: errors.length ? null : brandGaps(derived),
-      log,
-    };
-  });
-}
-
 async function describe(workspace) {
   const files = await authoredFiles(workspace);
   const surface = authoredSurfaceRoot(workspace);
@@ -694,7 +626,7 @@ const READ_ONLY = { destructiveHint: false, idempotentHint: true, openWorldHint:
  * after every successful write or delete; a non-undefined return value is
  * reported to the agent as `hook`.
  */
-export function registerDesignSystemTools(server, { resolveWorkspace, hooks = {} } = {}) {
+export function registerDesignSystemTools(server, { resolveWorkspace, resolveCheckWorkspace = null, hooks = {} } = {}) {
   if (typeof resolveWorkspace !== "function") throw new Error("registerDesignSystemTools requires resolveWorkspace");
   const remote = Boolean(hooks.remote);
   const draftShape = remote
@@ -856,8 +788,8 @@ export function registerDesignSystemTools(server, { resolveWorkspace, hooks = {}
   tool("run_check", {
     title: "Check the Design System",
     annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false, readOnlyHint: false },
-    description: "Build, validate, and derive the Design System (timds check). Returns status passed, warnings, or failed with errors, warnings, artifact counts, brand kit gaps, and the tail of the build log. Regenerates dist/ and the derived layer.",
-  }, async (args) => runStructuredCheck(await workspaceFor(args)));
+    description: "Build, validate, and derive the Design System (timds check). Returns status passed, warnings, or failed with source findings (repository-relative path and one-based line), errors, warnings, artifact counts, brand kit gaps, and the tail of the build log. Regenerates dist/ and the derived layer.",
+  }, async (args) => runStructuredCheck(resolveCheckWorkspace ? await resolveCheckWorkspace(args) : await workspaceFor(args)));
 
   tool("read_derived", {
     title: "Read the derived layer",
@@ -951,14 +883,18 @@ async function resolveMcpRoot(root) {
 export async function createDesignSystemMcpServer({ root = process.cwd(), hooks = {} } = {}) {
   const { repoRoot, awaitingSession } = await resolveMcpRoot(root);
   // Fail fast on a directory that is not a Design System.
-  if (!process.env.TIMDS_PORTAL_URL) await loadWorkspace(repoRoot, { editing: true });
+  if (!process.env.TIMDS_PORTAL_URL) {
+    const target = await resolveCheckTarget(repoRoot);
+    if (!existsSync(path.join(target.designSystemRoot, "timds.json"))) throw new Error("timds.json is required");
+  }
   const server = new McpServer({ name: DESIGN_SYSTEM_MCP_SERVER_NAME, version: await packageVersion() });
+  const checkRoot = async () => {
+    if (awaitingSession && !existsSync(path.join(repoRoot, ".timds/session.json"))) throw new Error("Start or join a hosted session in this workspace before editing");
+    return repoRoot;
+  };
   registerDesignSystemTools(server, {
-    resolveWorkspace: async () => {
-      // Until bootstrap completes, editing must not escape into an ancestor.
-      if (awaitingSession && !await fs.stat(path.join(repoRoot, ".timds/session.json")).then(() => true, () => false)) throw new Error("Start or join a hosted session in this workspace before editing");
-      return loadWorkspace(repoRoot, { editing: true });
-    },
+    resolveCheckWorkspace: checkRoot,
+    resolveWorkspace: async () => loadWorkspace(await checkRoot(), { editing: true }),
     hooks: { ...hooks, remote: false },
   });
   registerHostedSessionTools(server, { root: repoRoot });

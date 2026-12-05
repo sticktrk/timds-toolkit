@@ -2,22 +2,32 @@
 // compatible with existing builds and published consumer bundles.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { tokenCssName } from './token-values.mjs';
+import { findingError, readJsonSource } from './json-source.mjs';
+import { substituteVars, tokenCssName } from './token-values.mjs';
 
 export const CONTRACT_LAYOUT_FILE = '.timds/contract-layout.json';
 const json = value => `${JSON.stringify(value, null, 2)}\n`;
-const object = (value, label) => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${label} must be a key map`);
+function invalid(message, location) {
+  return location ? findingError([{ message, ...location() }]) : new Error(message);
+}
+const object = (value, label, location) => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid(`${label} must be a key map`, location);
   return value;
 };
-const safeGroup = name => {
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name) || ['__proto__', 'prototype', 'constructor'].includes(name)) throw new Error(`Unsafe contract group: ${name}`);
+const safeGroup = (name, location) => {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name) || ['__proto__', 'prototype', 'constructor'].includes(name)) throw invalid(`Unsafe contract group: ${name}`, location);
   return name;
 };
 async function read(file) { return JSON.parse(await fs.readFile(file, 'utf8')); }
 export async function hasContractGroups(root) {
-  try { const record = await read(path.join(root, CONTRACT_LAYOUT_FILE)); if (record.schemaVersion !== 1) throw new Error('Unsupported contract group layout'); return true; }
-  catch (error) { if (error.code === 'ENOENT') return false; throw error; }
+  try {
+    const source = await readJsonSource(root, CONTRACT_LAYOUT_FILE);
+    if (source.value?.schemaVersion !== 1) throw invalid('Unsupported contract group layout', () => source.location('schemaVersion'));
+    return true;
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
 }
 async function groupFiles(root, type) {
   const result = [];
@@ -32,57 +42,122 @@ async function groupFiles(root, type) {
   await walk(path.join(root, type));
   return result.sort((a, b) => a.group.localeCompare(b.group));
 }
-export async function readContractGroups(root) {
-  const tokens = Object.create(null), assets = [], seenMedia = new Set();
+// Resolve references only after indexing every token. An edge carries its
+// originating field so unknown references and cycles select the value that
+// introduced them, even when it lives in a different file from the target.
+function validateTokenReferences(records, mediaKeys, { aggregate = false, cssWarningChecks } = {}) {
+  const byCss = new Map(), byName = new Map();
+  const errors = [], warnings = [];
+  const graph = records.map(({ group, key, token, location }) => {
+    const name = `${group}.${key}`;
+    const css = tokenCssName(name);
+    if (byCss.has(css)) (aggregate ? warnings : errors).push({ message: `Token CSS name collision: ${css}`, ...location() });
+    const edges = [...token.value.matchAll(/\{([a-zA-Z0-9_.-]+)\}/g)]
+      .map(match => ({ target: match[1], field: 'value' }));
+    if (token.$ref) edges.push({ target: String(token.$ref).replace(/^tokens\//, '').replaceAll('/', '.'), field: '$ref' });
+    const node = { token, location, edges };
+    byCss.set(css, name);
+    byName.set(name, node);
+    return node;
+  });
+  for (const { token, location, edges } of graph) {
+    if (aggregate && token.value.includes('var(')) {
+      // Only the grouped contract resolves CSS variables solely from tokens.
+      // A legacy stylesheet can override a variable or supply the primary
+      // variable of an otherwise unresolved fallback.
+      const unresolved = supplied => {
+        const state = { depth: 0, references: new Set(), unresolved: new Set() };
+        substituteVars(token.value, css => (byCss.has(css) || supplied?.has(css)) ? 'initial' : undefined, state);
+        return state.unresolved;
+      };
+      for (const css of unresolved()) {
+        const warning = { message: `Token value uses ${css}, which is not defined in tokens.json and may be supplied by a stylesheet`, ...location('value') };
+        cssWarningChecks?.set(warning, supplied => unresolved(supplied).has(css));
+        warnings.push(warning);
+      }
+    } else if (!aggregate) {
+      const cssNames = new Set([...token.value.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)/g)].map(match => match[1]));
+      for (const css of cssNames) {
+        if (byCss.has(css)) edges.push({ target: byCss.get(css), field: 'value' });
+        else errors.push({ message: `Unknown token reference ${css}`, ...location('value') });
+      }
+    }
+    if (token.media && !mediaKeys.has(token.media)) (aggregate ? warnings : errors).push({ message: `Unknown media reference ${token.media}`, ...location('media') });
+  }
+  const visited = new Set(), pending = new Set();
+  function visit(node) {
+    const { edges, location } = node;
+    pending.add(node);
+    for (const { target, field } of edges) {
+      const next = byName.get(target);
+      if (!next) errors.push({ message: `Unknown token reference ${target}`, ...location(field) });
+      else if (pending.has(next)) errors.push({ message: `Cyclic token reference ${target}`, ...location(field) });
+      else if (!visited.has(next)) visit(next);
+    }
+    pending.delete(node);
+    visited.add(node);
+  }
+  for (const node of graph) if (!visited.has(node)) visit(node);
+  if (errors.length) {
+    const error = findingError(errors);
+    if (warnings.length) error.warnings = warnings;
+    throw error;
+  }
+  return warnings;
+}
+
+export async function readContractGroups(root, { mediaLocation, tokenSources } = {}) {
+  const tokens = Object.create(null), assets = [], records = [], seenMedia = new Set();
   for (const { group, file } of await groupFiles(root, 'tokens')) {
-    if (Object.hasOwn(tokens, group)) throw new Error(`Duplicate token group ${group}`);
-    tokens[group] = object(await read(file), `tokens/${group}.json`);
-    for (const [name, token] of Object.entries(tokens[group])) {
-      safeGroup(name); object(token, `Token ${group}.${name}`);
-      if (typeof token.value !== 'string' || !token.value.trim()) throw new Error(`Token ${group}.${name} needs a string value`);
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    const source = await readJsonSource(root, relative);
+    if (Object.hasOwn(tokens, group)) throw invalid(`Duplicate token group ${group}`, source.location);
+    tokens[group] = object(source.value, relative, source.location);
+    tokenSources?.set(group, source);
+    for (const [key, token] of Object.entries(tokens[group])) {
+      const location = (...fields) => source.location(key, ...fields);
+      safeGroup(key, location);
+      object(token, `Token ${group}.${key}`, location);
+      if (typeof token.value !== 'string' || !token.value.trim()) throw invalid(`Token ${group}.${key} needs a string value`, () => location('value'));
+      records.push({ group, key, token, location });
     }
   }
   if (!Object.keys(tokens).length) throw new Error('tokens/ must contain at least one JSON group');
-  for (const { group, file } of await groupFiles(root, 'media')) {
-    for (const [key, asset] of Object.entries(object(await read(file), `media/${group}.json`))) {
-      object(asset, `Media ${key}`);
-      if (key !== asset.key || seenMedia.has(key)) throw new Error(`Duplicate or mismatched media key ${key}`);
-      seenMedia.add(key); assets.push(asset);
+  for (const { file } of await groupFiles(root, 'media')) {
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    const source = await readJsonSource(root, relative);
+    for (const [key, asset] of Object.entries(object(source.value, relative, source.location))) {
+      const location = (...fields) => source.location(key, ...fields);
+      object(asset, `Media ${key}`, location);
+      if (key !== asset.key || seenMedia.has(key)) throw invalid(`Duplicate or mismatched media key ${key}`, () => location('key'));
+      seenMedia.add(key);
+      mediaLocation?.set(assets.length, location);
+      assets.push(asset);
     }
   }
-  const references = new Map();
-  const cssNames = new Map();
-  for (const [group, entries] of Object.entries(tokens)) for (const [key, token] of Object.entries(entries)) {
-    const name = `${group}.${key}`, css = tokenCssName(name);
-    if (cssNames.has(css)) throw new Error(`Token CSS name collision: ${css}`);
-    cssNames.set(css, name);
-    references.set(name, [...token.value.matchAll(/\{([a-zA-Z0-9_.-]+)\}/g)].map(match => match[1]));
-    if (token.$ref) references.get(name).push(String(token.$ref).replace(/^tokens\//, '').replaceAll('/', '.'));
-  }
-  for (const [group, entries] of Object.entries(tokens)) for (const [key, token] of Object.entries(entries)) {
-    for (const match of token.value.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)/g)) {
-      if (!cssNames.has(match[1])) throw new Error(`Unknown token reference ${match[1]}`);
-      references.get(`${group}.${key}`).push(cssNames.get(match[1]));
-    }
-  }
-  const visited = new Set(), pending = new Set();
-  function visit(name) {
-    if (!references.has(name)) throw new Error(`Unknown token reference ${name}`);
-    if (pending.has(name)) throw new Error(`Cyclic token reference ${name}`);
-    if (visited.has(name)) return;
-    pending.add(name); for (const target of references.get(name)) visit(target); pending.delete(name); visited.add(name);
-  }
-  for (const name of references.keys()) visit(name);
-  for (const entries of Object.values(tokens)) for (const token of Object.values(entries)) {
-    for (const match of token.value.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)\s*\)/g)) if (!cssNames.has(match[1])) throw new Error(`Unknown token reference ${match[1]}`);
-    if (token.media && !seenMedia.has(token.media)) throw new Error(`Unknown media reference ${token.media}`);
-  }
-  const record = await read(path.join(root, CONTRACT_LAYOUT_FILE));
-  return { tokens, media: { schemaVersion: record.mediaSchemaVersion || 2, assets } };
+  validateTokenReferences(records, seenMedia);
+  const record = await readJsonSource(root, CONTRACT_LAYOUT_FILE);
+  mediaLocation?.set('schemaVersion', () => record.location('mediaSchemaVersion'));
+  return { tokens, media: { schemaVersion: record.value.mediaSchemaVersion || 2, assets } };
 }
-export async function syncContractViews(root) {
+
+export async function checkSingleFileTokens(root, mediaCatalog, source, cssWarningChecks) {
+  source ??= await readJsonSource(root, 'tokens.json');
+  const records = [];
+  for (const [group, entries] of Object.entries(source.value)) {
+    // Aggregate systems can use a custom token schema and build command.
+    if (!entries || typeof entries !== 'object' || Array.isArray(entries)) continue;
+    for (const [key, token] of Object.entries(entries)) {
+      if (typeof token?.value !== 'string') continue;
+      records.push({ group, key, token, location: (...fields) => source.location(group, key, ...fields) });
+    }
+  }
+  return validateTokenReferences(records, new Set(mediaCatalog.assets.map(asset => asset.key)), { aggregate: true, cssWarningChecks });
+}
+
+export async function syncContractViews(root, options) {
   if (!await hasContractGroups(root)) return null;
-  const groups = await readContractGroups(root);
+  const groups = await readContractGroups(root, options);
   for (const [name, value] of [['tokens.json', groups.tokens], ['media.json', groups.media]]) {
     const target = path.join(root, name), content = json(value);
     if ((await fs.lstat(target).catch(() => null))?.isSymbolicLink()) throw new Error(`${name} cannot be a symbolic link`);

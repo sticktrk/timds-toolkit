@@ -61,11 +61,14 @@ export function stylesheetReferences(html) {
 }
 
 /** `@import` targets of a stylesheet, relative to that stylesheet. */
-export function importReferences(css) {
+export function importReferences(css, onReference) {
   const references = [];
   const pattern = /@import\s+(?:url\(\s*)?["']?([^"')\s;]+)["']?\s*\)?[^;]*;/gi;
   for (const match of css.matchAll(pattern)) {
-    if (!isExternal(match[1])) references.push(match[1]);
+    if (!isExternal(match[1])) {
+      references.push(match[1]);
+      onReference?.(match[1], match.index);
+    }
   }
   return references;
 }
@@ -357,7 +360,7 @@ export const roleKind = (role) => ROLE_KINDS[role.split(".")[0]];
  * the stylesheet. A core role nothing fills is reported, not fatal, so a
  * system can adopt the vocabulary at its own pace.
  */
-export function resolveBrandRoles(tokens, mapping = {}) {
+export function resolveBrandRoles(tokens, mapping = {}, onError) {
   const base = new Map();
   for (const token of tokens) if (token.base) base.set(token.name, token); // later declarations win, as in CSS
   const roles = {};
@@ -369,8 +372,9 @@ export function resolveBrandRoles(tokens, mapping = {}) {
     const explicit = mapping[role];
     if (explicit) {
       const token = base.get(explicit);
-      if (!token) errors.push(`brand role ${role} is mapped to ${explicit}, which no loaded stylesheet declares on :root`);
-      else if (token.kind !== kind) errors.push(`brand role ${role} is mapped to ${explicit}, which resolves to ${token.resolved} (${token.kind}), not a ${kind}`);
+      const fail = message => { errors.push(message); onError?.(role, message); };
+      if (!token) fail(`brand role ${role} is mapped to ${explicit}, which no loaded stylesheet declares on :root`);
+      else if (token.kind !== kind) fail(`brand role ${role} is mapped to ${explicit}, which resolves to ${token.resolved} (${token.kind}), not a ${kind}`);
       else roles[role] = { token: token.name, value: token.resolved, kind: token.kind, source: "manifest" };
       continue;
     }
@@ -394,10 +398,13 @@ export const readDerivedTokens = async (designSystemRoot, manifest) => (await re
  * plus the stylesheets it was read from, stamped with the system version so
  * a consumer can pin what it read.
  */
-export function buildTokensDocument({ manifest, stylesheets, records, roles: mapping = manifest.brand?.roles ?? {} }) {
+export function buildTokensDocument({ manifest, manifestSource, stylesheets, records, roles: mapping = manifest.brand?.roles ?? {} }) {
   const tokens = resolveTokens(records);
-  const brand = resolveBrandRoles(tokens, mapping);
-  if (brand.errors.length) throw new Error(`timds.json brand.roles does not match the built stylesheets:\n${brand.errors.map((error) => `- ${error}`).join("\n")}`);
+  const findings = [];
+  const brand = resolveBrandRoles(tokens, mapping, (role, message) => {
+    findings.push({ message, ...manifestSource?.location("brand", "roles", role) });
+  });
+  if (brand.errors.length) throw Object.assign(new Error(`timds.json brand.roles does not match the built stylesheets:\n${brand.errors.map((error) => `- ${error}`).join("\n")}`), { findings });
   const scopes = [];
   const seen = new Map();
   for (const token of tokens) {

@@ -23,6 +23,7 @@
 // the retired portal origin older scaffolds stamped into `media.portalUrl`.
 
 import { hasContractGroups, readContractGroups, writeGroupedMedia } from "./contract-groups.mjs";
+import { findingError, readJsonSource } from "./json-source.mjs";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { constants as fsConstants, createReadStream, promises as fs } from "node:fs";
@@ -129,12 +130,26 @@ function optionalPositiveNumber(value, label, { integer = false } = {}) {
   return number;
 }
 
-function normalizedMediaMetadata(asset, label) {
-  const durationSeconds = optionalPositiveNumber(asset.durationSeconds, `${label}.durationSeconds`);
-  const width = optionalPositiveNumber(asset.width, `${label}.width`, { integer: true });
-  const height = optionalPositiveNumber(asset.height, `${label}.height`, { integer: true });
-  const frameRate = optionalPositiveNumber(asset.frameRate, `${label}.frameRate`);
-  const codec = boundedString(asset.codec, `${label}.codec`, 100);
+function validateAt(location, keys, validate) {
+  try {
+    return validate();
+  } catch (error) {
+    const source = location?.(...keys);
+    if (!source || error.findings) throw error;
+    throw findingError([{ message: error.message, ...source }]);
+  }
+}
+
+function mediaFields(asset, label, location) {
+  return (key, validate, ...args) => validateAt(location, [key], () => validate(asset[key], `${label}.${key}`, ...args));
+}
+
+function normalizedMediaMetadata(asset, label, field = mediaFields(asset, label)) {
+  const durationSeconds = field("durationSeconds", optionalPositiveNumber);
+  const width = field("width", optionalPositiveNumber, { integer: true });
+  const height = field("height", optionalPositiveNumber, { integer: true });
+  const frameRate = field("frameRate", optionalPositiveNumber);
+  const codec = field("codec", boundedString, 100);
   return {
     ...(durationSeconds === undefined ? {} : { durationSeconds }),
     ...(width === undefined ? {} : { width }),
@@ -144,62 +159,76 @@ function normalizedMediaMetadata(asset, label) {
   };
 }
 
-function normalizedTags(value, label) {
+function normalizedTags(value, label, location) {
   const tags = Array.isArray(value)
-    ? value.slice(0, 50).map((tag) => boundedString(tag, label, 80, { required: true }))
+    ? value.slice(0, 50).map((tag, index) => validateAt(location, [index], () => boundedString(tag, label, 80, { required: true })))
     : [];
   return [...new Set(tags)];
 }
 
-function normalizedCatalogAsset(value, index, schemaVersion) {
+function normalizedCatalogAsset(value, index, schemaVersion, location) {
   const label = `media.json assets[${index}]`;
-  const asset = objectValue(value, label);
-  const id = boundedString(asset.id, `${label}.id`, 100, { required: true });
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{7,99}$/.test(id)) throw new Error(`${label}.id is invalid`);
-  const contentType = boundedString(asset.contentType, `${label}.contentType`, 200, { required: true });
+  const asset = validateAt(location, [], () => objectValue(value, label));
+  const field = mediaFields(asset, label, location);
+  const id = field("id", (value, label) => {
+    const id = boundedString(value, label, 100, { required: true });
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{7,99}$/.test(id)) throw new Error(`${label} is invalid`);
+    return id;
+  });
+  const contentType = field("contentType", boundedString, 200, { required: true });
   const legacy = schemaVersion === 1;
-  const publicUrl = asset.publicUrl === undefined && asset.path !== undefined ? undefined : legacy && String(asset.visibility || "private") !== "public"
-    ? boundedString(asset.publicUrl, `${label}.publicUrl`, 2_000)
-    : stablePublicUrl(asset.publicUrl, `${label}.publicUrl`);
-  if (publicUrl) stablePublicUrl(publicUrl, `${label}.publicUrl`);
+  const publicUrl = field("publicUrl", (value, label) => {
+    if (value === undefined && asset.path !== undefined) return undefined;
+    if (legacy && String(asset.visibility || "private") !== "public") {
+      const url = boundedString(value, label, 2_000);
+      if (url) stablePublicUrl(url, label);
+      return url;
+    }
+    return stablePublicUrl(value, label);
+  });
   // Source-backed assets may omit publicUrl until publication. The viewer
   // verifies the exact local bytes; remote consumers still require a URL.
   const localPath = asset.path;
   if (localPath !== undefined && (typeof localPath !== "string" || !/^src\/assets\/[a-zA-Z0-9._/-]+$/.test(localPath) || localPath.split("/").some(part => !part || part === "." || part === ".."))) {
-    throw new Error(`${label}.path must name an exact file under src/assets/`);
+    throw mediaError(location, ["path"], `${label}.path must name an exact file under src/assets/`);
   }
-  if (asset.label !== undefined && !["confirmed", "observed", "assumed", "unresolved"].includes(asset.label)) throw new Error(`${label}.label must be confirmed, observed, assumed, or unresolved`);
+  if (asset.label !== undefined && !["confirmed", "observed", "assumed", "unresolved"].includes(asset.label)) throw mediaError(location, ["label"], `${label}.label must be confirmed, observed, assumed, or unresolved`);
   return {
-    bytes: validatedBytes(asset.bytes, `${label}.bytes`),
+    bytes: field("bytes", validatedBytes),
     contentType,
-    filename: boundedString(asset.filename, `${label}.filename`, 300, { required: true }),
+    filename: field("filename", boundedString, 300, { required: true }),
     id,
-    key: mediaKey(asset.key || (legacy ? id.toLowerCase() : ""), `${label}.key`),
-    kind: boundedString(asset.kind || mediaKind(contentType), `${label}.kind`, 40, { required: true }),
+    key: field("key", (value, label) => mediaKey(value || (legacy ? id.toLowerCase() : ""), label)),
+    kind: field("kind", (value, label) => boundedString(value || mediaKind(contentType), label, 40, { required: true })),
     ...(publicUrl === undefined ? {} : { publicUrl }),
-    sha256: validatedSha(asset.sha256, `${label}.sha256`),
-    tags: normalizedTags(asset.tags, `${label}.tags`),
-    title: boundedString(asset.title, `${label}.title`, 300, { required: true }),
+    sha256: field("sha256", validatedSha),
+    tags: field("tags", normalizedTags, (i) => location?.("tags", i)),
+    title: field("title", boundedString, 300, { required: true }),
     ...(localPath === undefined ? {} : { path: localPath }),
     ...(asset.label === undefined ? {} : { label: asset.label }),
-    ...normalizedMediaMetadata(asset, label),
+    ...normalizedMediaMetadata(asset, label, field),
   };
 }
 
-export function validateMediaCatalog(input) {
-  const catalog = objectValue(input, "media.json");
+function mediaError(location, keys, message) {
+  const source = location?.(...keys);
+  return source ? findingError([{ message, ...source }]) : new Error(message);
+}
+
+export function validateMediaCatalog(input, location) {
+  const catalog = validateAt(location, [], () => objectValue(input, "media.json"));
   const schemaVersion = Number(catalog.schemaVersion ?? 2);
   if (![1, 2].includes(schemaVersion)) {
-    throw new Error(`media.json schemaVersion ${String(catalog.schemaVersion || "")} is unsupported`);
+    throw mediaError(location, ["schemaVersion"], `media.json schemaVersion ${String(catalog.schemaVersion || "")} is unsupported`);
   }
   const rawAssets = Array.isArray(catalog.assets) ? catalog.assets : [];
-  if (rawAssets.length > MAX_MEDIA_ASSETS) throw new Error(`media.json contains more than ${MAX_MEDIA_ASSETS} assets`);
-  const assets = rawAssets.map((asset, index) => normalizedCatalogAsset(asset, index, schemaVersion));
+  if (rawAssets.length > MAX_MEDIA_ASSETS) throw mediaError(location, ["assets", MAX_MEDIA_ASSETS], `media.json contains more than ${MAX_MEDIA_ASSETS} assets`);
+  const assets = rawAssets.map((asset, index) => normalizedCatalogAsset(asset, index, schemaVersion, (...keys) => location?.("assets", index, ...keys)));
   const ids = new Set();
   const keys = new Set();
-  for (const asset of assets) {
-    if (ids.has(asset.id)) throw new Error(`media.json contains duplicate asset id ${asset.id}`);
-    if (keys.has(asset.key)) throw new Error(`media.json contains duplicate asset key ${asset.key}`);
+  for (const [index, asset] of assets.entries()) {
+    if (ids.has(asset.id)) throw mediaError(location, ["assets", index, "id"], `media.json contains duplicate asset id ${asset.id}`);
+    if (keys.has(asset.key)) throw mediaError(location, ["assets", index, "key"], `media.json contains duplicate asset key ${asset.key}`);
     ids.add(asset.id);
     keys.add(asset.key);
   }
@@ -209,11 +238,16 @@ export function validateMediaCatalog(input) {
 export async function readMediaCatalog(designSystemRoot, { required = false, grouped = true } = {}) {
   const catalogPath = path.join(designSystemRoot, "media.json");
   try {
-    if (grouped && await hasContractGroups(designSystemRoot)) return { catalog: validateMediaCatalog((await readContractGroups(designSystemRoot)).media), catalogPath };
-    return { catalog: validateMediaCatalog(JSON.parse(await fs.readFile(catalogPath, "utf8"))), catalogPath };
+    if (grouped && await hasContractGroups(designSystemRoot)) {
+      const sources = new Map();
+      const { media } = await readContractGroups(designSystemRoot, { mediaLocation: sources });
+      const locate = (key, index, ...fields) => sources.get(key === "assets" ? index : key)?.(...fields);
+      return { catalog: validateMediaCatalog(media, locate), catalogPath };
+    }
+    const source = await readJsonSource(designSystemRoot, "media.json");
+    return { catalog: validateMediaCatalog(source.value, source.location), catalogPath };
   } catch (caught) {
     if (!required && caught?.code === "ENOENT") return { catalog: { assets: [], schemaVersion: 2 }, catalogPath };
-    if (caught instanceof SyntaxError) throw new Error(`media.json is invalid JSON: ${caught.message}`);
     throw caught;
   }
 }

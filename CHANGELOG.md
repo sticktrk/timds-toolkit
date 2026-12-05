@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `timds check --json` and the editing MCP’s `run_check` return the same
+  findings, including the authored path and one-based line for invalid token
+  references, design classes and other source diagnostics. A failed check
+  exits nonzero. Single-file token maps can still reference CSS properties
+  supplied by stylesheets.
 - A brand kit now offers its website as two installable themes. The viewer
   build of a `brand-kit` system writes `downloads/<name>-shopify-theme.zip`
   (Online Store 2.0: JSON templates, section groups, theme settings) and

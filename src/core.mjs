@@ -24,11 +24,14 @@
 
 import { isBinaryRuntime, javascriptCommand, packageIdentity, runtimeEnvironment } from "./executable.mjs";
 import { assertBinaryInstallation, binaryInstallationRecord, binaryWorkspaceCommand, isStockWorkspace, readBinaryInstallation, readInstallation, renderBinaryInstructions, requireBinaryRelease, stockWorkspaceCommands, withBinarySelection, withFileRollback } from "./binary-installation.mjs";
-import { CONTRACT_LAYOUT_FILE, hasContractGroups, migrateContractGroups, syncContractViews } from "./contract-groups.mjs";
-import { parentLineage, readParentRecord, validateOffshootRecords } from "./offshoot-contract.mjs";
+import { CONTRACT_LAYOUT_FILE, checkSingleFileTokens, hasContractGroups, migrateContractGroups, syncContractViews } from "./contract-groups.mjs";
+import { parentLineage, readParentRecord, regularPath, validateOffshootRecords } from "./offshoot-contract.mjs";
 import { loadOffshootSource, readOffshootSourceFile, severOffshoot, shootOffshoot } from "./offshoots.mjs";
 import { describeFeed, feedOffshoot } from "./feed.mjs";
 import { requireCleanPaths } from "./clean-tree.mjs";
+import { findingError, parseJsonSource, readJsonSource, sourceLine } from "./json-source.mjs";
+import os from "node:os";
+import { constants as fsConstants } from "node:fs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";
@@ -404,24 +407,32 @@ function normalizeConsumer(value) {
   return { branch, path: submodulePath, repository };
 }
 
-export function validateManifest(input) {
-  const manifest = objectValue(input, "timds.json");
+export function validateManifest(input, source) {
+  const invalid = (message, ...keys) => findingError([{ message, ...source?.location(...keys) }]);
+  const field = (keys, validate) => {
+    try { return validate(); }
+    catch (error) {
+      if (error.findings) throw error;
+      throw invalid(error.message, ...keys);
+    }
+  };
+  const manifest = field([], () => objectValue(input, "timds.json"));
   const schemaVersion = Number(manifest.schemaVersion ?? manifest.schema_version ?? 1);
   if (!Number.isInteger(schemaVersion) || !supportedSchemaVersions.has(schemaVersion)) {
-    throw new Error(`timds.json schemaVersion ${String(manifest.schemaVersion ?? "")} is unsupported`);
+    throw invalid(`timds.json schemaVersion ${String(manifest.schemaVersion ?? "")} is unsupported`, Object.hasOwn(manifest, "schema_version") && !Object.hasOwn(manifest, "schemaVersion") ? "schema_version" : "schemaVersion");
   }
   const systemId = String(manifest.systemId || manifest.system_id || manifest.client || "").trim();
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._/-]{1,159}$/.test(systemId)) {
-    throw new Error("timds.json systemId must use letters, numbers, dots, slashes, underscores, or hyphens");
+    throw invalid("timds.json systemId must use letters, numbers, dots, slashes, underscores, or hyphens", ["systemId", "system_id", "client"].find(key => manifest[key] != null));
   }
   const name = String(manifest.name || "").trim();
-  if (!name) throw new Error("timds.json name is required");
+  if (!name) throw invalid("timds.json name is required", "name");
   // The version is optional: a system without one is labelled by its host
   // after publication, and nothing it builds carries a version. A declared
   // version must still be a non-empty label.
   const version = manifest.version === undefined || manifest.version === null ? undefined : String(manifest.version).trim();
-  if (version === "") throw new Error("timds.json version must be a non-empty label when declared; remove it to leave the system unversioned");
-  const artifactEntry = safeArtifactPath(manifest.artifact?.entry || "index.html", "timds.json artifact.entry");
+  if (version === "") throw invalid("timds.json version must be a non-empty label when declared; remove it to leave the system unversioned", "version");
+  const artifactEntry = field(["artifact", "entry"], () => safeArtifactPath(manifest.artifact?.entry || "index.html", "timds.json artifact.entry"));
   const artifactPublishRef = String(manifest.artifact?.publishRef || "").trim();
   if (
     artifactPublishRef
@@ -432,82 +443,98 @@ export function validateManifest(input) {
       || artifactPublishRef.endsWith("/")
     )
   ) {
-    throw new Error("timds.json artifact.publishRef must be a safe Git ref");
+    throw invalid("timds.json artifact.publishRef must be a safe Git ref", "artifact", "publishRef");
   }
-  const workspace = objectValue(manifest.workspace || {}, "timds.json workspace");
-  const media = objectValue(manifest.media || {}, "timds.json media");
+  const workspace = field(["workspace"], () => objectValue(manifest.workspace || {}, "timds.json workspace"));
+  const media = field(["media"], () => objectValue(manifest.media || {}, "timds.json media"));
   const mediaPortalUrl = String(media.portalUrl || "").trim();
   if (mediaPortalUrl) {
     let parsedPortalUrl;
     try {
       parsedPortalUrl = new URL(mediaPortalUrl);
     } catch {
-      throw new Error("timds.json media.portalUrl must be an HTTP or HTTPS URL");
+      throw invalid("timds.json media.portalUrl must be an HTTP or HTTPS URL", "media", "portalUrl");
     }
     if (!["http:", "https:"].includes(parsedPortalUrl.protocol) || parsedPortalUrl.username || parsedPortalUrl.password) {
-      throw new Error("timds.json media.portalUrl must be an HTTP or HTTPS URL without credentials");
+      throw invalid("timds.json media.portalUrl must be an HTTP or HTTPS URL without credentials", "media", "portalUrl");
     }
   }
   const commands = Object.fromEntries(
-    workspaceCommandNames.map((commandName) => [commandName, normalizeWorkspaceCommand(workspace[commandName], commandName)]),
+    workspaceCommandNames.map((commandName) => [commandName, field(["workspace", commandName], () => normalizeWorkspaceCommand(workspace[commandName], commandName))]),
   );
   // The stock build runs these after itself (src/viewer.mjs reads them there);
   // validated here so doctor and check refuse a bad shape before any build.
-  const after = normalizeWorkspaceAfter(workspace.after);
+  const after = field(["workspace", "after", "build"], () => normalizeWorkspaceAfter(workspace.after));
   if (after.build.length) commands.after = after;
   // Validated with the contract so an unusable selector fails `doctor`/`check`
   // immediately rather than part-way through a build.
-  const machine = normalizeMachineConfig(manifest.machine);
+  const machine = field(["machine"], () => normalizeMachineConfig(manifest.machine));
   // Brand roles name which derived token plays which part; conventions fill
   // the rest, so most systems declare nothing here.
-  const brandInput = manifest.brand === undefined || manifest.brand === null ? {} : objectValue(manifest.brand, "timds.json brand");
-  const brand = { guidance: normalizeBrandGuidance(brandInput.guidance), roles: normalizeBrandRoles(brandInput.roles) };
+  const brandInput = manifest.brand === undefined || manifest.brand === null ? {} : field(["brand"], () => objectValue(manifest.brand, "timds.json brand"));
+  const brand = { guidance: field(["brand", "guidance"], () => normalizeBrandGuidance(brandInput.guidance)), roles: field(["brand", "roles"], () => normalizeBrandRoles(brandInput.roles)) };
   return {
     artifact: { entry: artifactEntry, publishRef: artifactPublishRef },
     brand,
     // The files a website loads from the system, as globs; null builds no bundle.
-    bundle: normalizeBundleConfig(manifest.bundle),
-    consumer: normalizeConsumer(manifest.consumer),
-    provider: normalizeProvider(manifest.provider),
+    bundle: field(["bundle"], () => normalizeBundleConfig(manifest.bundle)),
+    consumer: field(["consumer"], () => normalizeConsumer(manifest.consumer)),
+    provider: field(["provider"], () => normalizeProvider(manifest.provider)),
     description: String(manifest.description || "").trim(),
-    live: normalizeLive(manifest.live),
+    live: field(["live"], () => normalizeLive(manifest.live)),
     machine,
     name,
     media: { portalUrl: mediaPortalUrl },
     schemaVersion,
     systemId,
     version,
-    video: normalizeVideoManifest(manifest.video),
+    video: field(["video"], () => normalizeVideoManifest(manifest.video)),
     workspace: commands,
   };
 }
 
-async function readJsonObject(filePath, label, { required = true } = {}) {
+async function readJsonObject(filePath, label, { required = true, sourcePath = label, onSource } = {}) {
   try {
     const raw = await fs.readFile(filePath, "utf8");
-    return objectValue(JSON.parse(raw), label);
+    const source = parseJsonSource(raw, sourcePath);
+    onSource?.(source);
+    try { return objectValue(source.value, label); }
+    catch (error) {
+      if (error.findings) throw error;
+      throw findingError([{ message: error.message, ...source.location() }]);
+    }
   } catch (caught) {
     if (!required && caught?.code === "ENOENT") return {};
-    if (caught instanceof SyntaxError) throw new Error(`${label} is invalid JSON: ${caught.message}`);
     if (caught?.code === "ENOENT") throw new Error(`${label} is required`);
     throw caught;
   }
 }
 
-export async function loadWorkspace(repoRootInput = process.cwd(), { editing = false, allowVersionMismatch = false, allowNpm = false } = {}) {
+export async function resolveCheckTarget(repoRootInput) {
   const repoRoot = await findRepositoryRoot(repoRootInput);
-  const { designSystemRoot, layout, scopePath } = resolveDesignSystemRoot(repoRoot);
+  return { repoRoot, ...resolveDesignSystemRoot(repoRoot) };
+}
+
+export async function loadWorkspace(repoRootInput = process.cwd(), { editing = false, allowVersionMismatch = false, allowNpm = false, onTokenSource, tokenSources } = {}) {
+  const { repoRoot, designSystemRoot, layout, scopePath } = await resolveCheckTarget(repoRootInput);
   await assertBinaryInstallation(designSystemRoot, { allowMismatch: allowVersionMismatch, allowNpm: allowNpm || allowVersionMismatch });
   const manifestPath = path.join(designSystemRoot, "timds.json");
-  const manifest = validateManifest(await readJsonObject(manifestPath, "timds.json"));
-  const contractGroups = editing ? await hasContractGroups(designSystemRoot) : await syncContractViews(designSystemRoot);
-  await readJsonObject(path.join(designSystemRoot, "tokens.json"), "tokens.json");
+  const manifestSource = await readJsonSource(designSystemRoot, "timds.json").catch(error => {
+    if (error.code === "ENOENT") throw new Error("timds.json is required");
+    throw error;
+  });
+  const manifest = validateManifest(manifestSource.value, manifestSource);
+  const contractGroups = editing ? await hasContractGroups(designSystemRoot) : await syncContractViews(designSystemRoot, { tokenSources });
+  await readJsonObject(path.join(designSystemRoot, "tokens.json"), "tokens.json", { onSource: contractGroups ? undefined : onTokenSource });
   const { catalog: mediaCatalog, catalogPath: mediaCatalogPath } = await readMediaCatalog(designSystemRoot, { grouped: !editing });
   // Resolve ancestry once per workspace operation. Callers pass this snapshot
   // through extraction/readers; a later request loads it anew after feed/sever.
   /** @type {import('./offshoot-contract.mjs').ParentRecord | null} */
   const parentRecord = await readParentRecord(designSystemRoot);
-  return { designSystemRoot, layout, manifest, manifestPath, mediaCatalog, mediaCatalogPath, repoRoot, scopePath, contractGroups: Boolean(contractGroups), parentRecord };
+  const workspace = { designSystemRoot, layout, manifest, manifestPath, mediaCatalog, mediaCatalogPath, repoRoot, scopePath, contractGroups: Boolean(contractGroups), parentRecord };
+  // The raw author's document and line index are private to this validation.
+  Object.defineProperty(workspace, "manifestSource", { value: manifestSource });
+  return workspace;
 }
 
 function externalReference(value) {
@@ -543,12 +570,12 @@ function artifactReferences(file) {
     ? [/(?:href|src|action|poster)\s*=\s*["']([^"']+)["']/gi, /url\(\s*["']?([^)'"\s]+)["']?\s*\)/gi]
     : [/url\(\s*["']?([^)'"\s]+)["']?\s*\)/gi, /@import\s+["']([^"']+)["']/gi];
   for (const pattern of patterns) {
-    for (const match of content.matchAll(pattern)) references.push(match[1]);
+    for (const match of content.matchAll(pattern)) references.push({ reference: match[1], offset: match.index + match[0].lastIndexOf(match[1]) });
   }
   return references;
 }
 
-export async function validateArtifact(designSystemRoot, manifest) {
+export async function validateArtifact(designSystemRoot, manifest, { manifestLocation } = {}) {
   const artifactRoot = path.join(designSystemRoot, "dist");
   let rootInfo;
   try {
@@ -561,7 +588,8 @@ export async function validateArtifact(designSystemRoot, manifest) {
   const artifact = await collectArtifactFiles(artifactRoot);
   const paths = new Set(artifact.files.map((file) => file.path));
   if (!paths.has(manifest.artifact.entry)) {
-    throw new Error(`design-system/dist is missing artifact entry ${manifest.artifact.entry}`);
+    const message = `design-system/dist is missing artifact entry ${manifest.artifact.entry}`;
+    throw findingError([{ message, ...manifestLocation?.("artifact", "entry") }]);
   }
   // The changelog page is history: a release note may point at a page a
   // later release removed, and that is not a broken artifact, so its
@@ -571,16 +599,27 @@ export async function validateArtifact(designSystemRoot, manifest) {
   const broken = [];
   for (const file of artifact.files) {
     if (file.path.startsWith(historyDirectory)) continue;
-    for (const reference of artifactReferences(file)) {
+    let source;
+    for (const { reference, offset } of artifactReferences(file)) {
       if (!reference || externalReference(reference)) continue;
       const candidates = referenceCandidates(reference, file.path, manifest.artifact.entry);
       if (candidates.length && !candidates.some((candidate) => paths.has(candidate))) {
-        broken.push(`${file.path} -> ${reference}`);
+        // The stock viewer copies styles and assets byte for byte. A custom
+        // build may have transformed them, so verify the bytes before linking.
+        if (source === undefined) {
+          source = null;
+          if (/^(?:styles|assets)\//u.test(file.path)) {
+            const relative = `src/${file.path}`;
+            const candidate = await regularPath(designSystemRoot, relative, { optional: true }).catch(() => null);
+            if (candidate && (await fs.stat(candidate)).size === file.bytes && (await fs.readFile(candidate)).equals(file.content)) source = relative;
+          }
+        }
+        broken.push({ message: `${file.path} -> ${reference}`, ...(source ? { path: source, line: sourceLine(file.content.toString("utf8"), offset) } : {}) });
       }
     }
   }
   if (broken.length) {
-    throw new Error(`design-system/dist contains broken local references:\n${broken.slice(0, 20).map((entry) => `- ${entry}`).join("\n")}`);
+    throw Object.assign(new Error(`design-system/dist contains broken local references:\n${broken.slice(0, 20).map(({ message }) => `- ${message}`).join("\n")}`), { findings: broken });
   }
   return {
     entryPath: manifest.artifact.entry,
@@ -606,6 +645,48 @@ async function runWorkspaceCommand(workspace, commandName, options = {}) {
   output(`Running ${commandName}: ${command.join(" ")}`);
   await execute(binaryWorkspaceCommand(command), { cwd: workspace.designSystemRoot, ...options, env: workspaceCommandEnvironment(options.env) });
   return true;
+}
+
+// A stock viewer may run several processes below npm or a workspace build.
+// Its private report preserves source coordinates across that boundary.
+async function runCheckCommand(workspace, name, onWarning) {
+  if (!workspace.manifest.workspace[name]) return;
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "timds-check-"));
+  const file = path.join(directory, "report.json");
+  try {
+    await fs.writeFile(file, "", { flag: "wx", mode: 0o600 });
+    let failure;
+    try {
+      await runWorkspaceCommand(workspace, name, { env: { ...process.env, TIMDS_CHECK_DIAGNOSTICS: file } });
+    } catch (error) { failure = error; }
+    const handle = await fs.open(file, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK).catch(() => null);
+    const errors = [];
+    if (handle) {
+      try {
+        const stat = await handle.stat();
+        if (stat.isFile() && stat.size <= 4_000_000) {
+          const reports = await handle.readFile("utf8");
+          for (const line of reports.split("\n")) {
+            if (!line) continue;
+            let report;
+            try { report = JSON.parse(line); } catch { continue; }
+            if (Array.isArray(report?.warnings)) {
+              for (const warning of report.warnings) if (typeof warning?.message === "string") onWarning(warning);
+            }
+            if (Array.isArray(report?.errors)) {
+              for (const error of report.errors) if (typeof error?.message === "string") errors.push(error);
+            }
+          }
+        }
+      } finally { await handle.close(); }
+    }
+    if (failure) {
+      if (errors.length) failure.findings = errors;
+      throw failure;
+    }
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
 }
 
 async function verifyCleanDist(workspace) {
@@ -642,23 +723,24 @@ async function buildWorkspaceChangelog(workspace) {
  * built file (the starter's tokens.css) can be part of it. A symbolic link
  * the globs match is reported rather than followed.
  */
-async function buildWorkspaceBundle(workspace) {
-  const built = await buildBundle(workspace.designSystemRoot, { manifest: workspace.manifest });
-  for (const relative of built.skipped) output(`Warning: bundle skips ${relative}: symbolic links are not bundled`);
-  for (const relative of built.empty) output(`Warning: bundle skips ${relative}: empty files are not bundled`);
+async function buildWorkspaceBundle(workspace, onWarning) {
+  const built = await buildBundle(workspace.designSystemRoot, { manifest: workspace.manifest, manifestLocation: workspace.manifestSource?.location });
+  const warn = message => { output(`Warning: ${message}`); onWarning?.({ message }); };
+  for (const relative of built.skipped) warn(`bundle skips ${relative}: symbolic links are not bundled`);
+  for (const relative of built.empty) warn(`bundle skips ${relative}: empty files are not bundled`);
   return built;
 }
 
 /** Keep the bundle and its machine-readable companions in sync with the downloads that fit. */
-async function buildDerivedOutputs(workspace, options) {
+async function buildDerivedOutputs(workspace, options, onWarning) {
   let bundle;
   let machine;
   const refreshDerived = async () => {
-    bundle = await buildWorkspaceBundle(workspace);
+    bundle = await buildWorkspaceBundle(workspace, onWarning);
     machine = await extractWorkspace(workspace, options);
   };
   await refreshDerived();
-  await fitWebsiteThemeDownloads(workspace.designSystemRoot, { refreshDerived });
+  await fitWebsiteThemeDownloads(workspace.designSystemRoot, { refreshDerived, onWarning });
   return { bundle, machine };
 }
 
@@ -671,9 +753,15 @@ export async function extractWorkspace(workspace, { write = true, changelog: ren
   // A manifest may enable video before `video init` writes the contract; the
   // index then simply carries no video section, as it did before runtime
   // identity was published. `check` validates the contract in full.
-  const contractSource = workspace.manifest.video ? await readJsonObject(path.join(workspace.designSystemRoot, workspace.manifest.video.contract), "video contract", { required: false }) : {};
+  let contractDocument;
+  const contractSource = workspace.manifest.video ? await readJsonObject(path.join(workspace.designSystemRoot, workspace.manifest.video.contract), "video contract", {
+    required: false, sourcePath: workspace.manifest.video.contract, onSource: source => { contractDocument = source; },
+  }) : {};
   const contract = Object.keys(contractSource).length ? contractSource : null;
-  if (contract) assertVideoContractRuntime(contract);
+  if (contract) {
+    try { assertVideoContractRuntime(contract); }
+    catch (error) { throw findingError([{ message: error.message, ...contractDocument.location("runtime") }]); }
+  }
   // The designs are rendered again here rather than read back from dist, so
   // designs.json always matches the source whatever the build script wrote.
   const concepts = renderedConcepts ?? await readConceptsDocument(workspace.designSystemRoot, workspace.manifest);
@@ -685,7 +773,8 @@ export async function extractWorkspace(workspace, { write = true, changelog: ren
     : renderedChangelog;
   // The asset format catalog is client source like the board catalog; its
   // derived document lets a consumer ask for "the business card" by size.
-  const formats = await readFormatCatalog(workspace.designSystemRoot);
+  let formatSource;
+  const formats = await readFormatCatalog(workspace.designSystemRoot, source => { formatSource = source; });
   // The bundle was built into dist just before; the index carries its summary
   // and llms.txt points at it so a website finds what to load.
   const bundle = (await readDerivedLayer(workspace.designSystemRoot, workspace.manifest, {parentRecord})).bundle;
@@ -697,7 +786,10 @@ export async function extractWorkspace(workspace, { write = true, changelog: ren
   // check here; a valid one is compared with the stylesheets the bundle gives
   // a website, since those are what style its blocks on a site.
   const posting = await readPostingTemplate(workspace.designSystemRoot);
-  const postingWarnings = posting ? postingTemplateWarnings(posting, await postingPublication(workspace, bundle)) : [];
+  const warningFindings = [];
+  const postingWarnings = posting ? postingTemplateWarnings(posting, {
+    ...await postingPublication(workspace, bundle), warningFindings, manifestLocation: workspace.manifestSource?.location,
+  }) : [];
   const extracted = await extractArtifact({
     artifactRoot: path.join(workspace.designSystemRoot, "dist"),
     bundle,
@@ -705,6 +797,8 @@ export async function extractWorkspace(workspace, { write = true, changelog: ren
     concepts: concepts.document,
     designs,
     formats,
+    formatSource,
+    manifestSource: workspace.manifestSource,
     plannedPages,
     lineage: parentLineage(parentRecord),
     manifest: workspace.manifest,
@@ -712,7 +806,7 @@ export async function extractWorkspace(workspace, { write = true, changelog: ren
     video: contract ? {runtime: contract.runtime ?? null, engine: {...runtimeIdentity}, ...(boards ? {boards: boardCatalogSummary(boards.catalog)} : {})} : null,
     write,
   });
-  return postingWarnings.length ? { ...extracted, warnings: [...(extracted.warnings ?? []), ...postingWarnings] } : extracted;
+  return postingWarnings.length ? { ...extracted, warnings: [...(extracted.warnings ?? []), ...postingWarnings], warningFindings: [...(extracted.warningFindings ?? []), ...warningFindings] } : extracted;
 }
 
 /**
@@ -746,24 +840,32 @@ async function checkStarterLevel(workspace) {
   const warnings = [];
   const siteText = await fs.readFile(path.join(workspace.designSystemRoot, ...STARTER_SITE_FILE.split("/")), "utf8").catch((caught) => { if (caught?.code === "ENOENT") return null; throw caught; });
   if (siteText === null) return { status: null, warnings };
-  let site = null;
-  try { site = JSON.parse(siteText); } catch { /* the workspace build reports an unreadable site model */ }
+  const siteSource = parseJsonSource(siteText, STARTER_SITE_FILE);
+  const site = siteSource.value;
+  const warningFindings = [];
   // The viewer adds its Concepts tab only while src/concepts/ exists or the
   // system is a brand kit (src/viewer.mjs hasConcepts); without it no label clashes.
   const starterRecord = await fs.readFile(path.join(workspace.designSystemRoot, ".timds/starter.json"), "utf8").then(JSON.parse).catch(() => null);
   const showsConcepts = starterRecord?.starter === "brand-kit" || existsSync(path.join(workspace.designSystemRoot, "src", "concepts"));
   const appBar = viewerAppBarEntries.filter(({ href }) => href !== "/concepts/" || showsConcepts);
-  for (const view of Array.isArray(site?.views) ? site.views : []) {
+  for (const [index, view] of (Array.isArray(site?.views) ? site.views : []).entries()) {
     const entry = appBar.find(({ label }) => typeof view?.label === "string" && view.label.trim().toLowerCase() === label.toLowerCase());
-    if (view?.id === "concepts") throw new Error(`${STARTER_SITE_FILE} cannot declare the reserved concepts view`);
-    if (entry) warnings.push(`${STARTER_SITE_FILE} labels the view ${view.id} "${view.label}", the same as the viewer's own ${entry.label} link to ${entry.href}, so the app bar shows two "${entry.label}" tabs; rename the view's label`);
+    if (view?.id === "concepts") {
+      const message = `${STARTER_SITE_FILE} cannot declare the reserved concepts view`;
+      throw findingError([{ message, ...siteSource.location("views", index, "id") }]);
+    }
+    if (entry) {
+      const message = `${STARTER_SITE_FILE} labels the view ${view.id} "${view.label}", the same as the viewer's own ${entry.label} link to ${entry.href}, so the app bar shows two "${entry.label}" tabs; rename the view's label`;
+      warnings.push(message);
+      warningFindings.push({ message, ...siteSource.location("views", index, "label") });
+    }
   }
   // Below the floor the system still builds with what it has and stays
   // editable until it is regenerated, so check only warns.
   const { status, plan } = await starterStatusPlan({ designSystemRoot: workspace.designSystemRoot, version: runtimeIdentity.version, parent: workspace.parentRecord });
   if (status.belowFloor) {
     warnings.push(`This system predates starter levels (its .timds/starter.json records no starter level at or above ${status.floor}): upgrade, starter sync, starter migrate and feed refuse it. Regenerate it from the current starter`);
-    return { status, warnings };
+    return { status, warnings, warningFindings };
   }
   for (const conflict of status.conflicts) warnings.push(`Starter step ${conflict.step} cannot settle: ${conflict.path} is ${conflict.reason.replaceAll("_", " ")}; run timds starter status`);
   // What a sync would settle now, then the step that waits for a decision.
@@ -771,29 +873,57 @@ async function checkStarterLevel(workspace) {
   if (settles.length) warnings.push(`Starter level ${status.level} of ${status.current}: timds upgrade or timds starter sync settles ${settles.join(", ")}`);
   const waiting = plan.levels.stopped?.reason === "visible" ? describeStarterSteps().steps.find((step) => step.id === plan.levels.stopped.step) : null;
   if (waiting) warnings.push(`Starter step ${waiting.id} (level ${waiting.level}) changes what visitors see and waits for a decision: timds starter migrate --accept ${waiting.id}${waiting.declinable ? `, or --decline ${waiting.id}` : ""}`);
-  return { status, warnings };
+  return { status, warnings, warningFindings };
 }
 
 export async function checkWorkspace(repoRootInput, options = {}) {
-  const workspace = await loadWorkspace(repoRootInput);
-  const offshoot = await validateOffshootRecords(workspace.designSystemRoot, {parentRecord: workspace.parentRecord});
+  let tokenSource;
+  const tokenSources = new Map();
+  const workspace = await loadWorkspace(repoRootInput, { tokenSources, onTokenSource: source => { tokenSource = source; } });
+  const warningFindings = [];
+  const seenWarnings = new Set();
+  const addWarning = finding => {
+    const key = JSON.stringify([finding.message, finding.path, finding.line]);
+    if (seenWarnings.has(key)) return;
+    seenWarnings.add(key);
+    warningFindings.push(finding);
+    options.onWarning?.(finding);
+  };
+  const addWarnings = result => {
+    const located = result?.warningFindings ?? [];
+    for (const finding of located) addWarning(finding);
+    const messages = new Set(located.map(finding => finding.message));
+    for (const message of result?.warnings ?? []) if (!messages.has(message)) addWarning({ message });
+  };
+  const cssWarningChecks = new Map();
+  const tokenCandidates = workspace.contractGroups ? [] : await checkSingleFileTokens(workspace.designSystemRoot, workspace.mediaCatalog, tokenSource, cssWarningChecks);
+  const offshoot = await validateOffshootRecords(workspace.designSystemRoot, { parentRecord: workspace.parentRecord, tokenSources, tokenSource, onWarning: addWarning });
   const starter = await checkStarterLevel(workspace);
-  if (!options.skipBuild) await runWorkspaceCommand(workspace, "build");
+  addWarnings(starter);
+  if (!options.skipBuild) await runCheckCommand(workspace, "build", addWarning);
   // Designs are derived output like the machine layer: written on every
   // check, after the workspace build and before anything reads dist.
   await buildWorkspaceDesigns(workspace);
   const concepts = await buildConcepts(workspace.designSystemRoot, { manifest: workspace.manifest });
+  addWarnings(concepts);
   const changelog = await buildWorkspaceChangelog(workspace);
-  if (!options.skipBuild) await runWorkspaceCommand(workspace, "check");
-  const designs = await checkDesigns({ designSystemRoot: workspace.designSystemRoot, manifest: workspace.manifest });
+  addWarnings(changelog.rendered);
+  if (!options.skipBuild) await runCheckCommand(workspace, "check", addWarning);
+  const designs = await checkDesigns({ designSystemRoot: workspace.designSystemRoot, manifest: workspace.manifest, includeWarningFindings: Boolean(options.onWarning) });
+  addWarnings(designs);
   // The consumer bundle is derived output too: copied after the build and
   // the workspace check, before the machine layer summarizes it.
-  const { bundle, machine } = await buildDerivedOutputs(workspace, { changelog: changelog.rendered, concepts });
-  machine.warnings = [...(machine.warnings || []), ...offshoot.warnings, ...starter.warnings];
-  const artifact = await validateArtifact(workspace.designSystemRoot, workspace.manifest);
+  const { bundle, machine } = await buildDerivedOutputs(workspace, { changelog: changelog.rendered, concepts }, addWarning);
+  const suppliedNames = new Set((machine.tokens?.tokens ?? []).filter(token => token.base).map(token => token.name));
+  const tokenWarnings = tokenCandidates.filter(warning => cssWarningChecks.get(warning)?.(suppliedNames) ?? true);
+  for (const warning of tokenWarnings) addWarning(warning);
+  addWarnings(machine);
+  machine.warnings = [...(machine.warnings || []), ...offshoot.warnings, ...starter.warnings, ...tokenWarnings.map(warning => warning.message)];
+  const artifact = await validateArtifact(workspace.designSystemRoot, workspace.manifest, { manifestLocation: workspace.manifestSource.location });
   const video = workspace.manifest.video ? await checkVideoWorkspace(workspace) : null;
+  addWarnings(video);
   if (options.requireCleanDist) await verifyCleanDist(workspace);
-  return { ...workspace, artifact, bundle, changelog, concepts, designs, machine, video, offshoot, starter: starter.status };
+  return { ...workspace, warningFindings, artifact, bundle, changelog, concepts, designs, machine, video, offshoot, starter: starter.status };
 }
 
 async function resolvePreviewFile(artifactRoot, entryPath, requestPath) {
@@ -2119,7 +2249,7 @@ Usage:
   timds brand [--root PATH] [--json]
   timds themes [--root PATH] [--out DIR]
   timds dev [--root PATH] [--port PORT]
-  timds check [--root PATH] [--skip-build] [--require-clean-dist]
+  timds check [--root PATH] [--skip-build] [--require-clean-dist] [--json]
   timds extract [--root PATH] [--skip-build]
   timds preview [--root PATH] [--port PORT] [--no-build]
   timds diff [--root PATH] [--base REF]
@@ -2152,6 +2282,8 @@ Invocation and output:
   does not add script banners to stdout. Request --json only where listed.
   upgrade, doctor, feed, starter status and starter migrate keep progress on stderr and emit one JSON
   report on stdout, including failures. init keeps progress on stderr too.
+  check --json returns findings with a workspace-relative path and one-based
+  line when available, and exits nonzero on a failed check.
   Other --json commands may report failures on stderr without a JSON object.
   Check the process exit status as well as the report. --require-token and
   --stylesheet may repeat; --force PATH... names every recorded starter file
@@ -2944,9 +3076,20 @@ export async function runCli(argv) {
     return derived;
   }
   if (command === "check") {
-    const result = await checkWorkspace(root, {
-      requireCleanDist: options.requireCleanDist,
-      skipBuild: options.skipBuild,
+    const checkOptions = { requireCleanDist: options.requireCleanDist, skipBuild: options.skipBuild };
+    if (options.json) {
+      const { runStructuredCheck } = await import("./check-report.mjs");
+      const report = await runStructuredCheck(root, checkOptions);
+      output(JSON.stringify(report, null, 2));
+      if (report.status === "failed") throw new Error(report.errors[0]);
+      return report;
+    }
+    const result = await checkWorkspace(root, checkOptions).catch(async error => {
+      if (!error.findings?.some(finding => finding.path && finding.line)) throw error;
+      const { scopePath } = await resolveCheckTarget(root);
+      const lines = error.findings.map(({ message, path: file, line }) =>
+        file && line ? `${path.posix.join(scopePath, file)}:${line}: ${message}` : message);
+      throw Object.assign(error, { message: lines.join("\n") });
     });
     output(`TimDS check passed: ${result.artifact.fileCount} files, ${result.artifact.totalBytes} bytes, entry ${result.artifact.entryPath}`);
     if (result.designs?.enabled) {

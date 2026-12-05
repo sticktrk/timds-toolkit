@@ -61,6 +61,9 @@ a brand kit has an authored Voice page and reports its assumed sample voice. `de
 repository-declared authoring server. `preview` serves the exact generated
 static artifact that TimDS will publish.
 
+Editors can run `__TIMDS_CLI__ check --json` to open source findings at
+their workspace-relative path and one-based line.
+
 ## Starter viewer
 
 New contracts include authored pages, styles and catalogs under `src/` and

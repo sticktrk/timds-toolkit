@@ -621,7 +621,7 @@ export async function deriveTokensFromArtifact({ artifactRoot, manifest }) {
  * system keeps none; its page is history, not guidance, and is skipped by the
  * walk while its document is written beside index.json.
  */
-export async function extractArtifact({ artifactRoot, manifest, mediaCatalog = { assets: [] }, lineage = null, video = null, designs = null, concepts = null, formats = null, bundle = null, changelog = null, plannedPages = [], write = true }) {
+export async function extractArtifact({ artifactRoot, manifest, manifestSource, formatSource, mediaCatalog = { assets: [] }, lineage = null, video = null, designs = null, concepts = null, formats = null, bundle = null, changelog = null, plannedPages = [], write = true }) {
   const config = normalizeMachineConfig(manifest.machine);
   if (!config.enabled) return { enabled: false, pages: [], written: [] };
 
@@ -682,14 +682,15 @@ export async function extractArtifact({ artifactRoot, manifest, mediaCatalog = {
   pages.sort((left, right) => left.id.localeCompare(right.id));
 
   const harvested = await harvestStylesheets(pageFiles, baseDirectory, artifactRoot);
-  const tokens = buildTokensDocument({ manifest, stylesheets: harvested.stylesheets, records: harvested.records });
+  const tokens = buildTokensDocument({ manifest, manifestSource, stylesheets: harvested.stylesheets, records: harvested.records });
   const tokensUrl = `${basePrefix}/tokens.json`;
-  const { kit: brand, warnings: brandWarnings } = buildBrandKit({ manifest, tokens, pages, renderBlock: blockToMarkdown, fonts: harvested.fonts });
+  const { kit: brand, warnings: brandWarnings } = buildBrandKit({ manifest, manifestSource, tokens, pages, renderBlock: blockToMarkdown, fonts: harvested.fonts });
   const brandUrl = `${basePrefix}/brand.json`;
   const designsUrl = designs ? `${basePrefix}/designs.json` : null;
   const designsDoc = designs ? designsDocument(designs, manifest) : null;
   const formatsUrl = formats ? `${basePrefix}/formats.json` : null;
-  const formatsResult = formats ? formatsDocument(formats, manifest, { pages, plannedPages, basePrefix }) : null;
+  const warningFindings = [];
+  const formatsResult = formats ? formatsDocument(formats, manifest, { pages, plannedPages, basePrefix, source: formatSource, warningFindings }) : null;
   const formatsDoc = formatsResult?.document ?? null;
   const fullUrl = `${basePrefix}/llms-full.txt`;
   const bundleUrl = bundle ? `${basePrefix}/bundle.json` : null;
@@ -798,5 +799,5 @@ export async function extractArtifact({ artifactRoot, manifest, mediaCatalog = {
     ...(formatsResult?.warnings ?? []),
   ];
 
-  return { enabled: true, brand, bundle, changelog: changelogDoc, counts, concepts, designs: designsDoc, formats: formatsDoc, index, pages, tokens, warnings, written };
+  return { enabled: true, ...(warningFindings.length ? { warningFindings } : {}), brand, bundle, changelog: changelogDoc, counts, concepts, designs: designsDoc, formats: formatsDoc, index, pages, tokens, warnings, written };
 }

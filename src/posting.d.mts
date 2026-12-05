@@ -37,5 +37,10 @@ export declare function renderPostingPreview(template: PostingTemplate | null): 
 export declare function renderPostingTable(template: PostingTemplate | null): string;
 export declare function postingTemplateWarnings(
   read: ReadPostingTemplate,
-  options?: { stylesheets?: string[]; bundlePaths?: string[] | null },
+  options?: {
+    stylesheets?: string[];
+    bundlePaths?: string[] | null;
+    warningFindings?: { message: string; path: string; line: number }[];
+    manifestLocation?: (...keys: string[]) => { path: string; line: number };
+  },
 ): string[];

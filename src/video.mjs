@@ -26,6 +26,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { syncDefaults } from "./defaults.mjs";
+import { parseJsonSource, findingError } from "./json-source.mjs";
 import { fileSha256, readLocalMediaManifest, readMediaCatalog } from "./media.mjs";
 import { createVideoProducer, validateVideoProducerConfig } from "./video-producer.mjs";
 import { validateVideoVerticalMetadata } from "./video-crops.mjs";
@@ -151,9 +152,19 @@ const fontFormatForPath = (filePath) => {
   throw new Error(`video font uses an unsupported file extension: ${filePath}`);
 };
 
-async function readJson(filePath, label, { required = true } = {}) {
+function videoSourceError(message, locate, ...keys) {
+  return locate ? findingError([{ message, ...locate(...keys) }]) : new Error(message);
+}
+
+async function readJson(filePath, label, { required = true, sourcePath, onSource } = {}) {
   try {
-    return object(JSON.parse(await fs.readFile(filePath, "utf8")), label);
+    const raw = await fs.readFile(filePath, "utf8");
+    if (!sourcePath) return object(JSON.parse(raw), label);
+    const source = parseJsonSource(raw, sourcePath);
+    try { object(source.value, label); }
+    catch (error) { throw videoSourceError(error.message, source.location); }
+    onSource?.(source.location);
+    return source.value;
   } catch (caught) {
     if (!required && caught?.code === "ENOENT") return null;
     if (caught instanceof SyntaxError) throw new Error(`${label} contains invalid JSON: ${caught.message}`);
@@ -194,9 +205,10 @@ export async function readVideoBoardCatalog(workspace) {
   if (!video) return null;
   const relative = video.boards || DEFAULT_BOARDS_PATH;
   const boardsPath = path.join(workspace.designSystemRoot, relative);
-  const raw = await readJson(boardsPath, "video boards", { required: Boolean(video.boards) });
+  let location;
+  const raw = await readJson(boardsPath, "video boards", { required: Boolean(video.boards), sourcePath: relative, onSource: locate => { location = locate; } });
   if (!raw) return null;
-  return { catalog: validateBoardCatalog(raw, { label: `video boards (${relative})` }), boardsPath };
+  return { catalog: validateBoardCatalog(raw, { label: `video boards (${relative})`, location }), boardsPath };
 }
 
 /**
@@ -405,13 +417,14 @@ function normalizeStaticFiles(value, label) {
   });
 }
 
-export function validateVideoContract(input) {
+export function validateVideoContract(input, locate) {
   const contract = object(input, "video contract");
   const schemaVersion = Number(contract.schemaVersion);
   if (![1, 2].includes(schemaVersion)) {
-    throw new Error("video contract schemaVersion must be 1 or 2");
+    throw videoSourceError("video contract schemaVersion must be 1 or 2", locate, "schemaVersion");
   }
-  assertVideoContractRuntime({ ...contract, schemaVersion });
+  try { assertVideoContractRuntime({ ...contract, schemaVersion }); }
+  catch (error) { throw videoSourceError(error.message, locate, "runtime"); }
   const formats = object(contract.formats || {}, "video contract formats");
   const packagePolicy = object(contract.package || {}, "video contract package");
   const structure = object(contract.structure || {}, "video contract structure");
@@ -431,7 +444,7 @@ export function validateVideoContract(input) {
     };
   });
   if (!Number.isSafeInteger(shortCount) || shortCount < 0 || shortCount > 20) {
-    throw new Error("video contract package.shortCount must be an integer from 0 through 20");
+    throw videoSourceError("video contract package.shortCount must be an integer from 0 through 20", locate, "package", "shortCount");
   }
   const limits = {
     eyebrowWords: positiveInteger(copy.eyebrowWords || 5, "video contract copy.eyebrowWords"),
@@ -496,26 +509,26 @@ export function validateVideoContract(input) {
   };
 }
 
-function validateAssetCatalog(input) {
+function validateAssetCatalog(input, locate) {
   const catalog = object(input, "video assets");
-  if (Number(catalog.schemaVersion) !== VIDEO_SCHEMA_VERSION) throw new Error(`video assets schemaVersion must be ${VIDEO_SCHEMA_VERSION}`);
+  if (Number(catalog.schemaVersion) !== VIDEO_SCHEMA_VERSION) throw videoSourceError(`video assets schemaVersion must be ${VIDEO_SCHEMA_VERSION}`, locate, "schemaVersion");
   const assets = object(catalog.assets || {}, "video assets.assets");
   for (const [key, raw] of Object.entries(assets)) {
     slug(key, `video asset key ${key}`);
     const asset = object(raw, `video asset ${key}`);
     const sources = [asset.mediaKey, asset.publicPath, asset.localPath].filter(Boolean);
-    if (sources.length !== 1) throw new Error(`video asset ${key} needs exactly one of mediaKey, publicPath, or localPath`);
+    if (sources.length !== 1) throw videoSourceError(`video asset ${key} needs exactly one of mediaKey, publicPath, or localPath`, locate, "assets", key);
     if (asset.mediaKey) slug(asset.mediaKey, `video asset ${key}.mediaKey`);
     if (asset.publicPath) safeRelativePath(asset.publicPath, `video asset ${key}.publicPath`);
     if (asset.localPath) safeRelativePath(asset.localPath, `video asset ${key}.localPath`);
-    if (asset.kind && !["image", "video"].includes(asset.kind)) throw new Error(`video asset ${key}.kind must be image or video`);
+    if (asset.kind && !["image", "video"].includes(asset.kind)) throw videoSourceError(`video asset ${key}.kind must be image or video`, locate, "assets", key, "kind");
     if (asset.durationSeconds !== undefined && (!Number.isFinite(asset.durationSeconds) || asset.durationSeconds <= 0)) {
-      throw new Error(`video asset ${key}.durationSeconds must be a positive number`);
+      throw videoSourceError(`video asset ${key}.durationSeconds must be a positive number`, locate, "assets", key, "durationSeconds");
     }
     if (asset.vertical) slug(asset.vertical, `video asset ${key}.vertical`);
     // Top zones keep the copy box above a clip whose action crosses the middle band.
     if (asset.text && !["left-top", "left-center", "left-bottom", "right-top", "right-center", "right-bottom", "bottom", "upper", "lower"].includes(asset.text)) {
-      throw new Error(`video asset ${key}.text is unsupported`);
+      throw videoSourceError(`video asset ${key}.text is unsupported`, locate, "assets", key, "text");
     }
   }
   return { ...catalog, schemaVersion: VIDEO_SCHEMA_VERSION, assets };
@@ -631,19 +644,19 @@ function assertNoAdjacentFootageRepeats(scenes, label) {
   }
 }
 
-function validateProduction(records, contract, assetCatalog, label, boards = null) {
+function validateProduction(records, contract, assetCatalog, label, boards = null, locations = {}) {
   const { production, captions, publishing, request, script } = records;
-  if (Number(production.schemaVersion) !== VIDEO_SCHEMA_VERSION) throw new Error(`${label}/production.json schemaVersion must be ${VIDEO_SCHEMA_VERSION}`);
+  if (Number(production.schemaVersion) !== VIDEO_SCHEMA_VERSION) throw videoSourceError(`${label}/production.json schemaVersion must be ${VIDEO_SCHEMA_VERSION}`, locations.production, "schemaVersion");
   const productionSlug = slug(production.slug, `${label}/production.json slug`);
-  if (script.slug && script.slug !== productionSlug) throw new Error(`${label}/script.json slug must match production.json`);
+  if (script.slug && script.slug !== productionSlug) throw videoSourceError(`${label}/script.json slug must match production.json`, locations.script, "slug");
   const lines = (captions.lines || []).map((line, index) => validateCaptionLine(line, `${label}/captions.json lines[${index}]`));
   const lineIds = new Set(lines.map((line) => line.id));
   const linesById = new Map(lines.map((line) => [line.id, line]));
   const longform = object(production.longform, `${label}/production.json longform`);
   const longScenes = (longform.scenes || []).map((scene, index) => validateScene(scene, `${label} longform scene ${index + 1}`, contract, "horizontal", boards));
-  if (!longScenes.length) throw new Error(`${label} needs longform scenes`);
-  if (contract.structure.longform.requireIntro && !longScenes[0].intro) throw new Error(`${label} longform must begin with intro`);
-  if (contract.structure.longform.requireOutro && !longScenes.at(-1).outro) throw new Error(`${label} longform must end with outro`);
+  if (!longScenes.length) throw videoSourceError(`${label} needs longform scenes`, locations.production, "longform", "scenes");
+  if (contract.structure.longform.requireIntro && !longScenes[0].intro) throw videoSourceError(`${label} longform must begin with intro`, locations.production, "longform", "scenes", 0, "intro");
+  if (contract.structure.longform.requireOutro && !longScenes.at(-1).outro) throw videoSourceError(`${label} longform must end with outro`, locations.production, "longform", "scenes", longScenes.length - 1, "outro");
   for (const scene of longScenes) if (!lineIds.has(scene.id)) throw new Error(`${label} longform scene ${scene.id} has no caption line`);
   for (const scene of longScenes) validateNaturalSpeedFootage(scene, linesById.get(scene.id), longform.pads, contract, assetCatalog, `${label} longform scene ${scene.id}`);
   assertNoAdjacentFootageRepeats(longScenes, `${label} longform`);
@@ -651,10 +664,10 @@ function validateProduction(records, contract, assetCatalog, label, boards = nul
     object(short, `${label} short ${shortIndex + 1}`);
     const id = slug(short.id, `${label} short ${shortIndex + 1}.id`);
     const harvest = Array.isArray(short.harvest) ? short.harvest.map((line) => slug(line, `${label} short ${id} harvest`)) : [];
-    if (!harvest.length) throw new Error(`${label} short ${id} needs harvest line ids`);
+    if (!harvest.length) throw videoSourceError(`${label} short ${id} needs harvest line ids`, locations.production, "shorts", shortIndex, "harvest");
     for (const line of harvest) if (!lineIds.has(line)) throw new Error(`${label} short ${id} references missing line ${line}`);
     const scenes = (short.scenes || []).map((scene, index) => validateScene(scene, `${label} short ${id} scene ${index + 1}`, contract, "short", boards));
-    if (!scenes.length) throw new Error(`${label} short ${id} needs scenes`);
+    if (!scenes.length) throw videoSourceError(`${label} short ${id} needs scenes`, locations.production, "shorts", shortIndex, "scenes");
     if (scenes.map((scene) => scene.id).join("|") !== harvest.join("|")) throw new Error(`${label} short ${id} scenes must match harvest order`);
     if (contract.structure.short.requireIntro && !scenes[0].intro) throw new Error(`${label} short ${id} must begin with intro`);
     if (contract.structure.short.requireOutro && !scenes.at(-1).outro) throw new Error(`${label} short ${id} must end with outro`);
@@ -662,7 +675,7 @@ function validateProduction(records, contract, assetCatalog, label, boards = nul
     assertNoAdjacentFootageRepeats(scenes, `${label} short ${id}`);
     return { ...short, id, harvest, scenes, cover: validateCover(short.cover, `${label} short ${id}.cover`, contract) };
   });
-  if (shorts.length !== contract.package.shortCount) throw new Error(`${label} has ${shorts.length} shorts; contract requires ${contract.package.shortCount}`);
+  if (shorts.length !== contract.package.shortCount) throw videoSourceError(`${label} has ${shorts.length} shorts; contract requires ${contract.package.shortCount}`, locations.production, "shorts");
   const cover = validateCover(longform.cover, `${label} longform.cover`, contract);
   const usedAssets = unique([
     cover.asset,
@@ -709,7 +722,7 @@ function lookupBrandReference(name, tokens) {
  * (`optional`), in which case the reference stays as written and is reported
  * in `unresolved` so a check can warn instead of failing before the build.
  */
-export function resolveVideoBrand(contract, tokens, { optional = false } = {}) {
+export function resolveVideoBrand(contract, tokens, { optional = false, location } = {}) {
   const references = [];
   const unresolved = [];
   const resolved = { ...contract, brand: { ...contract.brand, colors: { ...contract.brand.colors }, fonts: { ...contract.brand.fonts } } };
@@ -722,12 +735,12 @@ export function resolveVideoBrand(contract, tokens, { optional = false } = {}) {
         unresolved.push({ field: `brand.${group}.${field}`, reference: name });
         continue;
       }
-      throw new Error(`${label} references ${name}, but the design tokens are not derived; build the artifact with timds check first`);
+      throw videoSourceError(`${label} references ${name}, but the design tokens are not derived; build the artifact with timds check first`, location, "brand", group, field);
     }
     const found = lookupBrandReference(name, tokens);
-    if (!found) throw new Error(`${label} references ${name}, which the derived tokens do not fill${name.startsWith("--") ? " on :root" : "; map it in timds.json brand.roles"}`);
+    if (!found) throw videoSourceError(`${label} references ${name}, which the derived tokens do not fill${name.startsWith("--") ? " on :root" : "; map it in timds.json brand.roles"}`, location, "brand", group, field);
     const expected = group === "colors" ? "color" : "font-family";
-    if (found.kind !== expected) throw new Error(`${label} references ${name}, which resolves to ${found.value} (${found.kind}), not a ${expected}`);
+    if (found.kind !== expected) throw videoSourceError(`${label} references ${name}, which resolves to ${found.value} (${found.kind}), not a ${expected}`, location, "brand", group, field);
     resolved.brand[group][field] = found.value;
     references.push({ field: `brand.${group}.${field}`, reference: name, value: found.value });
   }
@@ -738,7 +751,7 @@ export function resolveVideoBrand(contract, tokens, { optional = false } = {}) {
 const normalizeBrandValue = (value) => String(value ?? "").replace(/["']/g, "").replace(/\s+/g, " ").replace(/\s*,\s*/g, ",").trim().toLowerCase();
 
 /** Literal brand values that duplicate a derived token: they should be references. */
-export function brandDriftWarnings(contract, tokens) {
+export function brandDriftWarnings(contract, tokens, onWarning) {
   if (!tokens) return [];
   const warnings = [];
   const roleByValue = new Map();
@@ -751,7 +764,11 @@ export function brandDriftWarnings(contract, tokens) {
     const value = normalizeBrandValue(raw);
     if (!value) continue;
     const match = roleByValue.get(value) ?? tokenByValue.get(value);
-    if (match) warnings.push(`brand.${group}.${field} "${raw}" duplicates design token ${match}; reference it as "{${match}}" so it cannot drift`);
+    if (match) {
+      const message = `brand.${group}.${field} "${raw}" duplicates design token ${match}; reference it as "{${match}}" so it cannot drift`;
+      warnings.push(message);
+      onWarning?.(message, "brand", group, field);
+    }
   }
   return warnings;
 }
@@ -774,7 +791,7 @@ async function loadWorkspaceTokens(workspace) {
  * `assertVideoBrandResolved` first. `brandValues: "required"` makes the load
  * itself fail instead.
  */
-export async function loadVideoWorkspace(workspace, { slug: selectedSlug, brandValues = "optional" } = {}) {
+export async function loadVideoWorkspace(workspace, { slug: selectedSlug, brandValues = "optional", sources = {} } = {}) {
   if (!workspace.manifest.video) throw new Error("timds.json does not enable the video contract; run timds video init");
   const video = workspace.manifest.video;
   const contractPath = path.join(workspace.designSystemRoot, video.contract);
@@ -789,15 +806,23 @@ export async function loadVideoWorkspace(workspace, { slug: selectedSlug, brandV
     throw new Error(`video component override is required at ${componentsPath}`);
   }
   const tokens = await loadWorkspaceTokens(workspace);
+  const rawContract = await readJson(contractPath, "video contract", {
+    sourcePath: video.contract, onSource: locate => { sources.contract = locate; },
+  });
+  const authoredContract = validateVideoContract(rawContract, sources.contract);
+  sources.authoredContract = authoredContract;
   const { contract, references: brandReferences, unresolved: brandUnresolved } = resolveVideoBrand(
-    validateVideoContract(await readJson(contractPath, "video contract")),
+    authoredContract,
     tokens,
-    { optional: brandValues === "optional" },
+    { optional: brandValues === "optional", location: sources.contract },
   );
-  const assets = validateAssetCatalog(await readJson(assetsPath, "video assets"));
+  const rawAssets = await readJson(assetsPath, "video assets", {
+    sourcePath: video.assets, onSource: locate => { sources.assets = locate; },
+  });
+  const assets = validateAssetCatalog(rawAssets, sources.assets);
   const verticalMetadata = video.verticalMetadata ? validateVideoVerticalMetadata(
-    await readJson(path.join(workspace.designSystemRoot, video.verticalMetadata), "video vertical metadata"),
-    { assetCatalog: assets, mediaCatalog: (await readMediaCatalog(workspace.designSystemRoot)).catalog, footagePrefixes: contract.producer?.footage.assetPrefixes },
+    await readJson(path.join(workspace.designSystemRoot, video.verticalMetadata), "video vertical metadata", { sourcePath: video.verticalMetadata, onSource: locate => { sources.vertical = locate; } }),
+    { assetCatalog: assets, mediaCatalog: (await readMediaCatalog(workspace.designSystemRoot)).catalog, footagePrefixes: contract.producer?.footage.assetPrefixes, location: sources.vertical },
   ) : null;
   const boardCatalog = await readVideoBoardCatalog(workspace);
   const boards = boardCatalog ? boardCatalog.catalog : null;
@@ -811,8 +836,16 @@ export async function loadVideoWorkspace(workspace, { slug: selectedSlug, brandV
   const productions = [];
   for (const productionSlug of entries) {
     const root = path.join(productionsRoot, productionSlug);
-    const values = Object.fromEntries(await Promise.all(productionFiles.map(async (name) => [name.replace(".json", ""), await readJson(path.join(root, name), `${productionSlug}/${name}`)])));
-    productions.push(validateProduction(values, contract, assets, productionSlug, boards ? { catalog: boards, motifs } : null));
+    const locations = {};
+    const values = Object.fromEntries(await Promise.all(productionFiles.map(async name => {
+      const kind = name.replace(".json", "");
+      const value = await readJson(path.join(root, name), `${productionSlug}/${name}`, {
+        sourcePath: path.posix.join(video.productions, productionSlug, name),
+        onSource: locate => { locations[kind] = locate; },
+      });
+      return [kind, value];
+    })));
+    productions.push(validateProduction(values, contract, assets, productionSlug, boards ? { catalog: boards, motifs } : null, locations));
   }
   if (selectedSlug && !productions.length) throw new Error(`video production ${selectedSlug} was not found`);
   return { ...workspace, video: { ...video, assets, assetsPath, boards, boardsPath: boardCatalog?.boardsPath ?? null, brandReferences, brandUnresolved, verticalMetadata, componentsPath, contract, contractPath, labRoot, localRoot, motifFiles, motifs, productions, productionsRoot, tokens } };
@@ -841,14 +874,27 @@ function assertVideoBrandValuesResolved(contract) {
 export async function checkVideoWorkspace(workspace, options = {}) {
   // A check may run before the artifact is built (CI often runs it first), so
   // brand references are verified when tokens exist and reported otherwise.
-  const loaded = await loadVideoWorkspace(workspace, options);
+  const sources = {};
+  const loaded = await loadVideoWorkspace(workspace, { ...options, sources });
   const { catalog } = await readMediaCatalog(workspace.designSystemRoot);
   const registered = new Set(catalog.assets.map((asset) => asset.key));
-  const brandProblems = await checkVideoBrandSources({ designSystemRoot: workspace.designSystemRoot, contract: loaded.video.contract, mediaCatalog: catalog, localDir: loaded.video.local });
-  if (brandProblems.length) throw brandSourceError(brandProblems);
-  const warnings = brandDriftWarnings(validateVideoContract(await readJson(loaded.video.contractPath, "video contract")), loaded.video.tokens);
+  const brandFindings = [];
+  const brandProblems = await checkVideoBrandSources({
+    designSystemRoot: workspace.designSystemRoot, contract: loaded.video.contract, mediaCatalog: catalog, localDir: loaded.video.local,
+    onProblem: (message, entry) => {
+      const keys = entry.keys;
+      const location = entry.source?.mediaKey ? sources.contract(...keys, "mediaKey") : sources.contract(...keys);
+      brandFindings.push({ message, ...location });
+    },
+  });
+  if (brandProblems.length) throw Object.assign(brandSourceError(brandProblems), { findings: brandFindings });
+  const warningFindings = [];
+  const warnings = brandDriftWarnings(sources.authoredContract, loaded.video.tokens,
+    (message, ...keys) => warningFindings.push({ message, ...sources.contract(...keys) }));
   if (loaded.video.brandUnresolved.length) {
-    warnings.push(`brand references ${loaded.video.brandUnresolved.map((entry) => entry.reference).join(", ")} are not verified: the artifact is not built, so no design tokens are derived; timds check resolves them`);
+    const message = `brand references ${loaded.video.brandUnresolved.map((entry) => entry.reference).join(", ")} are not verified: the artifact is not built, so no design tokens are derived; timds check resolves them`;
+    warnings.push(message);
+    for (const { field } of loaded.video.brandUnresolved) warningFindings.push({ message, ...sources.contract(...field.split(".")) });
   }
   // A production is only as portable as its media. A scene or cover that
   // names a mediaKey media.json has not published renders on the machine that
@@ -858,17 +904,23 @@ export async function checkVideoWorkspace(workspace, options = {}) {
   const published = new Set(catalog.assets.filter((asset) => asset.publicUrl).map((asset) => asset.key));
   const referenced = new Set(loaded.video.productions.flatMap((production) => production.usedAssets));
   const unpublished = [];
+  const unavailable = (key, message) => unpublished.push({ message, ...sources.assets("assets", key, "mediaKey") });
   for (const [key, asset] of Object.entries(loaded.video.assets.assets)) {
     if (!asset.mediaKey || registered.has(asset.mediaKey)) continue;
-    if (referenced.has(key)) unpublished.push(`${key}: mediaKey ${asset.mediaKey} is not published in media.json`);
-    else warnings.push(`${key}: mediaKey ${asset.mediaKey} is not registered in media.json`);
+    if (referenced.has(key)) unavailable(key, `${key}: mediaKey ${asset.mediaKey} is not published in media.json`);
+    else {
+      const message = `${key}: mediaKey ${asset.mediaKey} is not registered in media.json`;
+      warnings.push(message);
+      warningFindings.push({ message, ...sources.assets("assets", key, "mediaKey") });
+    }
   }
   for (const key of referenced) {
     const mediaKey = loaded.video.assets.assets[key]?.mediaKey;
-    if (mediaKey && registered.has(mediaKey) && !published.has(mediaKey)) unpublished.push(`${key}: mediaKey ${mediaKey} has no public URL in media.json`);
+    if (mediaKey && registered.has(mediaKey) && !published.has(mediaKey)) unavailable(key, `${key}: mediaKey ${mediaKey} has no public URL in media.json`);
   }
   if (unpublished.length) {
-    throw new Error(`video productions reference media that no render host can fetch; publish it with timds assets publish (timds submit publishes staged media) before submitting:\n${unpublished.map((problem) => `- ${problem}`).join("\n")}`);
+    const error = new Error(`video productions reference media that no render host can fetch; publish it with timds assets publish (timds submit publishes staged media) before submitting:\n${unpublished.map(({ message }) => `- ${message}`).join("\n")}`);
+    throw Object.assign(error, { findings: unpublished });
   }
   const boards = loaded.video.boards;
   if (boards) {
@@ -905,7 +957,7 @@ export async function checkVideoWorkspace(workspace, options = {}) {
       labInputs.push({ name, finalized: false });
     }
   }
-  return { ...loaded, productionCount: loaded.video.productions.length, labInputs, warnings };
+  return { ...loaded, productionCount: loaded.video.productions.length, labInputs, warnings, warningFindings };
 }
 
 /**
@@ -1012,7 +1064,7 @@ export function silentSceneTimings(scenes, { wordsPerMinute = 150, minimumSceneS
 
 async function compileVideoLabInput(loaded, mediaCatalog, name) {
   if (!loaded.video.contract.producer) throw new Error(`video lab input ${name} needs a producer block in ${loaded.video.contract.name}'s video contract`);
-  const input = await readJson(path.join(loaded.video.labRoot, `${name}.json`), `video lab input ${name}`);
+  const input = await readJson(path.join(loaded.video.labRoot, `${name}.json`), `video lab input ${name}`, { sourcePath: path.posix.join(loaded.video.lab || "video/lab", `${name}.json`) });
   const producer = createVideoProducer({ contract: loaded.video.contract, assetCatalog: loaded.video.assets, mediaCatalog, verticalMetadata: loaded.video.verticalMetadata, boards: loaded.video.boards, motifs: loaded.video.motifs });
   const compiled = producer.compileProduction(input);
   for (const scene of compiled.scenes) {
@@ -1373,10 +1425,10 @@ export function videoBrandSources(contract) {
   const brand = contract?.brand || {};
   const audio = brand.audio || {};
   return [
-    { field: "brand.logo", kind: "logo", source: brand.logo },
-    ...(brand.fontFiles || []).map((font, index) => ({ field: `brand.fontFiles[${index}].path`, kind: "font", index, source: font.path })),
-    ...["bed", "transition"].filter((key) => audio[key]).map((key) => ({ field: `brand.audio.${key}`, kind: "audio", key, source: audio[key] })),
-    ...(brand.staticFiles || []).map((entry, index) => ({ field: `brand.staticFiles[${index}].path`, kind: "static", index, source: entry.path, mount: entry.mount })),
+    { field: "brand.logo", keys: ["brand", "logo"], kind: "logo", source: brand.logo },
+    ...(brand.fontFiles || []).map((font, index) => ({ field: `brand.fontFiles[${index}].path`, keys: ["brand", "fontFiles", index, "path"], kind: "font", index, source: font.path })),
+    ...["bed", "transition"].filter((key) => audio[key]).map((key) => ({ field: `brand.audio.${key}`, keys: ["brand", "audio", key], kind: "audio", key, source: audio[key] })),
+    ...(brand.staticFiles || []).map((entry, index) => ({ field: `brand.staticFiles[${index}].path`, keys: ["brand", "staticFiles", index, "path"], kind: "static", index, source: entry.path, mount: entry.mount })),
   ];
 }
 
@@ -1423,11 +1475,14 @@ async function brandSourceProblem(designSystemRoot, entry, { mediaCatalog, local
 }
 
 // Returns every contract brand file a render host could not obtain.
-export async function checkVideoBrandSources({ designSystemRoot, contract, mediaCatalog, localDir = "video-local" }) {
+export async function checkVideoBrandSources({ designSystemRoot, contract, mediaCatalog, localDir = "video-local", onProblem }) {
   const problems = [];
   for (const entry of videoBrandSources(contract)) {
     const problem = await brandSourceProblem(designSystemRoot, entry, { mediaCatalog, localDir });
-    if (problem) problems.push(problem);
+    if (problem) {
+      problems.push(problem);
+      onProblem?.(problem, entry);
+    }
   }
   return problems;
 }
