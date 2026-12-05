@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Code Canvas can resolve selections to source ranges in viewer pages and
+  website designs through the render APIs or `timds dev --source-map`. The npm
+  package ships types for the auth, hosted and viewer entry points. EmDash
+  template 13 exposes editable field references and server-rendered bodies in
+  private entry previews, including HTML and Portable Text.
+
 - `timds check --json` and the editing MCP’s `run_check` return the same
   findings, including the authored path and one-based line for invalid token
   references, design classes and other source diagnostics. A failed check

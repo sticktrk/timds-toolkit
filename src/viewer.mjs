@@ -44,10 +44,12 @@
 // stylesheets. build() invokes the package's design and changelog renderers;
 // the app bar links /designs/ and the overview's sitemap names each design.
 import { parseJsonSource, findingError, sourceLine } from "./json-source.mjs";
+import { RenderSourceMap } from "./render-source-map.mjs";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { parse as parseHtml } from "parse5";
 import { constants as fsConstants, createReadStream, existsSync } from "node:fs";
-import { access, cp, lstat, mkdir, open, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, open, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -99,11 +101,11 @@ async function readSlotData({ root, source }, sources = new Map()) {
     throw sourceError("src/copy.json must be an object of string values", sources.get("src/copy.json").location(...(key === undefined ? [] : [key])));
   }
   const media = new Map();
-  const locations = new Map();
-  const add = (asset, key, locate) => {
-    if (!asset || typeof asset !== "object" || typeof key !== "string" || key !== asset.key || media.has(key)) throw sourceError("The media catalog has an invalid or duplicate slot key", locate("key"));
+  const mediaSources = new Map();
+  const add = (asset, key, document, keys) => {
+    if (!asset || typeof asset !== "object" || typeof key !== "string" || key !== asset.key || media.has(key)) throw sourceError("The media catalog has an invalid or duplicate slot key", document.location(...keys, "key"));
     media.set(key, asset);
-    locations.set(key, locate);
+    mediaSources.set(key, { document, keys });
   };
   if (existsSync(path.join(root, ".timds/contract-layout.json"))) {
     const groups = async directory => {
@@ -114,21 +116,25 @@ async function readSlotData({ root, source }, sources = new Map()) {
           const values = await readRootJson(root, file, sources);
           const { location } = sources.get(file);
           if (!values || typeof values !== "object" || Array.isArray(values)) throw sourceError("Media groups must be key maps", location());
-          for (const [key, asset] of Object.entries(values)) add(asset, key, field => location(key, field));
+          for (const [key, asset] of Object.entries(values)) add(asset, key, sources.get(file), [key]);
         } else throw new Error(`Invalid media group file ${entry.name}`);
       }
     };
     await groups("media");
   } else if (existsSync(path.join(root, "media.json"))) {
     const catalog = await readRootJson(root, "media.json", sources);
-    for (const [index, asset] of (catalog.assets || []).entries()) add(asset, asset?.key, field => sources.get("media.json").location("assets", index, field));
+    for (const [index, asset] of (catalog.assets || []).entries()) add(asset, asset?.key, sources.get("media.json"), ["assets", index]);
   }
+  const mediaLocation = (key, field) => {
+    const { document, keys } = mediaSources.get(key);
+    return document.location(...keys, field);
+  };
   const paths = new Map();
   for (const [key, asset] of media) {
     const explicit = asset.path !== undefined;
     const candidate = explicit ? asset.path : `src/assets/${asset.filename || ""}`;
     if (typeof candidate !== "string" || !/^src\/assets\/[a-zA-Z0-9._/-]+$/.test(candidate) || candidate.split("/").some(part => !part || part === "." || part === "..")) {
-      if (explicit) throw sourceError(`Media ${key} path must name an exact file under src/assets/`, locations.get(key)("path"));
+      if (explicit) throw sourceError(`Media ${key} path must name an exact file under src/assets/`, mediaLocation(key, "path"));
       continue;
     }
     let current = root, present = true;
@@ -137,18 +143,18 @@ async function readSlotData({ root, source }, sources = new Map()) {
       current = path.join(current, part);
       const info = await lstat(current).catch(error => { if (error.code === "ENOENT") return null; throw error; });
       if (!info) { present = false; break; }
-      if (info.isSymbolicLink() || (index === parts.length - 1 ? !info.isFile() : !info.isDirectory())) throw sourceError(`Media ${key} local path must be a regular file without symbolic links`, locations.get(key)(explicit ? "path" : "filename"));
+      if (info.isSymbolicLink() || (index === parts.length - 1 ? !info.isFile() : !info.isDirectory())) throw sourceError(`Media ${key} local path must be a regular file without symbolic links`, mediaLocation(key, explicit ? "path" : "filename"));
     }
     if (!present) {
-      if (explicit) throw sourceError(`Media ${key} names a missing local asset: ${candidate}`, locations.get(key)("path"));
+      if (explicit) throw sourceError(`Media ${key} names a missing local asset: ${candidate}`, mediaLocation(key, "path"));
       continue;
     }
     paths.set(key, `/${candidate.slice(4)}`);
   }
-  return { copy, media, paths, locations };
+  return { copy, media, paths, mediaLocation, mediaSources };
 }
 
-function slotRenderers(data, tokens, fallbacks, tokenLocation) {
+function slotRenderers(data, tokens, fallbacks, tokenLocation, slotMarker) {
   const shortKey = (key, prefix) => key?.startsWith(`${prefix}.`) ? key.slice(prefix.length + 1) : key;
   const resolveCopy = key => {
     key = shortKey(key, "copy");
@@ -181,9 +187,9 @@ function slotRenderers(data, tokens, fallbacks, tokenLocation) {
       const key = slot.key.slice(slot.group.length + 1);
       const record = slot.kind === "token" ? tokens[slot.group]?.[key] : slot.kind === "media" ? data.media.get(key) : null;
       const label = record?.value === "initial" ? "unresolved" : record?.label || slot.label;
-      if (!brandKitLabels.includes(label)) throw sourceError(`${slot.key} has an invalid label; use ${brandKitLabels.join(", ")}`, slot.kind === "token" ? tokenLocation(slot.group, key, "label") : data.locations.get(key)("label"));
+      if (!brandKitLabels.includes(label)) throw sourceError(`${slot.key} has an invalid label; use ${brandKitLabels.join(", ")}`, slot.kind === "token" ? tokenLocation(slot.group, key, "label") : data.mediaLocation(key, "label"));
       const value = slot.kind === "token" ? record?.value || "initial" : slot.kind === "copy" ? resolveCopy(key) : slot.kind === "media" ? resolveMedia(key) || "No asset; sample treatment" : slot.sample;
-      return `<tr data-slot="${slot.key}"><td><code>${slot.key}</code></td><td>${escapeHtml(label)}</td><td>${escapeHtml(value)}</td><td>${escapeHtml(slot.source)}</td><td>${escapeHtml(slot.assumption)}</td><td>${escapeHtml(slot.guidance)}</td></tr>`;
+      return `<tr data-slot="${slot.key}"><td><code>${slot.key}</code></td><td>${escapeHtml(label)}</td><td${slotMarker?.(slot, key) || ""}>${escapeHtml(value)}</td><td>${escapeHtml(slot.source)}</td><td>${escapeHtml(slot.assumption)}</td><td>${escapeHtml(slot.guidance)}</td></tr>`;
     });
     return `${slotTableOpen}${rows.join("\n")}</tbody></table>`;
   };
@@ -193,7 +199,12 @@ function slotRenderers(data, tokens, fallbacks, tokenLocation) {
 const slotTableOpen = '<table class="spec slot-table"><thead><tr><th>Slot</th><th>Label</th><th>Value</th><th>Observed from</th><th>When missing</th><th>Check</th></tr></thead><tbody>';
 
 /** Consecutive {{slots:...}} placeholders read as one table: the header row is drawn once and every slot keeps its own row. */
-function mergeSlotTables(html) {
+function mergeSlotTables(html, map) {
+  if (map) {
+    // Keep the original boundary between the two slots inside their shared table.
+    const gap = `((?:\\s|<!--\\/?${map.marker}(?::\\d+)?-->)*)`;
+    return html.replace(new RegExp(`</tbody></table>${gap}<table class="spec slot-table"><thead>[^]*?</thead><tbody>`, "g"), "$1");
+  }
   return html.replace(/<\/tbody><\/table>\s*<table class="spec slot-table"><thead>[^]*?<\/thead><tbody>/g, "\n");
 }
 
@@ -368,14 +379,15 @@ async function pageFiles(directory, prefix = "") {
   return found.sort();
 }
 
-function renderTokenTable(tokens, group, file) {
+function renderTokenTable(tokens, group, file, cellSource) {
   const entries = tokens[group];
   if (!entries) throw new Error(`src/pages/${file} uses {{tokens:${group}}}, but tokens.json has no ${group} group`);
   const described = Object.values(entries).some((token) => token.description);
   const rows = Object.entries(entries).map(([name, token]) => {
     const property = tokenCssName(`${group}.${name}`);
     const chip = colorValue.test(token.value.trim()) ? `<span class="chip" style="background:var(${property})"></span>` : "";
-    return `      <tr><td><code>${escapeHtml(`${group}.${name}`)}</code></td><td><code>${property}</code></td><td>${chip}<code>${escapeHtml(token.value)}</code></td>${described ? `<td>${escapeHtml(token.description || "")}</td>` : ""}</tr>`;
+    const marker = field => cellSource?.(group, name, field) || "";
+    return `      <tr><td${marker()}><code>${escapeHtml(`${group}.${name}`)}</code></td><td${marker()}><code>${property}</code></td><td${marker("value")}>${chip}<code>${escapeHtml(token.value)}</code></td>${described ? `<td${marker(token.description ? "description" : undefined)}>${escapeHtml(token.description || "")}</td>` : ""}</tr>`;
   });
   return [
     '<table class="spec">',
@@ -865,7 +877,7 @@ async function readTokenGroups(root, sources = new Map()) {
     if (groupFiles.has(group)) return sources.get(groupFiles.get(group)).location(...keys);
     return sources.get("tokens.json")?.location(...(group === undefined ? [] : [group, ...keys]));
   };
-  return { tokens, tokenLocation };
+  return { tokens, tokenLocation, groupFiles };
 }
 
 const themeMediaKeys = ["logo", "logo-on-dark", "mark", "favicon", "photo-1", "photo-2", "photo-3", "photo-4", "photo-5", "photo-6"];
@@ -920,12 +932,13 @@ function renderThemeDownloads(themes) {
  * does not declare, an unknown placeholder, a format without its page, or a
  * fragment without one <h1>.
  */
-export async function renderSite(designSystemRoot) {
+export async function renderSite(designSystemRoot, { sourceMap = false } = {}) {
+  const map = sourceMap ? new RenderSourceMap() : null;
   const { root, source } = folders(designSystemRoot);
   const sources = new Map();
   const readJson = (file) => readRootJson(root, file, sources);
   const manifest = await readJson("timds.json");
-  const { tokens, tokenLocation } = await readTokenGroups(root, sources);
+  const { tokens, tokenLocation, groupFiles } = await readTokenGroups(root, sources);
   const compiled = compileTokens(tokens, tokenLocation);
   const model = readSiteModel(await readJson("src/site.json"), sources.get("src/site.json").location);
   const formatCatalog = existsSync(path.join(source, "formats.json")) ? await readJson("src/formats.json") : null;
@@ -935,7 +948,6 @@ export async function renderSite(designSystemRoot) {
   const posting = (await readPostingTemplate(root))?.template ?? null;
   const data = await readSlotData({ root, source }, sources);
   const fallbacks = new Set();
-  const slotValues = slotRenderers(data, tokens, fallbacks, tokenLocation);
   const warningFindings = [];
   const starter = existsSync(path.join(root, ".timds/starter.json")) ? await readJson(".timds/starter.json") : null;
   if (starter?.starter === "brand-kit" && (!data.copy.voice?.trim() || data.copy.voice === brandKitCopySamples.voice)) {
@@ -977,6 +989,39 @@ export async function renderSite(designSystemRoot) {
     // a hidden slot its host's release label fills at view time (versionSlots).
     version: manifest.version ? escapeHtml(manifest.version) : VERSION_SLOT,
   };
+  const slotSource = (name, argument) => {
+    if (name === "copy") {
+      const key = argument?.replace(/^copy\./, "");
+      const bank = /^(headlines|ctas)\.(\d+)$/.exec(key);
+      const field = bank ? bank[1] : key;
+      if (!data.copy[field]?.trim()) return;
+      // Indexed copy is a generated line of a single authored JSON string.
+      if (bank && !data.copy[field].split(/\r?\n/).filter(line => line.trim())[Number(bank[2])]) return;
+      return map.json(sources.get("src/copy.json"), [field], !bank);
+    }
+    if (name === "media") {
+      const key = argument?.replace(/^media\./, "");
+      const record = data.mediaSources.get(key);
+      if (record && data.paths.has(key)) {
+        const field = data.media.get(key).path === undefined ? "filename" : "path";
+        return map.json(record.document, [...record.keys, field], false);
+      }
+    }
+    if (["name", "description", "version"].includes(name) && manifest[name]) {
+      return map.json(sources.get("timds.json"), [name]);
+    }
+  };
+  const tokenCell = (group, name, field) => {
+    const file = groupFiles.get(group);
+    const keys = file ? [name] : [group, name];
+    if (field) keys.push(field);
+    return map.attribute(map.json(sources.get(file || "tokens.json"), keys, false));
+  };
+  const slotValues = slotRenderers(data, tokens, fallbacks, tokenLocation, map && ((slot, key) => {
+    if (slot.kind === "token" && tokens[slot.group]?.[key]) return tokenCell(slot.group, key, "value");
+    const origin = slotSource(slot.kind, key);
+    if (origin) return map.attribute({ ...origin, kind: "generated", writable: false });
+  }));
   const releaseScriptMark = "\u0000timds-release-script\u0000";
   const authored = model.pages.filter((page) => !page.planned);
   const rendered = new Map();
@@ -987,7 +1032,8 @@ export async function renderSite(designSystemRoot) {
     const headings = [...fragment.matchAll(/<h1[\s>]/gi)];
     if (headings.length !== 1) throw sourceError(`${file} must contain exactly one <h1>`, { path: file, line: sourceLine(fragment, headings[1]?.index ?? 0) });
     const presetState = { checked: false };
-    const content = mergeSlotTables(fill(fragment, file, {
+    const template = map ? map.template(file, fragment, placeholder, slotSource, { releaseLabel: !manifest.version }) : fragment;
+    const content = mergeSlotTables(fill(template, file, {
       ...shared,
       ...slotValues,
       canvas: (id) => canvasVars(formats, id, page.file),
@@ -1016,14 +1062,19 @@ export async function renderSite(designSystemRoot) {
       },
       sitemap: () => renderSitemap(model, designs, concepts),
       themes: () => renderThemeDownloads(themes),
-      tokens: (group) => renderTokenTable(tokens, group, page.file),
-    }));
+      tokens: (group) => renderTokenTable(tokens, group, page.file, map && tokenCell),
+    }), map);
     // A landing page stands alone in the shell: the side navigation and the
     // previous/next links are left out, and the content is wrapped so the
     // chrome's stylesheet can widen the content column for it.
     const landing = page.layout === "landing";
     // On the front view's pages the brand link stands in for the view's tab, so it carries the current state.
-    const chrome = page.view && page.view === frontView(model) ? markBrandCurrent(layout) : layout;
+    const viewIndex = map && model.views.findIndex(view => view.id === page.view);
+    const layoutSource = (name, arg) => name === "title" && viewIndex >= 0
+      ? map.json(sources.get("src/site.json"), ["views", viewIndex, "pages", model.views[viewIndex].pages.indexOf(page), "title"])
+      : slotSource(name, arg);
+    const shell = map ? map.template("src/layout.html", layout, placeholder, layoutSource, { releaseLabel: !manifest.version }) : layout;
+    const chrome = page.view && page.view === frontView(model) ? markBrandCurrent(shell) : shell;
     const slotted = versionSlots(fill(chrome, "src/layout.html", {
       ...shared,
       title: escapeHtml(page.title),
@@ -1032,7 +1083,8 @@ export async function renderSite(designSystemRoot) {
       pagenav: `${landing ? "" : renderPagenav(authored, page)}\n        ${enhancements}${releaseScriptMark}`,
       content: landing ? `<div class="landing">\n${content.trim()}\n</div>` : content.trim(),
     }));
-    rendered.set(page.output, withAgentPointers(slotted.html.replace(releaseScriptMark, () => slotted.slots ? `\n        ${releaseLabelScript}` : "")));
+    const html = withAgentPointers(slotted.html.replace(releaseScriptMark, () => slotted.slots ? `\n        ${releaseLabelScript}` : ""));
+    rendered.set(page.output, map ? map.finish(page.output, html) : html);
   }
 
   return {
@@ -1042,6 +1094,7 @@ export async function renderSite(designSystemRoot) {
     warnings: warningFindings.map(({ message }) => message),
     warningFindings,
     files: rendered,
+    ...(map && { sourceMap: map.result }),
     formatCount: formats.byId.size,
     formatGroups: formats.groups.size,
     postingBlocks: posting ? posting.blocks.length : null,
@@ -1145,9 +1198,11 @@ export async function fitWebsiteThemeDownloads(root, { site, refreshDerived, onW
  * folders, tokens.css and tokens.json. The first step of the stock build.
  */
 export async function buildViewer(designSystemRoot) {
-  const { root, source, destination } = folders(designSystemRoot);
-  const site = await renderSite(root);
+  return writeViewer(designSystemRoot, await renderSite(designSystemRoot));
+}
 
+async function writeViewer(designSystemRoot, site) {
+  const { root, source, destination } = folders(designSystemRoot);
   await rm(destination, { recursive: true, force: true });
   await mkdir(destination, { recursive: true });
   for (const directory of copiedDirectories) {
@@ -1227,12 +1282,16 @@ export async function runAfterBuild(designSystemRoot) {
  * and the changelog page, then the system's own `workspace.after.build`
  * commands. `timds check` builds the designs and changelog again itself.
  */
-async function buildStarter(designSystemRoot) {
+async function buildStarter(designSystemRoot, sourcePreviews) {
   const { root } = folders(designSystemRoot);
-  const site = await buildViewer(root);
+  const site = await renderSite(root);
+  // The artifact size limit may prune download blocks when the viewer is written.
+  const originalViewerFiles = sourcePreviews && new Map(site.files);
+  await writeViewer(root, site);
   const { buildDesigns } = await import("./designs.mjs");
   const { pageCount, stateCount } = await buildDesigns(root);
   if (pageCount) console.log(`Built ${pageCount} design page${pageCount === 1 ? "" : "s"} (${stateCount} state${stateCount === 1 ? "" : "s"}) under dist/designs/`);
+  if (sourcePreviews) await collectSourcePreviews(root, sourcePreviews, originalViewerFiles);
   await buildConcepts(root, { manifest: await readRootJson(root, "timds.json") });
   const { buildChangelog } = await import("./changelog.mjs");
   const { releaseCount } = await buildChangelog(root);
@@ -1318,6 +1377,38 @@ const contentTypes = {
   ".woff2": "font/woff2"
 };
 
+// Keep editor HTML and maps together, outside the publishable artifact. Snapshot
+// each original before workspace.after.build so a workspace-owned replacement
+// is served verbatim, including replacements made while the server is running.
+async function collectSourcePreviews(root, pages, originalViewerFiles) {
+  const { renderDesigns } = await import("./designs.mjs");
+  const [site, designs] = await Promise.all([
+    renderSite(root, { sourceMap: true }),
+    renderDesigns({ designSystemRoot: root, sourceMap: true }),
+  ]);
+  for (const result of [site, designs]) {
+    if (!result) continue;
+    const { version, entries } = result.sourceMap;
+    const pageMaps = new Map();
+    for (const [id, entry] of Object.entries(entries)) {
+      if (!pageMaps.has(entry.output)) pageMaps.set(entry.output, { version, entries: {} });
+      pageMaps.get(entry.output).entries[id] = entry;
+    }
+    for (const [output, map] of pageMaps) {
+      const file = path.join(root, "dist", output);
+      const original = result === site ? originalViewerFiles.get(output) : await readFile(file);
+      if (original === undefined) continue;
+      const json = JSON.stringify(map);
+      pages.set(file, {
+        original: Buffer.isBuffer(original) ? original : Buffer.from(original),
+        html: result.files.get(output),
+        json,
+        mapDigest: createHash("sha256").update(json).digest("hex"),
+      });
+    }
+  }
+}
+
 /**
  * The stock dev server: build once, then serve dist/ on 127.0.0.1 (PORT, else
  * 4321). It does not watch files; rerun it after a change. Resolves with the
@@ -1338,9 +1429,14 @@ const contentTypes = {
  * system keeps /site: the site is not started, the server is the plain one
  * above, and the dev server says how to run the site on its own instead.
  */
-export async function dev(designSystemRoot, { port = Number(process.env.PORT || 4321), siteReadyTimeoutMs } = {}) {
+export async function dev(designSystemRoot, {
+  port = Number(process.env.PORT || 4321),
+  siteReadyTimeoutMs,
+  sourceMap = process.env.TIMDS_DEV_SOURCE_MAP === "1",
+} = {}) {
   const { root, destination } = folders(designSystemRoot);
-  await build(root);
+  const sourcePreviews = sourceMap ? new Map() : null;
+  await reportWorkspaceDiagnostics(() => buildStarter(root, sourcePreviews));
   const serveDist = async (request, response) => {
     try {
       const url = new URL(request.url || "/", "http://localhost");
@@ -1354,9 +1450,29 @@ export async function dev(designSystemRoot, { port = Number(process.env.PORT || 
         return;
       }
 
-      await access(filePath);
       const details = await stat(filePath);
       if (!details.isFile()) throw new Error("Not a file");
+      if (sourcePreviews) {
+        const preview = sourcePreviews.get(filePath);
+        const requestedMap = url.searchParams.get("timds-source-map");
+        if (preview && details.size === preview.original.length && (await readFile(filePath)).equals(preview.original)) {
+          if (requestedMap && requestedMap !== preview.mapDigest) {
+            response.writeHead(409, { "Cache-Control": "no-store" }).end("Source map changed. Reload the preview.");
+            return;
+          }
+          const wantsMap = requestedMap !== null;
+          response.writeHead(200, {
+            "Cache-Control": "no-store",
+            "Content-Type": contentTypes[wantsMap ? ".json" : ".html"],
+            ...(!wantsMap && { Link: `<?timds-source-map=${preview.mapDigest}>; rel="describedby"; type="application/json"` }),
+          }).end(wantsMap ? preview.json : preview.html);
+          return;
+        }
+        if (requestedMap !== null) {
+          response.writeHead(404, { "Cache-Control": "no-store" }).end("No source map for this output");
+          return;
+        }
+      }
       response.writeHead(200, {
         "Cache-Control": "no-store",
         "Content-Type": contentTypes[path.extname(filePath)] || "application/octet-stream"

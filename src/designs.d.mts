@@ -1,4 +1,5 @@
 /** Website designs: whole pages authored in HTML with JavaScript on the system's stylesheets, the reference a product port must match. */
+import type { RenderSourceMap } from "./viewer.mjs";
 import type { Design, DesignJourney, DesignJourneyScreen, DesignJourneyStep, DesignPage, DesignPageState, DesignsDocument, SystemStamp } from "./derived.mjs";
 
 export type { Design, DesignJourney, DesignJourneyScreen, DesignJourneyStep, DesignPage, DesignPageState, DesignsDocument };
@@ -26,6 +27,7 @@ export type RenderedStep = { title: string; summary: string; screens: RenderedSc
 export type RenderedJourney = Omit<DesignJourney, "steps"> & { output: string; steps: RenderedStep[] };
 export type RenderedDesign = { id: string; title: string; summary: string; url: string; pages: RenderedPage[]; journeys: RenderedJourney[] };
 export type RenderedDesigns = {
+  sourceMap?: RenderSourceMap;
   basePrefix: string;
   catalog: DesignCatalog;
   designs: RenderedDesign[];
@@ -45,7 +47,9 @@ export function readDesignCatalog(designSystemRoot: string): Promise<DesignCatal
 export function parsePageFile(relative: string, source: string): { route: string; state: string };
 /** The manifest fields the renderers need: `manifest` when given, otherwise timds.json at the root. */
 export function readManifestLike(designSystemRoot: string, manifest?: ManifestLike | null): Promise<ManifestLike>;
-export function renderDesigns(options: { designSystemRoot: string; manifest?: ManifestLike | null }): Promise<RenderedDesigns | null>;
+export type RenderDesignOptions = { designSystemRoot: string; manifest?: ManifestLike | null; sourceMap?: boolean };
+export function renderDesigns(options: RenderDesignOptions & { sourceMap: true }): Promise<(RenderedDesigns & { sourceMap: RenderSourceMap }) | null>;
+export function renderDesigns(options: RenderDesignOptions): Promise<RenderedDesigns | null>;
 export function buildDesigns(designSystemRoot: string, options?: { manifest?: ManifestLike | null }): Promise<{ designs: RenderedDesign[]; journeyCount: number; pageCount: number; stateCount: number; written: string[] }>;
 /** The check's result; `warnings` are the journey nudges (pages a visitor moves through that no journey shows), never failures. */
 export function checkDesigns(options: { designSystemRoot: string; manifest?: ManifestLike | null; artifactRoot?: string; includeWarningFindings?: boolean }): Promise<{ enabled: boolean; designCount: number; pageCount: number; stateCount: number; journeyCount: number; warnings: string[]; warningFindings?: Array<{ message: string; path: string; line: number }> }>;

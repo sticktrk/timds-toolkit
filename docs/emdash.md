@@ -520,6 +520,16 @@ these components. A guide uses its pipeline's selected section and prefix;
 `guides` is an example, not a reserved collection. Canonical links and lead
 attribution use the public site origin, independently of the API transport URL.
 
+From template 13 an editor can read field identities and rendered content
+directly from a private preview's HTML. With a credential allowed to read
+drafts, POST `{}` to `/_emdash/api/content/{collection}/{id}/preview-url`,
+then GET the returned `data.url` on the site, preserving its signed query.
+The closest `data-emdash-ref` contains JSON with the collection, database
+entry ID and field name. Inserted regions sit between the marked body
+segments. This applies to entries in every declared section, including
+CMS-backed pages. The workspace catch-all renders Design System source.
+[Private preview requests](../templates/emdash/site/docs/content-api.md#read-the-fields-in-a-private-preview)
+
 The shared schema accepts 1–32 fields and at most 144 fields across all
 declared collections, within a 64 KiB section contract measured as UTF-8 bytes. Supported field types
 are `string`, `text`, `url`, `number`, `integer`, `boolean`, `datetime`,
@@ -584,7 +594,7 @@ must be captured from the original configuration. A hosted discovery integration
 must acknowledge the installed template, workspace, sections, composition and
 tracking capabilities, through
 `api.acknowledgeHostedSections({ template: 7, workspace: 3, sections: 2, composition: 1, tracking: 2 })`
-before configuration resolves. Templates 8 through 11 use template 7's
+before configuration resolves. Templates 8 through 13 use template 7's
 capabilities, so their integration accepts `template: 7` while the site's
 record keeps its own version. A hosted build without that acknowledgement
 fails; standalone builds do not need it.

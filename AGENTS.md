@@ -39,6 +39,14 @@ what belongs here:
 - The toolkit may not contain server logic, server data models beyond that
   API, or Studio and operations documentation.
 
+Code Canvas imports the supported package entry points
+`@dtconcepts/timds/auth` for host credentials, `@dtconcepts/timds/hosted` for
+session snapshots and materialization, and `@dtconcepts/timds/viewer` for
+rendered pages. Keep each module's adjacent `.d.mts` declaration and the
+packed TypeScript consumer smoke test in step with changes to these APIs.
+The opt-in render source map is shared with `@dtconcepts/timds/designs`.
+See [Canvas editing](docs/canvas-editing.md).
+
 Server implementation, storage, Studio internals, deployment, maintenance
 fleets, host conformance, runbooks and anything about running or
 administering a host belong in the host repository (`sticktrk/timds-host`).

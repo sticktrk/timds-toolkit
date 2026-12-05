@@ -5,7 +5,7 @@
   "type": "module",
   "hostContract": 2,
   "emdashTemplate": {
-    "version": 12,
+    "version": 13,
     "history": [
       {
         "version": 1,
@@ -87,6 +87,12 @@
         "version": 12,
         "changes": [
           "Adds site-rendered article blocks to the HTML content profile, including range lookups, decision tools and print sheets. Workspace sites resolve approved photographs through their Design System media catalog."
+        ]
+      },
+      {
+        "version": 13,
+        "changes": [
+          "Signed EmDash previews render field references for the title, summary, cover and displayed body, with separate body segments around a site-owned insertion. Entry cards identify their own fields."
         ]
       }
     ]
@@ -181,6 +187,7 @@
     "src/starter.mjs",
     "src/artifact.mjs",
     "src/auth.mjs",
+    "src/auth.d.mts",
     "src/oauth.mjs",
     "src/extract.mjs",
     "src/formats.mjs",
@@ -231,6 +238,7 @@
     "src/publication-snapshot.mjs",
     "src/git-blobs.mjs",
     "src/hosted.mjs",
+    "src/hosted.d.mts",
     "src/preview-links.mjs",
     "src/hosted-agent.mjs",
     "src/hosted-stream.mjs",
@@ -253,6 +261,8 @@
     "src/brand-kit.mjs",
     "src/brand-kit.d.mts",
     "src/viewer.mjs",
+    "src/viewer.d.mts",
+    "src/render-source-map.mjs",
     "src/themes.mjs",
     "src/themes.d.mts",
     "src/themes-util.mjs",
@@ -266,6 +276,7 @@
     "src/release-metadata.d.mts",
     "docs/release-metadata.md",
     "docs/concepts.md",
+    "docs/canvas-editing.md",
     "docs/posting-template.md"
   ],
   "dependencies": {

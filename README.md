@@ -153,6 +153,10 @@ under `/site/` on the same port. Use
 serve. Make ordinary changes in authored source, tokens, docs, components, and
 small optimized assets. Never hand-edit generated `dist/`.
 
+Canvas editors can start the stock viewer with `npm run timds -- dev --source-map`
+to resolve selections to revision-checked source ranges in pages, layouts and
+JSON files. See [selecting source in a TimDS preview](docs/canvas-editing.md).
+
 Before review:
 
 ```bash
