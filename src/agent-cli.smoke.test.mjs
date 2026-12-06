@@ -80,7 +80,7 @@ async function fixture(t, { refusal, command = "agent", agentStatus = status, sn
     requests.push(entry);
     const send = (code, payload) => { response.writeHead(code, { "Content-Type": "application/json" }); response.end(JSON.stringify(payload)); };
     if (!refusal && entry.path === "/api/timds/agent-inbox" && request.method === "GET") {
-      return send(200, { apiVersion: 1, agents: agents.filter(agent => agent.openAskCount > 0).map(agent => ({ ...agent, sourceId, systemId })) });
+      return send(200, { apiVersion: 1, agents: agents.filter(agent => agent.openAskCount > 0).map(agent => ({ ...agent, sourceId, systemId })), incomplete: true });
     }
     if (!refusal && entry.path === "/api/timds/admin/host-settings") {
       if (request.method === "GET") {
@@ -232,14 +232,14 @@ test("the agent CLI reads and writes a system agent log over HTTP", async t => {
 });
 
 test("an owner reads their agent inbox, opens a task and withdraws it by sequence number", async t => {
-  const cost = { wakeCount: 2, measuredWakes: 2, inputTokens: 600, cachedInputTokens: 50, outputTokens: 100, estimatedSpendUsd: 0.012 };
+  const cost = { wakeCount: 2, measuredWakes: 2, inputTokens: 600, cachedInputTokens: 50, outputTokens: 100 };
   const task = { seq: 5, at: "2026-12-01T11:00:00.000Z", writer: "owner", body: "Record the audit result.", refs: {}, cost };
-  const counts = { openAskCount: 1, openTaskCount: 1, oldestOpenAt: timeline[2].at };
+  const counts = { openAskCount: 1, openTaskCount: 1, oldestAskAt: timeline[2].at };
   const { requests, run } = await fixture(t, {
     initialAgents: [{ ...main, ...counts }], agentStatus: { ...status, openTasks: [task], nextWake: null, tasksWithoutNextWake: true },
   });
   const inbox = await run(["inbox"]);
-  assert.match(inbox.stdout, /timds-example\/core  main  Main  open asks: 1, open tasks: 1, oldest open:/);
+  assert.match(inbox.stdout, /timds-example\/core  main  Main  open asks: 1, open tasks: 1, oldest ask: 2026-12-01T10:00:03\.000Z\nSome agents are not counted yet\.\n$/);
   assert.deepEqual(requests.map(row => [row.method, row.path]), [["GET", "/api/timds/agent-inbox"]]);
   assert.match((await run(["list"])).stdout, /open asks: 1, open tasks: 1/);
   const eventId = randomUUID();
@@ -250,14 +250,17 @@ test("an owner reads their agent inbox, opens a task and withdraws it by sequenc
   assert.match(shown, /Open tasks: 1/);
   assert.match(shown, /Open tasks have no scheduled wake/);
   assert.match(shown, /Task #5 .*owner\nRecord the audit result/);
-  assert.match(shown, /2 attributed wakes, 2 measured, 600 input tokens \(50 cached\), 100 output tokens, estimated USD 0\.012/);
+  assert.match(shown, /2 attributed wakes, 2 measured, 600 input tokens \(50 cached\), 100 output tokens$/m);
   const withdrawalId = randomUUID();
-  const withdraw = ["withdraw", String(created.seq), "--reason", "No longer needed.", "--agent", "main", "--event-id", withdrawalId, "--json"];
+  const withdraw = ["withdraw", String(created.seq), "--reason", "No longer needed.", "--agent", "main", "--event-id", withdrawalId, "--yes", "--json"];
+  const asked = requests.length;
+  assert.match((await run(withdraw.filter(arg => arg !== "--yes"), { code: 1 })).stderr, /Withdrawal needs confirmation; pass --yes in noninteractive sessions\./);
+  assert.equal(requests.length, asked);
   const first = JSON.parse((await run(withdraw)).stdout);
   assert.deepEqual(requests.at(-1).body, { apiVersion: 1, eventId: withdrawalId, kind: "closed", body: "No longer needed.", refs: { taskSeq: created.seq } });
   assert.deepEqual(JSON.parse((await run(withdraw)).stdout), first);
   const secondTask = JSON.parse((await run(["task", "Review the header.", "--json"])).stdout).event;
-  await run(["withdraw", String(secondTask.seq)]);
+  await run(["withdraw", String(secondTask.seq), "--yes"]);
   assert.equal(Object.hasOwn(requests.at(-1).body, "body"), false);
   const sent = requests.length;
   await run(["withdraw", "bad-seq"], { code: 1 });

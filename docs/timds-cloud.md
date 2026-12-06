@@ -188,7 +188,7 @@ timds agent snapshot --out ./token-snapshot --agent tokens --system-id example/c
 timds agent log --agent tokens --system-id example/core
 timds agent note 'Review the button tokens this week' --agent tokens --system-id example/core --event-id 3f1c2a9e-5b7d-4e8f-9a0b-1c2d3e4f5a6b
 timds agent task 'Review the button tokens and record the submission number.' --agent tokens --system-id example/core
-timds agent withdraw 14 --reason 'Superseded by the new palette.' --agent tokens --system-id example/core
+timds agent withdraw 14 --reason 'Superseded by the new palette.' --yes --agent tokens --system-id example/core
 timds agent answer 12 --file answer.md --agent tokens --system-id example/core
 timds agent charter --file charter.md --agent tokens --system-id example/core
 timds agent resume --agent tokens --system-id example/core
@@ -210,8 +210,10 @@ Commands for a system’s agents resolve the host and system the way
 `active-work` does. A system can have several
 agents, each with its own private log. `list` prints each agent's key, name
 and creation time. Hosts with task support also return open question and task
-counts and the oldest opening time. `inbox` lists agents waiting for an owner
+counts and the time of the oldest open question. `inbox` lists agents waiting for an owner
 answer across all accessible systems, oldest first, with the same counts.
+When the host has not counted every agent yet, it ends with `Some agents are
+not counted yet.`
 Use `--portal-url` to select the host. `create KEY --name NAME` adds one, and a new agent starts
 paused. The host checks the key, the name and every text an owner writes, and
 its refusals (a malformed key, a key in use or used before, too many agents,
@@ -229,9 +231,10 @@ wakes, and open asks with their sequence numbers. Hosts with task support
 list every open task, oldest first, and flag open work without a scheduled wake.
 `task` opens work with a description of how to tell when it is done. The
 agent can close it with a result or a reason for dropping it. `withdraw SEQ
-[--reason TEXT]` records an owner withdrawal. The log keeps the task, its
+[--reason TEXT]` records an owner withdrawal; it cannot be undone, so it
+asks for confirmation on a terminal and otherwise needs `--yes`. The log keeps the task, its
 outcome and any result. Status and log show the wakes attributed to each
-task, measured token use, and estimated spend in USD when available. Hosts that offer the
+task and measured token use when available. Hosts that offer the
 extended status also report the last wake's outcome, its failure reason and
 step, the consecutive failure count, when a retry is due, the snapshot's file
 names and sizes, and the agent's principal id.
@@ -829,7 +832,7 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/design-systems/:id/drafts/:name/snapshot` | Authenticated draft source |
 | POST | `/api/timds/design-systems/:id/drafts/:name/close` | Close draft and live resources |
 | POST | `/api/timds/design-systems/:id/rollback` | `{version,dryRun?,expectedCurrentVersionId?}` |
-| GET | `/api/timds/agent-inbox` | Agents with open questions for the owner across systems, with open counts and oldest opening time |
+| GET | `/api/timds/agent-inbox` | Agents with open questions for the owner across systems, with open counts and the oldest open question's time |
 | GET/POST | `/api/timds/design-systems/:id/agents` | List the system's agents, or create `{key,name}` |
 | POST | `/api/timds/design-systems/:id/agents/:key/deletion` | `{apiVersion:1}`; delete the agent and erase its log |
 | POST | `/api/timds/design-systems/:id/agents/:key/name` | Rename the agent with `{name}` |

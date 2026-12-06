@@ -99,14 +99,13 @@ type SessionDiagnostics = HostResponse & {
   wakeStartedAt?: string | null;
   wakePhases?: Record<string, number> | null;
 };
-type HostAgent = { id: string; key: string; name: string; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestOpenAt?: string | null };
+type HostAgent = { id: string; key: string; name: string; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null };
 type AgentTaskCost = {
   wakeCount: number;
   measuredWakes: number;
   inputTokens: number | null;
   cachedInputTokens: number | null;
   outputTokens: number | null;
-  estimatedSpendUsd: number | null;
 };
 type AgentStatus = HostResponse & {
   openTasks?: Array<{ seq: number; at: string; writer: "owner" | "agent"; body: string | null; refs: { noteSeq?: number; streamSeq?: number }; cost: AgentTaskCost }>;
@@ -147,7 +146,7 @@ export interface HostProvider {
   draftList(id: string): Promise<HostResponse>;
   draftClose(id: string, ref: string): Promise<HostResponse>;
   draftSnapshot(id: string, ref: string): Promise<HostedSnapshot<SnapshotRevision>>;
-  agentInbox(): Promise<HostResponse & { agents: Array<HostAgent & { sourceId: string; systemId: string; openAskCount: number; openTaskCount: number; oldestOpenAt: string }> }>;
+  agentInbox(): Promise<HostResponse & { agents: Array<HostAgent & { sourceId: string; systemId: string }>; incomplete?: true }>;
   agents(id: string): Promise<HostResponse & { sourceId: string; agents: HostAgent[] }>;
   createAgent(id: string, input: { key: string; name: string }): Promise<AgentResponse>;
   deleteAgent(id: string, key: string): Promise<AgentResponse>;

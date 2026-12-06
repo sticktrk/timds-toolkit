@@ -17,7 +17,7 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent log [--after SEQ] [--limit N] ${one}
   timds agent note TEXT|--file PATH|--stdin [--event-id UUID] ${one}
   timds agent task TEXT|--file PATH|--stdin [--event-id UUID] ${one}
-  timds agent withdraw TASK_SEQ [--reason TEXT] [--event-id UUID] ${one}
+  timds agent withdraw TASK_SEQ [--reason TEXT] [--yes] [--event-id UUID] ${one}
   timds agent answer ASK_SEQ TEXT|--file PATH|--stdin [--event-id UUID] ${one}
   timds agent charter [(--file PATH|--stdin) [--event-id UUID]] ${one}
   timds agent pause [--reason TEXT] [--event-id UUID] ${one}
@@ -37,7 +37,8 @@ ${AGENT_USAGE}
   agent's key cannot be reused.
   inbox lists agents awaiting an owner answer across design systems. status
   includes the selected agent's open tasks. task describes the work and how
-  to tell it is done. withdraw closes an open task with an optional reason.
+  to tell it is done. withdraw closes an open task with an optional reason; it
+  cannot be undone, so it asks on a terminal and otherwise needs --yes.
   charter without --file or --stdin prints the current text. snapshot prints
   the files the agent last saved for itself; --out DIR writes them into DIR
   instead. log prints the whole log after --after SEQ, oldest first: it reads
@@ -98,8 +99,7 @@ const when = value => value ? terminalText(value) : "—";
 
 function taskCost(cost) {
   const tokens = cost.inputTokens == null || cost.outputTokens == null ? "token count unavailable" : `${cost.inputTokens} input tokens (${cost.cachedInputTokens ?? 0} cached), ${cost.outputTokens} output tokens`;
-  const spend = cost.estimatedSpendUsd == null ? "spend unavailable" : `estimated USD ${cost.estimatedSpendUsd}`;
-  return `Task total: ${cost.wakeCount} attributed ${cost.wakeCount === 1 ? "wake" : "wakes"}, ${cost.measuredWakes} measured, ${tokens}, ${spend}`;
+  return `Task total: ${cost.wakeCount} attributed ${cost.wakeCount === 1 ? "wake" : "wakes"}, ${cost.measuredWakes} measured, ${tokens}`;
 }
 
 function describeEvent(event) {
@@ -148,8 +148,8 @@ function describeStatus(status) {
 }
 
 function describeAgentCounts(agent) {
-  if (agent.openAskCount === undefined) return "";
-  return terminalText(`  open asks: ${agent.openAskCount}, open tasks: ${agent.openTaskCount}, oldest open: ${when(agent.oldestOpenAt)}`);
+  const counts = [agent.openAskCount !== undefined && `open asks: ${agent.openAskCount}`, agent.openTaskCount !== undefined && `open tasks: ${agent.openTaskCount}`, agent.oldestAskAt !== undefined && `oldest ask: ${when(agent.oldestAskAt)}`].filter(Boolean);
+  return counts.length ? terminalText(`  ${counts.join(", ")}`) : "";
 }
 
 function describeSnapshot(snapshot) {
@@ -279,7 +279,7 @@ export async function runSystemAgentCli(args, { output }) {
     || (action !== "settings" && settingFlags.length) || (["settings", "inbox"].includes(action) && values["system-id"] !== undefined)
     || (values["soul-file"] !== undefined && values["soul-stdin"])
     || [values["wake-min"], values["wake-max"]].some(value => value !== undefined && !integer.test(value))
-    || (!["pause", "withdraw"].includes(action) && values.reason !== undefined) || (!["redact", "delete"].includes(action) && values.yes)) throw new Error(help);
+    || (!["pause", "withdraw"].includes(action) && values.reason !== undefined) || (!["redact", "delete", "withdraw"].includes(action) && values.yes)) throw new Error(help);
   const name = values.name?.trim();
 
   const run = (command, agent) => runHostedCommand(command, {
@@ -294,8 +294,9 @@ export async function runSystemAgentCli(args, { output }) {
   if (action === "inbox") {
     const result = await run("agent-inbox");
     if (values.json) return print(result);
-    for (const agent of result.agents) output(`${terminalText(agent.systemId)}  ${terminalText(agent.key)}  ${terminalText(agent.name)}${describeAgentCounts(agent)}`);
-    if (!result.agents.length) output("No agents are waiting for your answer.");
+    for (const agent of result.agents || []) output(`${terminalText(agent.systemId)}  ${terminalText(agent.key)}  ${terminalText(agent.name)}${describeAgentCounts(agent)}`);
+    if (!result.agents?.length) output("No agents are waiting for your answer.");
+    if (result.incomplete) output("Some agents are not counted yet.");
     return result;
   }
   if (action === "list") {
@@ -382,10 +383,15 @@ export async function runSystemAgentCli(args, { output }) {
   const event = { eventId, kind, ...(body === undefined ? {} : { body }) };
   if (action === "answer") event.refs = { askSeq: Number(rest[0]) };
   if (action === "withdraw") event.refs = { taskSeq: Number(rest[0]) };
-  const result = await run("agent-append", { event, onAgentSelected: selectedKey => {
+  const result = await run("agent-append", { event, onAgentSelected: async selectedKey => {
+    if (action === "withdraw" && !values.yes && !await confirm(`Withdraw task #${rest[0]} for agent ${terminalText(selectedKey)}? This cannot be undone.`, "Withdrawal needs confirmation; pass --yes in noninteractive sessions.")) throw new Error("Withdrawal cancelled; pass --yes to confirm.");
     const receipt = key === undefined ? `Agent: ${terminalText(selectedKey)}\nEvent id: ${eventId}` : `Event id: ${eventId}`;
     if (values.json) process.stderr.write(`${receipt}\n`); else output(receipt);
-  } });
+  } }).catch(error => {
+    // An older host refuses the task kinds; say so instead of its sentence.
+    if (["task", "withdraw"].includes(action) && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error("This host does not offer agent tasks; it may need an update.");
+    throw error;
+  });
   if (values.json) return print(result);
   const posted = { note: "Note", task: "Task", closed: "Withdrawal", answer: "Answer", charter: "Charter", paused: "Pause", resumed: "Resume" }[kind];
   output(`${posted} recorded as agent event #${result.event?.seq ?? "?"}.`);
