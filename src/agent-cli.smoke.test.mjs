@@ -79,6 +79,9 @@ async function fixture(t, { refusal, command = "agent", agentStatus = status, sn
       authorization: request.headers.authorization, body: chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined };
     requests.push(entry);
     const send = (code, payload) => { response.writeHead(code, { "Content-Type": "application/json" }); response.end(JSON.stringify(payload)); };
+    if (!refusal && entry.path === "/api/timds/agent-inbox" && request.method === "GET") {
+      return send(200, { apiVersion: 1, agents: agents.filter(agent => agent.openAskCount > 0).map(agent => ({ ...agent, sourceId, systemId })) });
+    }
     if (!refusal && entry.path === "/api/timds/admin/host-settings") {
       if (request.method === "GET") {
         const answer = { apiVersion: 1, ...structuredClone(settings) };
@@ -159,8 +162,8 @@ async function fixture(t, { refusal, command = "agent", agentStatus = status, sn
   t.after(() => new Promise(resolve => server.close(resolve)));
   const portal = `http://127.0.0.1:${server.address().port}`;
   const run = async (args, { input = "", code: expected = 0, useWorkspace = false } = {}) => {
-    // The agent settings are the host's own and take no design system.
-    const system = useWorkspace || (command === "agent" && args[0] === "settings") ? [] : ["--system-id", systemId];
+    // Agent settings and the owner inbox are host-wide.
+    const system = useWorkspace || (command === "agent" && ["settings", "inbox"].includes(args[0])) ? [] : ["--system-id", systemId];
     const child = spawn(process.execPath, [cli, command, ...args, ...system, "--portal-url", portal], {
       cwd: directory, env: { ...process.env, TIMDS_ACCESS_TOKEN: "synthetic-cli-token" }, signal: AbortSignal.timeout(10_000),
     });
@@ -225,6 +228,40 @@ test("the agent CLI reads and writes a system agent log over HTTP", async t => {
 
   const sent = requests.length;
   assert.match((await run(["note", "--stdin"], { code: 1 })).stderr, /The note is empty\./);
+  assert.equal(requests.length, sent);
+});
+
+test("an owner reads their agent inbox, opens a task and withdraws it by sequence number", async t => {
+  const cost = { wakeCount: 2, measuredWakes: 2, inputTokens: 600, cachedInputTokens: 50, outputTokens: 100, estimatedSpendUsd: 0.012 };
+  const task = { seq: 5, at: "2026-12-01T11:00:00.000Z", writer: "owner", body: "Record the audit result.", refs: {}, cost };
+  const counts = { openAskCount: 1, openTaskCount: 1, oldestOpenAt: timeline[2].at };
+  const { requests, run } = await fixture(t, {
+    initialAgents: [{ ...main, ...counts }], agentStatus: { ...status, openTasks: [task], nextWake: null, tasksWithoutNextWake: true },
+  });
+  const inbox = await run(["inbox"]);
+  assert.match(inbox.stdout, /timds-example\/core  main  Main  open asks: 1, open tasks: 1, oldest open:/);
+  assert.deepEqual(requests.map(row => [row.method, row.path]), [["GET", "/api/timds/agent-inbox"]]);
+  assert.match((await run(["list"])).stdout, /open asks: 1, open tasks: 1/);
+  const eventId = randomUUID();
+  const created = JSON.parse((await run(["task", "--stdin", "--agent", "main", "--event-id", eventId, "--json"], { input: task.body })).stdout).event;
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, eventId, kind: "task", body: task.body });
+  assert.equal(created.seq, task.seq);
+  const shown = (await run(["status"])).stdout;
+  assert.match(shown, /Open tasks: 1/);
+  assert.match(shown, /Open tasks have no scheduled wake/);
+  assert.match(shown, /Task #5 .*owner\nRecord the audit result/);
+  assert.match(shown, /2 attributed wakes, 2 measured, 600 input tokens \(50 cached\), 100 output tokens, estimated USD 0\.012/);
+  const withdrawalId = randomUUID();
+  const withdraw = ["withdraw", String(created.seq), "--reason", "No longer needed.", "--agent", "main", "--event-id", withdrawalId, "--json"];
+  const first = JSON.parse((await run(withdraw)).stdout);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, eventId: withdrawalId, kind: "closed", body: "No longer needed.", refs: { taskSeq: created.seq } });
+  assert.deepEqual(JSON.parse((await run(withdraw)).stdout), first);
+  const secondTask = JSON.parse((await run(["task", "Review the header.", "--json"])).stdout).event;
+  await run(["withdraw", String(secondTask.seq)]);
+  assert.equal(Object.hasOwn(requests.at(-1).body, "body"), false);
+  const sent = requests.length;
+  await run(["withdraw", "bad-seq"], { code: 1 });
+  await run(["inbox", "--system-id", systemId], { code: 1 });
   assert.equal(requests.length, sent);
 });
 

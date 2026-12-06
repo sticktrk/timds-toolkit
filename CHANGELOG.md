@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `timds agent task` opens work and `timds agent withdraw TASK_SEQ` withdraws
+  it. `status` lists open tasks and flags work with no scheduled wake.
+  Status and log report per-task wakes, tokens and estimated spend when the
+  host supplies them. `timds agent inbox` lists agents across systems with
+  questions awaiting an owner answer.
+
 - Code Canvas can resolve selections to source ranges in viewer pages and
   website designs through the render APIs or `timds dev --source-map`. The npm
   package ships types for the auth, hosted and viewer entry points. EmDash

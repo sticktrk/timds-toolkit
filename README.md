@@ -1408,9 +1408,11 @@ npx --yes @dtconcepts/timds@latest submit --note "Describe the change" --json
 
 **System agents.** A hosted design system can have several agents, each with
 a private log. `timds agent list|create|delete|rename` manages them, and
-`timds agent status|snapshot|log|note|answer|charter|pause|resume|redact` reads
+`timds agent status|snapshot|log|note|task|withdraw|answer|charter|pause|resume|redact` reads
 one agent's log and writes the owner's entries, the same as Studio's Agent
-tab. `--agent KEY` names the agent; without it a command acts on the system's
+tab. Open work appears in `status` until the agent records a result or an
+owner withdraws the task. `timds agent inbox` lists agents waiting for an
+owner answer across systems. `--agent KEY` names the agent; without it a command acts on the system's
 only agent and stops, listing the keys, when the system has several.
 For a retry, pass the same `--agent KEY`, `--event-id UUID` and content
 to the same system and host. The agent records the event once. Host

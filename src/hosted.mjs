@@ -166,6 +166,7 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     draftList: (id) => request("GET", `/${encodeURIComponent(id)}/drafts`, undefined, 'design-systems'),
     draftClose: (id, ref) => request("POST", `/${encodeURIComponent(id)}/drafts/${encodeURIComponent(ref)}/close`, {}, 'design-systems'),
     draftSnapshot: (id, ref) => request("GET", `/${encodeURIComponent(id)}/drafts/${encodeURIComponent(ref)}/snapshot`, undefined, 'design-systems'),
+    agentInbox: () => request("GET", "", undefined, "agent-inbox"),
     agents: (id) => request("GET", `/${encodeURIComponent(id)}/agents`, undefined, 'design-systems'),
     createAgent: (id, input) => request("POST", `/${encodeURIComponent(id)}/agents`, input, 'design-systems'),
     deleteAgent: (id, key) => request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/deletion`, {}, 'design-systems'),
@@ -498,6 +499,7 @@ async function systemAgentRequest(command, host, system, { key, name, kind, afte
       if (!Array.isArray(page.events)) throw new Error("The host returned no stream event list.");
       return page;
     }
+    if (command === "agent-inbox") return await host.agentInbox();
     if (command === "agent-list") return await host.agents(system);
     if (key !== undefined && (typeof key !== "string" || ["", ".", ".."].includes(key))) throw new Error("Invalid agent key.");
     if (["agent-create", "agent-delete", "agent-rename"].includes(command) && !key) throw new Error("Name the agent to manage.");
@@ -532,7 +534,7 @@ async function systemAgentRequest(command, host, system, { key, name, kind, afte
     const missing = error.details?.error;
     const message = missing === "Agent not found" ? `This design system has no agent "${key}"; run timds agent list to see its agents.`
       : missing === "System agents are not enabled on this host" ? "The system agent is not enabled on this host."
-      : missing === "Route not found" ? `This host does not offer ${command.startsWith("stream-") ? "the system event stream" : command === "agent-rename" ? "agent renaming" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents"}; it may need an update.` : null;
+      : missing === "Route not found" ? `This host does not offer ${command.startsWith("stream-") ? "the system event stream" : command === "agent-inbox" ? "the agent inbox" : command === "agent-rename" ? "agent renaming" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents"}; it may need an update.` : null;
     if (!message) throw error;
     const mapped = new Error(message);
     mapped.status = 404;
@@ -575,7 +577,7 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   const manifest = await readJson(path.join(selected, "timds.json"));
   // Empty start/join destinations and identity lookups have no selected
   // workspace. Every operation on an existing workspace shares the CLI guard.
-  if (manifest && !["whoami", "systems", "principals", ...AGENT_SETTINGS_COMMANDS].includes(command)) await assertBinaryInstallation(selected);
+  if (manifest && !["whoami", "systems", "principals", "agent-inbox", ...AGENT_SETTINGS_COMMANDS].includes(command)) await assertBinaryInstallation(selected);
   const state = await readJson(path.join(selected, SESSION_FILE));
   const configured = destination
     ? normalizeProvider(state?.provider || manifest?.provider)
@@ -583,7 +585,7 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   const pending = command === "start" ? await readJson(path.join(selected, PENDING_START_FILE)) : null;
   // whoami and systems read an identity and its catalog, not a workspace: they answer for any signed-in host.
   // The agent settings are the host's own, so they need no design system either.
-  const identityOnly = ["whoami", "systems", ...AGENT_SETTINGS_COMMANDS].includes(command);
+  const identityOnly = ["whoami", "systems", "agent-inbox", ...AGENT_SETTINGS_COMMANDS].includes(command);
   // A command that acts on a design system named by --system-id (or by the
   // enclosing hosted workspace) is run from anywhere, the way the hosted
   // skill does before a workspace exists, so it falls back to the saved
@@ -622,6 +624,7 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   if (command === "whoami") return { ...await host.me(), portal: provider.url };
   // Every design system this principal can see, so an agent can move between them.
   if (command === "systems") return { ...await host.systems(), portal: provider.url };
+  if (command === "agent-inbox") return systemAgentRequest(command, host);
   if (command === "agent-settings") return host.agentSettings();
   if (command === "agent-settings-update") return host.updateAgentSettings(agent?.settings);
   if (SYSTEM_AGENT_COMMANDS.includes(command)) {
