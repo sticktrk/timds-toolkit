@@ -1,5 +1,7 @@
-// Website themes generated from a brand kit's own slot data: one Shopify
-// theme and one WordPress block theme, each a ZIP a brand owner can upload.
+// Website downloads generated from a brand kit's own slot data: a Shopify
+// theme and a WordPress block theme, each a ZIP a brand owner can upload, and
+// a Squarespace style kit (Site Styles values, Custom CSS and images), since
+// Squarespace 7.1 takes no theme upload.
 //
 // Everything here is pure and deterministic: no network, no clock, no file
 // access. A caller supplies the kit's tokens, copy and (optionally) media
@@ -11,8 +13,9 @@ import { substituteVars, tokenCssName, tokenCssValue } from './token-values.mjs'
 import { encoder, px } from './themes-util.mjs';
 import { shopifyThemeFiles } from './themes-shopify.mjs';
 import { wordpressThemeFiles } from './themes-wordpress.mjs';
+import { squarespaceThemeFiles } from './themes-squarespace.mjs';
 
-export { shopifyThemeFiles, wordpressThemeFiles };
+export { shopifyThemeFiles, wordpressThemeFiles, squarespaceThemeFiles };
 
 export const colorRoles = Object.freeze(['canvas', 'surface', 'ink', 'muted', 'line', 'accent', 'accent-ink', 'accent-soft', 'accent-2', 'ink-ground', 'ink-ground-text']);
 export const mediaKeys = Object.freeze(['logo', 'logo-on-dark', 'mark', 'favicon', 'photo-1', 'photo-2', 'photo-3', 'photo-4', 'photo-5', 'photo-6']);
@@ -100,7 +103,7 @@ function mediaEntry(key, entry) {
 }
 
 /**
- * Normalize a kit's slot data into the one brand object both themes read.
+ * Normalize a kit's slot data into the one brand object every theme reads.
  * Token references such as `{color.accent}` resolve; anything missing falls
  * back to the stock samples in `brand-kit.mjs`.
  */
@@ -221,15 +224,18 @@ export function zipFiles(files) {
 }
 
 /**
- * The two downloadable themes for a kit. The WordPress archive nests every
- * file in a folder named for the theme, the way WordPress expects an upload.
+ * The three downloads for a kit. The WordPress archive nests every file in a
+ * folder named for the theme, the way WordPress expects an upload; the
+ * Squarespace archive is a style kit the owner applies by hand.
  */
 export function websiteThemes(input) {
   const brand = input && input.slug && input.colors ? input : themeBrand(input);
   const shopify = shopifyThemeFiles(brand);
   const wordpress = wordpressThemeFiles(brand);
+  const squarespace = squarespaceThemeFiles(brand);
   return [
     { platform: 'shopify', filename: `${brand.slug}-shopify-theme.zip`, bytes: zipFiles(shopify), files: Object.keys(shopify).length },
     { platform: 'wordpress', filename: `${brand.slug}-wordpress-theme.zip`, bytes: zipFiles(Object.fromEntries(Object.entries(wordpress).map(([name, content]) => [`${brand.slug}/${name}`, content]))), files: Object.keys(wordpress).length },
+    { platform: 'squarespace', filename: `${brand.slug}-squarespace-style-kit.zip`, bytes: zipFiles(squarespace), files: Object.keys(squarespace).length },
   ];
 }

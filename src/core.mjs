@@ -2321,7 +2321,8 @@ Authoring and maintenance:
   check builds and validates the artifact; extract rebuilds its derived layer:
   index.json, tokens.json, brand.json, formats.json, designs.json, concepts.json, changelog.json,
   llms.txt, llms-full.txt and per-page Markdown. brand reports missing brand roles.
-  themes writes the brand kit's Shopify and WordPress theme zips (default ./themes).
+  themes writes the brand kit's Shopify and WordPress theme zips and Squarespace
+  style kit zip (default ./themes).
   bundle.include selects consumer files copied into the artifact with digests.
   concepts init adds a sample brand proposal; concepts add validates and imports one.
   designs init seeds portable HTML website designs under src/designs/; it does
