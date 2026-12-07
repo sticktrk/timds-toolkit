@@ -99,7 +99,18 @@ type SessionDiagnostics = HostResponse & {
   wakeStartedAt?: string | null;
   wakePhases?: Record<string, number> | null;
 };
-type HostAgent = { id: string; key: string; name: string; createdAt?: string; createdBy?: string | null };
+type HostAgent = { id: string; key: string; name: string; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null };
+type AgentTaskCost = {
+  wakeCount: number;
+  measuredWakes: number;
+  inputTokens: number | null;
+  cachedInputTokens: number | null;
+  outputTokens: number | null;
+};
+type AgentStatus = HostResponse & {
+  openTasks?: Array<{ seq: number; at: string; writer: "owner" | "agent"; body: string | null; refs: { noteSeq?: number; streamSeq?: number }; cost: AgentTaskCost }>;
+  tasksWithoutNextWake?: boolean;
+};
 type AgentResponse = HostResponse & { sourceId: string; agent: HostAgent };
 type AgentEventInput = { eventId: string; kind: string; body?: string; refs?: HostObject };
 type EventPage = HostResponse & { events: Array<HostObject & { seq: number }>; latestSeq: number; hasMore: boolean };
@@ -135,10 +146,11 @@ export interface HostProvider {
   draftList(id: string): Promise<HostResponse>;
   draftClose(id: string, ref: string): Promise<HostResponse>;
   draftSnapshot(id: string, ref: string): Promise<HostedSnapshot<SnapshotRevision>>;
+  agentInbox(): Promise<HostResponse & { agents: Array<HostAgent & { sourceId: string; systemId: string }>; incomplete?: true }>;
   agents(id: string): Promise<HostResponse & { sourceId: string; agents: HostAgent[] }>;
   createAgent(id: string, input: { key: string; name: string }): Promise<AgentResponse>;
   deleteAgent(id: string, key: string): Promise<AgentResponse>;
-  agentStatus(id: string, key: string): Promise<HostResponse>;
+  agentStatus(id: string, key: string): Promise<AgentStatus>;
   agentEvents(id: string, key: string, options?: EventPageOptions): Promise<EventPage>;
   appendAgentEvent(id: string, key: string, input: AgentEventInput): Promise<HostResponse>;
   redactAgentEvent(id: string, key: string, seq: number): Promise<HostResponse>;
@@ -247,6 +259,8 @@ export function runHostedCommand(command: "systems", options?: HostedCommandOpti
 export function runHostedCommand(command: "whoami", options?: HostedCommandOptions): Promise<HostResponse & { portal: string; principal: HostPrincipal }>;
 export function runHostedCommand(command: "submit", options: HostedCommandOptions & { dryRun: true }): Promise<HostResponse & { dryRun: true } & HostedChanges>;
 export function runHostedCommand(command: "submit" | "update", options?: HostedCommandOptions): Promise<HostedChangeResult>;
+export function runHostedCommand(command: "agent-status", options?: HostedCommandOptions): Promise<AgentStatus>;
+export function runHostedCommand(command: "agent-inbox", options?: HostedCommandOptions): ReturnType<HostProvider["agentInbox"]>;
 export function runHostedCommand(command: "agent-list", options?: HostedCommandOptions): ReturnType<HostProvider["agents"]>;
 export function runHostedCommand(command: "agent-create" | "agent-delete" | "agent-rename", options?: HostedCommandOptions): Promise<AgentResponse>;
 export function runHostedCommand(command: "agent-settings" | "agent-settings-update", options?: HostedCommandOptions): Promise<SettingsResponse>;
