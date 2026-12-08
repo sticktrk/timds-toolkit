@@ -22,7 +22,7 @@
 // hosted session names before any origin `timds.json` records, and never to
 // the retired portal origin older scaffolds stamped into `media.portalUrl`.
 
-import { hasContractGroups, readContractGroups, writeGroupedMedia } from "./contract-groups.mjs";
+import { hasContractGroups, readGroupedMedia, writeGroupedMedia } from "./contract-groups.mjs";
 import { findingError, readJsonSource } from "./json-source.mjs";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -240,7 +240,7 @@ export async function readMediaCatalog(designSystemRoot, { required = false, gro
   try {
     if (grouped && await hasContractGroups(designSystemRoot)) {
       const sources = new Map();
-      const { media } = await readContractGroups(designSystemRoot, { mediaLocation: sources });
+      const media = await readGroupedMedia(designSystemRoot, sources);
       const locate = (key, index, ...fields) => sources.get(key === "assets" ? index : key)?.(...fields);
       return { catalog: validateMediaCatalog(media, locate), catalogPath };
     }
