@@ -15,8 +15,7 @@ const svg = "http://www.w3.org/2000/svg";
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 const limit = extension => [".html", ".css"].includes(extension) ? 512 * 1024 : 8 * 1024 * 1024;
 
-// concepts.json embeds every HTML piece, so the catalog as a whole must fit
-// one artifact file. Publication replaces `"base": null` with the quoted CDN
+// The concept index must fit one artifact file. Publication replaces `"base": null` with the quoted CDN
 // base, so check keeps this much of the file limit free for it; publication
 // refuses a base longer than that. A published catalog is therefore at most
 // MAX_ARTIFACT_FILE_BYTES (12,000,000) bytes.

@@ -52,7 +52,9 @@ test("checking a concept publishes its pieces without changing the system's bran
   const [concept] = published.concepts;
   assert.equal(concept.id, "sample");
   assert.equal(published.approved, null);
-  const piece = concept.pieces[0];
+  assert.equal(published.schemaVersion, 2);
+  assert.equal(concept.pieces, undefined);
+  const piece = JSON.parse(await read("dist" + concept.documentUrl)).pieces[0];
   const bytes = await fs.readFile(path.join(root, "dist", piece.url));
   assert.equal(bytes.length, piece.bytes);
   assert.match(piece.sha256, /^[a-f0-9]{64}$/);
@@ -190,7 +192,7 @@ test("extracting a changed workspace writes the detail and HTML referenced by th
   assert.match(await fs.readFile(path.join(system, "dist", piece.url), "utf8"), /revision two/);
 });
 
-test("a catalog too large to publish is refused by concept, with its embedded HTML", async t => {
+test("concepts with more than 12 MB of mockups publish a compact index", async t => {
   const { root, system } = await adoptSample(t, { sample: false });
   const filler = "<p>" + "x".repeat(480_000) + "</p>";
   for (const id of ["heavy-a", "heavy-b"]) {
@@ -203,13 +205,15 @@ test("a catalog too large to publish is refused by concept, with its embedded HT
     }
     await fs.writeFile(path.join(folder, "concept.json"), JSON.stringify({ schemaVersion: 1, title: id, summary: "Heavy.", pieces }));
   }
-  await assert.rejects(checkWorkspace(root, { skipBuild: true }), error => {
-    assert.match(error.message, /concepts\.json/);
-    assert.match(error.message, /heavy-a: [\d,]+ bytes of embedded HTML/);
-    assert.match(error.message, /heavy-b: [\d,]+ bytes of embedded HTML/);
-    assert.match(error.message, /fewer or smaller HTML pieces/);
-    return true;
-  });
+  await checkWorkspace(root, { skipBuild: true });
+  const index = await fs.readFile(path.join(system, "dist/concepts.json"), "utf8");
+  assert.ok(index.length < 10000);
+  assert.equal(JSON.parse(index).schemaVersion, 2);
+  for (const id of ["heavy-a", "heavy-b"]) {
+    const detail = JSON.parse(await fs.readFile(path.join(system, "dist/concepts", id, "concept.json")));
+    assert.equal(detail.pieces.length, 13);
+    assert.equal(detail.pieces[0].html, undefined);
+  }
 });
 
 test("concept text cannot add sections or links to llms.txt and the Markdown mirror", async t => {

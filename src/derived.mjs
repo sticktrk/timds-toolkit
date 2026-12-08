@@ -138,7 +138,7 @@ export async function readDerivedLayer(designSystemRoot, manifest, {parentRecord
  * consumer needs nothing but the base URL. A missing derived file is null, the
  * way it is locally; a missing stamp means nothing is published there.
  * `documents`, the list a read tool passes its resolver, may leave out
- * "concepts": the catalog embeds every mockup and is then not requested.
+ * "concepts": the catalog is then not requested.
  * Omitted, the whole layer is read.
  */
 export async function fetchDerivedLayer(publicBase, { fetchImpl = fetch, documents } = {}) {
