@@ -789,7 +789,9 @@ export async function extractWorkspace(workspace, { write = true, changelog: ren
   }
   // The designs are rendered again here rather than read back from dist, so
   // designs.json always matches the source whatever the build script wrote.
-  const concepts = renderedConcepts ?? await readConceptsDocument(workspace.designSystemRoot, workspace.manifest);
+  const concepts = renderedConcepts ?? (write
+    ? await buildConcepts(workspace.designSystemRoot, { manifest: workspace.manifest })
+    : await readConceptsDocument(workspace.designSystemRoot, workspace.manifest));
   const designs = await renderDesigns({ designSystemRoot: workspace.designSystemRoot, manifest: workspace.manifest });
   // The changelog is rendered for the same reason unless the caller just
   // built it; changelog.json carries the released history for a product moving its pin.

@@ -7,7 +7,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { readConcept, readConceptMedia } from "./concepts.mjs";
 import { publishExtractedIndex } from "./artifact.mjs";
-import { checkWorkspace, initializeRepository } from "./core.mjs";
+import { checkWorkspace, extractWorkspace, initializeRepository, loadWorkspace } from "./core.mjs";
 
 const sampleConcept = fileURLToPath(new URL("../templates/starter/src/concepts/sample", import.meta.url));
 
@@ -169,6 +169,25 @@ test("a starter view labelled Concepts is flagged only while the viewer shows a 
   assert.equal(twoTabs(await checkWorkspace(root)).length, 1);
   await fs.rm(path.join(root, "src/concepts"), { recursive: true });
   assert.deepEqual(twoTabs(await checkWorkspace(root)), []);
+});
+
+test("extracting a changed workspace writes the detail and HTML referenced by the index", async t => {
+  const { root, system } = await adoptSample(t);
+  const workspace = await loadWorkspace(root);
+  const detailPath = path.join(system, "dist/concepts/sample/concept.json");
+  const piecePath = path.join(system, "src/concepts/sample/journal.html");
+  await checkWorkspace(root, { skipBuild: true });
+  const old = JSON.parse(await fs.readFile(detailPath));
+  await fs.appendFile(piecePath, "\n<!-- revision two -->");
+  await extractWorkspace(workspace, { write: false });
+  assert.equal(JSON.parse(await fs.readFile(detailPath)).digest, old.digest);
+  await extractWorkspace(workspace);
+  const index = JSON.parse(await fs.readFile(path.join(system, "dist/concepts.json")));
+  const detail = JSON.parse(await fs.readFile(detailPath));
+  assert.notEqual(index.concepts[0].digest, old.digest);
+  assert.equal(detail.digest, index.concepts[0].digest);
+  const piece = detail.pieces.find(candidate => candidate.file === "journal.html");
+  assert.match(await fs.readFile(path.join(system, "dist", piece.url), "utf8"), /revision two/);
 });
 
 test("a catalog too large to publish is refused by concept, with its embedded HTML", async t => {
