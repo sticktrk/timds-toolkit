@@ -24,7 +24,7 @@
 
 import { isBinaryRuntime, javascriptCommand, packageIdentity, runtimeEnvironment } from "./executable.mjs";
 import { assertBinaryInstallation, binaryInstallationRecord, binaryWorkspaceCommand, isStockWorkspace, readBinaryInstallation, readInstallation, renderBinaryInstructions, requireBinaryRelease, stockWorkspaceCommands, withBinarySelection, withFileRollback } from "./binary-installation.mjs";
-import { CONTRACT_LAYOUT_FILE, checkSingleFileTokens, hasContractGroups, migrateContractGroups, readConceptMediaGroup, syncContractViews } from "./contract-groups.mjs";
+import { CONTRACT_LAYOUT_FILE, checkSingleFileTokens, hasContractGroups, migrateContractGroups, syncContractViews } from "./contract-groups.mjs";
 import { parentLineage, readParentRecord, regularPath, validateOffshootRecords } from "./offshoot-contract.mjs";
 import { loadOffshootSource, readOffshootSourceFile, severOffshoot, shootOffshoot } from "./offshoots.mjs";
 import { describeFeed, feedOffshoot } from "./feed.mjs";
@@ -830,7 +830,7 @@ export async function extractWorkspace(workspace, { write = true, changelog: ren
     lineage: parentLineage(parentRecord),
     manifest: workspace.manifest,
     mediaCatalog: workspace.mediaCatalog,
-    conceptMedia: await readConceptMediaGroup(workspace.designSystemRoot),
+    conceptMedia: (await readMediaCatalog(workspace.designSystemRoot)).conceptMedia,
     video: contract ? {runtime: contract.runtime ?? null, engine: {...runtimeIdentity}, ...(boards ? {boards: boardCatalogSummary(boards.catalog)} : {})} : null,
     write,
   });
@@ -2961,11 +2961,13 @@ export async function runCli(argv) {
       if (!catalog.concepts.some(entry => entry.id === input)) throw new Error(`Unknown concept ${input}`);
       const directory = path.join(designSystemRoot, "src/concepts");
       const release = await lockfile.lock(directory, { retries: 3 });
+      let changed;
       try {
         const target = path.join(directory, input, "concept.json");
         const manifest = JSON.parse(await fs.readFile(target, "utf8"));
         if (manifest.status === "approved") throw new Error("An approved concept cannot be hidden");
-        if (manifest.status !== "archived") {
+        changed = manifest.status !== "archived";
+        if (changed) {
           // Stage outside the concept: an interrupted run leaves nothing in its folder.
           const stage = await fs.mkdtemp(path.join(designSystemRoot, "src", ".concept-"));
           try {
@@ -2975,8 +2977,8 @@ export async function runCli(argv) {
           } finally { await fs.rm(stage, { recursive: true, force: true }); }
         }
       } finally { await release(); }
-      output(`Hidden concept ${input}`);
-      return { id: input, status: "archived" };
+      output(changed ? `Hidden concept ${input}` : `Concept ${input} was already hidden; nothing changed`);
+      return { id: input, status: "archived", changed };
     }
     const init = action === "init" && positional.length === 1 && !options.id;
     if (!init && !(action === "add" && positional.length === 2)) throw new Error("Usage: timds concepts list | concepts hide ID | concepts init | concepts add PATH [--id ID]");

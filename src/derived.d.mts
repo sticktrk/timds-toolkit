@@ -378,6 +378,14 @@ export type DerivedLayer = {
   /** Null for a system that designs no pages. */
   designs: DesignsDocument | null;
   concepts: ConceptsDocument | null;
+  /**
+   * Read one file of the concept section by its artifact-relative path, such
+   * as `concepts/<id>/concept.json` or `concepts/<id>/pieces/<file>`: from
+   * `dist/` locally (a missing file asks for `timds check`), or from the
+   * published base. A path with an empty, `.` or `..` segment, or with `\`,
+   * `%`, `?`, `#` or a control character, is refused, and a local path may
+   * not resolve outside the artifact.
+   */
   readConceptFile?: (artifactRelativePath: string) => Promise<string>;
   /** Null for a system without a CHANGELOG.md. */
   changelog: ChangelogDocument | null;

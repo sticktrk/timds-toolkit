@@ -6,8 +6,7 @@ import { readManifestLike, toolkitPage } from "./designs.mjs";
 import { normalizeMachineConfig } from "./extract.mjs";
 import { escapeHtml, markdownInline } from "./html.mjs";
 import { findingError, parseJsonSource } from "./json-source.mjs";
-import { hasContractGroups, readConceptMediaGroup } from "./contract-groups.mjs";
-import { readMediaCatalog, validateMediaCatalog } from "./media.mjs";
+import { readMediaCatalog } from "./media.mjs";
 import { stylesheetReferences } from "./tokens.mjs";
 
 export const CONCEPT_KINDS = Object.freeze(["website", "logo", "card", "social", "photo", "merch", "pattern", "other"]);
@@ -166,13 +165,9 @@ async function optionalStat(file) {
   return fs.lstat(file).catch(error => { if (error.code === "ENOENT") return null; throw error; });
 }
 
+// Every catalog record, the concept group included in either layout.
 export async function readConceptMedia(root) {
   const { catalog } = await readMediaCatalog(root);
-  if (!await hasContractGroups(root)) {
-    const values = await readConceptMediaGroup(root);
-    catalog.assets.push(...validateMediaCatalog({ schemaVersion: 2, assets: Object.values(values) }).assets);
-    if (new Set(catalog.assets.map(asset => asset.key)).size !== catalog.assets.length) throw new Error("Duplicate media key in media/concepts.json and media.json");
-  }
   return new Map(catalog.assets.map(asset => [asset.key, asset]));
 }
 
@@ -280,38 +275,30 @@ async function prepareSection(root, suppliedManifest) {
       return {
         ...piece, url: pieceUrl(concept, piece, basePrefix), bytes: bytes.length,
         sha256: digestOf(bytes),
-        ...(/\.html$/i.test(piece.file) ? { html: bytes.toString("utf8") } : {}),
       };
     });
-    const { html, ...leadPiece } = pieces[0];
-    return { ...concept, url, markdownUrl: url + "index.md", documentUrl: url + "concept.json", leadPiece, pieces };
+    return { ...concept, url, markdownUrl: url + "index.md", documentUrl: url + "concept.json", leadPiece: pieces[0], pieces };
   });
   const approved = concepts.find(concept => concept.status === "approved")?.id ?? null;
   if (concepts.length && !approved && manifest.version) catalog.warnings.push("src/concepts: this version has concepts but no approved direction");
+  const entries = concepts.map(({ id, title, summary, status, created, decided, leadPiece, url, markdownUrl, documentUrl, digest }) =>
+    ({ id, title, summary, status, created, decided, leadPiece, url, markdownUrl, documentUrl, digest }));
   const document = {
-    schemaVersion: 1, system: { id: manifest.systemId, name: manifest.name, version: manifest.version },
-    url: basePrefix + "/concepts.json", base: null, usage: CONCEPT_USAGE, count: concepts.length, approved, concepts,
+    schemaVersion: 2, system: { id: manifest.systemId, name: manifest.name, version: manifest.version },
+    url: basePrefix + "/concepts.json", base: null, usage: CONCEPT_USAGE, count: concepts.length, approved, concepts: entries,
   };
-  checkCatalogSize(document);
+  const size = Buffer.byteLength(JSON.stringify(document, null, 2) + "\n");
+  if (size > MAX_CONCEPTS_DOCUMENT_BYTES) {
+    // Pieces live in each detail document, so only entry text can fill the index.
+    const bytes = value => value.toLocaleString("en-US");
+    const largest = entries.map(entry => [entry.id, Buffer.byteLength(JSON.stringify(entry))]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    throw new Error([
+      `src/concepts: concepts.json would be ${bytes(size)} bytes, over its ${bytes(MAX_CONCEPTS_DOCUMENT_BYTES)}-byte limit.`,
+      `Largest entries: ${largest.map(([id, size]) => `${id} (${bytes(size)} bytes)`).join(", ")}.`,
+      "Shorten the titles and summaries of these concepts; their pieces do not count toward this limit.",
+    ].join("\n"));
+  }
   return { document, concepts, warnings: catalog.warnings, warningFindings: catalog.warningFindings, base, basePrefix, entry, machine, files: catalog.files };
-}
-
-const grouped = value => value.toLocaleString("en-US");
-
-// Measured as extract writes the file, so check refuses what validation and
-// publication would refuse later, naming the concepts that fill it.
-function checkCatalogSize(document) {
-  const size = Buffer.byteLength(`${JSON.stringify(document, null, 2)}\n`);
-  if (size <= MAX_CONCEPTS_DOCUMENT_BYTES) return;
-  const embedded = document.concepts
-    .map(concept => ({ id: concept.id, bytes: concept.pieces.reduce((sum, piece) => sum + (piece.html === undefined ? 0 : Buffer.byteLength(JSON.stringify(piece.html))), 0) }))
-    .filter(entry => entry.bytes)
-    .sort((a, b) => b.bytes - a.bytes || a.id.localeCompare(b.id, "en"));
-  throw new Error([
-    `src/concepts: concepts.json would be ${grouped(size)} bytes, over its ${grouped(MAX_CONCEPTS_DOCUMENT_BYTES)}-byte limit. It embeds every HTML piece:`,
-    ...embedded.map(entry => `- ${entry.id}: ${grouped(entry.bytes)} bytes of embedded HTML`),
-    "Use fewer or smaller HTML pieces: show a page as an image, or remove a direction you no longer need (archived directions are still published).",
-  ].join("\n"));
 }
 
 function markdownMirror(concept) {
@@ -363,8 +350,7 @@ async function writeSection(directory, section, stylesheets) {
   for (const concept of section.concepts) {
     const folder = path.join(directory, concept.id);
     await fs.mkdir(folder);
-    const pieces = concept.pieces.map(({ html, ...metadata }) => metadata);
-    await fs.writeFile(path.join(folder, "concept.json"), JSON.stringify({ ...concept, pieces }, null, 2) + "\n");
+    await fs.writeFile(path.join(folder, "concept.json"), JSON.stringify(concept, null, 2) + "\n");
     for (const [file, bytes] of section.files.get(concept.id)) {
       const output = path.join(folder, "pieces", file);
       await fs.mkdir(path.dirname(output), { recursive: true });

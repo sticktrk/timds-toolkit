@@ -408,7 +408,7 @@ test("a published base serves the layer the CDN holds", async (t) => {
       : { ok: true, status: 200, text: async () => body };
   };
   const client = await connect(await createDesignSystemReadMcpServer({ published: base, fetchImpl }));
-  // The concept catalog embeds every mockup: only reads that use it request it.
+  // Only reads that use concepts request the catalog.
   const conceptRequests = () => requested.filter((url) => url.endsWith("/concepts.json")).length;
   await ok(client, "get_tokens", {});
   assert.equal(conceptRequests(), 0, "starting the reader and reading tokens leave concepts.json alone");
@@ -425,23 +425,34 @@ test("a published base serves the layer the CDN holds", async (t) => {
   canonical.concepts[0].documentUrl = base + canonical.concepts[0].documentUrl;
   files["concepts.json"] = JSON.stringify(canonical);
   assert.match((await ok(client, "read_concept", { concept: "sample", piece: "journal.html" })).html, /<html/i);
-  // A schema 1 catalog embeds each proposal: it answers when a detail file is absent or from another publication.
-  const journal = canonical.concepts[0].pieces.find(piece => piece.file === "journal.html").html;
+  // A compact index holds no copy of a proposal: an absent or mismatched detail file is an error.
   const detailFiles = { "concepts/sample/pieces/journal.html": undefined, "concepts/sample/concept.json": JSON.stringify({ ...JSON.parse(files["concepts/sample/concept.json"]), digest: "another" }) };
   const kept = Object.fromEntries(Object.keys(detailFiles).map(file => [file, files[file]]));
   for (const [file, body] of [...Object.entries(detailFiles), ["concepts/sample/concept.json", undefined]]) {
     files[file] = body;
-    assert.equal((await ok(client, "read_concept", { concept: "sample", piece: "journal.html" })).html, journal);
+    assert.equal((await call(client, "read_concept", { concept: "sample", piece: "journal.html" })).isError, true);
   }
-  assert.equal((await ok(client, "read_concept", { concept: "sample" })).concept.pieces.length, canonical.concepts[0].pieces.length);
   Object.assign(files, kept);
+  // Releases before detail documents store their HTML only in the schema 1 catalog.
+  const { documentUrl, digest, leadPiece, ...oldConcept } = JSON.parse(files["concepts/sample/concept.json"]);
+  const html = files["concepts/sample/pieces/journal.html"];
+  oldConcept.pieces.find(piece => piece.file === "journal.html").html = html;
+  files["concepts.json"] = JSON.stringify({ ...layer.concepts, schemaVersion: 1, concepts: [oldConcept] });
+  delete files["concepts/sample/concept.json"];
+  delete files["concepts/sample/pieces/journal.html"];
+  const start = requested.length;
+  assert.equal((await ok(client, "read_concept", { concept: "sample", piece: "journal.html" })).html, html);
+  assert.equal(requested.slice(start).some(url => url.includes("/concepts/")), false);
+  // A schema 1 catalog that names a detail document answers from its embedded copy when that file is absent.
+  files["concepts.json"] = JSON.stringify({ ...layer.concepts, schemaVersion: 1, concepts: [{ ...oldConcept, documentUrl, digest }] });
+  assert.equal((await ok(client, "read_concept", { concept: "sample", piece: "journal.html" })).html, html);
   // A release without concepts makes no request for the catalog, even from the concept tools.
   const withoutConcepts = { ...layer.index };
   delete withoutConcepts.concepts;
   files["index.json"] = JSON.stringify(withoutConcepts);
   assert.equal((await ok(client, "list_concepts")).total, 0);
   assert.equal((await ok(client, "describe_system", {})).concepts, null);
-  assert.equal(conceptRequests(), 8);
+  assert.equal(conceptRequests(), 9);
   files["index.json"] = JSON.stringify(layer.index);
   assert.equal(described.system.source, "published");
   assert.equal(described.system.published, layer.system.version);

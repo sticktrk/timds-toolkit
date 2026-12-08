@@ -29,9 +29,10 @@
 // that style its blocks. An `exclude` pattern still leaves it out.
 //
 // Brand concepts never enter a bundle, whatever a pattern names: their source
-// (`src/concepts`), rendered section and catalog, the `media/concepts.json`
-// group and the local files only it names are skipped, and a bundled
-// `media.json` is written without that group's records.
+// (`src/concepts`), rendered section and catalog, the concept media group
+// files (`media/concepts.json` and any nested `media/concepts/` group, see
+// readMediaCatalog) and the local files only they name are skipped, and a
+// bundled `media.json` is written without those records.
 //
 // A workspace site (`site/`, see workspace-site.mjs) is its own package with
 // its own dependencies and build output, so the walk never enters it: a
@@ -45,7 +46,6 @@ import path from "node:path";
 import { POSTING_SOURCE_FILE } from "./posting.mjs";
 import { WORKSPACE_SITE_DIRECTORY, findWorkspaceSite } from "./workspace-site.mjs";
 import { readMediaCatalog } from "./media.mjs";
-import { readConceptMediaGroup } from "./contract-groups.mjs";
 import { isGeneratedConceptsCatalog, isGeneratedConceptsDirectory } from "./concept-assets.mjs";
 
 export const BUNDLE_SCHEMA_VERSION = 1;
@@ -132,16 +132,16 @@ export async function collectBundleFiles(designSystemRoot, config, { outputDirec
   const conceptCatalogPath = path.posix.join(artifactEntryDir, "concepts.json");
   const conceptSection = await isGeneratedConceptsDirectory(path.join(designSystemRoot, ...conceptSectionPath.split("/"))) ? conceptSectionPath : null;
   const conceptCatalog = await isGeneratedConceptsCatalog(path.join(designSystemRoot, ...conceptCatalogPath.split("/"))) ? conceptCatalogPath : null;
-  const conceptMedia = await readConceptMediaGroup(designSystemRoot);
+  const { catalog, conceptMedia, conceptSources } = await readMediaCatalog(designSystemRoot);
   // A remote image's filename does not reserve a matching local bundle path.
   const conceptAssets = new Set(Object.values(conceptMedia).map(asset => asset.path).filter(Boolean));
   if (conceptAssets.size) {
-    const { catalog } = await readMediaCatalog(designSystemRoot);
     for (const asset of catalog.assets) {
       if (!Object.hasOwn(conceptMedia, asset.key)) conceptAssets.delete(asset.path ?? `src/assets/${asset.filename}`);
     }
     for (const source of [...conceptAssets]) conceptAssets.add(path.posix.join(artifactEntryDir, source.slice(4)));
   }
+  for (const source of conceptSources) conceptAssets.add(source);
   const siteDirectory = findWorkspaceSite(designSystemRoot) ? WORKSPACE_SITE_DIRECTORY : null;
   const found = [];
   const skipped = [];
@@ -149,7 +149,7 @@ export async function collectBundleFiles(designSystemRoot, config, { outputDirec
     const entries = (await fs.readdir(directory, { withFileTypes: true })).sort((left, right) => left.name.localeCompare(right.name));
     for (const entry of entries) {
       const relative = relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name;
-      if (conceptAssets.has(relative) || relative === "media/concepts.json" || relative === "src/concepts" || relative === conceptSection || relative === conceptCatalog) continue;
+      if (conceptAssets.has(relative) || relative === "src/concepts" || relative === conceptSection || relative === conceptCatalog) continue;
       if (entry.isSymbolicLink()) {
         if (config.include.some((pattern) => matchesPattern(relative, pattern))) skipped.push(relative);
         continue;

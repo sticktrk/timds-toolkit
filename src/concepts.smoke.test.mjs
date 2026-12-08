@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { readConcept, readConceptMedia } from "./concepts.mjs";
 import { publishExtractedIndex } from "./artifact.mjs";
 import { checkWorkspace, extractWorkspace, initializeRepository, loadWorkspace } from "./core.mjs";
+import { addMediaFile } from "./media.mjs";
 
 const sampleConcept = fileURLToPath(new URL("../templates/starter/src/concepts/sample", import.meta.url));
 
@@ -52,7 +53,9 @@ test("checking a concept publishes its pieces without changing the system's bran
   const [concept] = published.concepts;
   assert.equal(concept.id, "sample");
   assert.equal(published.approved, null);
-  const piece = concept.pieces[0];
+  assert.equal(published.schemaVersion, 2);
+  assert.equal(concept.pieces, undefined);
+  const piece = JSON.parse(await read("dist" + concept.documentUrl)).pieces[0];
   const bytes = await fs.readFile(path.join(root, "dist", piece.url));
   assert.equal(bytes.length, piece.bytes);
   assert.match(piece.sha256, /^[a-f0-9]{64}$/);
@@ -190,7 +193,7 @@ test("extracting a changed workspace writes the detail and HTML referenced by th
   assert.match(await fs.readFile(path.join(system, "dist", piece.url), "utf8"), /revision two/);
 });
 
-test("a catalog too large to publish is refused by concept, with its embedded HTML", async t => {
+test("concepts with more than 12 MB of mockups publish a compact index", async t => {
   const { root, system } = await adoptSample(t, { sample: false });
   const filler = "<p>" + "x".repeat(480_000) + "</p>";
   for (const id of ["heavy-a", "heavy-b"]) {
@@ -203,13 +206,58 @@ test("a catalog too large to publish is refused by concept, with its embedded HT
     }
     await fs.writeFile(path.join(folder, "concept.json"), JSON.stringify({ schemaVersion: 1, title: id, summary: "Heavy.", pieces }));
   }
+  await checkWorkspace(root, { skipBuild: true });
+  const index = await fs.readFile(path.join(system, "dist/concepts.json"), "utf8");
+  assert.ok(index.length < 10000);
+  assert.equal(JSON.parse(index).schemaVersion, 2);
+  for (const id of ["heavy-a", "heavy-b"]) {
+    const detail = JSON.parse(await fs.readFile(path.join(system, "dist/concepts", id, "concept.json")));
+    assert.equal(detail.pieces.length, 13);
+    assert.equal(detail.pieces[0].html, undefined);
+  }
+});
+
+test("checking refuses an oversized schema 2 index even when its piece files are small", async t => {
+  const { root, system } = await adoptSample(t, { sample: false });
+  const summary = "x".repeat(480_000);
+  for (let i = 0; i < 25; i++) {
+    const id = `direction-${i}`;
+    const dir = path.join(system, "src/concepts", id);
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, "page.html"), "<p>Sample</p>");
+    await fs.writeFile(path.join(dir, "concept.json"), JSON.stringify({
+      schemaVersion: 1, title: id, summary, pieces: [{ kind: "website", file: "page.html" }],
+    }));
+  }
   await assert.rejects(checkWorkspace(root, { skipBuild: true }), error => {
-    assert.match(error.message, /concepts\.json/);
-    assert.match(error.message, /heavy-a: [\d,]+ bytes of embedded HTML/);
-    assert.match(error.message, /heavy-b: [\d,]+ bytes of embedded HTML/);
-    assert.match(error.message, /fewer or smaller HTML pieces/);
+    assert.match(error.message, /concepts\.json would be \d{2},\d{3},\d{3} bytes, over its 11,997,952-byte limit/);
+    assert.match(error.message, /Largest entries: direction-\d+ \(480,\d{3} bytes\)/);
+    assert.match(error.message, /Shorten the titles and summaries/);
     return true;
   });
+});
+
+test("a single-file system publishes concept media beside media.json and validates that file", async t => {
+  const { root, system } = await adoptSample(t);
+  await fs.writeFile(path.join(root, "ridge.webp"), "ridge image bytes");
+  const options = { key: "concepts.sample.ridge", publish: true, portalUrl: "https://portal.example.test", token: "test-token",
+    fetchImpl: async (url, init) => Response.json({ asset: { id: "ridge1234", publicUrl: `https://assets.example.test/${JSON.parse(init.body).sha256}/ridge.webp` }, reused: true }) };
+  await addMediaFile(await loadWorkspace(root, { editing: true }), "ridge.webp", options);
+  const held = JSON.parse(await fs.readFile(path.join(system, "media/concepts.json"), "utf8"));
+  const published = held[options.key];
+  assert.match(published.publicUrl, /^https:\/\/assets\.example\.test\//);
+  assert.deepEqual(JSON.parse(await fs.readFile(path.join(system, "media.json"), "utf8")).assets, []);
+  const file = path.join(system, "src/concepts/sample/concept.json");
+  const manifest = JSON.parse(await fs.readFile(file, "utf8"));
+  manifest.pieces.unshift({ kind: "photo", media: options.key, alt: "A ridge" });
+  await fs.writeFile(file, JSON.stringify(manifest));
+  await checkWorkspace(root, { skipBuild: true });
+  assert.equal(JSON.parse(await fs.readFile(path.join(system, "dist/concepts/sample/concept.json"), "utf8")).pieces[0].url, published.publicUrl);
+  await fs.writeFile(path.join(system, "media/concepts.json"), JSON.stringify({ [options.key]: { ...published, path: 5 } }));
+  await assert.rejects(checkWorkspace(root, { skipBuild: true }), /media\/concepts\.json concepts\.sample\.ridge\.path must name an exact file/);
+  await fs.writeFile(path.join(system, "media/concepts.json"), JSON.stringify(held));
+  await fs.writeFile(path.join(system, "media.json"), JSON.stringify({ schemaVersion: 2, assets: [published] }));
+  await assert.rejects(checkWorkspace(root, { skipBuild: true }), /media\/concepts\.json repeats media key concepts\.sample\.ridge from media\.json/);
 });
 
 test("concept text cannot add sections or links to llms.txt and the Markdown mirror", async t => {
@@ -244,7 +292,7 @@ test("checking a media-backed proposal resolves its pieces and leaves brand deli
   const asset = { key: "concepts.sample.ridge", id: "ridge1234", filename: "ridge.webp", title: "Ridge", contentType: "image/webp", bytes: 13, sha256: "a".repeat(64), publicUrl: "https://media.example.com/ridge.webp" };
   const backdrop = { ...asset, key: "concepts.sample.backdrop", id: "backdrop1", filename: "sky.webp", bytes: 37, publicUrl: "https://media.example.com/sky.webp" };
   const brandPhoto = { ...asset, key: "brand.ridge", id: "brand5678", title: "Brand photo" };
-  const { root, system } = await adoptSample(t, { bundle: { include: ["tokens.json", "media.json", "src/assets/**"] }, before: async system => {
+  const { root, system } = await adoptSample(t, { bundle: { include: ["tokens.json", "media.json", "media/**", "src/assets/**"] }, before: async system => {
     for (const directory of [".timds", "tokens", "media", "src/assets"]) await fs.mkdir(path.join(system, directory), { recursive: true });
     await fs.writeFile(path.join(system, ".timds/contract-layout.json"), JSON.stringify({ schemaVersion: 1 }));
     await fs.writeFile(path.join(system, "tokens/basic.json"), "{}");
@@ -261,9 +309,13 @@ test("checking a media-backed proposal resolves its pieces and leaves brand deli
   const file = path.join(folder, "concept.json");
   const manifest = JSON.parse(await fs.readFile(file));
   await fs.writeFile(path.join(system, "media/concepts.json"), JSON.stringify({ [asset.key]: asset, [backdrop.key]: backdrop }));
+  // A nested concepts.* group is concept media as well.
+  const nested = { ...asset, key: "concepts.extra.sky", id: "extra1234", publicUrl: "https://media.example.com/extra.webp?v=1&copy=2" };
+  await fs.mkdir(path.join(system, "media/concepts"));
+  await fs.writeFile(path.join(system, "media/concepts/extra.json"), JSON.stringify({ [nested.key]: nested }));
   manifest.pieces = [{ kind: "photo", media: asset.key, alt: "A ridge" }, { kind: "website", file: "page.html" }];
   await fs.writeFile(file, JSON.stringify(manifest));
-  await fs.writeFile(path.join(folder, "page.html"), '<link rel="stylesheet" href="page.css"><img alt="A ridge" src="{{media:concepts.sample.ridge}}">');
+  await fs.writeFile(path.join(folder, "page.html"), '<link rel="stylesheet" href="page.css"><img alt="A ridge" src="{{media:concepts.sample.ridge}}"><img alt="Sky" src="{{media:concepts.extra.sky}}">');
   await fs.writeFile(path.join(folder, "page.css"), '.ridge{background-image:url("{{media:concepts.sample.backdrop}}")}');
   await checkWorkspace(root, { skipBuild: true });
   const detail = JSON.parse(await dist("concepts/sample/concept.json"));
@@ -273,12 +325,14 @@ test("checking a media-backed proposal resolves its pieces and leaves brand deli
   assert.equal(JSON.parse(await dist("concepts.json")).concepts[0].digest, detail.digest);
   assert.match(await dist("concepts/sample/pieces/page.css"), /https:\/\/media\.example\.com\/sky\.webp/);
   assert.match(await dist("concepts/sample/pieces/page.html"), /https:\/\/media\.example\.com\/ridge\.webp/);
+  // An attribute decodes character references: its URL keeps & literal only as &amp;.
+  assert.match(await dist("concepts/sample/pieces/page.html"), /extra\.webp\?v=1&amp;copy=2"/);
   assert.deepEqual(await brand(), before);
   const [listed] = JSON.parse(execFileSync(process.execPath, [
     fileURLToPath(new URL("../bin/timds.mjs", import.meta.url)), "concepts", "list", "--json", "--root", root,
   ]));
   const html = await dist("concepts/sample/pieces/page.html"), css = await dist("concepts/sample/pieces/page.css");
-  assert.equal(listed.bytes, Buffer.byteLength(html + css) + asset.bytes + backdrop.bytes);
+  assert.equal(listed.bytes, Buffer.byteLength(html + css) + asset.bytes + backdrop.bytes + nested.bytes);
   const source = await readConcept(folder, { media: await readConceptMedia(system) });
   assert.equal(source.digest, detail.digest);
   assert.match(source.files.get("page.html").toString(), /\{\{media:/);
