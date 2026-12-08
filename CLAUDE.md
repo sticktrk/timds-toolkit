@@ -88,7 +88,8 @@ branch: `version`, `run`, `init`, the hosted session set (`start`, `pull`,
 `stream senders|add|remove|log` (the system event stream, delegated to
 `runSystemStreamCli` in `src/hosted-stream.mjs`),
 `upgrade`, `dependencies check`, `login` and `auth
-login|status|logout`, `skills install`, `defaults`, `designs init`, `starter
+login|status|logout`, `skills install`, `defaults`, `designs init`, `concepts
+init|add|list|hide`, `starter
 sync|status|migrate`, `shoot`, `feed`, `sever`, `installation adopt`, `doctor`, `brand`,
 `dev`, `check`, `extract`, `publish`, `artifact publish`, `preview`, `diff`, `assets` (alias
 `media`) `list|add|backfill-metadata|publish|pull`, `video` (its own
