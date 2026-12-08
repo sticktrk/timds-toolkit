@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { MAX_ARTIFACT_FILE_BYTES, MAX_ARTIFACT_FILES, MAX_ARTIFACT_TOTAL_BYTES } from "./artifact-files.mjs";
@@ -6,6 +7,7 @@ import { parse as parseHtml, parseFragment } from "parse5";
 import * as css from "css-tree";
 import { SaxesParser } from "saxes";
 
+export const digestOf = value => createHash("sha256").update(value).digest("hex");
 const extensions = new Set([".html", ".css", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".woff2"]);
 const forbiddenElements = new Set(["script", "noscript", "base", "iframe", "frame", "frameset", "object", "embed", "applet", "portal", "fencedframe", "form", "foreignobject", "math", "animate", "animatemotion", "animatetransform", "animatecolor", "set", "discard", "handler", "listener"]);
 const urlAttributes = new Set(["src", "href", "poster", "background", "action", "formaction", "cite", "longdesc", "lowsrc", "dynsrc", "usemap", "profile", "manifest"]);
@@ -237,6 +239,7 @@ function localReference(from, reference) {
 
 export async function readConceptAssets(directory, pieces, label, location, resolveMedia, renderMedia) {
   const files = new Map();
+  const sourceDigests = [];
   const pending = new Map(pieces.flatMap((piece, index) => piece.file ? [[piece.file, () => location?.("pieces", index, "file")]] : []));
   let totalBytes = 0;
   for (const [file, declaredAt] of pending) {
@@ -246,6 +249,7 @@ export async function readConceptAssets(directory, pieces, label, location, reso
       const extension = path.posix.extname(file).toLowerCase();
       let bytes = await readConceptFile(directory, file, limit(extension));
       readingFile = false;
+      sourceDigests.push([file, digestOf(bytes)]);
       totalBytes += bytes.length;
       if (pending.size > MAX_ARTIFACT_FILES || totalBytes > MAX_ARTIFACT_TOTAL_BYTES) throw new Error("concept exceeds the artifact file or byte limit");
       const references = [];
@@ -287,5 +291,5 @@ export async function readConceptAssets(directory, pieces, label, location, reso
       throw source ? findingError([{ message, ...source }]) : new Error(message);
     }
   }
-  return files;
+  return { files, sourceDigests };
 }

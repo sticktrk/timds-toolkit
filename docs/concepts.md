@@ -17,7 +17,7 @@ A minimal `concept.json` for a folder containing a `mark.svg` reads:
 }
 ```
 
-Each concept has a title, summary and at least one ordered piece. Set `status` to `proposed` (the default), `approved` or `archived`. A system can have one approved concept at a time. The optional `decided` field gives the decision date as `YYYY-MM-DD`. A revision keeps its id. A new direction gets a new id. Hiding archives a concept. A published concept is public. Run `timds concepts list` to see every id, title, status, piece count and size. Run `timds concepts hide ID` to archive a proposal and record today’s decision date. The command refuses the approved direction. Restore a hidden direction to `proposed` before approving it. A system supports 200 concepts and warns from 100.
+Each concept has a title, summary and at least one ordered piece. Set `status` to `proposed` (the default), `approved` or `archived`. A system can have one approved concept at a time. The optional `decided` field gives the decision date as `YYYY-MM-DD`. A revision keeps its id. A new direction gets a new id. Hiding archives a concept. A published concept is public. Run `timds concepts list` to see every id, title, status, piece count and size. The size counts rendered pieces, their local dependencies and each referenced catalog image once. Run `timds concepts hide ID` to archive a proposal and record today’s decision date. The command refuses the approved direction. Restore a hidden direction to `proposed` before approving it. A system supports 200 concepts and warns from 100.
 
 The optional `created` date uses `YYYY-MM-DD`. The optional `origin` records `by` (generator, agent or designer), and can include `from` (the id of an earlier direction) and a short `note`.
 

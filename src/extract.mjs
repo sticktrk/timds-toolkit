@@ -634,7 +634,14 @@ export async function extractArtifact({ artifactRoot, manifest, manifestSource, 
   const baseDirectory = entryDirectory === "." ? artifactRoot : path.join(artifactRoot, entryDirectory);
   const basePrefix = entryDirectory === "." ? "" : `/${entryDirectory}`;
 
-  const byUrl = new Map(mediaCatalog.assets.map((asset) => [asset.publicUrl, asset]));
+  const byUrl = new Map();
+  const conceptMediaUrls = new Set(Object.values(conceptMedia).flatMap(asset => [asset.publicUrl, asset.path && "/" + asset.path.slice(4)].filter(Boolean)));
+  for (const asset of mediaCatalog.assets) {
+    if (Object.hasOwn(conceptMedia, asset.key)) continue;
+    byUrl.set(asset.publicUrl, asset);
+    conceptMediaUrls.delete(asset.publicUrl);
+    conceptMediaUrls.delete(asset.path ? "/" + asset.path.slice(4) : "/assets/" + asset.filename);
+  }
   const joinMedia = (source) => {
     const record = byUrl.get(source);
     if (!record) return { url: source };
@@ -689,7 +696,6 @@ export async function extractArtifact({ artifactRoot, manifest, manifestSource, 
   const harvested = await harvestStylesheets(pageFiles, baseDirectory, artifactRoot);
   const tokens = buildTokensDocument({ manifest, manifestSource, stylesheets: harvested.stylesheets, records: harvested.records });
   const tokensUrl = `${basePrefix}/tokens.json`;
-  const conceptMediaUrls = new Set(Object.values(conceptMedia).flatMap(asset => [asset.publicUrl, asset.path && "/" + asset.path.slice(4)].filter(Boolean)));
   const { kit: brand, warnings: brandWarnings } = buildBrandKit({ manifest, manifestSource, tokens, pages, conceptMediaUrls, renderBlock: blockToMarkdown, fonts: harvested.fonts });
   const brandUrl = `${basePrefix}/brand.json`;
   const designsUrl = designs ? `${basePrefix}/designs.json` : null;

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { readConcept, readConceptMedia } from "./concepts.mjs";
 import { publishExtractedIndex } from "./artifact.mjs";
 import { checkWorkspace, initializeRepository } from "./core.mjs";
 
@@ -221,32 +222,47 @@ test("plain files beside the concept directories are ignored, and misnamed direc
 });
 
 test("checking a media-backed proposal resolves its pieces and leaves brand deliverables intact", async t => {
-  const { root, system } = await adoptSample(t, { bundle: { include: ["tokens.json", "media.json"] }, before: async system => {
-    await fs.writeFile(path.join(system, "media.json"), JSON.stringify({ schemaVersion: 2, assets: [] }));
+  const asset = { key: "concepts.sample.ridge", id: "ridge1234", filename: "ridge.webp", title: "Ridge", contentType: "image/webp", bytes: 13, sha256: "a".repeat(64), publicUrl: "https://media.example.com/ridge.webp" };
+  const backdrop = { ...asset, key: "concepts.sample.backdrop", id: "backdrop1", filename: "sky.webp", bytes: 37, publicUrl: "https://media.example.com/sky.webp" };
+  const brandPhoto = { ...asset, key: "brand.ridge", id: "brand5678", title: "Brand photo" };
+  const { root, system } = await adoptSample(t, { bundle: { include: ["tokens.json", "media.json", "src/assets/**"] }, before: async system => {
+    for (const directory of [".timds", "tokens", "media", "src/assets"]) await fs.mkdir(path.join(system, directory), { recursive: true });
+    await fs.writeFile(path.join(system, ".timds/contract-layout.json"), JSON.stringify({ schemaVersion: 1 }));
+    await fs.writeFile(path.join(system, "tokens/basic.json"), "{}");
+    await fs.writeFile(path.join(system, "media/brand.json"), JSON.stringify({ [brandPhoto.key]: brandPhoto }));
+    await fs.writeFile(path.join(system, "src/assets/ridge.webp"), "A separately bundled local image");
+    await fs.writeFile(path.join(system, "dist/index.html"), `<main><h1>Media</h1><section><h2>Brand photos</h2><img data-timds-role="photo" alt="Ridge" src="${brandPhoto.publicUrl}"></section></main>`);
   } });
   const dist = file => fs.readFile(path.join(system, "dist", file), "utf8");
-  const brand = () => Promise.all(["tokens.json", "brand.json", "bundle.json"].map(dist));
+  const brand = () => Promise.all(["tokens.json", "brand.json", "bundle.json", "bundle/media.json", "bundle/src/assets/ridge.webp"].map(dist));
   await checkWorkspace(root, { skipBuild: true });
   const before = await brand();
+  assert.equal(JSON.parse(await dist("brand.json")).imagery[0].media.key, brandPhoto.key);
   const folder = path.join(system, "src/concepts/sample");
   const file = path.join(folder, "concept.json");
   const manifest = JSON.parse(await fs.readFile(file));
-  const asset = { key: "concepts.sample.ridge", id: "ridge1234", filename: "ridge.webp", title: "Ridge", contentType: "image/webp", bytes: 13, sha256: "a".repeat(64), publicUrl: "https://media.example.com/ridge.webp" };
-  await fs.mkdir(path.join(system, "media"), { recursive: true });
-  await fs.writeFile(path.join(system, "media/concepts.json"), JSON.stringify({ [asset.key]: asset }));
+  await fs.writeFile(path.join(system, "media/concepts.json"), JSON.stringify({ [asset.key]: asset, [backdrop.key]: backdrop }));
   manifest.pieces = [{ kind: "photo", media: asset.key, alt: "A ridge" }, { kind: "website", file: "page.html" }];
   await fs.writeFile(file, JSON.stringify(manifest));
   await fs.writeFile(path.join(folder, "page.html"), '<link rel="stylesheet" href="page.css"><img alt="A ridge" src="{{media:concepts.sample.ridge}}">');
-  await fs.writeFile(path.join(folder, "page.css"), '.ridge{background-image:url("{{media:concepts.sample.ridge}}")}');
+  await fs.writeFile(path.join(folder, "page.css"), '.ridge{background-image:url("{{media:concepts.sample.backdrop}}")}');
   await checkWorkspace(root, { skipBuild: true });
   const detail = JSON.parse(await dist("concepts/sample/concept.json"));
   assert.equal(detail.pieces[0].url, asset.publicUrl);
   assert.equal(detail.pieces[0].sha256, asset.sha256);
   assert.equal(detail.pieces[1].html, undefined);
   assert.equal(JSON.parse(await dist("concepts.json")).concepts[0].digest, detail.digest);
-  assert.match(await dist("concepts/sample/pieces/page.css"), /https:\/\/media\.example\.com\/ridge\.webp/);
+  assert.match(await dist("concepts/sample/pieces/page.css"), /https:\/\/media\.example\.com\/sky\.webp/);
   assert.match(await dist("concepts/sample/pieces/page.html"), /https:\/\/media\.example\.com\/ridge\.webp/);
   assert.deepEqual(await brand(), before);
+  const [listed] = JSON.parse(execFileSync(process.execPath, [
+    fileURLToPath(new URL("../bin/timds.mjs", import.meta.url)), "concepts", "list", "--json", "--root", root,
+  ]));
+  const html = await dist("concepts/sample/pieces/page.html"), css = await dist("concepts/sample/pieces/page.css");
+  assert.equal(listed.bytes, Buffer.byteLength(html + css) + asset.bytes + backdrop.bytes);
+  const source = await readConcept(folder, { media: await readConceptMedia(system) });
+  assert.equal(source.digest, detail.digest);
+  assert.match(source.files.get("page.html").toString(), /\{\{media:/);
   await fs.appendFile(path.join(folder, "page.css"), ".ridge { display: block }");
   await checkWorkspace(root, { skipBuild: true });
   assert.notEqual(JSON.parse(await dist("concepts.json")).concepts[0].digest, detail.digest);

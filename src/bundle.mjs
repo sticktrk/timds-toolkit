@@ -39,6 +39,7 @@ import path from "node:path";
 
 import { POSTING_SOURCE_FILE } from "./posting.mjs";
 import { WORKSPACE_SITE_DIRECTORY, findWorkspaceSite } from "./workspace-site.mjs";
+import { readMediaCatalog } from "./media.mjs";
 import { readConceptMediaGroup } from "./contract-groups.mjs";
 import { isGeneratedConceptsCatalog, isGeneratedConceptsDirectory } from "./concept-assets.mjs";
 
@@ -127,7 +128,15 @@ export async function collectBundleFiles(designSystemRoot, config, { outputDirec
   const conceptSection = await isGeneratedConceptsDirectory(path.join(designSystemRoot, ...conceptSectionPath.split("/"))) ? conceptSectionPath : null;
   const conceptCatalog = await isGeneratedConceptsCatalog(path.join(designSystemRoot, ...conceptCatalogPath.split("/"))) ? conceptCatalogPath : null;
   const conceptMedia = await readConceptMediaGroup(designSystemRoot);
-  const conceptAssets = new Set(Object.values(conceptMedia).map(asset => asset.path ?? `src/assets/${asset.filename}`));
+  // A remote image's filename does not reserve a matching local bundle path.
+  const conceptAssets = new Set(Object.values(conceptMedia).map(asset => asset.path).filter(Boolean));
+  if (conceptAssets.size) {
+    const { catalog } = await readMediaCatalog(designSystemRoot);
+    for (const asset of catalog.assets) {
+      if (!Object.hasOwn(conceptMedia, asset.key)) conceptAssets.delete(asset.path ?? `src/assets/${asset.filename}`);
+    }
+    for (const source of [...conceptAssets]) conceptAssets.add(path.posix.join(artifactEntryDir, source.slice(4)));
+  }
   const siteDirectory = findWorkspaceSite(designSystemRoot) ? WORKSPACE_SITE_DIRECTORY : null;
   const found = [];
   const skipped = [];

@@ -2264,7 +2264,7 @@ Usage:
   timds dependencies check [--root PATH]
   timds skills install [--root PATH | --global] [--portal-url URL --system-id ID [--system-name NAME] [--studio-url URL]] [--force]
   timds defaults [--root PATH] [--apply] [--dry-run]
-  timds concepts list [--root PATH]
+  timds concepts list [--json] [--root PATH]
   timds concepts hide ID [--root PATH]
   timds concepts init [--root PATH]
   timds concepts add PATH [--id ID] [--root PATH]
@@ -2943,11 +2943,8 @@ export async function runCli(argv) {
     if (action === "list" && positional.length === 1) {
       const { designSystemRoot } = await loadWorkspace(root, { editing: true });
       const catalog = await readConceptCatalog(designSystemRoot);
-      const rows = catalog.concepts.map(({ id, title, status, pieces }) => {
-        const media = new Map(pieces.filter(piece => piece.media).map(piece => [piece.media, piece.bytes]));
-        const localBytes = [...catalog.files.get(id).values()].reduce((sum, file) => sum + file.length, 0);
-        return { id, title, status, pieces: pieces.length, bytes: [...media.values()].reduce((sum, bytes) => sum + bytes, localBytes) };
-      });
+      const rows = catalog.concepts.map(({ id, title, status, pieces }) =>
+        ({ id, title, status, pieces: pieces.length, bytes: catalog.sizes.get(id) }));
       if (options.json) output(JSON.stringify(rows, null, 2));
       else {
         output("ID\tTitle\tStatus\tPieces\tBytes");

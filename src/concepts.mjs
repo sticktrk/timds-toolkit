@@ -1,8 +1,7 @@
-import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { brandKitFoundationTokens } from "./brand-kit.mjs";
-import { CONCEPTS_DIRECTORY_MARKER, MAX_CONCEPTS_DOCUMENT_BYTES, checkConceptPath, isGeneratedConceptsDirectory, readConceptAssets, readConceptFile } from "./concept-assets.mjs";
+import { CONCEPTS_DIRECTORY_MARKER, MAX_CONCEPTS_DOCUMENT_BYTES, checkConceptPath, digestOf, isGeneratedConceptsDirectory, readConceptAssets, readConceptFile } from "./concept-assets.mjs";
 import { readManifestLike, toolkitPage } from "./designs.mjs";
 import { normalizeMachineConfig } from "./extract.mjs";
 import { escapeHtml, markdownInline } from "./html.mjs";
@@ -16,7 +15,6 @@ export const CONCEPT_STATUSES = Object.freeze(["proposed", "approved", "archived
 export { CONCEPT_USAGE } from "./concept-read-tools.mjs";
 import { CONCEPT_USAGE } from "./concept-read-tools.mjs";
 export const MAX_CONCEPTS = 200;
-const digestOf = value => createHash("sha256").update(value).digest("hex");
 const kinds = { website: "Website", logo: "Logos", card: "Cards", social: "Social", photo: "Photography", merch: "Merchandise", pattern: "Patterns", other: "Other pieces" };
 const image = /\.(svg|png|jpe?g|webp)$/i;
 const hex = /^#[a-f\d]{6}$/i;
@@ -156,11 +154,12 @@ export async function readConcept(directory, { id = path.basename(path.resolve(d
       throw findingError([{ message: `${label}/concept.json.pieces[${i}].media: ${error.message}`, ...source.location("pieces", i, "media") }]);
     }
   }
-  const files = await readConceptAssets(directory, concept.pieces, label, source.location, resolve, renderMedia);
-  const digest = digestOf(JSON.stringify([digestOf(bytes), [...files].map(([file, data]) => [file, digestOf(data)]).sort(), [...references].sort()]));
+  const { files, sourceDigests } = await readConceptAssets(directory, concept.pieces, label, source.location, resolve, renderMedia);
+  const digest = digestOf(JSON.stringify([digestOf(bytes), sourceDigests.sort(), [...references].sort()]));
   if (concept.status === "approved") onApproved?.(() => source.location("status"));
-  return { concept, warnings, warningFindings, files, digest };
-
+  const localBytes = [...files.values()].reduce((sum, file) => sum + file.length, 0);
+  const totalBytes = [...references.keys()].reduce((sum, key) => sum + media.get(key).bytes, localBytes);
+  return { concept, warnings, warningFindings, files, digest, bytes: totalBytes };
 }
 
 async function optionalStat(file) {
@@ -180,7 +179,7 @@ export async function readConceptMedia(root) {
 export async function readConceptCatalog(designSystemRoot) {
   const source = path.join(designSystemRoot, "src", "concepts");
   const stat = await optionalStat(source);
-  const result = { exists: Boolean(stat), concepts: [], warnings: [], warningFindings: [], files: new Map() };
+  const result = { exists: Boolean(stat), concepts: [], warnings: [], warningFindings: [], files: new Map(), sizes: new Map() };
   if (!stat) return result;
   if (!stat.isDirectory() || !(await fs.lstat(path.dirname(source))).isDirectory()) throw new Error("src/concepts must be a directory without symbolic links");
   const entries = await fs.readdir(source, { withFileTypes: true });
@@ -193,9 +192,10 @@ export async function readConceptCatalog(designSystemRoot) {
     // Plain files (a README, notes) may sit beside the concepts, as beside designs.
     if (entry.isFile()) continue;
     if (!entry.isDirectory()) throw new Error(`src/concepts/${entry.name}: expected a concept directory`);
-    const { concept, warnings, warningFindings, files, digest } = await readConcept(path.join(source, entry.name), { media, renderMedia: true, onApproved: locate => approvedSources.push(locate) });
+    const { concept, warnings, warningFindings, files, digest, bytes } = await readConcept(path.join(source, entry.name), { media, renderMedia: true, onApproved: locate => approvedSources.push(locate) });
     result.concepts.push({ ...concept, digest });
     result.files.set(concept.id, files);
+    result.sizes.set(concept.id, bytes);
     result.warnings.push(...warnings);
     result.warningFindings.push(...warningFindings);
   }

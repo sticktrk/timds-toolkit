@@ -36,8 +36,8 @@ export function normalizeConcept(raw: unknown, options: {id: string; warnings?: 
 export function normalizeConcept(raw: unknown, options?: {warnings?: string[]}): Concept;
 type ConceptMediaRecord = { bytes: number; sha256: string; publicUrl?: string; contentType: string };
 export function readConceptMedia(root: string): Promise<Map<string, ConceptMediaRecord>>;
-export function readConcept(directory: string, options?: { id?: string; media?: Map<string, ConceptMediaRecord>; renderMedia?: boolean }): Promise<{concept: CatalogConcept; digest: string; warnings: string[]; warningFindings: ConceptFinding[]; files: Map<string, Buffer>}>;
-export function readConceptCatalog(root: string): Promise<{ exists: boolean; concepts: CatalogConcept[]; warnings: string[]; warningFindings: ConceptFinding[]; files: Map<string, Map<string, Buffer>> }>;
+export function readConcept(directory: string, options?: { id?: string; media?: Map<string, ConceptMediaRecord>; renderMedia?: boolean }): Promise<{concept: CatalogConcept; digest: string; bytes: number; warnings: string[]; warningFindings: ConceptFinding[]; files: Map<string, Buffer>}>;
+export function readConceptCatalog(root: string): Promise<{ exists: boolean; concepts: (CatalogConcept & { digest: string })[]; sizes: Map<string, number>; warnings: string[]; warningFindings: ConceptFinding[]; files: Map<string, Map<string, Buffer>> }>;
 export function conceptCard(concept: CatalogConcept, basePrefix?: string): string;
 export function buildConcepts(root: string, options?: { manifest?: ManifestLike | null }): Promise<ConceptSection>;
 export function readConceptsDocument(root: string, manifest?: ManifestLike | null): Promise<ConceptSection>;
