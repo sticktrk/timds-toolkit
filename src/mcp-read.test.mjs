@@ -408,7 +408,7 @@ test("a published base serves the layer the CDN holds", async (t) => {
       : { ok: true, status: 200, text: async () => body };
   };
   const client = await connect(await createDesignSystemReadMcpServer({ published: base, fetchImpl }));
-  // The concept catalog embeds every mockup: only reads that use it request it.
+  // Only reads that use concepts request the catalog.
   const conceptRequests = () => requested.filter((url) => url.endsWith("/concepts.json")).length;
   await ok(client, "get_tokens", {});
   assert.equal(conceptRequests(), 0, "starting the reader and reading tokens leave concepts.json alone");
@@ -425,13 +425,23 @@ test("a published base serves the layer the CDN holds", async (t) => {
   canonical.concepts[0].documentUrl = base + canonical.concepts[0].documentUrl;
   files["concepts.json"] = JSON.stringify(canonical);
   assert.match((await ok(client, "read_concept", { concept: "sample", piece: "journal.html" })).html, /<html/i);
+  // Releases before detail documents store their HTML only in the schema 1 catalog.
+  const { documentUrl, digest, leadPiece, ...oldConcept } = JSON.parse(files["concepts/sample/concept.json"]);
+  const html = files["concepts/sample/pieces/journal.html"];
+  oldConcept.pieces.find(piece => piece.file === "journal.html").html = html;
+  files["concepts.json"] = JSON.stringify({ ...layer.concepts, schemaVersion: 1, concepts: [oldConcept] });
+  delete files["concepts/sample/concept.json"];
+  delete files["concepts/sample/pieces/journal.html"];
+  const start = requested.length;
+  assert.equal((await ok(client, "read_concept", { concept: "sample", piece: "journal.html" })).html, html);
+  assert.equal(requested.slice(start).some(url => url.includes("/concepts/")), false);
   // A release without concepts makes no request for the catalog, even from the concept tools.
   const withoutConcepts = { ...layer.index };
   delete withoutConcepts.concepts;
   files["index.json"] = JSON.stringify(withoutConcepts);
   assert.equal((await ok(client, "list_concepts")).total, 0);
   assert.equal((await ok(client, "describe_system", {})).concepts, null);
-  assert.equal(conceptRequests(), 4);
+  assert.equal(conceptRequests(), 5);
   files["index.json"] = JSON.stringify(layer.index);
   assert.equal(described.system.source, "published");
   assert.equal(described.system.published, layer.system.version);

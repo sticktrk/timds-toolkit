@@ -216,6 +216,21 @@ test("concepts with more than 12 MB of mockups publish a compact index", async t
   }
 });
 
+test("checking refuses an oversized schema 2 index even when its piece files are small", async t => {
+  const { root, system } = await adoptSample(t, { sample: false });
+  const summary = "x".repeat(480_000);
+  for (let i = 0; i < 25; i++) {
+    const id = `direction-${i}`;
+    const dir = path.join(system, "src/concepts", id);
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, "page.html"), "<p>Sample</p>");
+    await fs.writeFile(path.join(dir, "concept.json"), JSON.stringify({
+      schemaVersion: 1, title: id, summary, pieces: [{ kind: "website", file: "page.html" }],
+    }));
+  }
+  await assert.rejects(checkWorkspace(root, { skipBuild: true }), /concepts\.json would be \d+ bytes, over its .*limit/);
+});
+
 test("concept text cannot add sections or links to llms.txt and the Markdown mirror", async t => {
   const { root, system } = await adoptSample(t);
   const manifestPath = path.join(system, "src/concepts/sample/concept.json");
