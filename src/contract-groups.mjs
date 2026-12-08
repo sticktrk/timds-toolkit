@@ -19,6 +19,21 @@ const safeGroup = (name, location) => {
   return name;
 };
 async function read(file) { return JSON.parse(await fs.readFile(file, 'utf8')); }
+// This optional group is also recognized in older single-file systems.
+export async function readConceptMediaGroup(root) {
+  const optional = file => fs.lstat(file).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
+  const directory = path.join(root, 'media');
+  if (!(await optional(directory))?.isDirectory()) return {};
+  const file = path.join(directory, 'concepts.json');
+  const stat = await optional(file);
+  if (!stat) return {};
+  if (!stat.isFile()) throw new Error('media/concepts.json must be a regular file');
+  const records = object(await read(file), 'media/concepts.json');
+  for (const [key, asset] of Object.entries(records)) {
+    if (asset?.key !== key) throw new Error(`media/concepts.json: mismatched media key ${key}`);
+  }
+  return records;
+}
 export async function hasContractGroups(root) {
   try {
     const source = await readJsonSource(root, CONTRACT_LAYOUT_FILE);

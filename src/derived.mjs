@@ -77,6 +77,12 @@ async function readOptional(filePath, parse) {
   }
 }
 
+function artifactSegments(relative) {
+  const parts = relative.split("/");
+  if (parts.some(part => !part || part === "." || part === ".." || /[\\%?#\u0000-\u001f]/.test(part))) throw new Error("Invalid concept artifact path");
+  return parts;
+}
+
 /**
  * The derived layer of a local workspace. A file `check` has not written yet
  * is null rather than an error, and `stale` says the layer was derived for a
@@ -99,6 +105,12 @@ export async function readDerivedLayer(designSystemRoot, manifest, {parentRecord
   const derived = index !== null || tokens !== null || brand !== null;
   const lineage = parentLineage(parentRecord === undefined ? await readParentRecord(designSystemRoot) : parentRecord);
   return {
+    readConceptFile: async relative => {
+      const root = await fs.realpath(path.join(designSystemRoot, "dist"));
+      const file = await fs.realpath(path.join(root, ...artifactSegments(relative)));
+      if (!file.startsWith(root + path.sep)) throw new Error("Concept file is outside the artifact");
+      return fs.readFile(file, "utf8");
+    },
     source: { kind: "local", root: designSystemRoot, artifactRoot: path.join(designSystemRoot, "dist") },
     system: { id: manifest?.systemId ?? null, name: manifest?.name ?? null, version: manifest?.version ?? null },
     derived,
@@ -174,6 +186,7 @@ export async function fetchDerivedLayer(publicBase, { fetchImpl = fetch, documen
   ]);
   const system = index?.system ?? tokens?.system ?? brand?.system ?? { id: null, name: null, version: provenance.version ?? null };
   return {
+    readConceptFile: relative => get(artifactSegments(relative).map(encodeURIComponent).join("/"), String, { required: true }),
     source: { kind: "published", base },
     system,
     derived: index !== null || tokens !== null || brand !== null,

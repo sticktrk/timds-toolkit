@@ -216,7 +216,7 @@ the designer reviews and the developer later ports released whole-page designs.
 
 A concept is a proposal stored in `src/concepts/<id>/concept.json` beside its pieces. Take colors, fonts and media from the system. Read a concept to learn the direction and its reasons, or because the task is about that concept.
 
-Review the directions under `/concepts/`. Add a proposal with `__TIMDS_CLI__ concepts add PATH [--id ID]` or seed the sample in an existing system with `__TIMDS_CLI__ concepts init`. Mark at most one concept approved. Put a card into a page with `{{concept:ID}}`, list the approved direction with `{{concepts:approved}}`, and run `__TIMDS_CLI__ check`. All concepts travel with the published artifact.
+Review the directions under `/concepts/`. Add a proposal with `__TIMDS_CLI__ concepts add PATH [--id ID]` or seed the sample in an existing system with `__TIMDS_CLI__ concepts init`. Mark at most one concept approved. Put a card into a page with `{{concept:ID}}`, list the approved direction with `{{concepts:approved}}`, and run `__TIMDS_CLI__ check`. A revision keeps its id. A new direction gets a new id. Hiding archives a concept. A published concept is public. Use `concepts list` to inspect all directions and `concepts hide ID` to archive a proposal. Put raster pieces in the media catalog under `media/concepts.json` and reference each by its key.
 
 ## Website designs
 

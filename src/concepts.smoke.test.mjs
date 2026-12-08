@@ -219,3 +219,38 @@ test("plain files beside the concept directories are ignored, and misnamed direc
   await fs.cp(sampleConcept, path.join(system, "src/concepts/Bad_Name"), { recursive: true });
   await assert.rejects(checkWorkspace(root, { skipBuild: true }), /src\/concepts\/Bad_Name/);
 });
+
+test("checking a media-backed proposal resolves its pieces and leaves brand deliverables intact", async t => {
+  const { root, system } = await adoptSample(t, { bundle: { include: ["tokens.json", "media.json"] }, before: async system => {
+    await fs.writeFile(path.join(system, "media.json"), JSON.stringify({ schemaVersion: 2, assets: [] }));
+  } });
+  const dist = file => fs.readFile(path.join(system, "dist", file), "utf8");
+  const brand = () => Promise.all(["tokens.json", "brand.json", "bundle.json"].map(dist));
+  await checkWorkspace(root, { skipBuild: true });
+  const before = await brand();
+  const folder = path.join(system, "src/concepts/sample");
+  const file = path.join(folder, "concept.json");
+  const manifest = JSON.parse(await fs.readFile(file));
+  const asset = { key: "concepts.sample.ridge", id: "ridge1234", filename: "ridge.webp", title: "Ridge", contentType: "image/webp", bytes: 13, sha256: "a".repeat(64), publicUrl: "https://media.example.com/ridge.webp" };
+  await fs.mkdir(path.join(system, "media"), { recursive: true });
+  await fs.writeFile(path.join(system, "media/concepts.json"), JSON.stringify({ [asset.key]: asset }));
+  manifest.pieces = [{ kind: "photo", media: asset.key, alt: "A ridge" }, { kind: "website", file: "page.html" }];
+  await fs.writeFile(file, JSON.stringify(manifest));
+  await fs.writeFile(path.join(folder, "page.html"), '<link rel="stylesheet" href="page.css"><img alt="A ridge" src="{{media:concepts.sample.ridge}}">');
+  await fs.writeFile(path.join(folder, "page.css"), '.ridge{background-image:url("{{media:concepts.sample.ridge}}")}');
+  await checkWorkspace(root, { skipBuild: true });
+  const detail = JSON.parse(await dist("concepts/sample/concept.json"));
+  assert.equal(detail.pieces[0].url, asset.publicUrl);
+  assert.equal(detail.pieces[0].sha256, asset.sha256);
+  assert.equal(detail.pieces[1].html, undefined);
+  assert.equal(JSON.parse(await dist("concepts.json")).concepts[0].digest, detail.digest);
+  assert.match(await dist("concepts/sample/pieces/page.css"), /https:\/\/media\.example\.com\/ridge\.webp/);
+  assert.match(await dist("concepts/sample/pieces/page.html"), /https:\/\/media\.example\.com\/ridge\.webp/);
+  assert.deepEqual(await brand(), before);
+  await fs.appendFile(path.join(folder, "page.css"), ".ridge { display: block }");
+  await checkWorkspace(root, { skipBuild: true });
+  assert.notEqual(JSON.parse(await dist("concepts.json")).concepts[0].digest, detail.digest);
+  manifest.pieces[0].file = "ridge.webp";
+  await fs.writeFile(file, JSON.stringify(manifest));
+  await assert.rejects(checkWorkspace(root, { skipBuild: true }), /pieces\[0\].*exactly one/);
+});

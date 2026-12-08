@@ -512,7 +512,7 @@ function renderSitemap(model, designs, concepts) {
   for (const design of designs) {
     rows.push(`      <tr><td><a href="${design.href}">${escapeHtml(design.title)}</a></td><td>Designs</td><td>${escapeHtml(design.summary)}</td><td>${design.pages} page${design.pages === 1 ? "" : "s"}</td></tr>`);
   }
-  for (const concept of concepts) {
+  for (const concept of concepts.filter(entry => entry.status !== "archived")) {
     rows.push(`      <tr data-concept-card><td><a href="/concepts/${escapeHtml(concept.id)}/">${escapeHtml(concept.title)}</a></td><td>Concepts</td><td>${escapeHtml(concept.summary)}</td><td>${escapeHtml(concept.status)}</td></tr>`);
   }
   return [
@@ -1045,7 +1045,7 @@ export async function renderSite(designSystemRoot, { sourceMap = false } = {}) {
       },
       concepts: (status) => {
         if (status !== undefined && !CONCEPT_STATUSES.includes(status)) throw new Error(`${file} uses {{concepts:${status}}}; expected one of ${CONCEPT_STATUSES.join(", ")}`);
-        const selected = concepts.filter(entry => status === undefined || entry.status === status);
+        const selected = concepts.filter(entry => status === undefined ? entry.status !== "archived" : entry.status === status);
         return selected.map(entry => conceptCard(entry)).join("\n") || `<p data-concept-card>No ${status ? status + " " : ""}concepts yet.</p>`;
       },
       formats: (group) => renderFormatTable(formats, group, page.file),

@@ -31,6 +31,7 @@ for (const starter of ["starter", "brand-kit"]) {
     run(root, "check");
     const landing = await read(root, "dist/index.html");
     if (starter === "brand-kit") {
+      assert.equal(JSON.parse(await read(root, "dist/concepts.json")).count, 0);
       assert.match(landing, /href="\/concepts\/">\s*<b>Concepts/);
       assert.match(await read(root, "dist/concepts/index.html"), /src\/concepts\/|concepts (?:add|init)/);
     } else {
@@ -51,6 +52,16 @@ for (const starter of ["starter", "brand-kit"]) {
     const overview = await read(root, "dist/overview/index.html");
     assert.match(overview, /id="proposals">2 /);
     assert.match(overview, /\/concepts\/direction-two\//);
+    assert.match(run(root, "concepts", "list"), /sample\tField notes\tproposed\t\d+\t\d+/);
+    assert.throws(() => run(root, "concepts", "hide", "direction-two"), /approved/);
+    run(root, "concepts", "hide", "sample");
+    run(root, "check");
+    const directory = await read(root, "dist/concepts/index.html");
+    assert.doesNotMatch(directory.split("<details>")[0], /Field notes/);
+    assert.match(directory, /<details><summary>Hidden \(1\)<\/summary>/);
+    assert.match(await read(root, "dist/concepts/sample/index.html"), /Field notes/);
+    assert.doesNotMatch(await read(root, "dist/llms.txt"), /concepts\/sample\/index.md/);
+    assert.match(JSON.parse(await read(root, "src/concepts/sample/concept.json")).decided, /^\d{4}-\d{2}-\d{2}$/);
     await fs.appendFile(page, "{{concept:missing}}");
     assert.throws(() => run(root, "check"), /src\/pages\/index.html.*missing/);
   });

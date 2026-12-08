@@ -435,9 +435,10 @@ export function buildLlmsText(manifest, pages, { indexUrl, tokensUrl = null, bra
   if (changelogUrl) lines.push(`Changelog: ${changelogUrl} — every release, newest first, with what changed in each; a product moving its pin reads the releases in between.`);
   lines.push("");
   lines.push(...llmsEssentials(kit, formats));
-  if (concepts?.count) {
+  const visibleConcepts = concepts?.concepts.filter(concept => concept.status !== "archived") ?? [];
+  if (visibleConcepts.length) {
     // Concept titles may be generated from customer input; keep each on its line as link text.
-    lines.push("## Brand concepts", "", ...concepts.concepts.map(concept => `- [${markdownInline(concept.title)}](${concept.markdownUrl}) (${concept.status})`), "");
+    lines.push("## Brand concepts", "", ...visibleConcepts.map(concept => `- [${markdownInline(concept.title)}](${concept.markdownUrl}) (${concept.status})`), "");
   }
   for (const view of [...new Set(pages.map((page) => page.view))]) {
     lines.push(`## ${view || "pages"}`, "");
@@ -625,7 +626,7 @@ export async function deriveTokensFromArtifact({ artifactRoot, manifest }) {
  * system keeps none; its page is history, not guidance, and is skipped by the
  * walk while its document is written beside index.json.
  */
-export async function extractArtifact({ artifactRoot, manifest, manifestSource, formatSource, mediaCatalog = { assets: [] }, lineage = null, video = null, designs = null, concepts = null, formats = null, bundle = null, changelog = null, plannedPages = [], write = true }) {
+export async function extractArtifact({ artifactRoot, manifest, manifestSource, formatSource, mediaCatalog = { assets: [] }, conceptMedia = {}, lineage = null, video = null, designs = null, concepts = null, formats = null, bundle = null, changelog = null, plannedPages = [], write = true }) {
   const config = normalizeMachineConfig(manifest.machine);
   if (!config.enabled) return { enabled: false, pages: [], written: [] };
 
@@ -688,7 +689,8 @@ export async function extractArtifact({ artifactRoot, manifest, manifestSource, 
   const harvested = await harvestStylesheets(pageFiles, baseDirectory, artifactRoot);
   const tokens = buildTokensDocument({ manifest, manifestSource, stylesheets: harvested.stylesheets, records: harvested.records });
   const tokensUrl = `${basePrefix}/tokens.json`;
-  const { kit: brand, warnings: brandWarnings } = buildBrandKit({ manifest, manifestSource, tokens, pages, renderBlock: blockToMarkdown, fonts: harvested.fonts });
+  const conceptMediaUrls = new Set(Object.values(conceptMedia).flatMap(asset => [asset.publicUrl, asset.path && "/" + asset.path.slice(4)].filter(Boolean)));
+  const { kit: brand, warnings: brandWarnings } = buildBrandKit({ manifest, manifestSource, tokens, pages, conceptMediaUrls, renderBlock: blockToMarkdown, fonts: harvested.fonts });
   const brandUrl = `${basePrefix}/brand.json`;
   const designsUrl = designs ? `${basePrefix}/designs.json` : null;
   const designsDoc = designs ? designsDocument(designs, manifest) : null;

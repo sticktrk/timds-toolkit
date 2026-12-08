@@ -378,6 +378,7 @@ export type DerivedLayer = {
   /** Null for a system that designs no pages. */
   designs: DesignsDocument | null;
   concepts: ConceptsDocument | null;
+  readConceptFile?: (artifactRelativePath: string) => Promise<string>;
   /** Null for a system without a CHANGELOG.md. */
   changelog: ChangelogDocument | null;
   /** Null for a system whose manifest declares no `bundle`. */

@@ -394,6 +394,8 @@ test("a published base serves the layer the CDN holds", async (t) => {
     "brand.json": JSON.stringify(layer.brand),
     "formats.json": JSON.stringify(layer.formats),
     "concepts.json": JSON.stringify(layer.concepts),
+    "concepts/sample/concept.json": await layer.readConceptFile("concepts/sample/concept.json"),
+    "concepts/sample/pieces/journal.html": await layer.readConceptFile("concepts/sample/pieces/journal.html"),
     "llms.txt": layer.llms,
   };
   const requested = [];
@@ -415,13 +417,21 @@ test("a published base serves the layer the CDN holds", async (t) => {
   assert.equal((await ok(client, "list_concepts")).concepts[0].id, "sample");
   assert.match((await ok(client, "read_concept", { concept: "sample", piece: "journal.html" })).html, /<html/i);
   assert.equal(conceptRequests(), 3);
+  assert.ok(requested.includes(base + "/concepts/sample/concept.json"));
+  assert.ok(requested.includes(base + "/concepts/sample/pieces/journal.html"));
+  const canonical = JSON.parse(files["concepts.json"]);
+  canonical.base = base;
+  canonical.url = base + canonical.url;
+  canonical.concepts[0].documentUrl = base + canonical.concepts[0].documentUrl;
+  files["concepts.json"] = JSON.stringify(canonical);
+  assert.match((await ok(client, "read_concept", { concept: "sample", piece: "journal.html" })).html, /<html/i);
   // A release without concepts makes no request for the catalog, even from the concept tools.
   const withoutConcepts = { ...layer.index };
   delete withoutConcepts.concepts;
   files["index.json"] = JSON.stringify(withoutConcepts);
   assert.equal((await ok(client, "list_concepts")).total, 0);
   assert.equal((await ok(client, "describe_system", {})).concepts, null);
-  assert.equal(conceptRequests(), 3);
+  assert.equal(conceptRequests(), 4);
   files["index.json"] = JSON.stringify(layer.index);
   assert.equal(described.system.source, "published");
   assert.equal(described.system.published, layer.system.version);

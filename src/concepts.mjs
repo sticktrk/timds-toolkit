@@ -7,12 +7,16 @@ import { readManifestLike, toolkitPage } from "./designs.mjs";
 import { normalizeMachineConfig } from "./extract.mjs";
 import { escapeHtml, markdownInline } from "./html.mjs";
 import { findingError, parseJsonSource } from "./json-source.mjs";
+import { hasContractGroups, readConceptMediaGroup } from "./contract-groups.mjs";
+import { readMediaCatalog, validateMediaCatalog } from "./media.mjs";
 import { stylesheetReferences } from "./tokens.mjs";
 
 export const CONCEPT_KINDS = Object.freeze(["website", "logo", "card", "social", "photo", "merch", "pattern", "other"]);
 export const CONCEPT_STATUSES = Object.freeze(["proposed", "approved", "archived"]);
 export { CONCEPT_USAGE } from "./concept-read-tools.mjs";
 import { CONCEPT_USAGE } from "./concept-read-tools.mjs";
+export const MAX_CONCEPTS = 200;
+const digestOf = value => createHash("sha256").update(value).digest("hex");
 const kinds = { website: "Website", logo: "Logos", card: "Cards", social: "Social", photo: "Photography", merch: "Merchandise", pattern: "Patterns", other: "Other pieces" };
 const image = /\.(svg|png|jpe?g|webp)$/i;
 const hex = /^#[a-f\d]{6}$/i;
@@ -44,14 +48,27 @@ export function normalizeConcept(raw, { id, warnings = [], source, warningFindin
     return value;
   };
   if (id !== undefined && !idPattern.test(id)) throw new Error(`${label}: expected a lowercase, hyphenated concept id`);
-  shape(raw, ["schemaVersion", "title", "summary", "status", "decided", "colors", "fonts", "voice", "pieces"], []);
+  shape(raw, ["schemaVersion", "title", "summary", "status", "created", "decided", "origin", "colors", "fonts", "voice", "pieces"], []);
   if (raw.schemaVersion !== 1) throw fail(["schemaVersion"], "must be 1");
   const status = own(raw, "status") ? raw.status : "proposed";
   if (!CONCEPT_STATUSES.includes(status)) throw fail(["status"], `must be one of ${CONCEPT_STATUSES.join(", ")}`);
   const concept = { schemaVersion: 1, ...(id === undefined ? {} : { id }), title: text(raw.title, ["title"]), summary: text(raw.summary, ["summary"]), status };
-  if (own(raw, "decided")) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw.decided) || !Number.isFinite(Date.parse(raw.decided)) || new Date(raw.decided).toISOString().slice(0, 10) !== raw.decided) throw fail(["decided"], "must be a date in YYYY-MM-DD form");
-    concept.decided = raw.decided;
+  for (const field of ["created", "decided"]) {
+    if (!own(raw, field)) continue;
+    const date = raw[field];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) throw fail([field], "must be a date in YYYY-MM-DD form");
+    concept[field] = date;
+  }
+  if (own(raw, "origin")) {
+    shape(raw.origin, ["by", "from", "note"], ["origin"]);
+    const { by, from, note } = raw.origin;
+    if (!["generator", "agent", "designer"].includes(by)) throw fail(["origin", "by"], "must be generator, agent or designer");
+    concept.origin = { by };
+    if (from !== undefined) {
+      if (typeof from !== "string" || !idPattern.test(from)) throw fail(["origin", "from"], "must be a concept id");
+      concept.origin.from = from;
+    }
+    if (note !== undefined) concept.origin.note = text(note, ["origin", "note"]);
   }
   if (own(raw, "colors")) {
     const colors = raw.colors;
@@ -91,22 +108,28 @@ export function normalizeConcept(raw, { id, warnings = [], source, warningFindin
   concept.pieces = raw.pieces.map((entry, i) => {
     const field = ["pieces", i];
     const captions = ["alt", "ground", "side", "caption", "label"];
-    shape(entry, ["kind", "file", "height", ...captions], field);
+    shape(entry, ["kind", "file", "media", "height", ...captions], field);
     if (!CONCEPT_KINDS.includes(entry.kind)) throw fail([...field, "kind"], `must be one of ${CONCEPT_KINDS.join(", ")}`);
-    try { checkConceptPath(entry.file); } catch (caught) { throw fail([...field, "file"], `(${entry.file}): ${caught.message}`); }
-    const piece = { kind: entry.kind, file: entry.file };
+    if (own(entry, "file") === own(entry, "media")) throw fail(field, "must name exactly one of file or media");
+    const piece = { kind: entry.kind };
+    if (own(entry, "file")) {
+      try { piece.file = checkConceptPath(entry.file); } catch (caught) { throw fail([...field, "file"], `(${entry.file}): ${caught.message}`); }
+    } else {
+      if (typeof entry.media !== "string" || !/^[a-z0-9][a-z0-9._-]{0,79}$/.test(entry.media)) throw fail([...field, "media"], "must name a catalog media key");
+      piece.media = entry.media;
+    }
     for (const key of captions) if (own(entry, key)) piece[key] = text(entry[key], [...field, key]);
     if (own(entry, "height")) {
       if (!Number.isSafeInteger(entry.height) || entry.height < 1) throw fail([...field, "height"], "must be a positive integer");
       piece.height = entry.height;
     }
-    if (image.test(piece.file) && !piece.alt) warn([...field, "file"], `${describe(field)}: ${piece.file} has no alt text`);
+    if ((piece.media || image.test(piece.file)) && !piece.alt) warn([...field, piece.media ? "media" : "file"], `${describe(field)}: ${piece.file ?? piece.media} has no alt text`);
     return piece;
   });
   return concept;
 }
 
-export async function readConcept(directory, { id = path.basename(path.resolve(directory)), onApproved } = {}) {
+export async function readConcept(directory, { id = path.basename(path.resolve(directory)), onApproved, media = new Map(), renderMedia = false } = {}) {
   const label = `src/concepts/${id}`;
   let bytes;
   try {
@@ -116,13 +139,42 @@ export async function readConcept(directory, { id = path.basename(path.resolve(d
   const source = parseJsonSource(bytes.toString("utf8"), `${label}/concept.json`);
   const warnings = [], warningFindings = [];
   const concept = normalizeConcept(source.value, { id, warnings, warningFindings, source });
-  const files = await readConceptAssets(directory, concept.pieces, label, source.location);
+  const references = new Map();
+  const resolve = key => {
+    const asset = media.get(key);
+    if (!asset) throw new Error(`unknown catalog media key ${key}`);
+    if (!/^https:\/\//.test(asset.publicUrl) || !["image/png", "image/jpeg", "image/webp"].includes(asset.contentType)) throw new Error(`media ${key} must be a published PNG, JPEG or WebP image`);
+    references.set(key, [asset.sha256, asset.publicUrl]);
+    return asset;
+  };
+  for (const [i, piece] of concept.pieces.entries()) {
+    if (!piece.media) continue;
+    try {
+      const { publicUrl, bytes, sha256 } = resolve(piece.media);
+      Object.assign(piece, { url: publicUrl, bytes, sha256 });
+    } catch (error) {
+      throw findingError([{ message: `${label}/concept.json.pieces[${i}].media: ${error.message}`, ...source.location("pieces", i, "media") }]);
+    }
+  }
+  const files = await readConceptAssets(directory, concept.pieces, label, source.location, resolve, renderMedia);
+  const digest = digestOf(JSON.stringify([digestOf(bytes), [...files].map(([file, data]) => [file, digestOf(data)]).sort(), [...references].sort()]));
   if (concept.status === "approved") onApproved?.(() => source.location("status"));
-  return { concept, warnings, warningFindings, files };
+  return { concept, warnings, warningFindings, files, digest };
+
 }
 
 async function optionalStat(file) {
   return fs.lstat(file).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+}
+
+export async function readConceptMedia(root) {
+  const { catalog } = await readMediaCatalog(root);
+  if (!await hasContractGroups(root)) {
+    const values = await readConceptMediaGroup(root);
+    catalog.assets.push(...validateMediaCatalog({ schemaVersion: 2, assets: Object.values(values) }).assets);
+    if (new Set(catalog.assets.map(asset => asset.key)).size !== catalog.assets.length) throw new Error("Duplicate media key in media/concepts.json and media.json");
+  }
+  return new Map(catalog.assets.map(asset => [asset.key, asset]));
 }
 
 export async function readConceptCatalog(designSystemRoot) {
@@ -132,13 +184,17 @@ export async function readConceptCatalog(designSystemRoot) {
   if (!stat) return result;
   if (!stat.isDirectory() || !(await fs.lstat(path.dirname(source))).isDirectory()) throw new Error("src/concepts must be a directory without symbolic links");
   const entries = await fs.readdir(source, { withFileTypes: true });
+  const count = entries.filter(entry => entry.isDirectory()).length;
+  if (count > MAX_CONCEPTS) throw new Error(`src/concepts: ${count} concepts exceeds the limit of ${MAX_CONCEPTS}`);
+  if (count >= 100) result.warnings.push(`src/concepts: ${count} concepts of ${MAX_CONCEPTS} allowed`);
+  const media = await readConceptMedia(designSystemRoot);
   const approvedSources = [];
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name, "en"))) {
     // Plain files (a README, notes) may sit beside the concepts, as beside designs.
     if (entry.isFile()) continue;
     if (!entry.isDirectory()) throw new Error(`src/concepts/${entry.name}: expected a concept directory`);
-    const { concept, warnings, warningFindings, files } = await readConcept(path.join(source, entry.name), { onApproved: locate => approvedSources.push(locate) });
-    result.concepts.push(concept);
+    const { concept, warnings, warningFindings, files, digest } = await readConcept(path.join(source, entry.name), { media, renderMedia: true, onApproved: locate => approvedSources.push(locate) });
+    result.concepts.push({ ...concept, digest });
     result.files.set(concept.id, files);
     result.warnings.push(...warnings);
     result.warningFindings.push(...warningFindings);
@@ -148,7 +204,7 @@ export async function readConceptCatalog(designSystemRoot) {
     const message = `src/concepts: multiple approved concepts: ${approved.map(entry => entry.id).join(", ")}`;
     throw findingError(approvedSources.map(locate => ({ message, ...locate() })));
   }
-  result.concepts.sort((a, b) => Number(b.status === "approved") - Number(a.status === "approved"));
+  result.concepts.sort((a, b) => Number(b.status === "approved") - Number(a.status === "approved") || (b.created ?? "").localeCompare(a.created ?? ""));
   return result;
 }
 
@@ -157,13 +213,13 @@ export async function readConceptCatalog(designSystemRoot) {
 // document-relative (".." or "../..") in the section's own pages, which are
 // published under a path-prefixed CDN and must not leave it.
 function conceptUrl(concept, root) { return `${root}/concepts/${concept.id}/`; }
-function pieceUrl(concept, piece, root) { return `${conceptUrl(concept, root)}pieces/${encoded(piece.file)}`; }
+function pieceUrl(concept, piece, root) { return piece.media ? piece.url : `${conceptUrl(concept, root)}pieces/${encoded(piece.file)}`; }
 
 function piecePreview(concept, piece, root, lead = false) {
   const url = escapeHtml(pieceUrl(concept, piece, root));
-  const label = escapeHtml(piece.alt || piece.label || piece.file);
+  const label = escapeHtml(piece.alt || piece.label || piece.file || piece.media);
   if (/\.html$/i.test(piece.file)) return `<iframe title="${label}" src="${url}" sandbox="" referrerpolicy="no-referrer" loading="lazy" height="${lead ? 220 : piece.height ?? 600}" style="width:100%;border:0"></iframe>`;
-  if (image.test(piece.file)) return `<img src="${url}" alt="${label}" loading="lazy" style="max-width:100%;height:auto">`;
+  if (piece.media || image.test(piece.file)) return `<img src="${url}" alt="${label}" loading="lazy" style="max-width:100%;height:auto">`;
   return `<a href="${url}" download>${label}</a>`;
 }
 
@@ -219,14 +275,16 @@ async function prepareSection(root, suppliedManifest) {
     const files = catalog.files.get(concept.id);
     const url = conceptUrl(concept, basePrefix);
     const pieces = concept.pieces.map(piece => {
+      if (piece.media) return piece;
       const bytes = files.get(piece.file);
       return {
         ...piece, url: pieceUrl(concept, piece, basePrefix), bytes: bytes.length,
-        sha256: createHash("sha256").update(bytes).digest("hex"),
+        sha256: digestOf(bytes),
         ...(/\.html$/i.test(piece.file) ? { html: bytes.toString("utf8") } : {}),
       };
     });
-    return { ...concept, url, markdownUrl: url + "index.md", pieces };
+    const { html, ...leadPiece } = pieces[0];
+    return { ...concept, url, markdownUrl: url + "index.md", documentUrl: url + "concept.json", leadPiece, pieces };
   });
   const approved = concepts.find(concept => concept.status === "approved")?.id ?? null;
   if (concepts.length && !approved && manifest.version) catalog.warnings.push("src/concepts: this version has concepts but no approved direction");
@@ -235,7 +293,7 @@ async function prepareSection(root, suppliedManifest) {
     url: basePrefix + "/concepts.json", base: null, usage: CONCEPT_USAGE, count: concepts.length, approved, concepts,
   };
   checkCatalogSize(document);
-  return { document, warnings: catalog.warnings, warningFindings: catalog.warningFindings, base, basePrefix, entry, machine, files: catalog.files };
+  return { document, concepts, warnings: catalog.warnings, warningFindings: catalog.warningFindings, base, basePrefix, entry, machine, files: catalog.files };
 }
 
 const grouped = value => value.toLocaleString("en-US");
@@ -268,7 +326,7 @@ function markdownMirror(concept) {
     `# ${md(concept.title)}`, "", md(concept.summary), "",
     `Status: ${concept.status}${concept.decided ? " · " + concept.decided : ""}`, "", CONCEPT_USAGE, "",
     // Relative to the mirror at concepts/<id>/index.md, so the links hold under any published prefix.
-    ...concept.pieces.map(piece => `- ${kinds[piece.kind]}: [${md(piece.alt ?? piece.label ?? piece.file)}](pieces/${encoded(piece.file)})`),
+    ...concept.pieces.map(piece => `- ${kinds[piece.kind]}: [${md(piece.alt ?? piece.label ?? piece.file ?? piece.media)}](${piece.media ? piece.url.replaceAll("(", "%28").replaceAll(")", "%29") : "pieces/" + encoded(piece.file)})`),
     "", ...palette.map(({name, hex}) => `- ${md(name)}: ${hex}`),
     ...Object.entries(concept.fonts ?? {}).map(([role, font]) => `- ${role}: ${md(font.family)} (${font.weight})`),
     ...(concept.voice?.length ? [`Voice: ${concept.voice.map(md).join(", ")}`] : []),
@@ -296,12 +354,17 @@ async function writeSection(directory, section, stylesheets) {
       ],
     });
   };
-  const cards = document.concepts.map(entry => conceptCard(entry, "..")).join("\n");
+  const cards = section.concepts.filter(entry => entry.status !== "archived").map(entry => conceptCard(entry, "..")).join("\n");
+  const hidden = section.concepts.filter(entry => entry.status === "archived");
+  const folded = hidden.length ? `<details><summary>Hidden (${hidden.length})</summary>${hidden.map(entry => conceptCard(entry, "..")).join("\n")}</details>` : "";
   const empty = "<p>No concepts yet. Run <code>timds concepts add PATH</code> to add a direction.</p>";
-  await fs.writeFile(path.join(directory, "index.html"), page("Concepts", null, directoryMarker + "<h1>Concepts</h1>" + (cards || empty)));
+  await fs.writeFile(path.join(directory, "index.html"), page("Concepts", null, directoryMarker + "<h1>Concepts</h1>" + ((cards + folded) || empty)));
   await fs.copyFile(new URL("../templates/designs-directory.css", import.meta.url), path.join(directory, "_directory.css"));
-  for (const concept of document.concepts) {
+  for (const concept of section.concepts) {
     const folder = path.join(directory, concept.id);
+    await fs.mkdir(folder);
+    const pieces = concept.pieces.map(({ html, ...metadata }) => metadata);
+    await fs.writeFile(path.join(folder, "concept.json"), JSON.stringify({ ...concept, pieces }, null, 2) + "\n");
     for (const [file, bytes] of section.files.get(concept.id)) {
       const output = path.join(folder, "pieces", file);
       await fs.mkdir(path.dirname(output), { recursive: true });

@@ -218,7 +218,7 @@ export function auditBrandValues({ roles = {}, tokens = [] } = {}) {
  * stylesheet harvest found: the `@font-face` faces and the external
  * stylesheets the pages load, which fill each font role's sources.
  */
-export function buildBrandKit({ manifest, manifestSource, tokens, pages, renderBlock, fonts = {} }) {
+export function buildBrandKit({ manifest, manifestSource, tokens, pages, renderBlock, conceptMediaUrls = new Set(), fonts = {} }) {
   const findings = [];
   const nextRawIndex = new Map();
   const resolvedGuidance = resolveGuidance(pages, manifest.brand?.guidance ?? {}, renderBlock, (group, reference, message) => {
@@ -240,7 +240,7 @@ export function buildBrandKit({ manifest, manifestSource, tokens, pages, renderB
   for (const page of pages) {
     for (const block of page.blocks) {
       for (const asset of block.assets ?? []) {
-        if (!asset.brand) continue;
+        if (!asset.brand || conceptMediaUrls.has(asset.media.url)) continue;
         const key = `${asset.brand.role}|${asset.media.url}`;
         const existing = byUrl.get(key);
         if (existing) {
