@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { MAX_ARTIFACT_FILE_BYTES, MAX_ARTIFACT_FILES, MAX_ARTIFACT_TOTAL_BYTES } from "./artifact-files.mjs";
@@ -6,6 +7,7 @@ import { parse as parseHtml, parseFragment } from "parse5";
 import * as css from "css-tree";
 import { SaxesParser } from "saxes";
 
+export const digestOf = value => createHash("sha256").update(value).digest("hex");
 const extensions = new Set([".html", ".css", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".woff2"]);
 const forbiddenElements = new Set(["script", "noscript", "base", "iframe", "frame", "frameset", "object", "embed", "applet", "portal", "fencedframe", "form", "foreignobject", "math", "animate", "animatemotion", "animatetransform", "animatecolor", "set", "discard", "handler", "listener"]);
 const urlAttributes = new Set(["src", "href", "poster", "background", "action", "formaction", "cite", "longdesc", "lowsrc", "dynsrc", "usemap", "profile", "manifest"]);
@@ -47,7 +49,7 @@ export async function isGeneratedConceptsCatalog(file) {
   });
   let catalog = null;
   try { catalog = text === null ? null : JSON.parse(text); } catch { return false; }
-  return Boolean(catalog) && catalog.schemaVersion === 1 && typeof catalog.usage === "string"
+  return Boolean(catalog) && [1, 2].includes(catalog.schemaVersion) && typeof catalog.usage === "string"
     && Array.isArray(catalog.concepts) && Object.hasOwn(catalog, "approved") && Object.hasOwn(catalog, "system");
 }
 
@@ -235,25 +237,49 @@ function localReference(from, reference) {
   return checkConceptPath(path.posix.join(path.posix.dirname(from), pathname));
 }
 
-export async function readConceptAssets(directory, pieces, label, location) {
+export async function readConceptAssets(directory, pieces, label, location, resolveMedia, renderMedia) {
   const files = new Map();
-  const pending = new Map(pieces.map((piece, index) => [piece.file, () => location?.("pieces", index, "file")]));
+  const sourceDigests = [];
+  const pending = new Map(pieces.flatMap((piece, index) => piece.file ? [[piece.file, () => location?.("pieces", index, "file")]] : []));
   let totalBytes = 0;
   for (const [file, declaredAt] of pending) {
     const filePath = `${label}/${file}`;
     let readingFile = true;
     try {
       const extension = path.posix.extname(file).toLowerCase();
-      const bytes = await readConceptFile(directory, file, limit(extension));
+      let bytes = await readConceptFile(directory, file, limit(extension));
       readingFile = false;
+      sourceDigests.push([file, digestOf(bytes)]);
       totalBytes += bytes.length;
       if (pending.size > MAX_ARTIFACT_FILES || totalBytes > MAX_ARTIFACT_TOTAL_BYTES) throw new Error("concept exceeds the artifact file or byte limit");
       const references = [];
-      if (extension === ".html") htmlReferences(utf8.decode(bytes), references);
-      if (extension === ".css") cssReferences(utf8.decode(bytes), references);
+      // Parse tokens as local placeholder paths. Only an entire resource URL
+      // may use a token, and only the catalog can supply its external address.
+      const mediaTokens = new Map();
+      if (extension === ".html" || extension === ".css") {
+        const text = utf8.decode(bytes);
+        const prefix = "timds-concept-media-";
+        let salt = prefix;
+        while (text.includes(salt)) salt += salt;
+        const substituted = text.replace(/\{\{media:([a-z0-9][a-z0-9._-]{0,79})\}\}/g, (token, key) => {
+          const marker = salt + mediaTokens.size;
+          const url = resolveMedia(key).publicUrl.replace(/['"()<>\`\s]/g, char => "%" + char.charCodeAt(0).toString(16));
+          mediaTokens.set(marker, url);
+          return marker;
+        });
+        if (extension === ".html") htmlReferences(substituted, references);
+        else cssReferences(substituted, references);
+        const used = new Set(references.map(ref => ref.value.trim()));
+        if ([...mediaTokens.keys()].some(marker => !used.has(marker))) throw new Error("a media token must be an entire resource URL");
+        if (renderMedia && mediaTokens.size) {
+          bytes = Buffer.from(substituted.replace(new RegExp(salt + "[0-9]+", "g"), marker => mediaTokens.get(marker)));
+          if (bytes.length > limit(extension)) throw new Error("rendered mockup exceeds the file byte limit");
+        }
+      }
       if (extension === ".svg") svgReferences(utf8.decode(bytes), references);
       files.set(file, bytes);
       for (const { value, line } of references) {
+        if (mediaTokens.has(value.trim())) continue;
         let local;
         try { local = localReference(file, value); }
         catch (error) { throw atLine(error.message, line); }
@@ -265,5 +291,5 @@ export async function readConceptAssets(directory, pieces, label, location) {
       throw source ? findingError([{ message, ...source }]) : new Error(message);
     }
   }
-  return files;
+  return { files, sourceDigests };
 }

@@ -19,6 +19,21 @@ const safeGroup = (name, location) => {
   return name;
 };
 async function read(file) { return JSON.parse(await fs.readFile(file, 'utf8')); }
+// This optional group is also recognized in older single-file systems.
+export async function readConceptMediaGroup(root) {
+  const optional = file => fs.lstat(file).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
+  const directory = path.join(root, 'media');
+  if (!(await optional(directory))?.isDirectory()) return {};
+  const file = path.join(directory, 'concepts.json');
+  const stat = await optional(file);
+  if (!stat) return {};
+  if (!stat.isFile()) throw new Error('media/concepts.json must be a regular file');
+  const records = object(await read(file), 'media/concepts.json');
+  for (const [key, asset] of Object.entries(records)) {
+    if (asset?.key !== key) throw new Error(`media/concepts.json: mismatched media key ${key}`);
+  }
+  return records;
+}
 export async function hasContractGroups(root) {
   try {
     const source = await readJsonSource(root, CONTRACT_LAYOUT_FILE);
@@ -105,8 +120,27 @@ function validateTokenReferences(records, mediaKeys, { aggregate = false, cssWar
   return warnings;
 }
 
+export async function readGroupedMedia(root, mediaLocation) {
+  const assets = [], seenMedia = new Set();
+  for (const { file } of await groupFiles(root, 'media')) {
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    const source = await readJsonSource(root, relative);
+    for (const [key, asset] of Object.entries(object(source.value, relative, source.location))) {
+      const location = (...fields) => source.location(key, ...fields);
+      object(asset, `Media ${key}`, location);
+      if (key !== asset.key || seenMedia.has(key)) throw invalid(`Duplicate or mismatched media key ${key}`, () => location('key'));
+      seenMedia.add(key);
+      mediaLocation?.set(assets.length, location);
+      assets.push(asset);
+    }
+  }
+  const record = await readJsonSource(root, CONTRACT_LAYOUT_FILE);
+  mediaLocation?.set('schemaVersion', () => record.location('mediaSchemaVersion'));
+  return { schemaVersion: record.value.mediaSchemaVersion || 2, assets };
+}
+
 export async function readContractGroups(root, { mediaLocation, tokenSources } = {}) {
-  const tokens = Object.create(null), assets = [], records = [], seenMedia = new Set();
+  const tokens = Object.create(null), records = [];
   for (const { group, file } of await groupFiles(root, 'tokens')) {
     const relative = path.relative(root, file).split(path.sep).join('/');
     const source = await readJsonSource(root, relative);
@@ -122,22 +156,9 @@ export async function readContractGroups(root, { mediaLocation, tokenSources } =
     }
   }
   if (!Object.keys(tokens).length) throw new Error('tokens/ must contain at least one JSON group');
-  for (const { file } of await groupFiles(root, 'media')) {
-    const relative = path.relative(root, file).split(path.sep).join('/');
-    const source = await readJsonSource(root, relative);
-    for (const [key, asset] of Object.entries(object(source.value, relative, source.location))) {
-      const location = (...fields) => source.location(key, ...fields);
-      object(asset, `Media ${key}`, location);
-      if (key !== asset.key || seenMedia.has(key)) throw invalid(`Duplicate or mismatched media key ${key}`, () => location('key'));
-      seenMedia.add(key);
-      mediaLocation?.set(assets.length, location);
-      assets.push(asset);
-    }
-  }
-  validateTokenReferences(records, seenMedia);
-  const record = await readJsonSource(root, CONTRACT_LAYOUT_FILE);
-  mediaLocation?.set('schemaVersion', () => record.location('mediaSchemaVersion'));
-  return { tokens, media: { schemaVersion: record.value.mediaSchemaVersion || 2, assets } };
+  const media = await readGroupedMedia(root, mediaLocation);
+  validateTokenReferences(records, new Set(media.assets.map(asset => asset.key)));
+  return { tokens, media };
 }
 
 export async function checkSingleFileTokens(root, mediaCatalog, source, cssWarningChecks) {

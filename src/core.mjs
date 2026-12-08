@@ -24,7 +24,7 @@
 
 import { isBinaryRuntime, javascriptCommand, packageIdentity, runtimeEnvironment } from "./executable.mjs";
 import { assertBinaryInstallation, binaryInstallationRecord, binaryWorkspaceCommand, isStockWorkspace, readBinaryInstallation, readInstallation, renderBinaryInstructions, requireBinaryRelease, stockWorkspaceCommands, withBinarySelection, withFileRollback } from "./binary-installation.mjs";
-import { CONTRACT_LAYOUT_FILE, checkSingleFileTokens, hasContractGroups, migrateContractGroups, syncContractViews } from "./contract-groups.mjs";
+import { CONTRACT_LAYOUT_FILE, checkSingleFileTokens, hasContractGroups, migrateContractGroups, readConceptMediaGroup, syncContractViews } from "./contract-groups.mjs";
 import { parentLineage, readParentRecord, regularPath, validateOffshootRecords } from "./offshoot-contract.mjs";
 import { loadOffshootSource, readOffshootSourceFile, severOffshoot, shootOffshoot } from "./offshoots.mjs";
 import { describeFeed, feedOffshoot } from "./feed.mjs";
@@ -63,7 +63,7 @@ import {
   saveAccessToken,
 } from "./auth.mjs";
 import lockfile from "proper-lockfile";
-import { buildConcepts, readConcept, readConceptCatalog, readConceptsDocument } from "./concepts.mjs";
+import { MAX_CONCEPTS, buildConcepts, readConcept, readConceptCatalog, readConceptMedia, readConceptsDocument } from "./concepts.mjs";
 import { syncDefaults } from "./defaults.mjs";
 import { checkRuntimeDependencies, upgradeConsumerToRelease, upgradeToRelease } from "./upgrade.mjs";
 import { migrateVideoComponents } from "./video-migration.mjs";
@@ -789,7 +789,9 @@ export async function extractWorkspace(workspace, { write = true, changelog: ren
   }
   // The designs are rendered again here rather than read back from dist, so
   // designs.json always matches the source whatever the build script wrote.
-  const concepts = renderedConcepts ?? await readConceptsDocument(workspace.designSystemRoot, workspace.manifest);
+  const concepts = renderedConcepts ?? (write
+    ? await buildConcepts(workspace.designSystemRoot, { manifest: workspace.manifest })
+    : await readConceptsDocument(workspace.designSystemRoot, workspace.manifest));
   const designs = await renderDesigns({ designSystemRoot: workspace.designSystemRoot, manifest: workspace.manifest });
   // The changelog is rendered for the same reason unless the caller just
   // built it; changelog.json carries the released history for a product moving its pin.
@@ -828,6 +830,7 @@ export async function extractWorkspace(workspace, { write = true, changelog: ren
     lineage: parentLineage(parentRecord),
     manifest: workspace.manifest,
     mediaCatalog: workspace.mediaCatalog,
+    conceptMedia: await readConceptMediaGroup(workspace.designSystemRoot),
     video: contract ? {runtime: contract.runtime ?? null, engine: {...runtimeIdentity}, ...(boards ? {boards: boardCatalogSummary(boards.catalog)} : {})} : null,
     write,
   });
@@ -1851,7 +1854,8 @@ function stepDecisions(argv) {
 /** Validate and install a proposal once. Preserve unrecognized manifest keys for newer readers. */
 async function addConcept(repoRoot, source, id) {
   const { designSystemRoot } = await loadWorkspace(repoRoot, { editing: true });
-  const { concept, files } = await readConcept(source, { id });
+  const media = await readConceptMedia(designSystemRoot);
+  const { concept, files } = await readConcept(source, { id, media });
   const src = path.join(designSystemRoot, "src");
   const directory = path.join(src, "concepts");
   for (const parent of [src, directory]) {
@@ -1867,13 +1871,14 @@ async function addConcept(repoRoot, source, id) {
       await fs.mkdir(path.dirname(target), { recursive: true });
       await fs.writeFile(target, bytes);
     }
-    const staged = await readConcept(staging, { id: concept.id });
+    const staged = await readConcept(staging, { id: concept.id, media });
     const destination = path.join(directory, concept.id);
     // Concurrent additions must agree on the directory's one approved id.
     const release = await lockfile.lock(directory, { retries: 3 });
     try {
       const catalog = await readConceptCatalog(designSystemRoot);
       if (catalog.concepts.some(entry => entry.id === concept.id)) throw new Error(`${destination} already exists; choose a new permanent id`);
+      if (catalog.concepts.length >= MAX_CONCEPTS) throw new Error(`A system can have at most ${MAX_CONCEPTS} concepts`);
       if (staged.concept.status === "approved" && catalog.concepts.some(entry => entry.status === "approved")) throw new Error("The system already has an approved concept");
       await fs.rename(staging, destination);
       return destination;
@@ -2261,6 +2266,8 @@ Usage:
   timds dependencies check [--root PATH]
   timds skills install [--root PATH | --global] [--portal-url URL --system-id ID [--system-name NAME] [--studio-url URL]] [--force]
   timds defaults [--root PATH] [--apply] [--dry-run]
+  timds concepts list [--json] [--root PATH]
+  timds concepts hide ID [--root PATH]
   timds concepts init [--root PATH]
   timds concepts add PATH [--id ID] [--root PATH]
   timds designs init [--root PATH] [--force]
@@ -2325,6 +2332,7 @@ Authoring and maintenance:
   style kit zip (default ./themes).
   bundle.include selects consumer files copied into the artifact with digests.
   concepts init adds a sample brand proposal; concepts add validates and imports one.
+  concepts list shows all proposals; concepts hide archives a proposed direction.
   designs init seeds portable HTML website designs under src/designs/; it does
   not port them into a product. submit creates a draft pull request for a Git
   provider and requires an Unreleased changelog note for system changes; a
@@ -2935,8 +2943,43 @@ export async function runCli(argv) {
   }
   if (command === "concepts") {
     const [action, input] = positional;
+    if (action === "list" && positional.length === 1) {
+      const { designSystemRoot } = await loadWorkspace(root, { editing: true });
+      const catalog = await readConceptCatalog(designSystemRoot);
+      const rows = catalog.concepts.map(({ id, title, status, pieces }) =>
+        ({ id, title, status, pieces: pieces.length, bytes: catalog.sizes.get(id) }));
+      if (options.json) output(JSON.stringify(rows, null, 2));
+      else {
+        output("ID\tTitle\tStatus\tPieces\tBytes");
+        for (const row of rows) output([row.id, row.title, row.status, row.pieces, row.bytes].join("\t"));
+      }
+      return rows;
+    }
+    if (action === "hide" && positional.length === 2) {
+      const { designSystemRoot } = await loadWorkspace(root, { editing: true });
+      const catalog = await readConceptCatalog(designSystemRoot);
+      if (!catalog.concepts.some(entry => entry.id === input)) throw new Error(`Unknown concept ${input}`);
+      const directory = path.join(designSystemRoot, "src/concepts");
+      const release = await lockfile.lock(directory, { retries: 3 });
+      try {
+        const target = path.join(directory, input, "concept.json");
+        const manifest = JSON.parse(await fs.readFile(target, "utf8"));
+        if (manifest.status === "approved") throw new Error("An approved concept cannot be hidden");
+        if (manifest.status !== "archived") {
+          // Stage outside the concept: an interrupted run leaves nothing in its folder.
+          const stage = await fs.mkdtemp(path.join(designSystemRoot, "src", ".concept-"));
+          try {
+            const next = { ...manifest, status: "archived", decided: new Date().toISOString().slice(0, 10) };
+            await fs.writeFile(path.join(stage, "concept.json"), JSON.stringify(next, null, 2) + "\n");
+            await fs.rename(path.join(stage, "concept.json"), target);
+          } finally { await fs.rm(stage, { recursive: true, force: true }); }
+        }
+      } finally { await release(); }
+      output(`Hidden concept ${input}`);
+      return { id: input, status: "archived" };
+    }
     const init = action === "init" && positional.length === 1 && !options.id;
-    if (!init && !(action === "add" && positional.length === 2)) throw new Error("Usage: timds concepts init | concepts add PATH [--id ID]");
+    if (!init && !(action === "add" && positional.length === 2)) throw new Error("Usage: timds concepts list | concepts hide ID | concepts init | concepts add PATH [--id ID]");
     const source = init ? path.join(packageRoot, "templates/starter/src/concepts/sample") : path.resolve(input);
     const destination = await addConcept(root, source, options.id ?? path.basename(source));
     output(`Brand concept added: ${destination}`);

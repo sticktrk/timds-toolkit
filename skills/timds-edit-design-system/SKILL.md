@@ -223,7 +223,7 @@ for it whatever the framework:
 
 A concept is a proposal stored in `src/concepts/<id>/concept.json` beside its pieces. Take colors, fonts and media from the system. Read a concept to learn the direction and its reasons, or because the task is about that concept.
 
-Review the directions under `/concepts/`. Add a proposal with `npm run timds -- concepts add PATH [--id ID]` or seed the sample in an existing system with `npm run timds -- concepts init`. Mark at most one concept approved. Put a card into a page with `{{concept:ID}}`, list the approved direction with `{{concepts:approved}}`, and run `npm run timds -- check`. All concepts travel with the published artifact.
+Review the directions under `/concepts/`. Add a proposal with `npm run timds -- concepts add PATH [--id ID]` or seed the sample in an existing system with `npm run timds -- concepts init`. Mark at most one concept approved. Put a card into a page with `{{concept:ID}}`, list the approved direction with `{{concepts:approved}}`, and run `npm run timds -- check`. A revision keeps its id. A new direction gets a new id. Hiding archives a concept. A published concept is public. Use `npm run timds -- concepts list` to inspect all directions and `npm run timds -- concepts hide ID` to archive a proposal. Put published raster pieces in the media catalog under `media/concepts.json` and reference each by its key.
 
 ## Design whole pages in the system
 

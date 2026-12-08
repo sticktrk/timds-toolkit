@@ -80,7 +80,7 @@ package script for it), and skip step 3 and the branch in step 2.
 
 Report in the designer's terms, not the toolkit's:
 
-- For concept work, open `/concepts/` and inspect the proposals in `src/concepts/`. Take colors, fonts and media from the system. Read a concept to learn the direction and its reasons, or because the task is about that concept.
+- For concept work, open `/concepts/` and inspect the proposals in `src/concepts/`. Take colors, fonts and media from the system. Read a concept to learn the direction and its reasons, or because the task is about that concept. A revision keeps its id. A new direction gets a new id. Hiding archives a concept. A published concept is public.
 - Which views and pages exist, which are still planned, and what the brand
   kit lacks (from `brand`), each gap with what would fill it. In the starter
   the front page is the Use view's landing page, and its Start, Compose and
