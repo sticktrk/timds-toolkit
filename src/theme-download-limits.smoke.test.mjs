@@ -38,7 +38,7 @@ test('over-limit theme ZIPs remain available from the CLI while the kit passes c
   assert.doesNotMatch(await fs.readFile(path.join(root, 'dist/index.html'), 'utf8'), /href="\/downloads\//);
   const out = path.join(root, 'local-themes');
   const themes = await runWithOutputSink(() => {}, () => runCli(['themes', '--out', out, '--root', root]));
-  assert.equal(themes.length, 2);
+  assert.equal(themes.length, 3);
   for (const theme of themes) assert.ok((await fs.stat(path.join(out, theme.filename))).size > MAX_ARTIFACT_FILE_BYTES);
 });
 
@@ -54,7 +54,7 @@ await writeFile('dist/index.html', html.replace(/>\\s+</g, '><').replace('data-t
   await fs.writeFile(path.join(root, 'timds.json'), JSON.stringify(manifest));
   const original = await check(root);
   const previous = original.artifact.files.filter(file => file.path.startsWith('downloads/'));
-  assert.equal(previous.length, 2);
+  assert.equal(previous.length, 3);
   // Simulate a workspace build's other files. Only the final assembled artifact
   // (after bundle and machine extraction) crosses its limit.
   let padding = MAX_ARTIFACT_TOTAL_BYTES - original.artifact.totalBytes + 1;
@@ -67,14 +67,16 @@ await writeFile('dist/index.html', html.replace(/>\\s+</g, '><').replace('data-t
   }
   const final = await check(root, '--skip-build');
   const remaining = final.artifact.files.filter(file => file.path.startsWith('downloads/'));
-  assert.equal(remaining.length, 1);
-  const omitted = previous.find(file => file.path !== remaining[0].path).path;
+  // Only the largest download goes; the other two still fit.
+  assert.equal(remaining.length, 2);
+  const omitted = previous.find(file => !remaining.some(kept => kept.path === file.path)).path;
+  assert.equal(omitted, [...previous].sort((a, b) => b.bytes - a.bytes)[0].path);
   assert.ok(final.artifact.totalBytes <= MAX_ARTIFACT_TOTAL_BYTES);
-  assert.ok(final.bundle.document.files.some(file => file.path === 'dist/' + remaining[0].path));
+  for (const kept of remaining) assert.ok(final.bundle.document.files.some(file => file.path === 'dist/' + kept.path));
   assert.ok(!final.bundle.document.files.some(file => file.path === 'dist/' + omitted));
   const html = await fs.readFile(path.join(dist, 'index.html'), 'utf8');
   assert.ok(html.endsWith('<!-- site build -->'));
-  assert.ok(html.includes(remaining[0].path));
+  for (const kept of remaining) assert.ok(html.includes(kept.path));
   assert.ok(!html.includes(omitted));
   const again = await check(root, '--skip-build');
   assert.equal(again.artifact.totalBytes, final.artifact.totalBytes);

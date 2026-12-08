@@ -36,8 +36,9 @@
 // say so when the system keeps no template.
 //
 // {{themes}} renders the brand kit's "Download your website theme" block: a
-// Shopify and a WordPress theme generated from the kit's own tokens, copy and
-// media (themes.mjs), written to dist/downloads/ by the build. It renders
+// Shopify theme, a WordPress theme and a Squarespace style kit generated from
+// the kit's own tokens, copy and media (themes.mjs), written to
+// dist/downloads/ by the build. It renders
 // nothing unless .timds/starter.json names the brand-kit starter.
 //
 // Website designs under src/designs/ are whole pages on the system's own
@@ -882,7 +883,7 @@ async function readTokenGroups(root, sources = new Map()) {
 
 const themeMediaKeys = ["logo", "logo-on-dark", "mark", "favicon", "photo-1", "photo-2", "photo-3", "photo-4", "photo-5", "photo-6"];
 
-/** The two website themes for a system's own tokens, copy and local media; the zips are deterministic. */
+/** The website downloads for a system's own tokens, copy and local media; the zips are deterministic. */
 async function renderThemes({ root, source, tokens, data }) {
   const media = {};
   for (const key of themeMediaKeys) {
@@ -902,12 +903,13 @@ function formatDownloadSize(bytes) {
   return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-/** The {{themes}} block: two rows, each a theme, how to install it and a download link with its size. */
+/** The {{themes}} block: one row per download, how to use it and a download link with its size. */
 function renderThemeDownloads(themes) {
   if (!themes?.length) return "";
   const copy = {
     shopify: ["Shopify theme", "Upload the zip in Shopify admin under Online Store → Themes → Add theme → Upload zip file.", "Download for Shopify"],
     wordpress: ["WordPress theme", "Upload the zip in WordPress under Appearance → Themes → Add New Theme → Upload Theme. Needs WordPress 6.6 or newer.", "Download for WordPress"],
+    squarespace: ["Squarespace style kit", "Squarespace 7.1 takes no theme upload. Unzip it, enter the listed colors, fonts and button settings in Site Styles, and paste custom.css into Custom CSS (on plans that include it).", "Download for Squarespace"],
   };
   const rows = themes.map((theme) => {
     const [title, how, link] = copy[theme.platform];
@@ -915,9 +917,9 @@ function renderThemeDownloads(themes) {
   });
   return [
     '<section class="block" id="themes" data-timds-theme-downloads>',
-    '<div class="block__head"><h2 class="h2">Download your website theme</h2><p>Install a theme built from this kit’s colors, type, logo and words, then replace the sample content with your own.</p></div>',
+    '<div class="block__head"><h2 class="h2">Download your website theme</h2><p>Each download is built from this kit’s colors, type, logo and words. Install the Shopify or WordPress theme, or apply the Squarespace style kit by hand, then replace the sample content with your own.</p></div>',
     '<table class="spec">',
-    "      <thead><tr><th>Theme</th><th>Install</th><th>Download</th></tr></thead>",
+    "      <thead><tr><th>Theme</th><th>How to use it</th><th>Download</th></tr></thead>",
     "      <tbody>",
     ...rows,
     "      </tbody>",
@@ -1163,8 +1165,8 @@ export async function fitWebsiteThemeDownloads(root, { site, refreshDerived, onW
   if (fits()) return;
   site ??= await renderSite(root);
   let linked = site.themes.filter(theme => existsSync(path.join(downloads, theme.filename)));
-  // Removing the largest archive first gives the other complete download the
-  // best chance of fitting. A workspace build may have replaced either ZIP.
+  // Removing the largest archive first gives the other complete downloads the
+  // best chance of fitting. A workspace build may have replaced any ZIP.
   for (const theme of [...linked].sort((a, b) => b.bytes.length - a.bytes.length)) {
     const archive = path.join(downloads, theme.filename);
     const info = await lstat(archive);

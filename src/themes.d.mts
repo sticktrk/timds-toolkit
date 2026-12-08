@@ -1,4 +1,4 @@
-/** Website themes generated from a brand kit's slot data. Pure and deterministic: no I/O, clock or network. */
+/** Website themes and the Squarespace style kit generated from a brand kit's slot data. Pure and deterministic: no I/O, clock or network. */
 export type ThemeFiles = Record<string, string | Uint8Array>;
 
 export interface ThemeMediaEntry {
@@ -36,7 +36,7 @@ export interface ThemeBrand {
 }
 
 export interface WebsiteTheme {
-  platform: 'shopify' | 'wordpress';
+  platform: 'shopify' | 'wordpress' | 'squarespace';
   filename: string;
   bytes: Uint8Array;
   files: number;
@@ -49,5 +49,7 @@ export function crc32(bytes: Uint8Array): number;
 export function themeBrand(input?: ThemeInput): ThemeBrand;
 export function shopifyThemeFiles(brand: ThemeBrand): ThemeFiles;
 export function wordpressThemeFiles(brand: ThemeBrand): ThemeFiles;
+/** The Squarespace 7.1 style kit: START-HERE.txt (Site Styles values), custom.css and images/. */
+export function squarespaceThemeFiles(brand: ThemeBrand): ThemeFiles;
 export function zipFiles(files: ThemeFiles): Uint8Array;
 export function websiteThemes(input?: ThemeInput | ThemeBrand): WebsiteTheme[];

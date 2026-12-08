@@ -182,9 +182,11 @@ The composer's presets cover every catalog group, including Print, Events
 and Decks, so the first
 thing a visitor makes after the kit opens works.
 
-The kit also offers a downloadable Shopify theme and WordPress theme built
-from its own slots: `{{themes}}` renders the download block and `timds themes`
-writes the zips. See [website themes](themes.md).
+The kit also offers a downloadable Shopify theme, WordPress theme and
+Squarespace style kit (Site Styles values and Custom CSS to apply by hand,
+since Squarespace 7.1 takes no theme upload), built from its own slots:
+`{{themes}}` renders the download block and `timds themes` writes the zips.
+See [website themes](themes.md).
 
 Shared pieces in `canvas.css`: `.canvas--accent`, `.canvas--photo`
 with a scrim, `.canvas-logo` (an `img` from `{{media:logo}}` with the

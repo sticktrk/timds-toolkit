@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- A brand kit now offers a third website download: a Squarespace style kit,
+  `downloads/<name>-squarespace-style-kit.zip`. Squarespace 7.1 has no theme
+  upload, so the zip is applied by hand: `START-HERE.txt` lists the exact
+  Site Styles values (the five palette colors and which kit role each takes,
+  fonts, sizes and button settings) and where the logo and browser icon go,
+  `custom.css` carries what Site Styles cannot (exact radii, line width,
+  shadow, field spacing, focus ring and motion) against Squarespace 7.1's
+  markup and palette variables, and `images/` holds the kit's logo, mark,
+  favicon and photos. `timds themes` writes it beside the Shopify and
+  WordPress zips, the `{{themes}}` block links it with its size, and the
+  build still omits the largest download first when the artifact is over its
+  limits. `@dtconcepts/timds/themes` exports `squarespaceThemeFiles`.
+  See `docs/themes.md`.
+
 - `timds agent task` opens work and `timds agent withdraw TASK_SEQ --yes`
   withdraws it. `status` lists open tasks and flags work with no scheduled wake.
   Status and log report per-task wakes and tokens when the host

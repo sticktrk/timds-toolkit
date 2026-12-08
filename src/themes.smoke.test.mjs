@@ -7,7 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { inflateRawSync } from 'node:zlib';
 import { initializeRepository, runCli, runWithOutputSink } from './core.mjs';
-import { crc32, shopifyThemeFiles, themeBrand, websiteThemes, wordpressThemeFiles, zipFiles } from './themes.mjs';
+import { crc32, shopifyThemeFiles, squarespaceThemeFiles, themeBrand, websiteThemes, wordpressThemeFiles, zipFiles } from './themes.mjs';
 import { buildViewer } from './viewer.mjs';
 
 /** A small independent ZIP reader: local headers, CRC and inflate. */
@@ -64,23 +64,29 @@ const all = files => Object.entries(files).filter(([, content]) => typeof conten
 
 function inspect(input, label) {
   const brand = themeBrand(input);
-  const [shopify, wordpress] = websiteThemes(input);
+  const themes = websiteThemes(input);
+  assert.deepEqual(themes.map(theme => theme.platform), ['shopify', 'wordpress', 'squarespace']);
+  const [shopify, wordpress, squarespace] = themes;
   assert.equal(shopify.filename, `${brand.slug}-shopify-theme.zip`);
   assert.equal(wordpress.filename, `${brand.slug}-wordpress-theme.zip`);
+  assert.equal(squarespace.filename, `${brand.slug}-squarespace-style-kit.zip`);
   const again = websiteThemes(input);
   assert.deepEqual(Buffer.from(again[0].bytes), Buffer.from(shopify.bytes), `${label}: shopify archive is reproducible`);
   assert.deepEqual(Buffer.from(again[1].bytes), Buffer.from(wordpress.bytes), `${label}: wordpress archive is reproducible`);
+  assert.deepEqual(Buffer.from(again[2].bytes), Buffer.from(squarespace.bytes), `${label}: squarespace archive is reproducible`);
 
   const shopifyZip = readZip(shopify.bytes);
   const wpZip = readZip(wordpress.bytes);
+  const sqsZip = readZip(squarespace.bytes);
+  assert.equal(Object.keys(sqsZip).length, squarespace.files);
   assert.equal(Object.keys(shopifyZip).length, shopify.files);
   assert.equal(Object.keys(wpZip).length, wordpress.files);
   assert.deepEqual(Object.keys(shopifyZip), Object.keys(shopifyZip).sort());
   assert.ok(Object.keys(wpZip).every(name => name.startsWith(`${brand.slug}/`)), 'wordpress files sit in the theme folder');
   const wp = Object.fromEntries(Object.entries(wpZip).map(([name, data]) => [name.slice(brand.slug.length + 1), data]));
 
-  // Both themes carry the brand.
-  for (const [files, platform] of [[shopifyZip, 'shopify'], [wp, 'wordpress']]) {
+  // Every download carries the brand.
+  for (const [files, platform] of [[shopifyZip, 'shopify'], [wp, 'wordpress'], [sqsZip, 'squarespace']]) {
     const body = Object.entries(files).filter(([name]) => !/\.(png|svg|jpg)$/.test(name)).map(([, data]) => text(data)).join('\n').toLowerCase();
     assert.ok(body.includes(brand.colors.accent), `${label}: ${platform} has the accent`);
     assert.ok(body.includes(brand.fonts.display.family.toLowerCase().replaceAll('"', '\\"')) || body.includes(brand.fonts.display.family.toLowerCase()), `${label}: ${platform} has the display font`);
@@ -179,16 +185,42 @@ function inspect(input, label) {
     assert.ok(!/>[^<>]*[A-Za-z]{3,}[^<>]*<\//.test(php.replace(/<\?php[\s\S]*?\?>/g, '').replace(/<!--[\s\S]*?-->/g, '')), `${pattern} has no bare strings`);
   }
   assert.ok(text(wp['functions.php']).includes("defined( 'ABSPATH' ) || exit;"));
-  return { brand, shopifyZip, wp };
+
+  // Squarespace: a sheet and a Custom CSS file, never presented as an upload.
+  for (const required of ['START-HERE.txt', 'custom.css']) assert.ok(sqsZip[required], `${label}: squarespace ${required}`);
+  assert.ok(Object.keys(sqsZip).every(name => ['START-HERE.txt', 'custom.css'].includes(name) || /^images\/[a-z0-9-]+\.[a-z]+$/.test(name)), `${label}: squarespace file layout`);
+  const sheet = text(sqsZip['START-HERE.txt']);
+  const css = text(sqsZip['custom.css']);
+  assert.match(sheet, /not a\s+theme you upload/);
+  const palette = [...sheet.matchAll(/^ {2}(\d)\. (Lightest|Light accent|Accent|Dark accent|Darkest) +(#[0-9a-f]{6}) +the kit's .*\(([a-z0-9-]+)\)$/gm)];
+  assert.deepEqual(palette.map(match => match[2]), ['Lightest', 'Light accent', 'Accent', 'Dark accent', 'Darkest'], `${label}: five palette positions in order`);
+  for (const [, , , color, role] of palette) assert.equal(color, brand.colors[role], `${label}: palette ${role}`);
+  assert.deepEqual([palette[0][4], palette[2][4], palette[4][4]], ['canvas', 'accent', 'ink']);
+  for (const needle of [`Headings: ${brand.fonts.display.family.split(',')[0].replaceAll('"', '')}, weight ${brand.fonts.display.weight}`, `Line height: ${brand.type.bodyLeading}`, 'Site Styles > Buttons', 'Custom CSS', `Site title: ${brand.name}`]) {
+    assert.ok(sheet.includes(needle), `${label}: sheet has ${needle}`);
+  }
+  assert.ok(sheet.split('\n').every(line => line.length <= 80), `${label}: sheet lines stay readable`);
+  for (const [name, value] of [['radius-control', brand.radius.control], ['radius-card', brand.radius.card], ['radius-media', brand.radius.media], ['line-width', brand.lineWidth], ['space-3', brand.space[3]], ['motion', brand.motion]]) {
+    assert.ok(css.includes(`--brand-${name}: ${value};`), `${label}: css sets --brand-${name}`);
+  }
+  for (const selector of ['.sqs-button-element--primary', '.form-item .field-element', '.sqs-block-image .image-block-wrapper', 'hsla(var(--accent-hsl), 1)']) assert.ok(css.includes(selector), `${label}: css uses ${selector}`);
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.equal((rules.match(/\{/g) || []).length, (rules.match(/\}/g) || []).length, `${label}: css braces balance`);
+  assert.doesNotMatch(rules, /#[0-9a-f]{3,8}\b|\bcalc\(/i, `${label}: css rules name no color literal and no calc()`);
+  return { brand, shopifyZip, wp, sqsZip };
 }
 
-test('stock samples build both themes', () => {
-  const { brand } = inspect({}, 'stock');
+test('stock samples build all three downloads', () => {
+  const { brand, sqsZip } = inspect({}, 'stock');
   assert.equal(brand.slug, 'your-brand');
+  assert.deepEqual(Object.keys(sqsZip), ['START-HERE.txt', 'custom.css']);
+  assert.match(text(sqsZip['START-HERE.txt']), /no images: the kit has no logo or photos yet/);
+  // The stock dark ground repeats the text color, so the dark accent falls through to a distinct, readable role.
+  assert.match(text(sqsZip['START-HERE.txt']), /4\. Dark accent +#5d6876 +the kit's muted text \(muted\)/);
 });
 
 test('a filled brand builds themes that carry its colors, fonts, words and media', () => {
-  const { brand, shopifyZip, wp } = inspect(filledInput, 'filled');
+  const { brand, shopifyZip, wp, sqsZip } = inspect(filledInput, 'filled');
   assert.equal(brand.slug, 'harbor-pine');
   assert.equal(brand.colors.ink, '#14181f');
   assert.equal(brand.colors['accent-2'], '#c2410c');
@@ -197,12 +229,20 @@ test('a filled brand builds themes that carry its colors, fonts, words and media
   assert.ok(wp['assets/logo.svg'] && wp['assets/photo-1.png']);
   assert.ok(text(wp['functions.php']).includes('fonts.example.test'));
   assert.ok(text(shopifyZip['config/settings_data.json']).includes('fonts.example.test'));
+  assert.ok(sqsZip['images/logo.svg'] && sqsZip['images/photo-1.png'] && sqsZip['images/mark.png'] && sqsZip['images/favicon.png']);
+  assert.match(text(sqsZip['custom.css']), /@import url\("https:\/\/fonts\.example\.test\/css\?family=Fraunces"\);/);
+  assert.match(text(sqsZip['START-HERE.txt']), /Shape Rounded/);
+  assert.match(text(sqsZip['START-HERE.txt']), /upload\s+images\/logo\.svg/);
+  assert.ok(!text(squarespaceThemeFiles(themeBrand({ copy: filledCopy }))['custom.css']).includes('@import'));
+  const pill = squarespaceThemeFiles(themeBrand({ tokens: { radius: { control: { value: '999px' } }, type: { 'display-case': { value: 'uppercase' } } } }));
+  assert.match(text(pill['START-HERE.txt']), /Shape Pill/);
+  assert.match(text(pill['custom.css']), /text-transform: uppercase;/);
   assert.ok(!all(shopifyThemeFiles(themeBrand({ copy: filledCopy }))).some(([, content]) => content.includes('fonts.example.test')));
   assert.ok(Object.keys(wordpressThemeFiles(themeBrand({}))).length > 15);
   assert.throws(() => zipFiles({ '../escape': 'x' }), /Invalid archive path/);
 });
 
-test('a brand-kit build writes both zips and {{themes}} links them', async t => {
+test('a brand-kit build writes all three zips and {{themes}} links them', async t => {
   const directory = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'timds-themes-')));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   await runWithOutputSink(() => {}, () => initializeRepository(directory, { standalone: true, starter: 'brand-kit', name: 'Brand Kit' }));
@@ -228,16 +268,22 @@ test('a brand-kit build writes both zips and {{themes}} links them', async t => 
   assert.match(html, /Download your website theme/);
   assert.match(html, /<a class="button" href="\/downloads\/harbor-pine-shopify-theme\.zip" download>Download for Shopify<\/a> <span class="tag">\d+ KB<\/span>/);
   assert.match(html, /<a class="button" href="\/downloads\/harbor-pine-wordpress-theme\.zip" download>Download for WordPress<\/a>/);
+  assert.match(html, /<a class="button" href="\/downloads\/harbor-pine-squarespace-style-kit\.zip" download>Download for Squarespace<\/a> <span class="tag">\d+ KB<\/span>/);
+  assert.match(html, /Squarespace 7\.1 takes no theme upload/);
   const out = path.join(directory, 'exported');
   await runWithOutputSink(() => {}, () => runCli(['themes', '--root', directory, '--out', out]));
-  for (const platform of ['shopify', 'wordpress']) {
-    const filename = `harbor-pine-${platform}-theme.zip`;
+  for (const platform of ['shopify', 'wordpress', 'squarespace']) {
+    const filename = `harbor-pine-${platform}-${platform === 'squarespace' ? 'style-kit' : 'theme'}.zip`;
     const built = await fs.readFile(path.join(directory, 'dist/downloads', filename));
     assert.deepEqual(await fs.readFile(path.join(out, filename)), built);
     const files = readZip(built);
     if (platform === 'shopify') {
       const { current } = JSON.parse(text(files['config/settings_data.json']));
       assert.deepEqual([current.color_accent, current.color_muted, current.color_canvas], ['#a42617', '#765432', '#f5f7fa']);
+    } else if (platform === 'squarespace') {
+      const sheet = text(files['START-HERE.txt']);
+      assert.match(sheet, /1\. Lightest +#f5f7fa /);
+      assert.match(sheet, /3\. Accent +#a42617 /);
     } else {
       const { palette } = JSON.parse(text(files['harbor-pine/theme.json'])).settings.color;
       assert.deepEqual(['accent', 'muted', 'canvas'].map(role => palette.find(entry => entry.slug === role).color), ['#a42617', '#765432', '#f5f7fa']);
