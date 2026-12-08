@@ -13,7 +13,8 @@
 // repairs older records without re-uploading. `readMediaCatalog` reads the
 // authored media/<group>.json maps when the contract groups exist (and the
 // writes regenerate the media.json view through contract-groups.mjs), else
-// media.json itself.
+// media.json itself with the media/concepts.json brand concept group beside
+// it; either way it reports which records are concept media.
 //
 // `resolveMediaSource` and `localMediaResponse` serve staged files to a
 // framework viewer during authoring; the starter viewer only uses a catalog
@@ -235,21 +236,73 @@ export function validateMediaCatalog(input, location) {
   return { assets, schemaVersion };
 }
 
+// A single-file system's concept group: the key map media/concepts.json beside
+// media.json (null when there is none), validated as version 2 records and
+// refused when a key or asset id repeats one in media.json.
+async function readSingleFileConceptMedia(designSystemRoot, catalog) {
+  const optional = file => fs.lstat(path.join(designSystemRoot, file)).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+  if (!(await optional("media"))?.isDirectory()) return null;
+  const stat = await optional("media/concepts.json");
+  if (!stat) return null;
+  if (!stat.isFile()) throw new Error("media/concepts.json must be a regular file");
+  const source = await readJsonSource(designSystemRoot, "media/concepts.json");
+  const entries = Object.entries(validateAt(source.location, [], () => objectValue(source.value, "media/concepts.json")));
+  for (const [key, asset] of entries) {
+    if (asset?.key !== key) throw mediaError(source.location, [key, "key"], `media/concepts.json: mismatched media key ${key}`);
+  }
+  const locate = (field, index, ...fields) => entries[index] ? source.location(entries[index][0], ...fields) : source.location();
+  let assets;
+  try {
+    ({ assets } = validateMediaCatalog({ schemaVersion: 2, assets: entries.map(([, asset]) => asset) }, locate));
+  } catch (error) {
+    // Name the file and key the author wrote, not the aggregate's array slot.
+    error.message = error.message.replace(/^media\.json(?: assets\[(\d+)\])?/, (_, index) => `media/concepts.json${index ? " " + entries[index][0] : ""}`);
+    if (error.findings?.[0]) error.findings[0].message = error.message;
+    throw error;
+  }
+  for (const [index, asset] of assets.entries()) {
+    const other = catalog.assets.find(entry => entry.key === asset.key || entry.id === asset.id);
+    if (other) throw mediaError(source.location, [entries[index][0]], `media/concepts.json repeats ${other.key === asset.key ? `media key ${asset.key}` : `asset id ${asset.id} of ${other.key}`} from media.json; keep each record in one file`);
+  }
+  return assets;
+}
+
+/**
+ * The validated catalog. `conceptMedia` maps each brand concept media key to
+ * its record and `conceptSources` lists the files that hold them (see
+ * isConceptMediaGroup); a bundle, extract and the concept reader take both
+ * from here. Editing reads (`grouped: false`) of a grouped system see the
+ * media.json view only, which does not say which records are concept media.
+ */
 export async function readMediaCatalog(designSystemRoot, { required = false, grouped = true } = {}) {
   const catalogPath = path.join(designSystemRoot, "media.json");
+  const concepts = { keys: new Set(), sources: [] };
+  const groups = await hasContractGroups(designSystemRoot);
+  let catalog;
   try {
-    if (grouped && await hasContractGroups(designSystemRoot)) {
+    if (grouped && groups) {
       const sources = new Map();
-      const media = await readGroupedMedia(designSystemRoot, sources);
+      const media = await readGroupedMedia(designSystemRoot, sources, concepts);
       const locate = (key, index, ...fields) => sources.get(key === "assets" ? index : key)?.(...fields);
-      return { catalog: validateMediaCatalog(media, locate), catalogPath };
+      catalog = validateMediaCatalog(media, locate);
+    } else {
+      const source = await readJsonSource(designSystemRoot, "media.json");
+      catalog = validateMediaCatalog(source.value, source.location);
     }
-    const source = await readJsonSource(designSystemRoot, "media.json");
-    return { catalog: validateMediaCatalog(source.value, source.location), catalogPath };
   } catch (caught) {
-    if (!required && caught?.code === "ENOENT") return { catalog: { assets: [], schemaVersion: 2 }, catalogPath };
-    throw caught;
+    if (required || caught?.code !== "ENOENT") throw caught;
+    catalog = { assets: [], schemaVersion: 2 };
   }
+  if (!groups) {
+    const assets = await readSingleFileConceptMedia(designSystemRoot, catalog);
+    if (assets) {
+      concepts.sources.push("media/concepts.json");
+      for (const asset of assets) concepts.keys.add(asset.key);
+      catalog.assets.push(...assets);
+    }
+  }
+  const conceptMedia = Object.fromEntries(catalog.assets.filter(asset => concepts.keys.has(asset.key)).map(asset => [asset.key, asset]));
+  return { catalog, catalogPath, conceptMedia, conceptSources: concepts.sources };
 }
 
 function normalizedLocalAsset(value, index) {

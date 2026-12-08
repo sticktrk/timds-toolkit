@@ -6,8 +6,7 @@ import { readManifestLike, toolkitPage } from "./designs.mjs";
 import { normalizeMachineConfig } from "./extract.mjs";
 import { escapeHtml, markdownInline } from "./html.mjs";
 import { findingError, parseJsonSource } from "./json-source.mjs";
-import { hasContractGroups, readConceptMediaGroup } from "./contract-groups.mjs";
-import { readMediaCatalog, validateMediaCatalog } from "./media.mjs";
+import { readMediaCatalog } from "./media.mjs";
 import { stylesheetReferences } from "./tokens.mjs";
 
 export const CONCEPT_KINDS = Object.freeze(["website", "logo", "card", "social", "photo", "merch", "pattern", "other"]);
@@ -166,13 +165,9 @@ async function optionalStat(file) {
   return fs.lstat(file).catch(error => { if (error.code === "ENOENT") return null; throw error; });
 }
 
+// Every catalog record, the concept group included in either layout.
 export async function readConceptMedia(root) {
   const { catalog } = await readMediaCatalog(root);
-  if (!await hasContractGroups(root)) {
-    const values = await readConceptMediaGroup(root);
-    catalog.assets.push(...validateMediaCatalog({ schemaVersion: 2, assets: Object.values(values) }).assets);
-    if (new Set(catalog.assets.map(asset => asset.key)).size !== catalog.assets.length) throw new Error("Duplicate media key in media/concepts.json and media.json");
-  }
   return new Map(catalog.assets.map(asset => [asset.key, asset]));
 }
 
@@ -293,7 +288,16 @@ async function prepareSection(root, suppliedManifest) {
     url: basePrefix + "/concepts.json", base: null, usage: CONCEPT_USAGE, count: concepts.length, approved, concepts: entries,
   };
   const size = Buffer.byteLength(JSON.stringify(document, null, 2) + "\n");
-  if (size > MAX_CONCEPTS_DOCUMENT_BYTES) throw new Error(`src/concepts: concepts.json would be ${size} bytes, over its ${MAX_CONCEPTS_DOCUMENT_BYTES}-byte limit`);
+  if (size > MAX_CONCEPTS_DOCUMENT_BYTES) {
+    // Pieces live in each detail document, so only entry text can fill the index.
+    const bytes = value => value.toLocaleString("en-US");
+    const largest = entries.map(entry => [entry.id, Buffer.byteLength(JSON.stringify(entry))]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    throw new Error([
+      `src/concepts: concepts.json would be ${bytes(size)} bytes, over its ${bytes(MAX_CONCEPTS_DOCUMENT_BYTES)}-byte limit.`,
+      `Largest entries: ${largest.map(([id, size]) => `${id} (${bytes(size)} bytes)`).join(", ")}.`,
+      "Shorten the titles and summaries of these concepts; their pieces do not count toward this limit.",
+    ].join("\n"));
+  }
   return { document, concepts, warnings: catalog.warnings, warningFindings: catalog.warningFindings, base, basePrefix, entry, machine, files: catalog.files };
 }
 

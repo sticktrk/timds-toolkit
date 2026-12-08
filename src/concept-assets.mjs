@@ -15,10 +15,11 @@ const svg = "http://www.w3.org/2000/svg";
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 const limit = extension => [".html", ".css"].includes(extension) ? 512 * 1024 : 8 * 1024 * 1024;
 
-// The concept index must fit one artifact file. Publication replaces `"base": null` with the quoted CDN
-// base, so check keeps this much of the file limit free for it; publication
-// refuses a base longer than that. A published catalog is therefore at most
-// MAX_ARTIFACT_FILE_BYTES (12,000,000) bytes.
+// The concept index must fit one artifact file. Publication replaces
+// `"base": null` with the quoted CDN base, so check keeps this much of the
+// file limit free for it; publication refuses a base longer than that. A
+// published catalog is therefore at most MAX_ARTIFACT_FILE_BYTES (12,000,000)
+// bytes.
 export const CONCEPTS_BASE_RESERVE = 2_048;
 export const MAX_CONCEPTS_DOCUMENT_BYTES = MAX_ARTIFACT_FILE_BYTES - CONCEPTS_BASE_RESERVE;
 
@@ -184,7 +185,10 @@ function htmlReferences(source, references) {
         const location = field ? attributeLocation(source.slice(field.startOffset, field.endOffset), field.startLine) : { line: loc?.startLine };
         return { ...attr, ...location };
       });
+      // Attribute values are decoded before use, unlike <style> text.
+      const first = references.length;
       inspectElement(node.tagName, attrs, references, loc?.startLine);
+      for (const reference of references.slice(first)) reference.attribute = true;
       if (node.tagName === "style") cssReferences(node.childNodes.map(child => child.value ?? "").join(""), references, "stylesheet", loc?.startTag?.endLine);
     }
     if (node.content) pending.push(node.content);
@@ -262,7 +266,8 @@ export async function readConceptAssets(directory, pieces, label, location, reso
         while (text.includes(salt)) salt += salt;
         const substituted = text.replace(/\{\{media:([a-z0-9][a-z0-9._-]{0,79})\}\}/g, (token, key) => {
           const marker = salt + mediaTokens.size;
-          const url = resolveMedia(key).publicUrl.replace(/['"()<>\`\s]/g, char => "%" + char.charCodeAt(0).toString(16));
+          // One URL serves CSS url(), quoted or not, and HTML: escape what ends either.
+          const url = resolveMedia(key).publicUrl.replace(/['"()<>`\\\s]/g, char => [...Buffer.from(char)].map(byte => "%" + byte.toString(16).padStart(2, "0")).join(""));
           mediaTokens.set(marker, url);
           return marker;
         });
@@ -271,7 +276,9 @@ export async function readConceptAssets(directory, pieces, label, location, reso
         const used = new Set(references.map(ref => ref.value.trim()));
         if ([...mediaTokens.keys()].some(marker => !used.has(marker))) throw new Error("a media token must be an entire resource URL");
         if (renderMedia && mediaTokens.size) {
-          bytes = Buffer.from(substituted.replace(new RegExp(salt + "[0-9]+", "g"), marker => mediaTokens.get(marker)));
+          // An attribute decodes character references, so its `&` is written as one.
+          const inAttribute = new Set(references.filter(ref => ref.attribute).map(ref => ref.value.trim()));
+          bytes = Buffer.from(substituted.replace(new RegExp(salt + "[0-9]+", "g"), marker => inAttribute.has(marker) ? mediaTokens.get(marker).replaceAll("&", "&amp;") : mediaTokens.get(marker)));
           if (bytes.length > limit(extension)) throw new Error("rendered mockup exceeds the file byte limit");
         }
       }

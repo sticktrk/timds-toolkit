@@ -54,7 +54,8 @@ for (const starter of ["starter", "brand-kit"]) {
     assert.match(overview, /\/concepts\/direction-two\//);
     assert.match(run(root, "concepts", "list"), /sample\tField notes\tproposed\t\d+\t\d+/);
     assert.throws(() => run(root, "concepts", "hide", "direction-two"), /approved/);
-    run(root, "concepts", "hide", "sample");
+    assert.match(run(root, "concepts", "hide", "sample"), /^Hidden concept sample$/m);
+    assert.match(run(root, "concepts", "hide", "sample"), /already hidden; nothing changed/);
     run(root, "check");
     const directory = await read(root, "dist/concepts/index.html");
     assert.doesNotMatch(directory.split("<details>")[0], /Field notes/);

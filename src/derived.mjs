@@ -16,6 +16,11 @@
 //                 canvases in pixels, each tied to the page that shows it
 //   designs.json  the website designs: every page state as HTML with JavaScript on the
 //                 system's stylesheets, the reference a product port matches
+//   concepts.json the brand concept index (present when index.json names it):
+//                 each direction's id, title, summary, status, lead piece and
+//                 the address of its concepts/<id>/concept.json, the detail
+//                 document with every piece's URL, bytes and digest, which
+//                 `readConceptFile` reads with the pieces beside it
 //   bundle.json   the consumer bundle: the stylesheets, scripts, and assets a
 //                 website loads, each with its digest, and (for a
 //                 versioned system) the immutable per-version copy a website pins
@@ -106,10 +111,17 @@ export async function readDerivedLayer(designSystemRoot, manifest, {parentRecord
   const lineage = parentLineage(parentRecord === undefined ? await readParentRecord(designSystemRoot) : parentRecord);
   return {
     readConceptFile: async relative => {
-      const root = await fs.realpath(path.join(designSystemRoot, "dist"));
-      const file = await fs.realpath(path.join(root, ...artifactSegments(relative)));
-      if (!file.startsWith(root + path.sep)) throw new Error("Concept file is outside the artifact");
-      return fs.readFile(file, "utf8");
+      const segments = artifactSegments(relative);
+      try {
+        const root = await fs.realpath(path.join(designSystemRoot, "dist"));
+        const file = await fs.realpath(path.join(root, ...segments));
+        if (!file.startsWith(root + path.sep)) throw new Error("Concept file is outside the artifact");
+        return await fs.readFile(file, "utf8");
+      } catch (caught) {
+        // Name the artifact path, never the checkout's absolute one.
+        if (["ENOENT", "ENOTDIR"].includes(caught?.code)) throw new Error(`Concept file ${segments.join("/")} is missing from the built artifact; run timds check`);
+        throw caught;
+      }
     },
     source: { kind: "local", root: designSystemRoot, artifactRoot: path.join(designSystemRoot, "dist") },
     system: { id: manifest?.systemId ?? null, name: manifest?.name ?? null, version: manifest?.version ?? null },

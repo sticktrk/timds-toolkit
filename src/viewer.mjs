@@ -1046,7 +1046,9 @@ export async function renderSite(designSystemRoot, { sourceMap = false } = {}) {
       concepts: (status) => {
         if (status !== undefined && !CONCEPT_STATUSES.includes(status)) throw new Error(`${file} uses {{concepts:${status}}}; expected one of ${CONCEPT_STATUSES.join(", ")}`);
         const selected = concepts.filter(entry => status === undefined ? entry.status !== "archived" : entry.status === status);
-        return selected.map(entry => conceptCard(entry)).join("\n") || `<p data-concept-card>No ${status ? status + " " : ""}concepts yet.</p>`;
+        // Hidden directions still exist: an all-archived list is not "no concepts".
+        const empty = status ?? (concepts.length ? "visible" : "");
+        return selected.map(entry => conceptCard(entry)).join("\n") || `<p data-concept-card>No ${empty ? empty + " " : ""}concepts yet.</p>`;
       },
       formats: (group) => renderFormatTable(formats, group, page.file),
       presets: (group) => renderPresets(formats, group, page.file, presetState),

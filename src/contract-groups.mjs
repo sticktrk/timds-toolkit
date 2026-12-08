@@ -19,21 +19,11 @@ const safeGroup = (name, location) => {
   return name;
 };
 async function read(file) { return JSON.parse(await fs.readFile(file, 'utf8')); }
-// This optional group is also recognized in older single-file systems.
-export async function readConceptMediaGroup(root) {
-  const optional = file => fs.lstat(file).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
-  const directory = path.join(root, 'media');
-  if (!(await optional(directory))?.isDirectory()) return {};
-  const file = path.join(directory, 'concepts.json');
-  const stat = await optional(file);
-  if (!stat) return {};
-  if (!stat.isFile()) throw new Error('media/concepts.json must be a regular file');
-  const records = object(await read(file), 'media/concepts.json');
-  for (const [key, asset] of Object.entries(records)) {
-    if (asset?.key !== key) throw new Error(`media/concepts.json: mismatched media key ${key}`);
-  }
-  return records;
-}
+// Brand concept media is the `concepts` group and every nested `concepts.*`
+// group (media/concepts.json, media/concepts/**/*.json). The bundle, extract
+// and the concept reader all ask media.mjs's readMediaCatalog, which applies
+// this one rule; a single-file system keeps the group in media/concepts.json.
+export const isConceptMediaGroup = group => group === 'concepts' || group.startsWith('concepts.');
 export async function hasContractGroups(root) {
   try {
     const source = await readJsonSource(root, CONTRACT_LAYOUT_FILE);
@@ -120,16 +110,19 @@ function validateTokenReferences(records, mediaKeys, { aggregate = false, cssWar
   return warnings;
 }
 
-export async function readGroupedMedia(root, mediaLocation) {
+export async function readGroupedMedia(root, mediaLocation, concepts) {
   const assets = [], seenMedia = new Set();
-  for (const { file } of await groupFiles(root, 'media')) {
+  for (const { group, file } of await groupFiles(root, 'media')) {
     const relative = path.relative(root, file).split(path.sep).join('/');
     const source = await readJsonSource(root, relative);
+    const concept = isConceptMediaGroup(group);
+    if (concept) concepts?.sources.push(relative);
     for (const [key, asset] of Object.entries(object(source.value, relative, source.location))) {
       const location = (...fields) => source.location(key, ...fields);
       object(asset, `Media ${key}`, location);
       if (key !== asset.key || seenMedia.has(key)) throw invalid(`Duplicate or mismatched media key ${key}`, () => location('key'));
       seenMedia.add(key);
+      if (concept) concepts?.keys.add(key);
       mediaLocation?.set(assets.length, location);
       assets.push(asset);
     }
@@ -230,7 +223,22 @@ export async function migrateContractGroups(root) {
   }
 }
 export async function writeGroupedMedia(root, catalog) {
-  if (!await hasContractGroups(root)) { await fs.writeFile(path.join(root, 'media.json'), json(catalog)); return; }
+  if (!await hasContractGroups(root)) {
+    // A single-file system keeps its concept group beside media.json: a record
+    // already there stays, and a new key in the concepts group goes there, as
+    // grouped files route it. A key media.json already holds stays in it.
+    const optional = file => read(file).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
+    const file = path.join(root, 'media', 'concepts.json'), held = await optional(file);
+    const listed = new Set(((await optional(path.join(root, 'media.json')))?.assets ?? []).map(asset => asset.key));
+    const concept = ({ key }) => (held && Object.hasOwn(held, key)) || (!listed.has(key) && String(key).split(/[./]/)[0] === 'concepts');
+    const concepts = catalog.assets.filter(concept);
+    if (held || concepts.length) {
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, json(Object.fromEntries(concepts.map(asset => [asset.key, asset]))));
+    }
+    await fs.writeFile(path.join(root, 'media.json'), json(concepts.length ? { ...catalog, assets: catalog.assets.filter(asset => !concept(asset)) } : catalog));
+    return;
+  }
   const groups = await groupFiles(root, 'media'), pending = new Map(catalog.assets.map(asset => [asset.key, asset]));
   for (const { file } of groups) {
     const existing = await read(file), next = Object.create(null);
