@@ -2965,7 +2965,8 @@ export async function runCli(argv) {
         const manifest = JSON.parse(await fs.readFile(target, "utf8"));
         if (manifest.status === "approved") throw new Error("An approved concept cannot be hidden");
         if (manifest.status !== "archived") {
-          const stage = await fs.mkdtemp(path.join(path.dirname(target), ".hide-"));
+          // Stage outside the concept: an interrupted run leaves nothing in its folder.
+          const stage = await fs.mkdtemp(path.join(designSystemRoot, "src", ".concept-"));
           try {
             const next = { ...manifest, status: "archived", decided: new Date().toISOString().slice(0, 10) };
             await fs.writeFile(path.join(stage, "concept.json"), JSON.stringify(next, null, 2) + "\n");

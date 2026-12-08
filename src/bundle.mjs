@@ -28,6 +28,11 @@
 // publishing engine and a website read it from here, beside the stylesheets
 // that style its blocks. An `exclude` pattern still leaves it out.
 //
+// Brand concepts never enter a bundle, whatever a pattern names: their source
+// (`src/concepts`), rendered section and catalog, the `media/concepts.json`
+// group and the local files only it names are skipped, and a bundled
+// `media.json` is written without that group's records.
+//
 // A workspace site (`site/`, see workspace-site.mjs) is its own package with
 // its own dependencies and build output, so the walk never enters it: a
 // system's bundle holds the system's files only, and a check stays as fast

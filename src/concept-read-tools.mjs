@@ -64,14 +64,23 @@ export function registerConceptReadTools({ tool, z, systemFor }) {
     // never grants access to another local file or another remote origin.
     let directory;
     const bases = [document.base, resolved.layer.source?.base];
+    // A schema 1 index embeds the whole proposal. When its detail document or
+    // an HTML piece is missing, unreadable or from another publication, that
+    // copy answers, as it did before detail documents existed.
+    const embedded = Array.isArray(concept.pieces) ? concept : null;
     if (concept.documentUrl && read) {
-      const index = conceptArtifactPath(document.url, bases);
-      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(concept.id) || index.split("/").at(-1) !== "concepts.json") throw new Error("Invalid concept index");
-      directory = index.slice(0, -"concepts.json".length) + "concepts/" + concept.id + "/";
-      if (conceptArtifactPath(concept.documentUrl, bases) !== directory + "concept.json") throw new Error("Invalid concept document URL");
-      const detail = JSON.parse(await read(directory + "concept.json"));
-      if (detail.id !== concept.id || detail.digest !== concept.digest || !Array.isArray(detail.pieces)) throw new Error("Concept document differs from the release index");
-      concept = detail;
+      try {
+        const index = conceptArtifactPath(document.url, bases);
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(concept.id) || index.split("/").at(-1) !== "concepts.json") throw new Error("Invalid concept index");
+        const folder = index.slice(0, -"concepts.json".length) + "concepts/" + concept.id + "/";
+        if (conceptArtifactPath(concept.documentUrl, bases) !== folder + "concept.json") throw new Error("Invalid concept document URL");
+        const detail = JSON.parse(await read(folder + "concept.json"));
+        if (detail.id !== concept.id || detail.digest !== concept.digest || !Array.isArray(detail.pieces)) throw new Error("Concept document differs from the release index");
+        concept = detail;
+        directory = folder;
+      } catch (error) {
+        if (!embedded) throw error;
+      }
     }
     if (!Array.isArray(concept.pieces)) throw new Error("This catalog requires a per-concept document reader");
     const header = { system: systemStamp(resolved), base: document.base ?? null };
@@ -79,8 +88,14 @@ export function registerConceptReadTools({ tool, z, systemFor }) {
       const piece = concept.pieces.find(entry => entry.file === args.piece);
       if (directory && piece?.file && /\.html$/i.test(piece.file)) {
         const relative = directory + "pieces/" + piece.file;
-        if (conceptArtifactPath(piece.url, bases) !== relative) throw new Error("Invalid HTML piece URL");
-        return { ...header, concept: concept.id, file: piece.file, url: piece.url, html: await read(relative) };
+        try {
+          if (conceptArtifactPath(piece.url, bases) !== relative) throw new Error("Invalid HTML piece URL");
+          return { ...header, concept: concept.id, file: piece.file, url: piece.url, html: await read(relative) };
+        } catch (error) {
+          const html = embedded?.pieces.find(entry => entry.file === piece.file)?.html;
+          if (typeof html !== "string") throw error;
+          return { ...header, concept: concept.id, file: piece.file, url: piece.url, html };
+        }
       }
       if (typeof piece?.html !== "string") throw Object.assign(new Error(`No HTML piece ${JSON.stringify(args.piece)} in concept ${concept.id}`), { statusCode: 404 });
       return { ...header, concept: concept.id, file: piece.file, url: piece.url, html: piece.html };
