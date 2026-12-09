@@ -84,6 +84,16 @@ export interface HostedSystem {
 }
 
 type HostObject = Record<string, unknown>;
+type SiteContentOptions = {
+  action: "list" | "read" | "draft" | "preview" | "publish";
+  collection?: string;
+  entryId?: string;
+  body?: HostObject;
+  cursor?: string;
+  limit?: number;
+};
+type AgentServer = { name: string; url: string; key: string; tools?: string[] };
+type AgentToolsResponse = HostResponse & { sourceId: string; servers: AgentServer[]; keys: { name: string; updatedAt: string }[] };
 type SignalOptions = { signal?: AbortSignal };
 type SessionStatus = HostResponse & {
   session: Omit<HostedSession, "baseRevision"> & { baseRevision?: string };
@@ -123,6 +133,7 @@ export interface HostProvider {
   systems(): Promise<HostResponse & { systems: HostedSystem[] }>;
   source(id: string, options?: SignalOptions): Promise<HostResponse & { source?: { id: string; systemId?: string; name?: string }; currentVersion?: HostObject | null; versions?: HostObject[] }>;
   site(id: string, options?: SignalOptions): Promise<HostResponse>;
+  siteContent(id: string, options: SiteContentOptions): Promise<HostResponse>;
   retrySite(id: string, input: { operationId: string }): Promise<HostResponse>;
   siteSecrets(id: string): Promise<HostResponse>;
   changeSiteSecret(id: string, input: HostObject): Promise<HostResponse>;
@@ -146,6 +157,13 @@ export interface HostProvider {
   draftList(id: string): Promise<HostResponse>;
   draftClose(id: string, ref: string): Promise<HostResponse>;
   draftSnapshot(id: string, ref: string): Promise<HostedSnapshot<SnapshotRevision>>;
+  agentFleet(limit?: number): Promise<HostResponse & { agents: Array<HostAgent & HostObject>; hasMore?: true; incomplete?: true }>;
+  agentTools(id: string, key: string): Promise<AgentToolsResponse>;
+  setAgentServers(id: string, key: string, servers: AgentServer[]): Promise<AgentToolsResponse>;
+  setAgentKey(id: string, key: string, name: string, value: string): Promise<HostResponse & { configured: true }>;
+  removeAgentKey(id: string, key: string, name: string): Promise<AgentToolsResponse>;
+  listAgentTools(id: string, key: string, server: string): Promise<HostResponse & { tools: HostObject[] }>;
+  callAgentTool(id: string, key: string, server: string, tool: string, args: HostObject): Promise<HostResponse & { result: HostObject }>;
   agentInbox(): Promise<HostResponse & { agents: Array<HostAgent & { sourceId: string; systemId: string }>; incomplete?: true }>;
   agents(id: string): Promise<HostResponse & { sourceId: string; agents: HostAgent[] }>;
   createAgent(id: string, input: { key: string; name: string }): Promise<AgentResponse>;
@@ -237,9 +255,15 @@ export interface HostedCommandOptions {
   waitSite?: boolean;
   siteTimeoutMs?: number;
   siteCommit?: string;
+  siteContent?: SiteContentOptions;
   agent?: {
     key?: string;
     name?: string;
+    servers?: AgentServer[];
+    server?: string;
+    value?: string;
+    tool?: string;
+    arguments?: HostObject;
     kind?: "http" | "email";
     after?: number;
     limit?: number;

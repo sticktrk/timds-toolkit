@@ -74,7 +74,7 @@ import { isWorkspaceSitePath, workspaceSitePath, workspaceSiteSkillFolders } fro
 import { publicStampUrl, publishArtifactRef, publishRelease } from "./publish.mjs";
 import { findHostedRoot, normalizeProvider, runHostedCommand, sessionReference, workspaceProvider } from "./hosted.mjs";
 import { previewAddress, previewLines, recordLocalPreview, workspacePreview } from "./preview-links.mjs";
-import { describePublication, describeSessionDiagnostics, describeSite, PUBLICATION_USAGE, SITE_USAGE, siteCommit, siteTimeoutMs, terminalText } from "./hosted-site.mjs";
+import { describePublication, describeSessionDiagnostics, describeSite, PUBLICATION_USAGE, SITE_CONTENT_USAGE, SITE_USAGE, siteCommit, siteTimeoutMs, terminalJson, terminalText } from "./hosted-site.mjs";
 import { AGENT_USAGE, runSystemAgentCli } from "./hosted-agent.mjs";
 import { STREAM_USAGE, runSystemStreamCli } from "./hosted-stream.mjs";
 import { buildBundle, describeBundle, normalizeBundleConfig } from "./bundle.mjs";
@@ -2642,6 +2642,28 @@ export async function runCli(argv) {
     return result;
   }
   if (command === "site") {
+    if (rest[0] === "content") {
+      const { values, positionals } = parseArgs({ args: rest.slice(1), allowPositionals: true, options: {
+        "source-id": { type: "string" }, "portal-url": { type: "string" }, root: { type: "string" }, "credentials-path": { type: "string" },
+        cursor: { type: "string" }, limit: { type: "string" }, file: { type: "string" }, stdin: { type: "boolean" },
+        json: { type: "boolean" }, help: { type: "boolean", short: "h" },
+      } });
+      const [action, collection, entryId, extra] = positionals;
+      if (values.help || !action || action === "help") return output(`Usage:\n${SITE_CONTENT_USAGE}`);
+      const writing = action === "draft" || action === "publish";
+      if (extra !== undefined || !["list", "read", "preview", "draft", "publish"].includes(action)
+        || (!writing && (values.file !== undefined || values.stdin)) || (action === "list" ? entryId !== undefined : !collection || (action !== "draft" && !entryId))
+        || ((values.cursor !== undefined || values.limit !== undefined) && (action !== "list" || !collection))
+        || (values.limit !== undefined && !/^(?:[1-9][0-9]?|100)$/.test(values.limit))) throw new Error(SITE_CONTENT_USAGE);
+      const { readJsonInput } = await import("./hosted-cli-input.mjs");
+      const body = writing ? await readJsonInput(values) : undefined;
+      const result = await runHostedCommand("site-content", {
+        sourceId: values["source-id"], root: values.root, portalUrl: values["portal-url"], credentialsPath: values["credentials-path"],
+        siteContent: { action, collection, entryId, body, cursor: values.cursor, limit: values.limit },
+      });
+      output(terminalJson(result));
+      return result;
+    }
     if (["show", "retry"].includes(rest[0])) {
       const args = rest.slice(1);
       const { values } = parseArgs({ args, options: {
