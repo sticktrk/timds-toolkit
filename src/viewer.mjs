@@ -49,9 +49,10 @@ import { RenderSourceMap } from "./render-source-map.mjs";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { parse as parseHtml } from "parse5";
-import { constants as fsConstants, createReadStream, existsSync } from "node:fs";
-import { cp, lstat, mkdir, open, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { constants as fsConstants, existsSync } from "node:fs";
+import { cp, lstat, mkdir, open, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { pipeline } from "node:stream/promises";
 import os from "node:os";
 import path from "node:path";
 import { brandKitCopySamples, brandKitMediaSamples, brandKitSlots, brandKitLabels } from "./brand-kit.mjs";
@@ -1442,6 +1443,7 @@ export async function dev(designSystemRoot, {
   const sourcePreviews = sourceMap ? new Map() : null;
   await reportWorkspaceDiagnostics(() => buildStarter(root, sourcePreviews));
   const serveDist = async (request, response) => {
+    let file;
     try {
       const url = new URL(request.url || "/", "http://localhost");
       const pathname = decodeURIComponent(url.pathname);
@@ -1454,12 +1456,15 @@ export async function dev(designSystemRoot, {
         return;
       }
 
-      const details = await stat(filePath);
+      // Pin this output for the whole response even if the build replaces dist/.
+      // Non-blocking open lets the regular-file check reject a FIFO without waiting.
+      file = await open(filePath, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK);
+      const details = await file.stat();
       if (!details.isFile()) throw new Error("Not a file");
       if (sourcePreviews) {
         const preview = sourcePreviews.get(filePath);
         const requestedMap = url.searchParams.get("timds-source-map");
-        if (preview && details.size === preview.original.length && (await readFile(filePath)).equals(preview.original)) {
+        if (preview && details.size === preview.original.length && (await file.readFile()).equals(preview.original)) {
           if (requestedMap && requestedMap !== preview.mapDigest) {
             response.writeHead(409, { "Cache-Control": "no-store" }).end("Source map changed. Reload the preview.");
             return;
@@ -1481,9 +1486,12 @@ export async function dev(designSystemRoot, {
         "Cache-Control": "no-store",
         "Content-Type": contentTypes[path.extname(filePath)] || "application/octet-stream"
       });
-      createReadStream(filePath).pipe(response);
+      await pipeline(file.createReadStream({ start: 0 }), response);
     } catch {
-      response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not found");
+      if (response.headersSent) response.destroy();
+      else if (!response.destroyed) response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not found");
+    } finally {
+      await file?.close();
     }
   };
   const workspaceSite = findWorkspaceSite(root);

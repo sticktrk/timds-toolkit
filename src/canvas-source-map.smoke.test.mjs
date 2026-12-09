@@ -182,7 +182,9 @@ test("timds dev --source-map serves page-specific maps and keeps the publishable
   }
 
   // A custom build or local tool can replace a generated page while dev runs.
-  await writeFile(path.join(root, "dist", output), "<h1>Workspace output</h1>");
-  assert.equal(await (await fetch(origin + "/brand/color/")).text(), "<h1>Workspace output</h1>");
+  // A same-size replacement also has to pass through the byte comparison.
+  const replacement = "<h1>Workspace output</h1>".padEnd(Buffer.byteLength(plain.files.get(output)));
+  await writeFile(path.join(root, "dist", output), replacement);
+  assert.equal(await (await fetch(origin + "/brand/color/")).text(), replacement);
   assert.equal((await fetch(origin + "/brand/color/?timds-source-map")).status, 404);
 });
