@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Writable } from "node:stream";
-import { createInterface } from "node:readline/promises";
+import { readSecret } from "./hosted-cli-input.mjs";
 import { parseArgs } from "node:util";
 import { cleanPortalUrl, resolveAccessToken, savedPortalUrl } from "./auth.mjs";
 import { createHostProvider } from "./hosted.mjs";
@@ -21,30 +20,6 @@ ${SITE_USAGE}
 
 Bindings: ${names.join(", ")}
 `;
-
-async function readSecret(name, piped) {
-  if (piped) {
-    if (process.stdin.isTTY) throw new Error("Pipe the secret into --stdin or use the hidden prompt.");
-    const chunks = [];
-    let size = 0;
-    for await (const chunk of process.stdin) {
-      size += chunk.length;
-      if (size > 4098) throw new Error("Site secret exceeds the supported length.");
-      chunks.push(chunk);
-    }
-    return Buffer.concat(chunks).toString("utf8").replace(/\r?\n$/, "");
-  }
-  if (!process.stdin.isTTY) throw new Error("Pass --stdin to read a site secret from a pipe.");
-  const muted = new Writable({ write(_chunk, _encoding, done) { done(); } });
-  const prompt = createInterface({ input: process.stdin, output: muted, terminal: true });
-  const abort = new AbortController();
-  prompt.once("SIGINT", () => abort.abort());
-  prompt.once("close", () => abort.abort());
-  process.stderr.write(`Enter ${name}: `);
-  try { return await prompt.question("", { signal: abort.signal }); }
-  catch { throw new Error("Secret input ended."); }
-  finally { prompt.close(); muted.destroy(); process.stderr.write("\n"); }
-}
 
 export async function runSiteSecrets(args, { output }) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {

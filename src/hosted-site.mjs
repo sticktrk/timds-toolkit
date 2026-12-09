@@ -1,8 +1,14 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 
+export const SITE_CONTENT_USAGE = `  timds site content list [COLLECTION] [--cursor CURSOR] [--limit N]
+  timds site content read|preview COLLECTION ENTRY
+  timds site content draft COLLECTION [ENTRY] (--file PATH|--stdin)
+  timds site content publish COLLECTION ENTRY (--file PATH|--stdin)
+  Each accepts [--source-id UUID] [--root PATH] [--portal-url URL] [--json].`;
 export const SITE_USAGE = `  timds site show [--source-id UUID] [--wait [--commit SHA] [--timeout-seconds N]] [--root PATH] [--portal-url URL] [--json]
-  timds site retry [--source-id UUID] [--root PATH] [--portal-url URL] [--json]`;
+  timds site retry [--source-id UUID] [--root PATH] [--portal-url URL] [--json]
+${SITE_CONTENT_USAGE}`;
 const siteUuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 export const siteCommit = /^[a-f\d]{40}$/;
 const defaultTimeoutSeconds = 30 * 60;
@@ -110,13 +116,39 @@ async function followSite(host, sourceId, { commit, initial, source, wait }) {
   return { apiVersion: 1, ...result, siteDeployment: wait.timeout(commit) };
 }
 
-export async function runSiteCommand(command, host, { sourceId, systemId, waitSite, commit, timeoutMs }) {
+export async function requestSiteContent(request, sourceId, { action, collection, entryId, body, cursor, limit }) {
+  if (!siteUuid.test(sourceId)) throw new Error("Invalid site source ID.");
+  const prefix = `/${sourceId}/site/content`;
+  if (collection !== undefined && !/^[a-z][a-z0-9_]{0,62}$/.test(collection)) throw new Error("Invalid collection name.");
+  if (entryId !== undefined && !/^[a-zA-Z0-9_-]{1,128}$/.test(entryId)) throw new Error("Invalid entry ID.");
+  const list = action === "list", draft = action === "draft", publish = action === "publish";
+  if (!["list", "read", "preview", "draft", "publish"].includes(action) || (!list && !collection)
+    || (!list && !draft && !entryId) || (list && entryId)) throw new Error(SITE_CONTENT_USAGE);
+  const discovery = await request("GET", prefix, undefined, "sources");
+  if (!discovery.available) throw new Error("Site content editing is unavailable.");
+  if (discovery.version !== 1 || discovery.sourceId !== sourceId || !siteUuid.test(discovery.siteId) || !siteUuid.test(discovery.principalId)) {
+    throw new Error("The host returned invalid site content discovery.");
+  }
+  let suffix = `${prefix}/${discovery.siteId}/collections`;
+  if (collection) suffix += `/${collection}/entries`;
+  if (entryId) suffix += `/${entryId}`;
+  if (action === "preview" || publish) suffix += `/${action}`;
+  const query = new URLSearchParams();
+  if (cursor !== undefined) query.set("cursor", cursor);
+  if (limit !== undefined) query.set("limit", String(limit));
+  if (query.size) suffix += "?" + query;
+  const method = draft ? (entryId ? "PATCH" : "POST") : publish ? "POST" : "GET";
+  return request(method, suffix, body, "sources", { contentPrincipal: discovery.principalId });
+}
+
+export async function runSiteCommand(command, host, { sourceId, systemId, waitSite, commit, timeoutMs, siteContent }) {
   const wait = waitSite && command === "site-show" ? siteWait(timeoutMs) : undefined;
   const signal = wait?.signal ?? AbortSignal.timeout(30_000);
   try {
     const target = sourceId ?? (systemId ? (await host.source(systemId, { signal })).source?.id : undefined);
     if (!siteUuid.test(target ?? "")) throw new Error("Provide a valid --source-id UUID for this hosted source.");
     const id = target.toLowerCase();
+    if (command === "site-content") return await host.siteContent(id, siteContent);
     if (command === "site-retry") return await retrySite(host, id);
     return wait ? await followSite(host, id, { commit, wait }) : await readSite(host, id, signal);
   } catch (error) {
@@ -192,6 +224,10 @@ export function describePublication(publication) {
   if (publication.siteFollowCommand) lines.push(`Follow: ${publication.siteFollowCommand}`);
   return lines.map(terminalText);
 }
+
+// Keep outside service text lossless in JSON without sending C1 controls to the terminal.
+export const terminalJson = value => JSON.stringify(value, null, 2).replace(/[\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,
+  char => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"));
 
 export const terminalText = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
 

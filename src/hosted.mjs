@@ -9,7 +9,7 @@ import { assertBinaryInstallation } from "./binary-installation.mjs";
 import { hostedCliCommand } from "./executable.mjs";
 import { isLineagePath } from "./offshoot-contract.mjs";
 import { findWorkspaceSite } from "./workspace-site.mjs";
-import { isPublicationId, publicationCheckCommand, reportPublishedSite, runSiteCommand, siteFollowCommand, terminalText } from "./hosted-site.mjs";
+import { isPublicationId, publicationCheckCommand, reportPublishedSite, runSiteCommand, requestSiteContent, siteFollowCommand, terminalText } from "./hosted-site.mjs";
 
 export const HOST_API_VERSION = 1;
 export const SESSION_FILE = ".timds/session.json";
@@ -85,7 +85,7 @@ export async function workspaceProvider(root) {
 export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch, retryClock: clock = retryClock }) {
   const origin = cleanPortalUrl(url);
   if (!token && !resolveToken) throw new Error("A TimDS token is required; run timds login or set TIMDS_ACCESS_TOKEN.");
-  async function request(method, suffix, body, resource = 'sessions', { signal, versionInHeader = false } = {}) {
+  async function request(method, suffix, body, resource = 'sessions', { signal, versionInHeader = false, contentPrincipal, agentKeyName } = {}) {
     // These two version-1 operations recover a completed request by its original
     // change set. Serialize once: a retry must never reread or append local edits.
     const recoverable = method === "POST" && resource === "sessions" && /\/(?:update|submit)$/.test(suffix);
@@ -102,7 +102,7 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
       if (!accessToken) throw new Error("A TimDS token is required; run timds login or set TIMDS_ACCESS_TOKEN.");
       const response = await fetchImpl(`${origin}/api/timds/${resource}${suffix}`, {
         ...requestOptions,
-        headers: { ...requestOptions.headers, Authorization: `Bearer ${accessToken}` },
+        headers: { ...requestOptions.headers, ...(contentPrincipal ? { "X-TimDS-Content-Principal": contentPrincipal } : {}), Authorization: `Bearer ${accessToken}` },
         ...(recoverable ? { signal: AbortSignal.timeout(Math.max(1, deadline - clock.now())) } : signal ? { signal } : {}),
       });
       const payload = await response.json().catch(() => ({}));
@@ -112,6 +112,18 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
         // after the locked credential resolver supplies a different bearer.
         const refreshed = await resolveToken({ rejectedToken: accessToken, ...(signal ? { signal } : {}) });
         if (refreshed && refreshed !== accessToken) continue;
+      }
+      // A host that echoes its input on success or failure must never print a key.
+      if (agentKeyName !== undefined) {
+        if (!response.ok) {
+          const reason = { 400: "invalid agent key request", 403: "agent key write refused", 404: "agent key route unavailable",
+            409: "agent key change conflicts with current state", 503: "agent key storage unavailable" }[response.status] ?? "agent key request failed";
+          throw Object.assign(new Error(`TimDS host returned ${response.status}: ${reason}`), { status: response.status });
+        }
+        if (payload?.apiVersion !== HOST_API_VERSION || !Array.isArray(payload.keys) || !payload.keys.some(key => key?.name === agentKeyName)) {
+          throw new Error("The host did not confirm the agent key was set.");
+        }
+        return { apiVersion: HOST_API_VERSION, configured: true };
       }
       const siteSecrets = suffix.endsWith("/site/secrets");
       const conflict = !siteSecrets && response.status === 409 && Array.isArray(payload.conflicts);
@@ -134,6 +146,11 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
       return payload;
     }
   }
+  const outsideName = name => {
+    if (typeof name !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(name)) throw new Error("Invalid agent server or key name.");
+    return name;
+  };
+  const toolsPath = (id, key) => `/${encodeURIComponent(id)}/agents/${outsideName(key)}/tools`;
   const siteSecretsPath = (id) => `/${encodeURIComponent(id)}/site/secrets`;
   const sitePath = (id) => `/${encodeURIComponent(id)}/site`;
   const siteContactPath = (id, operation) => `/${encodeURIComponent(id)}/site/contact/${operation}`;
@@ -143,6 +160,7 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     systems: () => request("GET", "", undefined, 'design-systems'),
     source: (id, options) => request("GET", sessionPath(id), undefined, "design-systems", options),
     site: (id, options) => request("GET", sitePath(id), undefined, "sources", options),
+    siteContent: (id, options) => requestSiteContent(request, id, options),
     retrySite: (id, input) => request("POST", `${sitePath(id)}/retry`, input, "sources"),
     siteSecrets: (id) => request("GET", siteSecretsPath(id), undefined, "sources"),
     changeSiteSecret: (id, input) => request("POST", siteSecretsPath(id), input, "sources"),
@@ -166,6 +184,13 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     draftList: (id) => request("GET", `/${encodeURIComponent(id)}/drafts`, undefined, 'design-systems'),
     draftClose: (id, ref) => request("POST", `/${encodeURIComponent(id)}/drafts/${encodeURIComponent(ref)}/close`, {}, 'design-systems'),
     draftSnapshot: (id, ref) => request("GET", `/${encodeURIComponent(id)}/drafts/${encodeURIComponent(ref)}/snapshot`, undefined, 'design-systems'),
+    agentFleet: limit => request("GET", limit === undefined ? "" : `?limit=${encodeURIComponent(limit)}`, undefined, "agents"),
+    agentTools: (id, key) => request("GET", toolsPath(id, key), undefined, "design-systems"),
+    setAgentServers: (id, key, servers) => request("POST", toolsPath(id, key) + "/servers", { servers }, "design-systems"),
+    setAgentKey: (id, key, name, value) => request("POST", toolsPath(id, key) + "/keys/" + outsideName(name), { value }, "design-systems", { agentKeyName: name }),
+    removeAgentKey: (id, key, name) => request("POST", toolsPath(id, key) + "/keys/" + outsideName(name) + "/deletion", {}, "design-systems"),
+    listAgentTools: (id, key, server) => request("GET", toolsPath(id, key) + "/servers/" + outsideName(server) + "/tools", undefined, "design-systems"),
+    callAgentTool: (id, key, server, tool, args) => request("POST", toolsPath(id, key) + "/servers/" + outsideName(server) + "/call", { tool, arguments: args }, "design-systems"),
     agentInbox: () => request("GET", "", undefined, "agent-inbox"),
     agents: (id) => request("GET", `/${encodeURIComponent(id)}/agents`, undefined, 'design-systems'),
     createAgent: (id, input) => request("POST", `/${encodeURIComponent(id)}/agents`, input, 'design-systems'),
@@ -434,7 +459,7 @@ async function applySnapshot(root, snapshot, previous, provider, replace = false
   return { ...snapshot, conflicts: [], applied: true };
 }
 
-const SYSTEM_AGENT_COMMANDS = ["agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "stream-senders", "stream-add", "stream-remove", "stream-events"];
+const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "stream-senders", "stream-add", "stream-remove", "stream-events"];
 // The host-wide settings that govern every system agent. The host's settings
 // answer also holds other settings and a secret's state; only these leave it.
 const AGENT_SETTINGS = ["agentSoul", "agentModel", "agentWakeMinSeconds", "agentWakeMaxSeconds"];
@@ -489,7 +514,7 @@ function soleAgent({ agents }) {
  * key, and one event stream with its senders. An agent's log is read whole,
  * following hasMore with an advancing cursor; the stream is read a page at a
  * time. The host's own sentence says what a 404 means. */
-async function systemAgentRequest(command, host, system, { key, name, kind, after = 0, limit, event, seq, onAgentSelected } = {}) {
+async function systemAgentRequest(command, host, system, { key, name, servers, server, tool, arguments: args, value, kind, after = 0, limit, event, seq, onAgentSelected } = {}) {
   try {
     if (command === "stream-senders") return await host.streamSenders(system);
     if (command === "stream-add") return await host.createStreamSender(system, { key, kind });
@@ -499,6 +524,7 @@ async function systemAgentRequest(command, host, system, { key, name, kind, afte
       if (!Array.isArray(page.events)) throw new Error("The host returned no stream event list.");
       return page;
     }
+    if (command === "agent-fleet") return await host.agentFleet(limit);
     if (command === "agent-inbox") return await host.agentInbox();
     if (command === "agent-list") return await host.agents(system);
     if (key !== undefined && (typeof key !== "string" || ["", ".", ".."].includes(key))) throw new Error("Invalid agent key.");
@@ -509,6 +535,12 @@ async function systemAgentRequest(command, host, system, { key, name, kind, afte
     // Discovery and the operation use the same resolved host and design system.
     if (key === undefined) key = soleAgent(await host.agents(system));
     await onAgentSelected?.(key);
+    if (command === "agent-tools") return await host.agentTools(system, key);
+    if (command === "agent-servers") return await host.setAgentServers(system, key, servers);
+    if (command === "agent-key-set") return await host.setAgentKey(system, key, name, value);
+    if (command === "agent-key-remove") return await host.removeAgentKey(system, key, name);
+    if (command === "agent-tool-list") return await host.listAgentTools(system, key, server);
+    if (command === "agent-tool-call") return await host.callAgentTool(system, key, server, tool, args);
     if (command === "agent-status") return await host.agentStatus(system, key);
     if (command === "agent-snapshot") {
       const snapshot = await host.agentSnapshot(system, key);
@@ -532,9 +564,14 @@ async function systemAgentRequest(command, host, system, { key, name, kind, afte
     if (error.status !== 404) throw error;
     // Any other 404 (an unknown system, sender, ask or entry) is shown as the host gave it.
     const missing = error.details?.error;
+    const feature = {
+      "agent-inbox": "the agent inbox", "agent-fleet": "the cross-system agent list", "agent-rename": "agent renaming",
+      "agent-tools": "outside agent servers", "agent-servers": "outside agent servers", "agent-key-remove": "outside agent keys",
+      "agent-tool-list": "listing an outside server's tools", "agent-tool-call": "calling an outside server's tools",
+    }[command] ?? (command.startsWith("stream-") ? "the system event stream" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents");
     const message = missing === "Agent not found" ? `This design system has no agent "${key}"; run timds agent list to see its agents.`
       : missing === "System agents are not enabled on this host" ? "The system agent is not enabled on this host."
-      : missing === "Route not found" ? `This host does not offer ${command.startsWith("stream-") ? "the system event stream" : command === "agent-inbox" ? "the agent inbox" : command === "agent-rename" ? "agent renaming" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents"}; it may need an update.` : null;
+      : missing === "Route not found" ? `This host does not offer ${feature}; it may need an update.` : null;
     if (!message) throw error;
     const mapped = new Error(message);
     mapped.status = 404;
@@ -551,7 +588,7 @@ function authenticatedHost(url, { token, credentialsPath, fetchImpl }) {
 }
 
 /** The same implementation is called by the CLI and the editing MCP server. */
-export async function runHostedCommand(command, { root = process.cwd(), fixedRoot = false, systemId, sourceId, note, on, patterns, draft, name, from = "main", version, expectedCurrentVersionId, sessionId, principalId, portalUrl, token, fetchImpl, credentialsPath, dryRun = false, resolve = [], idempotencyKey, submission, kitApprovalId, yes = false, noWait = false, publicationId, confirm, onSummary, onAccepted, onPublished, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), pollIntervalMs = 2000, timeoutMs = 30 * 60_000, staleRetries = 1, reportSite = false, waitSite = false, siteTimeoutMs, siteCommit, agent = {} } = {}) {
+export async function runHostedCommand(command, { root = process.cwd(), fixedRoot = false, systemId, sourceId, note, on, patterns, draft, name, from = "main", version, expectedCurrentVersionId, sessionId, principalId, portalUrl, token, fetchImpl, credentialsPath, dryRun = false, resolve = [], idempotencyKey, submission, kitApprovalId, yes = false, noWait = false, publicationId, confirm, onSummary, onAccepted, onPublished, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), pollIntervalMs = 2000, timeoutMs = 30 * 60_000, staleRetries = 1, reportSite = false, waitSite = false, siteTimeoutMs, siteCommit, siteContent, agent = {} } = {}) {
   if (command === "publication-show") {
     if (!isPublicationId(publicationId)) throw new Error("publication show requires a valid publication ID");
     const url = portalUrl || process.env.TIMDS_PORTAL_URL || (await workspaceProvider(root))?.url || await savedPortalUrl({ credentialsPath });
@@ -577,7 +614,7 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   const manifest = await readJson(path.join(selected, "timds.json"));
   // Empty start/join destinations and identity lookups have no selected
   // workspace. Every operation on an existing workspace shares the CLI guard.
-  if (manifest && !["whoami", "systems", "principals", "agent-inbox", ...AGENT_SETTINGS_COMMANDS].includes(command)) await assertBinaryInstallation(selected);
+  if (manifest && !["whoami", "systems", "principals", "agent-inbox", "agent-fleet", ...AGENT_SETTINGS_COMMANDS].includes(command)) await assertBinaryInstallation(selected);
   const state = await readJson(path.join(selected, SESSION_FILE));
   const configured = destination
     ? normalizeProvider(state?.provider || manifest?.provider)
@@ -585,13 +622,13 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   const pending = command === "start" ? await readJson(path.join(selected, PENDING_START_FILE)) : null;
   // whoami and systems read an identity and its catalog, not a workspace: they answer for any signed-in host.
   // The agent settings are the host's own, so they need no design system either.
-  const identityOnly = ["whoami", "systems", "agent-inbox", ...AGENT_SETTINGS_COMMANDS].includes(command);
+  const identityOnly = ["whoami", "systems", "agent-inbox", "agent-fleet", ...AGENT_SETTINGS_COMMANDS].includes(command);
   // A command that acts on a design system named by --system-id (or by the
   // enclosing hosted workspace) is run from anywhere, the way the hosted
   // skill does before a workspace exists, so it falls back to the saved
   // login the way start, join, whoami and systems do.
   const systemScoped = ["active-work", "principals", "draft-create", "draft-list", "draft-close", "rollback", ...SYSTEM_AGENT_COMMANDS].includes(command);
-  const siteCommand = command === "site-show" || command === "site-retry";
+  const siteCommand = ["site-show", "site-retry", "site-content"].includes(command);
   const explicitSite = siteCommand && sourceId !== undefined;
   const explicitTarget = explicitSite || command === "publish" && Boolean(submission);
   if (siteCommand && !explicitSite && !state && configured?.kind !== "hosted") {
@@ -606,7 +643,7 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   if (siteCommand) {
     return runSiteCommand(command, host, {
       sourceId: sourceId ?? (state?.session?.sourceId || undefined), systemId: selectedSystem,
-      waitSite, commit: siteCommit, timeoutMs: siteTimeoutMs,
+      waitSite, commit: siteCommit, timeoutMs: siteTimeoutMs, siteContent,
     });
   }
   if (command === "rollback") {
@@ -624,7 +661,7 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   if (command === "whoami") return { ...await host.me(), portal: provider.url };
   // Every design system this principal can see, so an agent can move between them.
   if (command === "systems") return { ...await host.systems(), portal: provider.url };
-  if (command === "agent-inbox") return systemAgentRequest(command, host);
+  if (command === "agent-inbox" || command === "agent-fleet") return systemAgentRequest(command, host, undefined, agent);
   if (command === "agent-settings") return host.agentSettings();
   if (command === "agent-settings-update") return host.updateAgentSettings(agent?.settings);
   if (SYSTEM_AGENT_COMMANDS.includes(command)) {

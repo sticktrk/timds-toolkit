@@ -241,6 +241,7 @@
     "src/hosted.d.mts",
     "src/preview-links.mjs",
     "src/hosted-agent.mjs",
+    "src/hosted-cli-input.mjs",
     "src/hosted-stream.mjs",
     "src/hosted-site.mjs",
     "src/site-secrets.mjs",

@@ -48,6 +48,7 @@ async function fixture(t, route, { workspace = true } = {}) {
     for await (const chunk of request) chunks.push(chunk);
     const entry = {
       url: request.url, method: request.method, authorization: request.headers.authorization,
+      ...(request.headers["x-timds-content-principal"] ? { principal: request.headers["x-timds-content-principal"] } : {}),
       body: chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined,
     };
     requests.push(entry);
@@ -424,4 +425,51 @@ test("rollback only replaces the live release the publisher reviewed", async t =
   const applied = await f.run(...args);
   assert.equal(applied.code, 0, applied.stderr);
   assert.equal(currentVersionId, targetId);
+});
+
+test("site content CLI runs discovery, draft, preview and revision-checked publication outside a workspace", async t => {
+  const principalId = randomUUID(), content = siteRoute + "/content";
+  const collections = content + "/" + site.id + "/collections";
+  const entries = collections + "/posts/entries";
+  const entry = { id: "entry-1", _rev: "r1", draftRevisionId: null };
+  const f = await fixture(t, ({ url, method, principal, body }) => {
+    if (url === content && method === "GET" && !principal) {
+      return { payload: { version: 1, available: true, sourceId, siteId: site.id, principalId } };
+    }
+    if (principal !== principalId) return { status: 403, payload: { error: "Identity changed" } };
+    if (url === collections && method === "GET") return { payload: { collections: [{ slug: "posts" }] } };
+    if (url === entries + "?cursor=next%2Fpage&limit=5" && method === "GET") return { payload: { entries: [entry], nextCursor: null } };
+    if (url === entries && method === "POST" && body.data.title === "Example") return { status: 201, payload: { entry } };
+    if (url === entries + "/entry-1" && method === "GET") return { payload: { entry } };
+    if (url === entries + "/entry-1/preview" && method === "GET") return { payload: { html: "<p>Example</p>", entry } };
+    if ((url === entries + "/entry-1" && method === "PATCH") || (url === entries + "/entry-1/publish" && method === "POST")) {
+      if (body._rev !== entry._rev || body.draftRevisionId !== entry.draftRevisionId) return { status: 409, payload: { error: "Content changed" } };
+      entry._rev += "a";
+      entry.draftRevisionId = method === "PATCH" ? "draft-2" : null;
+      return { payload: { entry } };
+    }
+  }, { workspace: false });
+  // A wake has just a portal URL, a bearer placeholder and its source ID.
+  f.env.TIMDS_PORTAL_URL = f.portal;
+  f.env.TIMDS_ACCESS_TOKEN = "supplied-by-the-host";
+  const run = (...args) => f.run("site", "content", ...args, "--source-id", sourceId);
+  const json = async (...args) => {
+    const answer = await run(...args);
+    assert.equal(answer.code, 0, answer.stderr);
+    return JSON.parse(answer.stdout);
+  };
+  const input = path.join(f.root, "entry.json");
+  assert.equal((await json("list")).collections[0].slug, "posts");
+  assert.equal((await json("list", "posts", "--limit", "5", "--cursor", "next/page")).entries[0].id, entry.id);
+  await writeFile(input, JSON.stringify({ data: { title: "Example" } }));
+  await json("draft", "posts", "--file", input);
+  const read = (await json("read", "posts", entry.id)).entry;
+  await writeFile(input, JSON.stringify({ _rev: read._rev, draftRevisionId: read.draftRevisionId, data: { title: "Edited" } }));
+  const edited = (await json("draft", "posts", entry.id, "--file", input)).entry;
+  assert.equal((await json("preview", "posts", entry.id)).entry._rev, edited._rev);
+  assert.match((await run("publish", "posts", entry.id, "--file", input)).stderr, /409.*Content changed/);
+  await writeFile(input, JSON.stringify({ _rev: edited._rev, draftRevisionId: edited.draftRevisionId }));
+  assert.equal((await json("publish", "posts", entry.id, "--file", input)).entry.draftRevisionId, null);
+  assert.ok(f.requests.every(r => r.authorization === "Bearer supplied-by-the-host"));
+  assert.equal(f.requests.filter(r => r.url === content).length, 8);
 });

@@ -1421,6 +1421,12 @@ administrators can use `timds agent settings` to read or change the soul,
 model and wake bounds for every system agent. The model also applies to
 designer Requests, toolkit repairs and follower updates.
 
+Use `timds agent fleet` to read the state of every agent. Manage one agent's
+outside connections with `timds agent tools`, `servers` and `key set|remove`.
+Use `timds agent tool list|call` to work through its configured servers.
+`timds site content` lists collections and entries, reads, drafts, previews
+and publishes entries with your TimDS content permissions.
+
 **System event stream.** A hosted design system also has one private stream
 of events from outside: mail and web posts from other tools.
 `timds stream senders|add|remove` manages who can send, and

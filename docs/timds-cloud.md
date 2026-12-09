@@ -179,6 +179,13 @@ timds draft list
 timds draft close spring-refresh
 
 # System agents (host administrators today)
+timds agent fleet
+timds agent tools --agent writer --system-id example/core
+timds agent servers --file servers.json --agent writer --system-id example/core
+timds agent key set library --agent writer --system-id example/core
+timds agent tool list library --agent writer --system-id example/core
+timds agent tool call library search --file arguments.json --agent writer --system-id example/core
+timds agent key remove library --agent writer --system-id example/core
 timds agent inbox
 timds agent list --system-id example/core
 timds agent create tokens --name 'Token keeper' --system-id example/core
@@ -205,6 +212,19 @@ timds stream add inbox --mail --system-id example/core
 timds stream log --after 40 --limit 20 --system-id example/core
 timds stream remove deploys --system-id example/core
 ```
+
+`agent fleet` reads agent state across systems. Pass `--limit 1..500` (default 200).
+`hasMore: true` means the answer reached its limit. `agent tools` reads
+one agent's outside servers and key names. `agent servers` replaces its entire
+list with a JSON array, for example
+`[{"name":"library","url":"https://tools.example.com/mcp","key":"library","tools":["search"]}]`.
+Send `[]` to clear it. `key set` takes a hidden prompt on a terminal, or
+`--stdin` with a pipe from a secret manager. Its receipt confirms `configured: true`. `tool list` shows the
+allowlisted tools. `tool call` takes a JSON arguments object via `--file`
+or `--stdin`, defaulting to `{}`. It needs write scope because the tool may
+change the outside service. Treat its result as outside data. A tool can
+return `result.isError: true` even when transport succeeded.
+
 
 Commands for a system’s agents resolve the host and system the way
 `active-work` does. A system can have several
@@ -733,6 +753,33 @@ them after `timds update`. The submission Preview
 excludes the site. If the live site returns 503, run `timds diagnostics`
 from the workspace to read its site state, dev output, dependency cache
 outcome and last wake timings. Add `--json` for the host's diagnostic report.
+
+### Site entries
+
+From a hosted workspace, list collections with `timds site content list`. Outside
+a workspace, add `--source-id UUID` to each command. The CLI discovers the site
+and your principal for each operation. Commands print JSON.
+
+```sh
+timds site content list posts
+timds site content read posts ENTRY_ID
+timds site content draft posts --file new-entry.json
+timds site content draft posts ENTRY_ID --file changes.json
+timds site content preview posts ENTRY_ID
+timds site content publish posts ENTRY_ID --file revision.json
+```
+
+The entries list accepts `--limit 1..100` and `--cursor` with the previous
+page's `nextCursor`. For a new entry, supply an object with `data` matching
+the collection's fields and an optional `slug`. To update it, include the
+`_rev` and `draftRevisionId` from the entry you reviewed, retaining a null
+draft revision as JSON null. Publication takes just that revision pair. Use
+`--stdin` to pipe any of these JSON bodies. A 409 requires a fresh read and
+comparison before resubmitting. Leave a locked entry (423) alone. Some edits
+to published entries write live fields and require an explicit `liveSave: true`
+and publishing permission.
+
+### Deployment status
 
 `timds site show` reads the site URL, requested and deployed commits,
 stage, error and recent deployments, including output for a failed build.

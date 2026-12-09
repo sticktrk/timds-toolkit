@@ -3,11 +3,19 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { runHostedCommand } from "./hosted.mjs";
-import { terminalText } from "./hosted-site.mjs";
+import { readBodyFile, readBodyStdin, readJsonInput, readSecret } from "./hosted-cli-input.mjs";
+import { terminalJson, terminalText } from "./hosted-site.mjs";
 
 const common = "[--system-id ID] [--root PATH] [--portal-url URL] [--json]";
 const one = `[--agent KEY] ${common}`;
 export const AGENT_USAGE = `  timds agent list ${common}
+  timds agent fleet [--limit 1..500] [--root PATH] [--portal-url URL] [--json]
+  timds agent tools ${one}
+  timds agent servers (--file PATH|--stdin) ${one}
+  timds agent key set NAME [--stdin] ${one}
+  timds agent key remove NAME ${one}
+  timds agent tool list SERVER ${one}
+  timds agent tool call SERVER TOOL [--file PATH|--stdin] ${one}
   timds agent inbox [--root PATH] [--portal-url URL] [--json]
   timds agent create KEY --name NAME ${common}
   timds agent delete KEY [--yes] ${common}
@@ -52,6 +60,11 @@ ${AGENT_USAGE}
   For unattended retries, pin --portal-url, --system-id and --agent so each
   attempt reaches the same log.
 
+  fleet reads all agents across systems. tools reads a selected agent's server
+  entries and key names. servers replaces its entire list with a JSON array.
+  key set reads a hidden value or a pipe. tool call accepts a JSON arguments
+  object (default {}). Its result is data from the outside service.
+
   settings shows the soul (the text each system agent starts from), model
   and wake bounds in seconds for the whole host. --model also selects the
   model for designer Requests, toolkit repairs and follower updates.
@@ -70,22 +83,6 @@ const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 // A snapshot file is written into --out only under a plain file name.
 const windowsSpecialName = /[<>:"|?*]|[. ]$|^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³])(?:\.|$)/i;
 const plainName = name => name && name !== "." && name !== ".." && !/[\\/\x00-\x1f]/.test(name) && (process.platform !== "win32" || !windowsSpecialName.test(name));
-
-async function readBodyFile(file, flag = "--file") {
-  const handle = await fs.open(path.resolve(file), "r").catch(error => { if (error.code === "ENOENT") throw new Error(`${flag} names a missing file: ${file}`); throw error; });
-  try {
-    const info = await handle.stat();
-    if (!info.isFile()) throw new Error(`${flag} must be a regular file: ${file}`);
-    return await handle.readFile("utf8");
-  } finally { await handle.close(); }
-}
-
-async function readBodyStdin(flag = "--stdin") {
-  if (process.stdin.isTTY) throw new Error(`Pipe the text into ${flag}.`);
-  const chunks = [];
-  for await (const chunk of process.stdin) chunks.push(chunk);
-  return Buffer.concat(chunks).toString("utf8");
-}
 
 async function confirm(question, refusal) {
   if (!process.stdin.isTTY) throw new Error(refusal);
@@ -243,6 +240,27 @@ function describeSettings(view, { soulText = true } = {}) {
   return lines;
 }
 
+async function runOutsideCli([action, operation, name, tool, ...extra], values, run) {
+  const allowed = ["agent", "system-id", "portal-url", "root", "credentials-path", "json"];
+  if (["servers", "tool"].includes(action)) allowed.push("file", "stdin");
+  if (action === "key" && operation === "set") allowed.push("stdin");
+  if (extra.length || Object.keys(values).some(key => !allowed.includes(key))) throw new Error(help);
+  if (action === "tools" && operation === undefined) return run("agent-tools");
+  if (action === "servers" && operation === undefined) return run("agent-servers", { servers: await readJsonInput(values, { array: true }) });
+  if (action === "key" && name && tool === undefined && ["set", "remove"].includes(operation)) {
+    if (!/^[a-z][a-z0-9-]{0,31}$/.test(name)) throw new Error("Invalid agent key name.");
+    const value = operation === "set" ? await readSecret(name, values.stdin) : undefined;
+    if (operation === "set" && !/^[!-~]{1,4096}$/.test(value)) throw new Error("An agent key takes 1 to 4096 visible ASCII characters with no spaces.");
+    return run(`agent-key-${operation}`, { name, value });
+  }
+  if (action === "tool" && name) {
+    const input = values.file !== undefined || values.stdin;
+    if (operation === "list" && tool === undefined && !input) return run("agent-tool-list", { server: name });
+    if (operation === "call" && tool) return run("agent-tool-call", { server: name, tool, arguments: input ? await readJsonInput(values) : {} });
+  }
+  throw new Error(help);
+}
+
 export async function runSystemAgentCli(args, { output }) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     "system-id": { type: "string" }, "portal-url": { type: "string" }, root: { type: "string" }, "credentials-path": { type: "string" },
@@ -253,44 +271,47 @@ export async function runSystemAgentCli(args, { output }) {
   } });
   const [action, ...rest] = positionals;
   if (values.help || !action || action === "help") return output(help);
+  const registry = ["list", "create", "delete", "rename"].includes(action);
+  const key = registry ? rest[0] : values.agent;
+  const run = (command, agent) => runHostedCommand(command, {
+    root: values.root, systemId: values["system-id"], portalUrl: values["portal-url"], credentialsPath: values["credentials-path"], agent: { key, ...agent },
+  });
+  const print = result => { output(terminalJson(result)); return result; };
+  if (["tools", "servers", "key", "tool"].includes(action)) return print(await runOutsideCli(positionals, values, run));
   const settingFlags = ["soul-file", "soul-stdin", "model", "wake-min", "wake-max"].filter(flag => values[flag] !== undefined);
   const textRequired = ["note", "task", "answer"].includes(action);
   const bodied = textRequired || action === "charter";
   const fromFile = values.file !== undefined;
   const writing = ["note", "task", "withdraw", "answer", "pause", "resume"].includes(action) || (action === "charter" && (fromFile || values.stdin));
   const text = action === "answer" ? rest.slice(1) : ["note", "task"].includes(action) ? rest : [];
-  const registry = ["list", "create", "delete", "rename"].includes(action);
-  const positionalCount = { list: 0, inbox: 0, create: 1, delete: 1, rename: 1, status: 0, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, answer: rest.length, charter: 0, pause: 0, resume: 0, redact: 1, settings: 0 }[action];
+  const positionalCount = { list: 0, fleet: 0, inbox: 0, create: 1, delete: 1, rename: 1, status: 0, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, answer: rest.length, charter: 0, pause: 0, resume: 0, redact: 1, settings: 0 }[action];
   // A key fills one URL path segment, so it is never empty or a dot segment;
   // its shape is the host's to check.
-  const key = registry ? rest[0] : values.agent;
   if (rest.length !== positionalCount
-    || (!["list", "inbox", "settings"].includes(action) && key !== undefined && ["", ".", ".."].includes(key))
+    || (!["list", "inbox", "fleet", "settings"].includes(action) && key !== undefined && ["", ".", ".."].includes(key))
     || (["answer", "redact", "withdraw"].includes(action) && !integer.test(rest[0] ?? ""))
     || (!bodied && (fromFile || values.stdin)) || (fromFile && values.stdin)
     || (textRequired && Number(text.length > 0) + Number(fromFile) + Number(Boolean(values.stdin)) !== 1)
-    || (action !== "log" && (values.after !== undefined || values.limit !== undefined))
+    || (action !== "log" && values.after !== undefined) || (!["log", "fleet"].includes(action) && values.limit !== undefined)
+    || (action === "fleet" && values.limit !== undefined && (Number(values.limit) < 1 || Number(values.limit) > 500))
     || (values.after !== undefined && !integer.test(values.after))
     || (values.limit !== undefined && !integer.test(values.limit))
-    || ((registry || ["settings", "inbox"].includes(action)) && values.agent !== undefined)
+    || ((registry || ["settings", "inbox", "fleet"].includes(action)) && values.agent !== undefined)
     || (["create", "rename"].includes(action) !== (values.name !== undefined))
     || (values["event-id"] !== undefined && (!writing || !uuid.test(values["event-id"])))
     || (action !== "snapshot" && values.out !== undefined) || values.out === ""
-    || (action !== "settings" && settingFlags.length) || (["settings", "inbox"].includes(action) && values["system-id"] !== undefined)
+    || (action !== "settings" && settingFlags.length) || (["settings", "inbox", "fleet"].includes(action) && values["system-id"] !== undefined)
     || (values["soul-file"] !== undefined && values["soul-stdin"])
     || [values["wake-min"], values["wake-max"]].some(value => value !== undefined && !integer.test(value))
     || (!["pause", "withdraw"].includes(action) && values.reason !== undefined) || (!["redact", "delete", "withdraw"].includes(action) && values.yes)) throw new Error(help);
   const name = values.name?.trim();
 
-  const run = (command, agent) => runHostedCommand(command, {
-    root: values.root, systemId: values["system-id"], portalUrl: values["portal-url"], credentialsPath: values["credentials-path"], agent: { key, ...agent },
-  });
-  const print = result => { output(JSON.stringify(result, null, 2)); return result; };
   // A write's own input is read and checked before any request.
   const kind = action === "pause" ? "paused" : action === "resume" ? "resumed" : action === "withdraw" ? "closed" : action;
   const body = !writing ? undefined : fromFile ? await readBodyFile(values.file) : values.stdin ? await readBodyStdin() : bodied ? text.join(" ") : values.reason;
   if (textRequired && !body) throw new Error(`The ${kind} is empty.`);
 
+  if (action === "fleet") return print(await run("agent-fleet", { limit: values.limit === undefined ? undefined : Number(values.limit) }));
   if (action === "inbox") {
     const result = await run("agent-inbox");
     if (values.json) return print(result);

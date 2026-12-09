@@ -62,7 +62,7 @@ const hostSettings = () => ({
 // `refusal` is the sentence a host gives on every agent and stream route: its
 // own when the feature is off, the router's when it is too old to have the
 // routes. `command` is the CLI group the fixture runs.
-async function fixture(t, { refusal, command = "agent", agentStatus = status, snapshot = {}, settings = hostSettings(), settingsRace = false, initialAgents = [main], onAgentList } = {}) {
+async function fixture(t, { refusal, command = "agent", agentStatus = status, snapshot = {}, settings = hostSettings(), settingsRace = false, outside, initialAgents = [main], onAgentList } = {}) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "timds-agent-cli-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const requests = [];
@@ -79,6 +79,10 @@ async function fixture(t, { refusal, command = "agent", agentStatus = status, sn
       authorization: request.headers.authorization, body: chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined };
     requests.push(entry);
     const send = (code, payload) => { response.writeHead(code, { "Content-Type": "application/json" }); response.end(JSON.stringify(payload)); };
+    if (outside) {
+      const answer = outside(entry);
+      if (answer) return send(answer.status ?? 200, { apiVersion: 1, ...answer });
+    }
     if (!refusal && entry.path === "/api/timds/agent-inbox" && request.method === "GET") {
       return send(200, { apiVersion: 1, agents: agents.filter(agent => agent.openAskCount > 0).map(agent => ({ ...agent, sourceId, systemId })), incomplete: true });
     }
@@ -163,7 +167,7 @@ async function fixture(t, { refusal, command = "agent", agentStatus = status, sn
   const portal = `http://127.0.0.1:${server.address().port}`;
   const run = async (args, { input = "", code: expected = 0, useWorkspace = false } = {}) => {
     // Agent settings and the owner inbox are host-wide.
-    const system = useWorkspace || (command === "agent" && ["settings", "inbox"].includes(args[0])) ? [] : ["--system-id", systemId];
+    const system = useWorkspace || (command === "agent" && ["settings", "inbox", "fleet"].includes(args[0])) ? [] : ["--system-id", systemId];
     const child = spawn(process.execPath, [cli, command, ...args, ...system, "--portal-url", portal], {
       cwd: directory, env: { ...process.env, TIMDS_ACCESS_TOKEN: "synthetic-cli-token" }, signal: AbortSignal.timeout(10_000),
     });
@@ -525,4 +529,56 @@ test("without --agent a per-agent command uses the system's only agent and stops
   assert.equal(rejected.stderr, "TimDS: The host returned an invalid agent key.\n");
   assert.equal(rejected.stdout, "");
   assert.deepEqual(invalid.requests.map(item => item.method), ["GET"]);
+});
+
+test("an operator reads the fleet, configures one agent and calls through its server", async t => {
+  const path = base + "/agents/main/tools";
+  const server = { name: "library", url: "https://tools.example.com/mcp", key: "access", tools: ["search"] };
+  const view = { sourceId, servers: [], keys: [] };
+  const result = { content: [{ type: "text", text: "Outside response \u009b" }], isError: true };
+  const { run, requests } = await fixture(t, { outside(entry) {
+    if (entry.path === "/api/timds/agents" && entry.method === "GET") return { agents: [{ ...main, sourceId, held: true }] };
+    if (entry.path === path && entry.method === "GET") return view;
+    if (entry.path === path + "/servers" && entry.method === "POST") { view.servers = entry.body.servers; return view; }
+    if (entry.path === path + "/keys/access" && entry.method === "POST") {
+      if (entry.body.value === "refused-example") return { status: 409, error: entry.body.value, conflicts: [], keys: [{ name: "access" }] };
+      if (entry.body.value === "malformed-example") return { unexpected: entry.body.value };
+      view.keys = [{ name: "access" }];
+      return { ...view, echoed: entry.body.value };
+    }
+    if (entry.path === path + "/keys/access/deletion" && entry.method === "POST") { view.keys = []; return view; }
+    if (entry.path === path + "/servers/library/tools" && entry.method === "GET") return { tools: [{ name: "search" }] };
+    if (entry.path === path + "/servers/library/call" && entry.method === "POST") return { result };
+  } });
+  const json = async (...args) => JSON.parse((await run(...args)).stdout);
+  assert.equal((await json(["fleet", "--limit", "500"])).agents[0].held, true);
+  assert.equal(requests.at(-1).query.get("limit"), "500");
+  await run(["fleet", "--limit", "501"], { code: 1 });
+  assert.deepEqual((await json(["tools", "--agent", "main"])).servers, []);
+  assert.deepEqual((await json(["servers", "--stdin"], { input: JSON.stringify([server]) })).servers, [server]);
+  const added = await run(["key", "set", "access", "--stdin"], { input: "example-value\n" });
+  assert.doesNotMatch(added.stdout + added.stderr, /example-value/);
+  assert.deepEqual(requests.at(-1).body, { value: "example-value", apiVersion: 1 });
+  assert.deepEqual(JSON.parse(added.stdout), { apiVersion: 1, configured: true });
+  for (const [input, message] of [["refused-example", /409/], ["malformed-example", /did not confirm/]]) {
+    const failed = await run(["key", "set", "access", "--stdin"], { code: 1, input });
+    assert.match(failed.stderr, message);
+    assert.ok(!(failed.stdout + failed.stderr).includes(input));
+  }
+  assert.equal((await json(["tool", "list", "library"])).tools[0].name, "search");
+  const called = await run(["tool", "call", "library", "search", "--stdin"], { input: '{"q":"typography"}' });
+  assert.doesNotMatch(called.stdout, /[\x7f-\x9f]/);
+  assert.deepEqual(JSON.parse(called.stdout).result, result);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, tool: "search", arguments: { q: "typography" } });
+  assert.deepEqual((await json(["key", "remove", "access"])).keys, []);
+  assert.ok(requests.every(entry => entry.version === "1" && entry.authorization === "Bearer synthetic-cli-token"));
+});
+
+test("older hosts identify the unavailable fleet and outside tool operations", async t => {
+  const { run } = await fixture(t, { refusal: "Route not found" });
+  for (const [args, message] of [
+    [["fleet"], /cross-system agent list/],
+    [["tool", "list", "library", "--agent", "main"], /listing an outside server's tools/],
+    [["tool", "call", "library", "search", "--agent", "main"], /calling an outside server's tools/],
+  ]) assert.match((await run(args, { code: 1 })).stderr, message);
 });

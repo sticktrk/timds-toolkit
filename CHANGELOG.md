@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- TimDS Cloud operators can read the agent fleet, manage each agent's
+  outside servers and keys, and list or call its allowed tools through the host.
+  `timds site content` lists, reads, drafts, previews and publishes hosted entries.
+
 - A brand kit now offers a third website download: a Squarespace style kit,
   `downloads/<name>-squarespace-style-kit.zip`. Squarespace 7.1 has no theme
   upload, so the zip is applied by hand: `START-HERE.txt` lists the exact
