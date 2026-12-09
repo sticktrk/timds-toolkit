@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The local dev viewer finishes serving an open file when a rebuild replaces
+  or removes its path. Later requests see the new output or a 404.
+
 - TimDS Cloud operators can read the agent fleet, manage each agent's
   outside servers and keys, and list or call its allowed tools through the host.
   `timds site content` lists, reads, drafts, previews and publishes hosted entries.

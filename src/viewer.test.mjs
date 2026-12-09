@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { promises as fs } from 'node:fs';
+import { promises as fs, unlinkSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
@@ -37,7 +37,15 @@ async function freePort() {
 
 async function system(t, { site = false, installed = true, args = [], namesPort = true, ready = '/_ready' } = {}) {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'timds-viewer-dev-')));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const workspace = { root };
+  t.after(async () => {
+    const { server } = workspace;
+    if (server?.listening) await new Promise((resolve) => {
+      server.close(resolve);
+      server.closeAllConnections();
+    });
+    await fs.rm(root, { recursive: true, force: true });
+  });
   await initializeRepository(root, { standalone: true });
   if (site) {
     const siteRoot = path.join(root, 'site');
@@ -49,22 +57,21 @@ async function system(t, { site = false, installed = true, args = [], namesPort 
       designSystem: { workspace: true, systemId: 'example' },
       apps: { site: { cwd: '.', preview: { serve: ['node', 'fake-site.mjs', ...(namesPort ? ['--port', String(port)] : []), ...args], port, ready, routes: ['/'] }, designSurface: ['src/**'] } },
     }));
-    return { root, port };
+    workspace.port = port;
   }
-  return root;
+  return workspace;
 }
 
-async function start(t, value, options = {}) {
-  const root = typeof value === 'string' ? value : value.root;
+async function start(t, workspace, options = {}) {
   const lines = [];
   const record = (...values) => lines.push(values.join(' '));
   t.mock.method(console, 'log', record);
   t.mock.method(console, 'error', record);
   t.mock.method(console, 'warn', record);
-  const server = await dev(root, { port: 0, ...options });
+  const server = await dev(workspace.root, { port: 0, ...options });
+  workspace.server = server;
   if (!server.listening) await new Promise((resolve) => server.once('listening', resolve));
   t.mock.restoreAll();
-  t.after(() => new Promise((resolve) => { if (!server.listening) return resolve(); server.closeAllConnections(); server.close(() => resolve()); }));
   return { server, port: server.address().port, lines };
 }
 
@@ -82,8 +89,8 @@ function get(port, requestPath) {
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 test('dev without a site folder serves the system as before', async (t) => {
-  const root = await system(t);
-  const { server, port, lines } = await start(t, root);
+  const workspace = await system(t);
+  const { server, port, lines } = await start(t, workspace);
   assert.equal(server.listenerCount('upgrade'), 0);
   assert.equal((await get(port, '/')).status, 200);
   assert.deepEqual(await get(port, '/site/'), { status: 404, body: 'Not found' });
@@ -91,9 +98,23 @@ test('dev without a site folder serves the system as before', async (t) => {
   assert.ok(!lines.some((line) => /site/i.test(line) && !line.startsWith('Starter viewer')), lines.join('\n'));
 });
 
+test('dev finishes an in-flight file response when its output is removed', async (t) => {
+  const workspace = await system(t);
+  const { server, port } = await start(t, workspace);
+  const file = path.join(workspace.root, 'dist', 'changing.txt');
+  await fs.writeFile(file, 'Original output');
+  // Remove the pathname when the response stream is attached, before bytes are sent.
+  server.prependListener('request', (request, response) => {
+    if (request.url === '/changing.txt') response.once('pipe', () => unlinkSync(file));
+  });
+  assert.deepEqual(await get(port, '/changing.txt'), { status: 200, body: 'Original output' });
+  assert.deepEqual(await get(port, '/changing.txt'), { status: 404, body: 'Not found' });
+  assert.equal((await get(port, '/')).status, 200);
+});
+
 test('dev with a site that is not installed serves the system alone with the install hint', async (t) => {
-  const root = await system(t, { site: true, installed: false });
-  const { port, lines } = await start(t, root);
+  const workspace = await system(t, { site: true, installed: false });
+  const { port, lines } = await start(t, workspace);
   const hint = 'The site in site/ is not installed, so the dev server shows the Design System alone; run npm ci in site/, then start the dev server again.';
   assert.ok(lines.includes(hint), lines.join('\n'));
   assert.equal((await get(port, '/')).status, 200);
@@ -139,8 +160,8 @@ test('dev starts the workspace site behind /site and stops it on close', async (
 });
 
 test('dev with a site that fails to start reports it and serves the system alone', async (t) => {
-  const root = await system(t, { site: true, args: ['--exit'] });
-  const { port, lines } = await start(t, root);
+  const workspace = await system(t, { site: true, args: ['--exit'] });
+  const { port, lines } = await start(t, workspace);
   assert.ok(lines.some((line) => /^The site in site\/ did not start, so the dev server shows the Design System alone: .*stopped with exit code 3[\s\S]*fake site broke/.test(line)), lines.join('\n'));
   assert.equal((await get(port, '/')).status, 200);
   const down = await get(port, '/site/');
