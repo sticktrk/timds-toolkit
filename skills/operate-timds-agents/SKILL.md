@@ -48,6 +48,15 @@ are handled separately below.
    `[{"name":"example","url":"https://tools.example.com/mcp","key":"example","tools":["search"]}]`.
    The `key` field names the credential. An entry without `tools` allows
    every tool the server offers. Sending `[]` removes every server.
+   The host sends the credential as `Authorization: Bearer <value>`. When the
+   server signs in another way, add `auth` to its entry:
+   - `"auth":"basic"` for a login and password. The credential value is then
+     `login:password`, and the host sends it as `Authorization: Basic`.
+   - `"auth":{"header":"x-api-key"}` for a server that reads its key from a
+     named header. The host sends the value alone under that header.
+   Check the server's own documentation for which it takes. A server that
+   needs two secret headers, a key in the address's query string, or a
+   sign-in that expires cannot be connected.
 4. If the server needs a credential, follow the secrets rule below to set it.
 5. For a configured server, check the server entry and credential name with
    `timds agent tools`. Run `timds agent tool list SERVER` to discover the
@@ -72,6 +81,8 @@ notes, tasks, charters, answers and command-line arguments.
   example), pipe it straight into `timds agent key set NAME --stdin` so it
   never appears in any output. Without a terminal and without `--stdin` the
   command refuses to read the key.
+- For a server entry with `"auth":"basic"`, the value they enter is the login
+  and the password joined by a colon, `login:password`, with no spaces.
 - Its receipt confirms the key is configured; it never echoes the value.
 - `timds agent key remove NAME` removes the key from the host. `agent tools`
   then no longer lists it among the key names, and every server entry that

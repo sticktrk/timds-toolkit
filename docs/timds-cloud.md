@@ -240,7 +240,11 @@ timds stream remove deploys --system-id example/core
 one agent's outside servers and key names. `agent servers` replaces its entire
 list with a JSON array, for example
 `[{"name":"library","url":"https://tools.example.com/mcp","key":"library","tools":["search"]}]`.
-Send `[]` to clear it. `key set` takes a hidden prompt on a terminal, or
+Send `[]` to clear it. The host sends an entry's key as
+`Authorization: Bearer <value>`. An entry can name another form with `auth`:
+`"auth":"basic"` sends `Authorization: Basic` for a key value of
+`login:password`, and `"auth":{"header":"x-api-key"}` sends the value alone
+under that header. `key set` takes a hidden prompt on a terminal, or
 `--stdin` with a pipe from a secret manager. Its receipt confirms `configured: true`. `tool list` shows the
 allowlisted tools. `tool call` takes a JSON arguments object via `--file`
 or `--stdin`, defaulting to `{}`. It needs write scope because the tool may
