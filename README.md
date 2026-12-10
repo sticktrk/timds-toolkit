@@ -1408,16 +1408,19 @@ npx --yes @dtconcepts/timds@latest submit --note "Describe the change" --json
 
 **System agents.** A hosted design system can have several agents, each with
 a private log. `timds agent list|create|delete|rename` manages them, and
-`timds agent status|snapshot|log|note|task|withdraw|answer|charter|pause|resume|redact` reads
+`timds agent status|snapshot|log|note|task|withdraw|answer|charter|model|effort|pause|resume|redact` reads
 one agent's log and writes the owner's entries, the same as Studio's Agent
-tab. Open work appears in `status` until the agent records a result or an
+tab. `timds agent model NAME` and `timds agent effort VALUE` give one agent
+its own model and reasoning effort from its next wake, without waking it;
+`--clear` returns it to the host-wide settings. Open work appears in `status` until the agent records a result or an
 owner withdraws the task, which needs `--yes` off a terminal. `timds agent inbox` lists agents waiting for an
 owner answer across systems. `--agent KEY` names the agent; without it a command acts on the system's
 only agent and stops, listing the keys, when the system has several.
 For a retry, pass the same `--agent KEY`, `--event-id UUID` and content
 to the same system and host. The agent records the event once. Host
 administrators can use `timds agent settings` to read or change the soul,
-model and wake bounds for every system agent. The model also applies to
+model, reasoning effort and wake bounds for every system agent; an agent's
+own model or effort takes precedence. The model and effort also apply to
 designer Requests, toolkit repairs and follower updates.
 
 Use `timds agent fleet` to read the state of every agent. Manage one agent's

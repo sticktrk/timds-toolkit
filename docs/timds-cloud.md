@@ -220,12 +220,18 @@ timds agent task 'Review the button tokens and record the submission number.' --
 timds agent withdraw 14 --reason 'Superseded by the new palette.' --yes --agent tokens --system-id example/core
 timds agent answer 12 --file answer.md --agent tokens --system-id example/core
 timds agent charter --file charter.md --agent tokens --system-id example/core
+timds agent model gpt-example --agent tokens --system-id example/core
+timds agent effort low --agent tokens --system-id example/core
+timds agent effort --agent tokens --system-id example/core
+timds agent model --clear --agent tokens --system-id example/core
 timds agent resume --agent tokens --system-id example/core
 timds agent pause --reason 'Holiday freeze' --agent tokens --system-id example/core
 timds agent redact 9 --yes --agent tokens --system-id example/core
 timds agent delete tokens --yes --system-id example/core
 timds agent settings
 timds agent settings --soul-file soul.md --wake-min 1800
+timds agent settings --effort medium
+timds agent settings --clear-effort
 
 # System event stream (host administrators today)
 timds stream senders --system-id example/core
@@ -283,7 +289,28 @@ outcome and any result. Status and log show the wakes attributed to each
 task and measured token use when available. Hosts that offer the
 extended status also report the last wake's outcome, its failure reason and
 step, the consecutive failure count, when a retry is due, the snapshot's file
-names and sizes, and the agent's principal id.
+names and sizes, and the agent's principal id. Hosts with per-agent models
+add `Model:` and `Effort:` lines after `Charter:`: what the next wake uses
+and where it comes from, for example `Model: gpt-example (this agent's own,
+#12 2026-12-01T12:00:00.000Z)`, `Model: gpt-example (host default)` or
+`Effort: CLI default`, which means no effort is passed and the model CLI's
+own default applies. When the host could not read its host-wide settings, a
+value it cannot name shows as `unknown (the host default could not be
+read)`. An older host sends neither and the lines are left out.
+
+`model NAME` and `effort VALUE` choose the model and reasoning effort one
+agent wakes with, as an owner `model` or `effort` entry in its log. Without
+a value they print the agent's own choice and what is in effect; against an
+older host that reports neither, they say so. `--clear` writes an empty
+entry, so the host-wide setting applies again. The host checks the model
+name and the effort (one of `minimal`, `low`, `medium`, `high` and `xhigh`)
+and answers with its own message; the CLI keeps no list. The latest entry
+of each kind wins. A change applies from the agent's next wake and does not
+wake the agent. Like other owner entries it lifts a hold caused by repeated
+wake failures, so correcting a wrong model name lets the agent retry its
+pending work. Each `wake_ended` entry in `log` carries the `model` and
+`effort` that wake started with in its data (`effort: null` is the model
+CLI's default).
 
 `snapshot` prints each saved file's name, size and text. `--out DIR` writes
 the original text into `DIR`, creating the directory when there are files to
@@ -297,8 +324,8 @@ permissions the command creates private files and directories for the export.
 `log` prints the whole timeline oldest
 first, one event per block: it follows every page, so `--limit N` sets the
 size of each page it reads, never how many events it prints, and `--after
-SEQ` starts past an event. `note`, `task`, `withdraw`, `answer`, `charter`, `pause` and
-`resume` append an owner entry with a fresh `eventId`, or the one
+SEQ` starts past an event. `note`, `task`, `withdraw`, `answer`, `charter`,
+`model`, `effort`, `pause` and `resume` append an owner entry with a fresh `eventId`, or the one
 `--event-id UUID` gives; text comes from the argument, `--file` or `--stdin`.
 Each write prints its `Event id:` before sending the request. When the CLI
 selects the system’s only agent, it also prints that agent’s key. With
@@ -311,13 +338,19 @@ and returns the redacted event. `charter` without a file or standard input
 prints the current text. `redact` blanks one entry’s body after confirmation
 or with `--yes`.
 
-`settings` shows host administrators the model, the soonest and latest wake
-in seconds, and the soul's size and text. Each value is marked as set on the
-host or inherited from its default. The soul and wake bounds apply to every
-system agent on the host. The model also applies to designer Requests,
-toolkit repairs and follower updates. Use `--portal-url URL` to select the
-host. `--soul-file PATH` or `--soul-stdin`, `--model ID`, `--wake-min SECONDS`
-and `--wake-max SECONDS` change the corresponding settings. The command
+`settings` shows host administrators the model, the reasoning effort, the
+soonest and latest wake in seconds, and the soul's size and text. Each value
+is marked as set on the host or inherited from its default. The soul and wake
+bounds apply to every system agent on the host; the model and effort apply to
+every agent without its own. The model and effort also apply to designer
+Requests, toolkit repairs and follower updates. The effort has no default: unset, it
+shows as `Effort: CLI default`, and a host that does not offer it gets no
+`Effort:` line. Use `--portal-url URL` to select the
+host. `--soul-file PATH` or `--soul-stdin`, `--model ID`, `--effort VALUE`,
+`--wake-min SECONDS` and `--wake-max SECONDS` change the corresponding
+settings, and `--clear-effort` returns the effort to the model CLI's own
+default. On a host without the effort setting, `--effort` and
+`--clear-effort` stop before writing and say the host does not offer it. The command
 reads the current revision and sends one change carrying that revision.
 If another administrator saves a change in the meantime, the host refuses
 the write and the command says to run it again.
@@ -909,10 +942,10 @@ and `X-TimDS-API-Version: 1`:
 | GET/POST | `/api/timds/design-systems/:id/agents` | List the system's agents, or create `{key,name}` |
 | POST | `/api/timds/design-systems/:id/agents/:key/deletion` | `{apiVersion:1}`; delete the agent and erase its log |
 | POST | `/api/timds/design-systems/:id/agents/:key/name` | Rename the agent with `{name}` |
-| GET | `/api/timds/design-systems/:id/agents/:key` | Agent status, including the last wake and snapshot metadata when available |
+| GET | `/api/timds/design-systems/:id/agents/:key` | Agent status, including the last wake, snapshot metadata and the agent's model and effort `{value,seq,at,effective}` when available |
 | GET | `/api/timds/design-systems/:id/agents/:key/snapshot` | Latest snapshot sequence, timestamps and file contents |
 | GET | `/api/timds/design-systems/:id/agents/:key/events?after=&limit=` | Agent log page `{events,latestSeq,hasMore}`, ascending |
-| POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?}` for an owner kind |
+| POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?}` for an owner kind; `model` and `effort` take an empty body to clear |
 | POST | `/api/timds/design-systems/:id/agents/:key/events/:seq/redaction` | `{apiVersion:1}`; blank one entry's body |
 | GET/PATCH | `/api/timds/admin/host-settings` | Read the agent settings or update them with `{expectedRevision,settings}` |
 | GET | `/api/timds/design-systems/:id/stream?after=&limit=` | Event stream page `{events,latestSeq,hasMore}`, ascending |

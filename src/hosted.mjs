@@ -462,7 +462,8 @@ async function applySnapshot(root, snapshot, previous, provider, replace = false
 const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "stream-senders", "stream-add", "stream-remove", "stream-events"];
 // The host-wide settings that govern every system agent. The host's settings
 // answer also holds other settings and a secret's state; only these leave it.
-const AGENT_SETTINGS = ["agentSoul", "agentModel", "agentWakeMinSeconds", "agentWakeMaxSeconds"];
+// Each is optional: a host older than agentEffort answers without it.
+const AGENT_SETTINGS = ["agentSoul", "agentModel", "agentEffort", "agentWakeMinSeconds", "agentWakeMaxSeconds"];
 const AGENT_SETTINGS_COMMANDS = ["agent-settings", "agent-settings-update"];
 
 function agentSettingsView(answer) {

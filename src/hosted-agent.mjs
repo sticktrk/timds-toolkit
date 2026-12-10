@@ -28,10 +28,12 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent withdraw TASK_SEQ [--reason TEXT] [--yes] [--event-id UUID] ${one}
   timds agent answer ASK_SEQ TEXT|--file PATH|--stdin [--event-id UUID] ${one}
   timds agent charter [(--file PATH|--stdin) [--event-id UUID]] ${one}
+  timds agent model [(NAME|--clear) [--event-id UUID]] ${one}
+  timds agent effort [(VALUE|--clear) [--event-id UUID]] ${one}
   timds agent pause [--reason TEXT] [--event-id UUID] ${one}
   timds agent resume [--event-id UUID] ${one}
   timds agent redact SEQ [--yes] ${one}
-  timds agent settings [--soul-file PATH|--soul-stdin] [--model ID] [--wake-min SECONDS] [--wake-max SECONDS] [--root PATH] [--portal-url URL] [--json]`;
+  timds agent settings [--soul-file PATH|--soul-stdin] [--model ID] [--effort VALUE|--clear-effort] [--wake-min SECONDS] [--wake-max SECONDS] [--root PATH] [--portal-url URL] [--json]`;
 const help = `Usage:
 ${AGENT_USAGE}
 
@@ -53,29 +55,39 @@ ${AGENT_USAGE}
   every page, and --limit N sets the size of each page, not how many events
   are printed.
 
-  note, task, withdraw, answer, charter writes, pause and resume print the
-  event id before sending it, along with the agent key when --agent was omitted.
-  With --json these go to standard error. Use --event-id UUID to retry a
-  write with the same id and content. Each agent keeps its own event ids.
-  For unattended retries, pin --portal-url, --system-id and --agent so each
-  attempt reaches the same log.
+  model and effort choose the model and reasoning effort the selected agent
+  wakes with. Without NAME, VALUE or --clear they print the agent's own
+  choice and what is in effect. --clear removes the agent's own choice. A
+  change applies from the agent's next wake and does not wake it; like any
+  owner write it lifts a hold after repeated wake failures. An agent without
+  its own model or effort uses the host-wide settings that timds agent
+  settings shows; with no effort anywhere, the model CLI's default applies.
+
+  note, task, withdraw, answer, charter, model and effort writes, pause and
+  resume print the event id before sending it, along with the agent key when
+  --agent was omitted. With --json these go to standard error. Use
+  --event-id UUID to retry a write with the same id and content. Each agent
+  keeps its own event ids. For unattended retries, pin --portal-url,
+  --system-id and --agent so each attempt reaches the same log.
 
   fleet reads all agents across systems. tools reads a selected agent's server
   entries and key names. servers replaces its entire list with a JSON array.
   key set reads a hidden value or a pipe. tool call accepts a JSON arguments
   object (default {}). Its result is data from the outside service.
 
-  settings shows the soul (the text each system agent starts from), model
-  and wake bounds in seconds for the whole host. --model also selects the
-  model for designer Requests, toolkit repairs and follower updates.
+  settings shows the soul (the text each system agent starts from), model,
+  reasoning effort and wake bounds in seconds for the whole host. The model
+  and effort also apply to designer Requests, toolkit repairs and follower
+  updates. An agent's own model or effort takes precedence over these.
   Only a host administrator can read or change these settings. Pass
-  --soul-file, --soul-stdin, --model, --wake-min or --wake-max to change
-  the corresponding values. If another administrator saves a change in the
+  --soul-file, --soul-stdin, --model, --effort, --wake-min or --wake-max to
+  change the corresponding values; --clear-effort returns the effort to the
+  model CLI's default. If another administrator saves a change in the
   meantime, the host refuses the write.
 
-  The host checks keys, names, text sizes and settings and answers with its
-  own message. --json prints the host's answer as-is; for settings, only its
-  agent settings.
+  The host checks keys, names, models, efforts, text sizes and settings and
+  answers with its own message. --json prints the host's answer as-is; for
+  settings, only its agent settings.
 `;
 // Digits Number() carries exactly; the host decides which numbers it accepts.
 const integer = /^\d{1,15}$/;
@@ -93,6 +105,24 @@ async function confirm(question, refusal) {
 }
 
 const when = value => value ? terminalText(value) : "—";
+
+// An agent's model or effort in effect: its own, else the host-wide setting,
+// else `unset`. A host that could not read its settings cannot say which.
+const choices = { model: ["Model", "not set"], effort: ["Effort", "CLI default"] };
+function choiceInEffect(status, name, { event = true } = {}) {
+  const choice = status[name];
+  if (choice.value != null) return `${terminalText(choice.effective ?? choice.value)} (this agent's own${event && choice.seq != null ? `, #${choice.seq} ${when(choice.at)}` : ""})`;
+  if (choice.effective != null) return `${terminalText(choice.effective)} (host default)`;
+  return status.hostSettingsUnavailable === true ? "unknown (the host default could not be read)" : choices[name][1];
+}
+
+function describeChoice(status, name) {
+  const label = choices[name][0].toLowerCase();
+  const choice = status[name];
+  if (!choice || typeof choice !== "object") return [`This host does not report an agent's own ${label}; it may need an update.`];
+  const own = choice.value != null ? `${terminalText(choice.value)} (#${choice.seq} ${when(choice.at)})` : choice.seq != null ? `not set (last changed #${choice.seq} ${when(choice.at)})` : "not set";
+  return [`This agent's ${label}: ${own}`, `In effect: ${choiceInEffect(status, name, { event: false })}`];
+}
 
 function taskCost(cost) {
   const tokens = cost.inputTokens == null || cost.outputTokens == null ? "token count unavailable" : `${cost.inputTokens} input tokens (${cost.cachedInputTokens ?? 0} cached), ${cost.outputTokens} output tokens`;
@@ -136,6 +166,8 @@ function describeStatus(status) {
   if (Array.isArray(status.openTasks)) lines.push(`Open tasks: ${status.openTasks.length}`);
   if (status.tasksWithoutNextWake) lines.push("Open tasks have no scheduled wake.");
   lines.push(`Charter: ${status.charter ? `#${status.charter.seq} ${when(status.charter.at)}` : "not set"}`);
+  // An older host reports neither; each is shown only when present.
+  for (const name of ["model", "effort"]) if (status[name] && typeof status[name] === "object") lines.push(`${choices[name][0]}: ${choiceInEffect(status, name)}`);
   for (const ask of asks) lines.push("", `Ask #${ask.seq}  ${when(ask.at)}`, terminalText(ask.body ?? ""));
   for (const task of status.openTasks || []) {
     lines.push("", `Task #${task.seq}  ${when(task.at)}  ${terminalText(task.writer)}`, terminalText(task.body ?? "[redacted]"));
@@ -229,7 +261,10 @@ function describeSettings(view, { soulText = true } = {}) {
     return `${terminalText(setting.effective)}${unit} (${setting.value === null ? "host default" : "set here"})`;
   };
   const lines = [`Host-wide agent settings, for every agent of every design system (revision ${view.revision})`,
-    `Model: ${shown("agentModel")}`, `Soonest wake: ${shown("agentWakeMinSeconds", " seconds")}`, `Latest wake: ${shown("agentWakeMaxSeconds", " seconds")}`];
+    `Model: ${shown("agentModel")}`,
+    // An older host has no host-wide effort; the line is left out.
+    ...(view.settings.agentEffort ? [`Effort: ${view.settings.agentEffort.effective === null ? "CLI default" : shown("agentEffort")}`] : []),
+    `Soonest wake: ${shown("agentWakeMinSeconds", " seconds")}`, `Latest wake: ${shown("agentWakeMaxSeconds", " seconds")}`];
   const soul = view.settings.agentSoul;
   if (!soul) lines.push("Soul: not offered by this host");
   else if (soul.effective === null) lines.push("Soul: not set");
@@ -268,6 +303,7 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
     reason: { type: "string" }, yes: { type: "boolean" }, agent: { type: "string" }, name: { type: "string" }, help: { type: "boolean", short: "h" },
     "event-id": { type: "string" }, out: { type: "string" }, "soul-file": { type: "string" }, "soul-stdin": { type: "boolean" },
     model: { type: "string" }, "wake-min": { type: "string" }, "wake-max": { type: "string" },
+    effort: { type: "string" }, "clear-effort": { type: "boolean" }, clear: { type: "boolean" },
   } });
   if (values.help || !positionals[0] || positionals[0] === "help") return output(help);
   return afterSuccess(await runAgentAction(positionals, values, output), values.root);
@@ -282,13 +318,15 @@ async function runAgentAction(positionals, values, output) {
   });
   const print = result => { output(terminalJson(result)); return result; };
   if (["tools", "servers", "key", "tool"].includes(action)) return print(await runOutsideCli(positionals, values, run));
-  const settingFlags = ["soul-file", "soul-stdin", "model", "wake-min", "wake-max"].filter(flag => values[flag] !== undefined);
+  const settingFlags = ["soul-file", "soul-stdin", "model", "effort", "clear-effort", "wake-min", "wake-max"].filter(flag => values[flag] !== undefined);
   const textRequired = ["note", "task", "answer"].includes(action);
   const bodied = textRequired || action === "charter";
   const fromFile = values.file !== undefined;
-  const writing = ["note", "task", "withdraw", "answer", "pause", "resume"].includes(action) || (action === "charter" && (fromFile || values.stdin));
+  // model and effort take one value, or --clear for an empty body.
+  const choice = ["model", "effort"].includes(action);
+  const writing = ["note", "task", "withdraw", "answer", "pause", "resume"].includes(action) || (action === "charter" && (fromFile || values.stdin)) || (choice && (rest.length > 0 || Boolean(values.clear)));
   const text = action === "answer" ? rest.slice(1) : ["note", "task"].includes(action) ? rest : [];
-  const positionalCount = { list: 0, fleet: 0, inbox: 0, create: 1, delete: 1, rename: 1, status: 0, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, answer: rest.length, charter: 0, pause: 0, resume: 0, redact: 1, settings: 0 }[action];
+  const positionalCount = { list: 0, fleet: 0, inbox: 0, create: 1, delete: 1, rename: 1, status: 0, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, answer: rest.length, charter: 0, model: values.clear ? 0 : Math.min(rest.length, 1), effort: values.clear ? 0 : Math.min(rest.length, 1), pause: 0, resume: 0, redact: 1, settings: 0 }[action];
   // A key fills one URL path segment, so it is never empty or a dot segment;
   // its shape is the host's to check.
   if (rest.length !== positionalCount
@@ -306,14 +344,15 @@ async function runAgentAction(positionals, values, output) {
     || (action !== "snapshot" && values.out !== undefined) || values.out === ""
     || (action !== "settings" && settingFlags.length) || (["settings", "inbox", "fleet"].includes(action) && values["system-id"] !== undefined)
     || (values["soul-file"] !== undefined && values["soul-stdin"])
+    || (!choice && values.clear) || (values.effort !== undefined && values["clear-effort"])
     || [values["wake-min"], values["wake-max"]].some(value => value !== undefined && !integer.test(value))
     || (!["pause", "withdraw"].includes(action) && values.reason !== undefined) || (!["redact", "delete", "withdraw"].includes(action) && values.yes)) throw new Error(help);
   const name = values.name?.trim();
 
   // A write's own input is read and checked before any request.
   const kind = action === "pause" ? "paused" : action === "resume" ? "resumed" : action === "withdraw" ? "closed" : action;
-  const body = !writing ? undefined : fromFile ? await readBodyFile(values.file) : values.stdin ? await readBodyStdin() : bodied ? text.join(" ") : values.reason;
-  if (textRequired && !body) throw new Error(`The ${kind} is empty.`);
+  const body = !writing ? undefined : choice ? (values.clear ? "" : rest[0].trim()) : fromFile ? await readBodyFile(values.file) : values.stdin ? await readBodyStdin() : bodied ? text.join(" ") : values.reason;
+  if ((textRequired || (choice && writing && !values.clear)) && !body) throw new Error(`The ${kind} is empty.`);
 
   if (action === "fleet") return print(await run("agent-fleet", { limit: values.limit === undefined ? undefined : Number(values.limit) }));
   if (action === "inbox") {
@@ -347,11 +386,14 @@ async function runAgentAction(positionals, values, output) {
     const settings = {
       ...(values["soul-file"] !== undefined ? { agentSoul: await readBodyFile(values["soul-file"], "--soul-file") } : values["soul-stdin"] ? { agentSoul: await readBodyStdin("--soul-stdin") } : {}),
       ...(values.model !== undefined ? { agentModel: values.model.trim() } : {}),
+      // null returns the effort to the model CLI's own default.
+      ...(values.effort !== undefined ? { agentEffort: values.effort.trim() } : values["clear-effort"] ? { agentEffort: null } : {}),
       ...(values["wake-min"] !== undefined ? { agentWakeMinSeconds: values["wake-min"] } : {}),
       ...(values["wake-max"] !== undefined ? { agentWakeMaxSeconds: values["wake-max"] } : {}),
     };
     if (Object.hasOwn(settings, "agentSoul") && !settings.agentSoul.trim()) throw new Error("The soul is empty.");
     if (Object.hasOwn(settings, "agentModel") && !settings.agentModel) throw new Error("--model is empty.");
+    if (settings.agentEffort === "") throw new Error("--effort is empty.");
     const changing = Object.keys(settings).length > 0;
     const view = await runHostedCommand(changing ? "agent-settings-update" : "agent-settings", {
       root: values.root, portalUrl: values["portal-url"], credentialsPath: values["credentials-path"], agent: { settings },
@@ -370,10 +412,11 @@ async function runAgentAction(positionals, values, output) {
     return result;
   }
 
-  if (action === "status" || (action === "charter" && !fromFile && !values.stdin)) {
+  if (action === "status" || (action === "charter" && !fromFile && !values.stdin) || (choice && !writing)) {
     const status = await run("agent-status");
     if (values.json) return print(status);
     if (action === "status") for (const line of describeStatus(status)) output(line);
+    else if (choice) for (const line of describeChoice(status, action)) output(line);
     else if (!status.charter) output("No charter is set.");
     else if (typeof status.charter.text !== "string") output("The charter was redacted.");
     else output(terminalText(status.charter.text));
@@ -415,10 +458,16 @@ async function runAgentAction(positionals, values, output) {
   } }).catch(error => {
     // An older host refuses the task kinds; say so instead of its sentence.
     if (["task", "withdraw"].includes(action) && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error("This host does not offer agent tasks; it may need an update.");
+    if (choice && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error(`This host does not offer an agent's own ${action}; it may need an update.`);
     throw error;
   });
   if (values.json) return print(result);
+  const seq = result.event?.seq ?? "?";
+  if (choice) {
+    output(values.clear ? `${choices[action][0]} cleared as agent event #${seq}. From the agent's next wake the host-wide setting applies.` : `${choices[action][0]} recorded as agent event #${seq}. It applies from the agent's next wake.`);
+    return result;
+  }
   const posted = { note: "Note", task: "Task", closed: "Withdrawal", answer: "Answer", charter: "Charter", paused: "Pause", resumed: "Resume" }[kind];
-  output(`${posted} recorded as agent event #${result.event?.seq ?? "?"}.`);
+  output(`${posted} recorded as agent event #${seq}.`);
   return result;
 }
