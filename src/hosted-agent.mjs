@@ -12,6 +12,8 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent fleet [--limit 1..500] [--root PATH] [--portal-url URL] [--json]
   timds agent tools ${one}
   timds agent servers (--file PATH|--stdin) ${one}
+  timds agent gateway on [--execute|--paths APP[,APP...]] ${one}
+  timds agent gateway off ${one}
   timds agent key set NAME [--stdin] ${one}
   timds agent key remove NAME ${one}
   timds agent tool list SERVER ${one}
@@ -74,6 +76,15 @@ ${AGENT_USAGE}
   entries and key names. servers replaces its entire list with a JSON array.
   key set reads a hidden value or a pipe. tool call accepts a JSON arguments
   object (default {}). Its result is data from the outside service.
+
+  gateway on gives the agent the host's tool gateway, which an administrator
+  sets up in Studio's Host settings, as one server named tools from its next
+  wake; its own servers are kept but not used until gateway off. --paths
+  limits its calls to apps under those dotted names (an empty value allows
+  none). --execute also lets it run code with everything the gateway's key
+  reaches, so it cannot be combined with --paths. Read what it can use with
+  tool list tools; as the owner, tool call tools resume answers a call the
+  gateway holds for approval. A host without the gateway accepts only off.
 
   settings shows the soul (the text each system agent starts from), model,
   reasoning effort and wake bounds in seconds for the whole host. The model
@@ -141,17 +152,27 @@ function describeEvent(event) {
   return lines;
 }
 
+// Why a wake could not start with the tool gateway, and what fixes it.
+const gatewayFailures = {
+  gateway_not_configured: "  The host's tool gateway has no endpoint or key; an administrator sets them in Studio's Host settings.",
+  gateway_key_refused: "  The tool gateway refused the host's key; an administrator replaces it in Studio's Host settings.",
+  gateway_unavailable: "  The tool gateway could not be reached; the host retries on its own and this does not count toward a hold.",
+};
+
 function describeStatus(status) {
   const agent = status.agent ? [`Agent ${terminalText(status.agent.name)} (${terminalText(status.agent.key)})`] : [];
   const pausedBy = { default: "not started yet", owner: "by an owner", agent: "by the agent" }[status.pausedBy] || terminalText(status.pausedBy);
   const lines = [...agent, status.paused ? `State: paused ${pausedBy}${status.pausedReason ? `: ${terminalText(status.pausedReason)}` : ""}` : "State: running"];
   lines.push(status.nextWake ? `Next wake: ${when(status.nextWake.at)}${status.nextWake.reason ? ` (${terminalText(status.nextWake.reason)})` : ""}` : "Next wake: none set");
-  lines.push(status.wake ? `Wake: running since ${when(status.wake.startedAt)} (${terminalText(status.wake.id)})` : "Wake: none running");
+  // A wake that uses the tool gateway counts its admitted tool calls.
+  const toolCalls = Number.isSafeInteger(status.wake?.progress?.toolCalls) ? `, ${status.wake.progress.toolCalls} gateway tool ${status.wake.progress.toolCalls === 1 ? "call" : "calls"}` : "";
+  lines.push(status.wake ? `Wake: running since ${when(status.wake.startedAt)} (${terminalText(status.wake.id)})${toolCalls}` : "Wake: none running");
   // An older host's answer has none of these four; each is shown only when present.
   if (Object.hasOwn(status, "lastWake")) {
     const last = status.lastWake;
     const detail = last && [last.reason && terminalText(last.reason), last.step && `step ${terminalText(last.step)}`].filter(Boolean).join(", ");
     lines.push(last ? `Last wake: ended ${when(last.endedAt)}, ${last.outcome ? terminalText(last.outcome) : "no outcome"}${detail ? ` (${detail})` : ""}` : "Last wake: none");
+    if (last?.step === "gateway" && gatewayFailures[last.reason]) lines.push(gatewayFailures[last.reason]);
   }
   if (status.failures && typeof status.failures === "object") lines.push(`Failures: ${Number(status.failures.count) || 0}${status.failures.retryAt ? `, retry due ${when(status.failures.retryAt)}` : ""}`);
   if (status.held) lines.push("Held: yes, repeated wake failures stopped retries until an owner writes again");
@@ -160,6 +181,7 @@ function describeStatus(status) {
     const files = Array.isArray(snapshot?.files) ? snapshot.files.map(file => `${terminalText(file.name)} (${file.bytes} bytes)`).join(", ") : "";
     lines.push(snapshot ? `Snapshot: #${snapshot.seq} ${when(snapshot.at)}${snapshot.redactedAt ? `, redacted ${when(snapshot.redactedAt)}` : files ? `: ${files}` : ""}` : "Snapshot: none");
   }
+  if (status.toolGatewayAvailable === true) lines.push("Tool gateway: offered by this host");
   if (Object.hasOwn(status, "principalId")) lines.push(`Principal: ${status.principalId ? terminalText(status.principalId) : "none"}`);
   const asks = Array.isArray(status.openAsks) ? status.openAsks : [];
   lines.push(`Open asks: ${asks.length}`, `Unheard notes: ${Array.isArray(status.unheardNotes) ? status.unheardNotes.length : 0}`);
@@ -278,10 +300,17 @@ function describeSettings(view, { soulText = true } = {}) {
 async function runOutsideCli([action, operation, name, tool, ...extra], values, run) {
   const allowed = ["agent", "system-id", "portal-url", "root", "credentials-path", "json"];
   if (["servers", "tool"].includes(action)) allowed.push("file", "stdin");
+  if (action === "gateway" && operation === "on") allowed.push("execute", "paths");
   if (action === "key" && operation === "set") allowed.push("stdin");
   if (extra.length || Object.keys(values).some(key => !allowed.includes(key))) throw new Error(help);
   if (action === "tools" && operation === undefined) return run("agent-tools");
   if (action === "servers" && operation === undefined) return run("agent-servers", { servers: await readJsonInput(values, { array: true }) });
+  if (action === "gateway" && name === undefined && ["on", "off"].includes(operation)) {
+    if (values.execute && values.paths !== undefined) throw new Error("--execute cannot be combined with --paths: code execution reaches every tool the gateway's key can, so the host refuses to limit its paths.");
+    const paths = values.paths === undefined ? undefined : values.paths.trim() === "" ? [] : values.paths.split(",").map(item => item.trim());
+    if (paths?.some(item => !item)) throw new Error("--paths takes dotted app names separated by commas, for example sample,other.notes.");
+    return run("agent-gateway", { gateway: { enabled: operation === "on", ...(values.execute ? { execute: true } : {}), ...(paths ? { pathPrefixes: paths } : {}) } });
+  }
   if (action === "key" && name && tool === undefined && ["set", "remove"].includes(operation)) {
     if (!/^[a-z][a-z0-9-]{0,31}$/.test(name)) throw new Error("Invalid agent key name.");
     const value = operation === "set" ? await readSecret(name, values.stdin) : undefined;
@@ -304,6 +333,7 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
     "event-id": { type: "string" }, out: { type: "string" }, "soul-file": { type: "string" }, "soul-stdin": { type: "boolean" },
     model: { type: "string" }, "wake-min": { type: "string" }, "wake-max": { type: "string" },
     effort: { type: "string" }, "clear-effort": { type: "boolean" }, clear: { type: "boolean" },
+    execute: { type: "boolean" }, paths: { type: "string" },
   } });
   if (values.help || !positionals[0] || positionals[0] === "help") return output(help);
   return afterSuccess(await runAgentAction(positionals, values, output), values.root);
@@ -317,7 +347,7 @@ async function runAgentAction(positionals, values, output) {
     root: values.root, systemId: values["system-id"], portalUrl: values["portal-url"], credentialsPath: values["credentials-path"], agent: { key, ...agent },
   });
   const print = result => { output(terminalJson(result)); return result; };
-  if (["tools", "servers", "key", "tool"].includes(action)) return print(await runOutsideCli(positionals, values, run));
+  if (["tools", "servers", "gateway", "key", "tool"].includes(action)) return print(await runOutsideCli(positionals, values, run));
   const settingFlags = ["soul-file", "soul-stdin", "model", "effort", "clear-effort", "wake-min", "wake-max"].filter(flag => values[flag] !== undefined);
   const textRequired = ["note", "task", "answer"].includes(action);
   const bodied = textRequired || action === "charter";
@@ -344,6 +374,7 @@ async function runAgentAction(positionals, values, output) {
     || (action !== "snapshot" && values.out !== undefined) || values.out === ""
     || (action !== "settings" && settingFlags.length) || (["settings", "inbox", "fleet"].includes(action) && values["system-id"] !== undefined)
     || (values["soul-file"] !== undefined && values["soul-stdin"])
+    || values.execute || values.paths !== undefined
     || (!choice && values.clear) || (values.effort !== undefined && values["clear-effort"])
     || [values["wake-min"], values["wake-max"]].some(value => value !== undefined && !integer.test(value))
     || (!["pause", "withdraw"].includes(action) && values.reason !== undefined) || (!["redact", "delete", "withdraw"].includes(action) && values.yes)) throw new Error(help);

@@ -652,6 +652,58 @@ test("an operator reads the fleet, configures one agent and calls through its se
   assert.ok(requests.every(entry => entry.version === "1" && entry.authorization === "Bearer synthetic-cli-token"));
 });
 
+test("an owner opts an agent into the tool gateway, calls through it as server tools and opts it out", async t => {
+  const path = base + "/agents/main/tools";
+  const direct = { name: "library", url: "https://tools.example.com/mcp", key: "access" };
+  const view = { sourceId, servers: [direct], keys: [{ name: "access", updatedAt: "2026-12-01T09:00:00.000Z" }], gateway: { enabled: false, execute: false } };
+  const held = { content: [{ type: "text", text: '{"status":"approval-required"}' }] };
+  const { run, requests } = await fixture(t, { outside(entry) {
+    if (entry.path === path && entry.method === "GET") return view;
+    if (entry.path === path + "/gateway" && entry.method === "POST") {
+      view.gateway = { execute: false, ...entry.body.gateway };
+      return view;
+    }
+    // While the agent is opted in its direct servers answer 404 and tools is the gateway.
+    if (entry.path === path + "/servers/library/tools") return { status: 404, error: "Server not found" };
+    if (entry.path === path + "/servers/tools/tools" && entry.method === "GET") return { sourceId, server: "tools", tools: ["search", "describe", "call", "skills", "resume"].map(name => ({ name })) };
+    if (entry.path === path + "/servers/tools/call" && entry.method === "POST") return { sourceId, server: "tools", tool: entry.body.tool, result: held };
+  } });
+  const json = async (...args) => JSON.parse((await run(...args)).stdout);
+  const on = await json(["gateway", "on", "--paths", "sample, other.notes", "--agent", "main"]);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, gateway: { enabled: true, pathPrefixes: ["sample", "other.notes"] } });
+  assert.deepEqual(on.gateway, { enabled: true, execute: false, pathPrefixes: ["sample", "other.notes"] });
+  assert.deepEqual((await json(["tools", "--agent", "main"])).gateway, on.gateway);
+  assert.deepEqual((await json(["tool", "list", "tools", "--agent", "main"])).tools.map(tool => tool.name), ["search", "describe", "call", "skills", "resume"]);
+  const call = { calls: [{ path: "tools.sample.notes.read", input: {} }] };
+  assert.deepEqual((await json(["tool", "call", "tools", "call", "--stdin", "--agent", "main"], { input: JSON.stringify(call) })).result, held);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, tool: "call", arguments: call });
+  assert.match((await run(["tool", "list", "library", "--agent", "main"], { code: 1 })).stderr, /Server not found/);
+  // Refused before any request, as the host refuses it.
+  const sent = requests.length;
+  assert.match((await run(["gateway", "on", "--execute", "--paths", "sample", "--agent", "main"], { code: 1 })).stderr, /--execute cannot be combined with --paths/);
+  await run(["gateway", "off", "--execute", "--agent", "main"], { code: 1 });
+  await run(["status", "--execute", "--agent", "main"], { code: 1 });
+  assert.equal(requests.length, sent);
+  assert.deepEqual((await json(["gateway", "on", "--execute", "--agent", "main"])).gateway, { enabled: true, execute: true });
+  assert.deepEqual((await json(["gateway", "off", "--agent", "main"])).gateway, { enabled: false, execute: false });
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, gateway: { enabled: false } });
+
+  // Status shows the gateway, a running wake's tool calls and why a wake could not start.
+  const gatewayStatus = { ...richStatus, toolGatewayAvailable: true,
+    wake: { id: randomUUID(), startedAt: "2026-12-01T13:00:00.000Z", progress: { since: "2026-12-01T13:00:01.000Z", toolCalls: 3 } },
+    lastWake: { ...richStatus.lastWake, outcome: "failed", reason: "gateway_key_refused", step: "gateway" } };
+  const shown = (await (await fixture(t, { agentStatus: gatewayStatus })).run(["status", "--agent", "main"])).stdout;
+  assert.match(shown, /^Wake: running since .*, 3 gateway tool calls$/m);
+  assert.match(shown, /failed \(gateway_key_refused, step gateway\)\n {2}The tool gateway refused the host's key/);
+  assert.match(shown, /^Tool gateway: offered by this host$/m);
+
+  // A host with the gateway off gives its own sentence; one without the route is named.
+  const off = await fixture(t, { outside: entry => entry.path === path + "/gateway" && { status: 404, error: "The tool gateway is disabled" } });
+  assert.match((await off.run(["gateway", "on", "--agent", "main"], { code: 1 })).stderr, /The tool gateway is disabled/);
+  const older = await fixture(t, { refusal: "Route not found" });
+  assert.match((await older.run(["gateway", "off", "--agent", "main"], { code: 1 })).stderr, /does not offer the tool gateway/);
+});
+
 test("older hosts identify the unavailable fleet and outside tool operations", async t => {
   const { run } = await fixture(t, { refusal: "Route not found" });
   for (const [args, message] of [

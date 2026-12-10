@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- `timds agent gateway on [--execute|--paths APP[,APP...]]` and
+  `timds agent gateway off` opt one hosted agent into or out of the host's
+  tool gateway, which an administrator sets up in Studio's Host settings.
+  An opted-in agent's wakes get one server named `tools`; the owner lists
+  and calls its tools, and answers a held call with `resume`, through
+  `timds agent tool list|call tools`. `--execute` and `--paths` together
+  are refused before sending, as the host refuses them. `timds agent status`
+  shows when the host offers the gateway, a running gateway wake's tool call
+  count, and a line on each of the three gateway wake-start failures. The
+  host must offer the gateway route; an older host is named as lacking it.
+  The skills and the TimDS Cloud guide no longer describe an `auth` field on
+  an outside server entry: the host sends only `Authorization: Bearer`, and
+  a service that takes another sign-in is reached through the gateway.
+
 - `timds agent model [NAME|--clear]` and `timds agent effort [VALUE|--clear]`
   give one hosted agent its own model and reasoning effort, or print what is
   in effect. A change applies from the agent's next wake and does not wake
@@ -26,12 +40,6 @@
   hosted system's agents. It covers setup, outside servers and credentials,
   charters, tasks and status. Design System repositories keep their existing
   set of skills.
-
-- The `operate-timds-agents` skill and the TimDS Cloud guide describe the
-  `auth` field of an agent's outside server entry: `"basic"` for a
-  `login:password` key and `{"header": NAME}` for a key sent under a named
-  header. `timds agent servers` already passes the field to the host, which
-  must support it.
 
 - The local dev viewer finishes serving an open file when a rebuild replaces
   or removes its path. Later requests see the new output or a 404.

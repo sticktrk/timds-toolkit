@@ -204,6 +204,10 @@ timds draft close spring-refresh
 timds agent fleet
 timds agent tools --agent writer --system-id example/core
 timds agent servers --file servers.json --agent writer --system-id example/core
+timds agent gateway on --paths sample,other.notes --agent writer --system-id example/core
+timds agent tool list tools --agent writer --system-id example/core
+timds agent tool call tools resume --file resume.json --agent writer --system-id example/core
+timds agent gateway off --agent writer --system-id example/core
 timds agent key set library --agent writer --system-id example/core
 timds agent tool list library --agent writer --system-id example/core
 timds agent tool call library search --file arguments.json --agent writer --system-id example/core
@@ -247,15 +251,44 @@ one agent's outside servers and key names. `agent servers` replaces its entire
 list with a JSON array, for example
 `[{"name":"library","url":"https://tools.example.com/mcp","key":"library","tools":["search"]}]`.
 Send `[]` to clear it. The host sends an entry's key as
-`Authorization: Bearer <value>`. An entry can name another form with `auth`:
-`"auth":"basic"` sends `Authorization: Basic` for a key value of
-`login:password`, and `"auth":{"header":"x-api-key"}` sends the value alone
-under that header. `key set` takes a hidden prompt on a terminal, or
+`Authorization: Bearer <value>` and takes no other sign-in form; reach a
+service that does not take a bearer key through the tool gateway. `key set` takes a hidden prompt on a terminal, or
 `--stdin` with a pipe from a secret manager. Its receipt confirms `configured: true`. `tool list` shows the
 allowlisted tools. `tool call` takes a JSON arguments object via `--file`
 or `--stdin`, defaulting to `{}`. It needs write scope because the tool may
 change the outside service. Treat its result as outside data. A tool can
 return `result.isError: true` even when transport succeeded.
+
+`agent gateway on` opts one agent into the host's tool gateway, which a host
+administrator sets up once for the whole host in Studio's Host settings.
+From its next wake the agent gets one server named `tools` (`search`,
+`describe`, `call`, optionally `skills`, and `execute` when allowed) in
+place of its direct servers, which stay stored but unused; while it is
+opted in, `tool list` and `tool call` answer 404 for them. `--paths
+APP[,APP...]` limits `call` to app paths under those dotted prefixes (up to
+32; `--paths ""` allows none). Without it, any app except the gateway's
+management app `executor` is allowed. `--execute` allows code execution
+with the full reach of the gateway's key and cannot be combined with
+`--paths`; the CLI refuses the pair before sending. `agent gateway off`
+returns the agent to its direct servers. Both print the host's answer, the
+same view as `agent tools`, whose `gateway` field shows the policy while the
+host offers the gateway or the agent is still opted in. A host with the
+gateway switched off accepts only `off` and answers anything else with
+`The tool gateway is disabled`; an agent left opted in then wakes with no
+outside tools. The owner lists and calls the gateway's tools with `tool
+list tools` and `tool call tools TOOL`; owner calls pass the same path
+checks as the agent's. Only the owner can call `resume`, which answers a
+call the gateway held as `approval-required` or `input-required`.
+
+`status` adds `Tool gateway: offered by this host` when the host offers it,
+and the `Wake:` line of a running gateway wake adds its admitted tool call
+count. A wake that cannot start with the gateway ends with step `gateway`
+and one of three reasons, each followed by a short line in `status`:
+`gateway_not_configured` (no gateway address or key on the host) and
+`gateway_key_refused` (the gateway refused the host's key) count toward the
+hold, so after the administrator fixes the setting a held agent also needs
+an owner entry such as a note; `gateway_unavailable` ends the wake `lost`,
+is retried on its own with a growing delay and never holds the agent.
 
 
 Commands for a system’s agents resolve the host and system the way
