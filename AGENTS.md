@@ -83,7 +83,9 @@ source. The always-managed repository-local boundary is
 `.timds/installation.json`, `.agents/skills/timds-edit-design-system/`,
 `.agents/skills/timds-create-video/`, the four designer skills
 (`.agents/skills/design-start/`, `design-media/`, `design-ship/`,
-`design-handoff/`, listed in `designSystemSkillNames` in `src/skill-names.mjs`),
+`design-handoff/`, listed in `designSystemSkillNames` in `src/skill-names.mjs`;
+the owner's `timds-operate-agents` skill is in `installableSkillNames` only and
+never enters a Design System repository),
 and the legacy `.timds/cli/` tree only
 while removing it during migration. `init` and `upgrade` also create the
 `.claude/skills -> ../.agents/skills` link (`src/agent-skills.mjs`) when
@@ -98,6 +100,10 @@ Existing standalone repos enter that expanded boundary only through the
 explicit `upgrade --auto-release` migration; refuse customized files unless
 replacement is forced. Package and lockfile changes select the resolved package
 release.
+`timds skills install` (`src/skills-install.mjs`) is for folders outside
+those repositories; hosted commands refresh a stale `.timds/skills.json`
+there and therefore write files, confined to the record's folder, unless
+`TIMDS_SKILLS_REFRESH=off`, which only prints the suggestion.
 
 In a consumer (product) repository, the consumer-managed boundary is
 `.agents/skills/timds-consume-design-system/` (a designer's change inside

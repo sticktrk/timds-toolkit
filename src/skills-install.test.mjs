@@ -194,15 +194,21 @@ test("hosted commands say when the nearest installed skills are from an older re
   assert.match(await staleSkillsNotice({ root: path.join(home, "elsewhere"), homeDirectory: home, env }), /^TimDS skills under .* are from 0\.1\.1; .*timds skills install --global there/);
   await fs.rm(globalRecord);
   assert.equal(await staleSkillsNotice({ root: path.join(home, "elsewhere"), homeDirectory: home, env }), null);
-  // The CLI prints the line after a hosted command's own output.
+  // After a hosted command's own output the CLI refreshes them and says so on stderr.
   const originalFetch = globalThis.fetch;
-  t.after(() => { globalThis.fetch = originalFetch; });
+  const originalWrite = process.stderr.write;
+  t.after(() => { globalThis.fetch = originalFetch; process.stderr.write = originalWrite; });
   const principal = { id: "11111111-1111-4111-8111-111111111111", type: "user", name: "Example Person", admin: false };
   globalThis.fetch = async () => new Response(JSON.stringify({ apiVersion: 1, principal }), { status: 200, headers: { "Content-Type": "application/json" } });
   const lines = [];
-  await runWithOutputSink((line) => lines.push(line), () => runCli(["whoami", "--root", path.join(work, "session-1"), "--portal-url", "https://host.example", "--token", "timds_test"]));
-  assert.equal(lines.length, 2);
-  assert.match(lines[1], new RegExp(`^TimDS skills under .* are from 0\\.1\\.9; this is ${toolkitVersion.replaceAll(".", "\\.")}\\.`));
+  const errors = [];
+  process.stderr.write = (chunk) => { errors.push(String(chunk)); return true; };
+  try {
+    await runWithOutputSink((line) => lines.push(line), () => runCli(["whoami", "--root", path.join(work, "session-1"), "--portal-url", "https://host.example", "--token", "timds_test"]));
+  } finally { process.stderr.write = originalWrite; }
+  assert.equal(lines.length, 1);
+  assert.equal(JSON.parse(await fs.readFile(record, "utf8")).version, toolkitVersion);
+  assert.match(errors.join("").trimEnd(), new RegExp(`^Refreshed TimDS skills under .* from 0\\.1\\.9 to ${toolkitVersion.replaceAll(".", "\\.")} \\(your edits are kept\\)\\.$`));
 });
 
 test("skills install refuses folders whose skills another TimDS record owns", async (t) => {
@@ -220,9 +226,10 @@ test("skills install refuses folders whose skills another TimDS record owns", as
   await assert.rejects(runCli(["skills", "list"]), /Usage: timds skills install/);
 });
 
-test("the installable skill names are the Design System's designer skills, from one source", async () => {
+test("the installable skill names are the Design System's designer skills plus the owner's agent skill, from one source", async () => {
   const { designSystemSkillNames, designerSkillNames } = await import("./core.mjs");
-  assert.deepEqual([...INSTALLABLE_SKILL_NAMES], designSystemSkillNames.filter((name) => name !== "timds-create-video"));
-  assert.deepEqual([...INSTALLABLE_SKILL_NAMES], ["timds-edit-design-system", ...designerSkillNames]);
+  assert.deepEqual([...INSTALLABLE_SKILL_NAMES], [...designSystemSkillNames.filter((name) => name !== "timds-create-video"), "timds-operate-agents"]);
+  assert.deepEqual([...INSTALLABLE_SKILL_NAMES], ["timds-edit-design-system", ...designerSkillNames, "timds-operate-agents"]);
+  assert.ok(!designSystemSkillNames.includes("timds-operate-agents"), "a Design System repository never carries the owner's agent skill");
   for (const name of INSTALLABLE_SKILL_NAMES) await fs.access(new URL(`../skills/${name}/SKILL.md`, import.meta.url));
 });

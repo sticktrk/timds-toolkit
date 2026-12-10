@@ -90,13 +90,11 @@ function olderRelease(installed, current) {
 }
 
 /**
- * One line when the nearest skills record (this folder, then its ancestors,
- * then the home folder's global record) was written by an older release than
- * the one running; null when it is current or there is none. Hosted CLI
- * commands print it after their own output so installed skills do not fall
- * silently behind the CLI, which always runs at @latest.
+ * The nearest skills record (this folder, then its ancestors, then the home
+ * folder's global record) as `{ base, global, version }` when an older
+ * release than `version` wrote it; null when it is current or there is none.
  */
-export async function staleSkillsNotice({ root = process.cwd(), homeDirectory = os.homedir(), env = process.env, version = runtimeIdentity.version } = {}) {
+async function staleSkillsRecord({ root, homeDirectory, env, version }) {
   const candidates = [];
   let directory = path.resolve(root);
   while (true) {
@@ -107,12 +105,70 @@ export async function staleSkillsNotice({ root = process.cwd(), homeDirectory = 
   }
   candidates.push({ base: path.resolve(homeDirectory), file: globalSkillsRecordPath({ homeDirectory, env }), global: true });
   for (const candidate of candidates) {
-    const record = await readRecord(candidate.file).catch(() => null);
+    const record = await readBoundedRecord(candidate.file).catch(() => null);
     if (!record || typeof record.version !== "string") continue;
     if (!olderRelease(record.version, version)) return null;
-    return `TimDS skills under ${candidate.base} are from ${record.version}; this is ${version}. Run timds skills install${candidate.global ? " --global" : ""} there to refresh them (your edits are kept).`;
+    return { base: candidate.base, global: candidate.global, version: record.version };
   }
   return null;
+}
+
+const RECORD_LIMIT = 1024 * 1024;
+
+/** A record that is a regular file of at most 1 MiB, never followed through a link; null when absent. */
+async function readBoundedRecord(recordPath) {
+  let stat;
+  try {
+    stat = await fs.lstat(recordPath);
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+  if (!stat.isFile() || stat.size > RECORD_LIMIT) throw new Error(`${recordPath} is not a regular file of at most 1 MiB`);
+  return readRecord(recordPath);
+}
+
+const suggestion = (stale, version) => `TimDS skills under ${stale.base} are from ${stale.version}; this is ${version}. Run timds skills install${stale.global ? " --global" : ""} there to refresh them (your edits are kept).`;
+
+/**
+ * One line when the nearest skills record (this folder, then its ancestors,
+ * then the home folder's global record) was written by an older release than
+ * the one running; null when it is current or there is none.
+ */
+export async function staleSkillsNotice({ root = process.cwd(), homeDirectory = os.homedir(), env = process.env, version = runtimeIdentity.version } = {}) {
+  const stale = await staleSkillsRecord({ root, homeDirectory, env, version });
+  return stale ? suggestion(stale, version) : null;
+}
+
+/** `TIMDS_SKILLS_REFRESH=off` (or `0`, `false`) keeps hosted commands from rewriting installed skills. */
+export function skillsRefreshDisabled(env = process.env) {
+  return ["off", "0", "false"].includes(String(env.TIMDS_SKILLS_REFRESH ?? "").trim().toLowerCase());
+}
+
+/**
+ * Hosted CLI commands call this after their own work so installed skills do
+ * not fall behind the CLI, which always runs at @latest. When the nearest
+ * record is older than the running release it reruns the install for that
+ * record's base and scope (no new system, no --force: recorded systems are
+ * re-rendered and a person's edits are kept) and returns one line saying so.
+ * The install runs confined (see `installSkills`): the record may come from a
+ * folder someone else authored, so it never writes or removes through a link
+ * out of the base, never runs inside or below a Design System, consumer or
+ * session folder, and refuses recorded systems whose text is unsafe to render.
+ * Opted out, or when the refresh fails or refuses for any reason, nothing more
+ * is written and the line is the rerun suggestion instead. Null
+ * when the skills are current or there are none. Never throws.
+ */
+export async function refreshStaleSkills({ root = process.cwd(), homeDirectory = os.homedir(), env = process.env, version = runtimeIdentity.version } = {}) {
+  const stale = await staleSkillsRecord({ root, homeDirectory, env, version }).catch(() => null);
+  if (!stale) return null;
+  if (skillsRefreshDisabled(env)) return suggestion(stale, version);
+  try {
+    const result = await installSkills(stale.global ? { global: true, homeDirectory: stale.base, env, confined: true } : { root: stale.base, homeDirectory, env, confined: true });
+    return `Refreshed TimDS skills under ${stale.base} from ${stale.version} to ${result.installation.version} (your edits are kept).`;
+  } catch {
+    return suggestion(stale, version);
+  }
 }
 
 /** The record file for `--global`, beside the credentials file. */
@@ -237,6 +293,60 @@ async function refuseManagedFolder(base) {
   }
 }
 
+/** True when `target` is `base` or below it. */
+function within(base, target) {
+  const relative = path.relative(base, target);
+  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+}
+
+/**
+ * Confined writes: `target`'s nearest existing folder must resolve inside
+ * `realBase`, and an existing `target` must be a regular file (a directory
+ * with `directory`), never a link. Throws otherwise.
+ */
+async function assertConfined(realBase, target, { directory = false } = {}) {
+  let stat = null;
+  try {
+    stat = await fs.lstat(target);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  if (stat) {
+    if (stat.isSymbolicLink() && directory) {
+      // A skill directory may link to another inside the folder (.claude/skills -> .agents/skills).
+      if (!within(realBase, await fs.realpath(target))) throw new Error(`${target} leads outside ${realBase}`);
+    } else if (directory ? !stat.isDirectory() : !stat.isFile()) throw new Error(`${target} is not a regular ${directory ? "folder" : "file"}`);
+  }
+  let parent = path.dirname(target);
+  while (true) {
+    try {
+      if (!within(realBase, await fs.realpath(parent))) throw new Error(`${target} leads outside ${realBase}`);
+      return;
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      // A dangling link is refused; an absent folder is looked past.
+      if (await exists(parent)) throw new Error(`${parent} is a link that leads nowhere`);
+    }
+    const next = path.dirname(parent);
+    if (next === parent) throw new Error(`${target} has no existing folder`);
+    parent = next;
+  }
+}
+
+/** Recorded system text that is placed in rendered skills (and inside a quoted shell command) must be plain. */
+function assertPlainSystem(system) {
+  const unsafe = /[\u0000-\u001f\u007f"`$\\]/;
+  for (const field of ["systemId", "systemName"]) {
+    if (system[field] !== undefined && system[field] !== null && unsafe.test(String(system[field]))) throw new Error(`A recorded system's ${field} carries a character a skill cannot render`);
+  }
+  for (const field of ["portalUrl", "studioUrl"]) {
+    if (system[field] === undefined || system[field] === null) continue;
+    let url;
+    try { url = new URL(String(system[field])); } catch { throw new Error(`A recorded system's ${field} is not a URL`); }
+    if (!["http:", "https:"].includes(url.protocol)) throw new Error(`A recorded system's ${field} must use HTTP or HTTPS`);
+  }
+}
+
 async function readRecord(recordPath) {
   const text = await readText(recordPath);
   if (text === null) return null;
@@ -304,14 +414,25 @@ async function planWrites(base, destinations, skills, recorded, force) {
  * given and for every system a previous install recorded here. Returns the
  * base, the destinations, the systems, every file's status, and the record.
  */
-export async function installSkills({ root = process.cwd(), global = false, force = false, portalUrl = null, systemId = null, systemName = null, studioUrl = null, homeDirectory = os.homedir(), env = process.env, recordPath = null, output = () => {} } = {}) {
+export async function installSkills({ root = process.cwd(), global = false, force = false, portalUrl = null, systemId = null, systemName = null, studioUrl = null, homeDirectory = os.homedir(), env = process.env, recordPath = null, output = () => {}, confined = false } = {}) {
   if (Boolean(portalUrl) !== Boolean(systemId)) throw new Error(`--portal-url and --system-id go together: both name the hosted design system the skill is rendered for.\n${SKILLS_HELP}`);
   if ((systemName || studioUrl) && !systemId) throw new Error(`--system-name and --studio-url apply with --portal-url and --system-id\n${SKILLS_HELP}`);
   const base = global ? path.resolve(homeDirectory) : path.resolve(root);
   if (!global) await refuseManagedFolder(base);
+  // Confined (an automatic refresh): no Design System, consumer or session folder above either.
+  if (confined && !global) for (let directory = path.dirname(base); ; directory = path.dirname(directory)) {
+    await refuseManagedFolder(directory);
+    if (path.dirname(directory) === directory) break;
+  }
   const record = global ? globalSkillsRecordPath({ homeDirectory: base, env }) : path.join(base, ...SKILLS_RECORD_FILE.split("/"));
   const recordFile = recordPath ? path.resolve(recordPath) : record;
-  const previous = await readRecord(recordFile);
+  const previous = confined ? await readBoundedRecord(recordFile) : await readRecord(recordFile);
+  if (confined && Array.isArray(previous?.systems)) {
+    for (const system of previous.systems) {
+      if (!system || typeof system !== "object") throw new Error("A recorded system is not an object");
+      assertPlainSystem(system);
+    }
+  }
   const recorded = previous?.managedFiles && typeof previous.managedFiles === "object" ? previous.managedFiles : {};
 
   // The system named now, then the ones recorded here, each rendered once.
@@ -322,14 +443,28 @@ export async function installSkills({ root = process.cwd(), global = false, forc
     if (systems.some((known) => known.skill === hostedSkillName(system.systemId))) continue;
     try {
       systems.push(hostedSkillSystem(system));
-    } catch {
-      // A record this release cannot read is dropped from the rerender, never a failure.
+    } catch (error) {
+      // A record this release cannot read is dropped from the rerender, never a
+      // failure; a confined refresh refuses instead, since dropping a system
+      // would remove its skill files.
+      if (confined) throw error;
     }
   }
 
   const destinations = await resolveDestinations(base);
   const skills = await installableSkills(systems);
   const { writes, removals, statuses } = await planWrites(base, destinations, skills, recorded, force);
+  if (confined) {
+    // Every check before the first write: a refusal leaves everything as it was.
+    const realBase = await fs.realpath(base);
+    for (const destination of destinations) await assertConfined(realBase, destination.absolute, { directory: true });
+    for (const write of writes) await assertConfined(realBase, path.join(base, ...write.path.split("/")));
+    for (const relative of removals) {
+      if (relative.includes("\\")) throw new Error(`Recorded file ${relative} is not a skill path`);
+      await assertConfined(realBase, path.join(base, ...relative.split("/")));
+    }
+    if (!global) await assertConfined(realBase, recordFile);
+  }
   for (const write of writes) await writeFile(path.join(base, ...write.path.split("/")), write.content);
   for (const relative of removals) await fs.rm(path.join(base, ...relative.split("/")), { force: true });
 
@@ -348,7 +483,15 @@ export async function installSkills({ root = process.cwd(), global = false, forc
     systems: systems.map(({ portalUrl: host, systemId: id, systemName: name, studioUrl: studio, skill }) => ({ portalUrl: host, systemId: id, systemName: name, studioUrl: studio, skill })),
     managedFiles,
   };
-  await writeFile(recordFile, `${JSON.stringify(installation, null, 2)}\n`);
+  // Written beside itself and renamed into place, so no reader sees a torn record.
+  const temporary = `${recordFile}.${process.pid}.${Date.now().toString(36)}.tmp`;
+  await writeFile(temporary, `${JSON.stringify(installation, null, 2)}\n`);
+  try {
+    await fs.rename(temporary, recordFile);
+  } catch (error) {
+    await fs.rm(temporary, { force: true });
+    throw error;
+  }
 
   const previousVersion = typeof previous?.version === "string" ? previous.version : null;
   output(`TimDS skills installed under ${base} (toolkit ${previousVersion && previousVersion !== runtimeIdentity.version ? `${previousVersion} -> ` : ""}${runtimeIdentity.version})`);

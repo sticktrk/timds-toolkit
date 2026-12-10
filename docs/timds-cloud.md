@@ -54,7 +54,8 @@ npx --yes @dtconcepts/timds@latest skills install --portal-url https://YOUR-HOST
 ```
 
 This writes the designer skills (`timds-edit-design-system`, `design-start`,
-`design-media`, `design-ship`, `design-handoff`) and, for the named system,
+`design-media`, `design-ship`, `design-handoff`), `timds-operate-agents` for
+the owner of a system's agents and, for the named system,
 the hosted skill (`timds-<system>`, rendered from
 `skills/timds-hosted-design-system/` with the host, system and Studio link
 filled in) into `.agents/skills/`, `.claude/skills/` and `.cursor/skills/`.
@@ -69,11 +70,28 @@ kit is published. To publish a finished kit from a manual session, use
 Older hosts show **Stage unavailable**. Use
 `timds systems --json` to read the host's `stage` field (`concept` or
 `design-system`) across the whole list in one request.
-Installed skills are files and do not update themselves, while the CLI
-always runs at `@latest`: the hosted skill has the agent rerun the install at
-the start of each conversation, and every hosted command prints one line
-after its output when the nearest `.timds/skills.json` (this folder, its
-parents, then the home folder) was written by an older release.
+Installed skills are files, while the CLI always runs at `@latest`. The
+hosted skill has the agent rerun the install at the start of each
+conversation, and the session commands, `submit`, hosted `publish`,
+`publication`, `site`, `agent` and `stream` refresh them after their own work
+(`auth`, `consumer`, `mcp`, `shoot` and `feed` do not). When the nearest
+`.timds/skills.json` (from `--root` or the current folder, its parents, then
+the home folder's global record) was written by an older release, the command
+reruns the install for that record's folder or `--global`, keeps edits as a
+rerun does, and prints one line saying so on standard error, so standard
+output stays the command's own (JSON included). A newer or equal record is
+left alone. Because the record may sit in a folder someone else authored, the
+refresh is confined: it refuses before writing anything when a skill folder,
+file or the record is a link leading out of the folder (a link between the
+skill folders inside it is fine), when the folder or any folder above it is a
+Design System repository, consumer repository or session workspace, when the
+record is not a regular file of at most 1 MiB, or when a recorded system's
+name or id carries a quote, backtick, `$`, backslash or control character or
+its addresses are not HTTP or HTTPS. It then prints the rerun suggestion
+instead, as it does when it cannot write; the command's result never
+changes. Set `TIMDS_SKILLS_REFRESH=off` (or `0`, `false`) to only print that
+suggestion. A manual `timds skills install` is not confined this way, since a
+person may link the skill folders on purpose.
 `--global` installs under the home folder instead; `--system-name` and
 `--studio-url` override the names the skill shows. A folder that is a link
 to another of the three is written once.

@@ -47,7 +47,7 @@ test("the site contact CLI configures and redrives a webhook over HTTP", async (
   const binary = fileURLToPath(new URL("../bin/timds.mjs", import.meta.url));
   const run = async (args, input) => {
     const child = spawn(process.execPath, [binary, "site", ...args, "--source-id", sourceId, "--portal-url", portal, "--json"], {
-      env: { ...process.env, TIMDS_ACCESS_TOKEN: "synthetic-cli-token" },
+      env: { ...process.env, TIMDS_ACCESS_TOKEN: "synthetic-cli-token", TIMDS_SKILLS_REFRESH: "off" },
       signal: AbortSignal.timeout(10_000),
     });
     const result = [];

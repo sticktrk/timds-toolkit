@@ -73,7 +73,7 @@ async function fixture(t, route, { workspace = true } = {}) {
     await mkdir(path.join(root, "site"));
     await writeFile(path.join(root, "site", "timds.consumer.json"), JSON.stringify({ designSystem: { workspace: true, systemId } }));
   }
-  const env = { ...process.env, TIMDS_ACCESS_TOKEN: "timds_smoke", TIMDS_PORTAL_URL: "" };
+  const env = { ...process.env, TIMDS_ACCESS_TOKEN: "timds_smoke", TIMDS_PORTAL_URL: "", TIMDS_SKILLS_REFRESH: "off" };
   const run = async (...args) => {
     const options = { cwd: root, env, timeout: 12_000 };
     try { return { ...await exec(process.execPath, [cli, ...args], options), code: 0 }; }

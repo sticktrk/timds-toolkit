@@ -199,7 +199,10 @@ or consumer repository:
 npx --yes @dtconcepts/timds@latest skills install
 ```
 
-This writes the system-independent skills into `.agents/skills/`,
+This writes the system-independent skills (`timds-edit-design-system`, the
+four designer skills, and `timds-operate-agents`, which an owner's agent
+follows to set up and direct a hosted system's agents and which is never
+installed into a Design System repository) into `.agents/skills/`,
 `.claude/skills/` and `.cursor/skills/` and records every written file's digest
 in `.timds/skills.json`. `--global` writes those skill directories under the
 home folder and records digests in `$XDG_CONFIG_HOME/timds/skills.json`
@@ -1444,7 +1447,19 @@ of `npm ci` when the fetched source has no lockfile.
 
 `timds skills install --portal-url https://YOUR-HOST --system-id example/core`
 adds the per-system hosted skill (`timds-<system>`, rendered from
-`skills/timds-hosted-design-system/`) beside the designer skills. `timds init
+`skills/timds-hosted-design-system/`) beside those skills. Installed
+skills stay current on their own, so these commands write files: after the
+session commands, `submit`, hosted `publish`, `publication`, `site`, `agent`
+and `stream` (not `auth`, `consumer`, `mcp`, `shoot` or `feed`), a
+`.timds/skills.json` older than the running release (the nearest one from
+`--root` or the current folder, its parents, then the global record) is
+reinstalled in place, keeping edits, and one line on standard error says so.
+That refresh never follows a link out of the folder, never runs in or below a
+Design System repository, consumer repository or session workspace, and never
+renders a recorded system name or address it cannot render safely; in those
+cases, and whenever it cannot write, it prints the rerun suggestion instead
+and the command's result is unchanged. `TIMDS_SKILLS_REFRESH=off` (or `0`,
+`false`) keeps only the suggestion. `timds init
 --standalone --provider hosted --portal-url https://YOUR-HOST` scaffolds local
 source configured for a host; it does not create or register a system there.
 Hosted creation through `systems create` is not an implemented command.

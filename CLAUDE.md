@@ -431,10 +431,15 @@ always-allowed paths derived from them and re-exported from
 links `.claude/skills` to `.agents/skills` in both repository kinds.
 `src/skills-install.mjs` is `timds skills install`, for the folder a
 designer's agent works from (never a Design System, consumer, or session
-workspace): the designer skills plus `skills/timds-hosted-design-system`
+workspace): `installableSkillNames` (the editing procedure, the designer
+skills and `timds-operate-agents`, the owner's skill for a hosted system's
+agents, which is in no Design System set) plus `skills/timds-hosted-design-system`
 rendered per system (`hostedSkillPlaceholders` must match the host's fill),
 into `.agents/`, `.claude/` and `.cursor/skills/`, tracked by digest in
-`.timds/skills.json`. `upgrade` compares managed files by hash against
+`.timds/skills.json`. Hosted commands (session commands, `submit`, hosted
+`publish`, `publication`, `site`, `agent`, `stream`) refresh a stale record
+with `refreshStaleSkills` and therefore write files, confined to the record's
+folder; `TIMDS_SKILLS_REFRESH=off` turns that into a printed suggestion. `upgrade` compares managed files by hash against
 `.timds/installation.json` and refuses locally modified files without
 `--force`; `legacyStandaloneAutomationHashes` in core lists every stock
 version of the release automation files a release shipped, consulted by the

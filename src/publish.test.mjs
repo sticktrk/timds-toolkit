@@ -10,6 +10,8 @@ import { initializeRepository, loadWorkspace, runCli, runWithOutputSink, upgrade
 import { publicationFixture } from "./publication.fixture.mjs";
 import { publicationDigest, publicationSnapshot } from "./publication-snapshot.mjs";
 import { PUBLICATION_STAMP, createPublicationStamp, publishArtifactRef, publishRelease, writePublicationStamp } from "./publish.mjs";
+// Hosted commands here must not refresh installed skills in the real home folder.
+process.env.TIMDS_SKILLS_REFRESH = "off";
 
 async function fixture(t, embedded = false) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "timds-publish-test-"));

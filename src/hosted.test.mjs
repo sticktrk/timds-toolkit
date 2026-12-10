@@ -12,6 +12,8 @@ import { saveAccessToken } from "./auth.mjs";
 import { initializeRepository } from "./core.mjs";
 import { registerHostedSessionTools } from "./mcp.mjs";
 import { binaryInstallationRecord } from "./binary-installation.mjs";
+// Hosted commands here must not refresh installed skills in the real home folder.
+process.env.TIMDS_SKILLS_REFRESH = "off";
 
 const file = (name, content, mode = "100644") => ({ path: name, encoding: "base64", content: Buffer.from(content).toString("base64"), mode });
 const snapshot = (files, revision = "base", extra = {}) => ({ apiVersion: 1, session: { id: "session-1", systemId: "example/core", baseRevision: revision, status: "open" }, files, ...extra });

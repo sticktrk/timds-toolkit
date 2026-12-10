@@ -1,0 +1,4 @@
+interface:
+  display_name: "Operate a Design System's agents"
+  short_description: "Set up, start, check on and direct a hosted system's agents"
+  default_prompt: "Use $timds-operate-agents to set up this Design System's agent on TimDS and tell me how it stands."

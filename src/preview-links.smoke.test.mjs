@@ -64,7 +64,7 @@ test("hosted session commands link the changed design, on the local preview firs
   t.after(() => { host.closeAllConnections(); host.close(); });
   const portal = `http://127.0.0.1:${host.address().port}`;
 
-  const env = { ...process.env, TIMDS_ACCESS_TOKEN: "timds_smoke", TIMDS_PORTAL_URL: "", TMPDIR: temporary, PORT: "0" };
+  const env = { ...process.env, TIMDS_ACCESS_TOKEN: "timds_smoke", TIMDS_PORTAL_URL: "", TIMDS_SKILLS_REFRESH: "off", TMPDIR: temporary, PORT: "0" };
   const run = async (...args) => (await exec(process.execPath, [cli, ...args], { cwd: root, env, timeout: 60_000 })).stdout;
 
   await exec(process.execPath, [cli, "init", "--standalone", "--provider", "hosted", "--portal-url", portal, "--root", root, "--name", "Preview links", "--system-id", "example/preview-links"], { env, timeout: 60_000 });

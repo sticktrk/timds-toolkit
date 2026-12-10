@@ -194,7 +194,7 @@ test('binary global skill installation renders hosted instructions without npm b
   t.after(() => fs.rm(root, {recursive: true, force: true}));
   run(root, ['skills', 'install', '--portal-url', 'https://host.example.test', '--system-id', 'example/core']);
   const directories = await fs.readdir(path.join(root, '.agents/skills'));
-  const name = directories.find(name => !['timds-edit-design-system', 'design-start', 'design-media', 'design-ship', 'design-handoff'].includes(name));
+  const name = directories.find(name => !['timds-edit-design-system', 'design-start', 'design-media', 'design-ship', 'design-handoff', 'timds-operate-agents'].includes(name));
   const text = await fs.readFile(path.join(root, '.agents/skills', name, 'SKILL.md'), 'utf8');
   assert.match(text, /Use `timds-cli <command>`/);
   assert.doesNotMatch(text, /npx --yes|npm ci|npm install|never pin a/);

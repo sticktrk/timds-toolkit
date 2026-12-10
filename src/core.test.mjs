@@ -38,6 +38,8 @@ import {
   resolveMediaSource,
   validateMediaCatalog,
 } from "./media.mjs";
+// Hosted commands here must not refresh installed skills in the real home folder.
+process.env.TIMDS_SKILLS_REFRESH = "off";
 
 const VIDEO_METADATA = { codec: "h264", durationSeconds: 5.042, frameRate: 24, height: 1080, width: 1920 };
 
