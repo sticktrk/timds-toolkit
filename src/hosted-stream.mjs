@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { runHostedCommand } from "./hosted.mjs";
+import { UNTRUSTED_TEXT_NOTICE } from "./hosted-agent.mjs";
 import { terminalText } from "./hosted-site.mjs";
 
 const common = "[--system-id ID] [--root PATH] [--portal-url URL] [--json]";
@@ -86,6 +87,7 @@ async function runStreamAction(positionals, values, output) {
   }
   const result = await run("stream-events", { after: values.after === undefined ? 0 : Number(values.after), limit: values.limit === undefined ? undefined : Number(values.limit) });
   if (values.json) return print(result);
+  if (result.events.length) output(UNTRUSTED_TEXT_NOTICE);
   result.events.forEach((event, index) => { if (index) output(""); for (const line of describeEvent(event)) output(line); });
   if (!result.events.length) output(values.after === undefined ? "No stream events." : `No stream events after #${Number(values.after)}.`);
   if (result.hasMore && result.events.length) { output(""); output(`There are more events. Continue with timds stream log --after ${result.events.at(-1).seq}.`); }
