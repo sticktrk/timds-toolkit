@@ -117,7 +117,13 @@ type AgentTaskCost = {
   cachedInputTokens: number | null;
   outputTokens: number | null;
 };
+/** An agent's own model or effort (value), the owner event that last set or cleared it, and what applies: value, else the host-wide setting, else null. */
+type AgentChoice = { value: string | null; seq: number | null; at: string | null; effective: string | null };
 type AgentStatus = HostResponse & {
+  model?: AgentChoice;
+  effort?: AgentChoice;
+  /** Present when the host could not read its host-wide settings; a null effective then means unknown. */
+  hostSettingsUnavailable?: true;
   openTasks?: Array<{ seq: number; at: string; writer: "owner" | "agent"; body: string | null; refs: { noteSeq?: number; streamSeq?: number }; cost: AgentTaskCost }>;
   tasksWithoutNextWake?: boolean;
 };
@@ -125,7 +131,7 @@ type AgentResponse = HostResponse & { sourceId: string; agent: HostAgent };
 type AgentEventInput = { eventId: string; kind: string; body?: string; refs?: HostObject };
 type EventPage = HostResponse & { events: Array<HostObject & { seq: number }>; latestSeq: number; hasMore: boolean };
 type AgentSnapshot = HostResponse & { sourceId: string; seq: number | null; at?: string | null; redactedAt?: string | null; files: Record<string, string> };
-type AgentSettings = Partial<Record<"agentSoul" | "agentModel" | "agentWakeMinSeconds" | "agentWakeMaxSeconds", string | null>>;
+type AgentSettings = Partial<Record<"agentSoul" | "agentModel" | "agentEffort" | "agentWakeMinSeconds" | "agentWakeMaxSeconds", string | null>>;
 type SettingsResponse = HostResponse & { revision: number; updatedAt: string | null; settings: Partial<Record<keyof AgentSettings, { value: string | null; default: string | null; effective: string | null }>> };
 
 export interface HostProvider {

@@ -494,6 +494,84 @@ test("agent settings on an older host can change its model and refuse a mixed up
   assert.deepEqual(requests.at(-1).body.settings, { agentModel: "new-model" });
 });
 
+test("an owner chooses an agent's model and effort, sees what applies, and sets the host-wide effort", async t => {
+  const settings = hostSettings();
+  settings.settings.agentEffort = { value: null, default: null, effective: null };
+  // The host keeps the latest model and effort events; unset, the host-wide settings apply.
+  const agentStatus = { ...status, model: { value: null, seq: null, at: null, effective: "example-model-2" }, effort: { value: null, seq: null, at: null, effective: null } };
+  const { requests, run } = await fixture(t, { agentStatus, settings });
+  const at = "2026-12-01T12:00:00.000Z";
+  const record = (name, body) => {
+    agentStatus[name] = body ? { value: body, seq: 12, at, effective: body } : { value: null, seq: 13, at, effective: name === "model" ? "example-model-2" : settings.settings.agentEffort.effective };
+  };
+
+  assert.equal((await run(["model"])).stdout, "This agent's model: not set\nIn effect: example-model-2 (host default)\n");
+  assert.equal((await run(["effort"])).stdout, "This agent's effort: not set\nIn effect: CLI default\n");
+  let plain = (await run(["status"])).stdout;
+  assert.match(plain, /^Charter: #5 .*\nModel: example-model-2 \(host default\)\nEffort: CLI default$/m);
+
+  const modelId = randomUUID();
+  const model = await run(["model", "gpt-example", "--event-id", modelId]);
+  assert.match(model.stdout, new RegExp(`^Agent: main\nEvent id: ${modelId}\nModel recorded as agent event #\\d+\\. It applies from the agent's next wake\\.\n$`));
+  assert.deepEqual([requests.at(-1).path, requests.at(-1).body], [`${base}/agents/main/events`, { eventId: modelId, kind: "model", body: "gpt-example", apiVersion: 1 }]);
+  record("model", "gpt-example");
+  const effort = JSON.parse((await run(["effort", "high", "--agent", "main", "--json"])).stdout);
+  assert.deepEqual([effort.event.kind, effort.event.body], ["effort", "high"]);
+  record("effort", "high");
+
+  assert.match((await run(["model"])).stdout, /^This agent's model: gpt-example \(#12 2026-12-01T12:00:00\.000Z\)\nIn effect: gpt-example \(this agent's own\)\n$/);
+  assert.match((await run(["effort"])).stdout, /^This agent's effort: high \(#12 2026-12-01T12:00:00\.000Z\)\nIn effect: high \(this agent's own\)\n$/);
+  plain = (await run(["status"])).stdout;
+  assert.match(plain, /^Model: gpt-example \(this agent's own, #12 2026-12-01T12:00:00\.000Z\)\nEffort: high \(this agent's own, #12 2026-12-01T12:00:00\.000Z\)$/m);
+  assert.deepEqual(JSON.parse((await run(["effort", "--json"])).stdout).effort, agentStatus.effort);
+
+  // Clearing writes an empty body; the host-wide setting applies again.
+  assert.match((await run(["model", "--clear"])).stdout, /^Model cleared as agent event #\d+\. From the agent's next wake the host-wide setting applies\.$/m);
+  assert.deepEqual([requests.at(-1).body.kind, requests.at(-1).body.body], ["model", ""]);
+  record("model", "");
+  await run(["effort", "--clear"]);
+  assert.deepEqual([requests.at(-1).body.kind, requests.at(-1).body.body], ["effort", ""]);
+  record("effort", "");
+  assert.match((await run(["model"])).stdout, /^This agent's model: not set \(last changed #13 2026-12-01T12:00:00\.000Z\)\nIn effect: example-model-2 \(host default\)\n$/);
+
+  // The host-wide effort: shown, set, then cleared back to the CLI default.
+  assert.match((await run(["settings"])).stdout, /^Model: example-model-2 \(set here\)\nEffort: CLI default\nSoonest wake/m);
+  const saved = (await run(["settings", "--effort", "medium"])).stdout;
+  assert.match(saved, /^Saved 1 agent setting\.\n/);
+  assert.match(saved, /^Effort: medium \(set here\)$/m);
+  assert.deepEqual(requests.at(-1).body.settings, { agentEffort: "medium" });
+  record("effort", "");
+  assert.match((await run(["status"])).stdout, /^Model: example-model-2 \(host default\)\nEffort: medium \(host default\)$/m);
+  assert.deepEqual(Object.keys(JSON.parse((await run(["settings", "--json"])).stdout).settings), ["agentSoul", "agentModel", "agentEffort", "agentWakeMinSeconds", "agentWakeMaxSeconds"]);
+  assert.match((await run(["settings", "--clear-effort"])).stdout, /^Effort: CLI default$/m);
+  assert.deepEqual(requests.at(-1).body.settings, { agentEffort: null });
+
+  // A host that could not read its settings cannot say what the default is.
+  agentStatus.hostSettingsUnavailable = true;
+  agentStatus.model = { value: null, seq: null, at: null, effective: null };
+  assert.match((await run(["status"])).stdout, /^Model: unknown \(the host default could not be read\)$/m);
+  delete agentStatus.hostSettingsUnavailable;
+
+  // Wrong invocations are refused before any request.
+  const sent = requests.length;
+  for (const args of [["model", "gpt-example", "--clear"], ["effort", "high", "low"], ["model", "--clear", "--file", "x"], ["note", "Hi", "--clear"], ["settings", "--effort", "high", "--clear-effort"], ["model", "--event-id", randomUUID()], ["effort", "--clear-effort"]]) {
+    await run(args, { code: 1 });
+  }
+  assert.equal((await run(["effort", " "], { code: 1 })).stderr, "TimDS: The effort is empty.\n");
+  assert.equal((await run(["settings", "--effort", ""], { code: 1 })).stderr, "TimDS: --effort is empty.\n");
+  assert.equal(requests.length, sent);
+
+  // An older host reports neither in status and offers no host-wide effort.
+  const older = await fixture(t);
+  assert.doesNotMatch((await older.run(["status"])).stdout, /^(Model|Effort):/m);
+  assert.equal((await older.run(["model"])).stdout, "This host does not report an agent's own model; it may need an update.\n");
+  assert.equal((await older.run(["effort"])).stdout, "This host does not report an agent's own effort; it may need an update.\n");
+  assert.doesNotMatch((await older.run(["settings"])).stdout, /^Effort:/m);
+  const count = older.requests.length;
+  assert.match((await older.run(["settings", "--effort", "high"], { code: 1 })).stderr, /host does not offer the agentEffort setting/);
+  assert.deepEqual(older.requests.slice(count).map(item => item.method), ["GET"]);
+});
+
 test("without --agent a per-agent command uses the system's only agent and stops when there are several or none", async t => {
   // One agent, whatever its key: used, after one read of the list.
   const tokens = { ...main, id: randomUUID(), key: "tokens", name: "Token keeper" };

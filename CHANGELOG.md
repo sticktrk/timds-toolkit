@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `timds agent model [NAME|--clear]` and `timds agent effort [VALUE|--clear]`
+  give one hosted agent its own model and reasoning effort, or print what is
+  in effect. A change applies from the agent's next wake and does not wake
+  it. `timds agent status` adds `Model:` and `Effort:` lines, and
+  `timds agent settings` shows the host-wide effort and sets it with
+  `--effort VALUE` or `--clear-effort`. The host must support per-agent
+  models and the `agentEffort` setting; against an older host the new lines
+  are left out and the commands say the host does not offer them.
+
 - Successful hosted session, submission, publication, site, agent and stream
   commands refresh skills installed with `timds skills install` when the
   nearest installation is older than the running CLI. The refresh keeps
