@@ -199,10 +199,7 @@ or consumer repository:
 npx --yes @dtconcepts/timds@latest skills install
 ```
 
-This writes the system-independent skills (`timds-edit-design-system`, the
-four designer skills, and `timds-operate-agents`, which an owner's agent
-follows to set up and direct a hosted system's agents and which is never
-installed into a Design System repository) into `.agents/skills/`,
+This writes the system-independent skills into `.agents/skills/`,
 `.claude/skills/` and `.cursor/skills/` and records every written file's digest
 in `.timds/skills.json`. `--global` writes those skill directories under the
 home folder and records digests in `$XDG_CONFIG_HOME/timds/skills.json`
@@ -211,8 +208,7 @@ unmodified files are replaced, files a release no longer ships are removed,
 and a file someone edited is kept and reported unless `--force`. The command
 refuses to run in a Design System repository, a consumer repository or a
 hosted session workspace. Repository skills belong to `init`, `consumer init`
-and `upgrade`. The per-system hosted
-skill is part of [TimDS Cloud](#timds-cloud).
+and `upgrade`. See [TimDS Cloud](#timds-cloud) for the hosted skills.
 
 An agent starts with the workspace's `AGENTS.md` and installed skill, then
 checks the selected CLI's help before using a command. Use `npm run timds --`
@@ -1447,19 +1443,23 @@ of `npm ci` when the fetched source has no lockfile.
 
 `timds skills install --portal-url https://YOUR-HOST --system-id example/core`
 adds the per-system hosted skill (`timds-<system>`, rendered from
-`skills/timds-hosted-design-system/`) beside those skills. Installed
-skills stay current on their own, so these commands write files: after the
-session commands, `submit`, hosted `publish`, `publication`, `site`, `agent`
-and `stream` (not `auth`, `consumer`, `mcp`, `shoot` or `feed`), a
-`.timds/skills.json` older than the running release (the nearest one from
-`--root` or the current folder, its parents, then the global record) is
-reinstalled in place, keeping edits, and one line on standard error says so.
-That refresh never follows a link out of the folder, never runs in or below a
-Design System repository, consumer repository or session workspace, and never
-renders a recorded system name or address it cannot render safely; in those
-cases, and whenever it cannot write, it prints the rerun suggestion instead
-and the command's result is unchanged. `TIMDS_SKILLS_REFRESH=off` (or `0`,
-`false`) keeps only the suggestion. `timds init
+`skills/timds-hosted-design-system/`). The same install includes
+`operate-timds-agents`, which guides an owner through setting up and
+directing a hosted system's agents.
+
+After a successful session command, hosted `submit` or `publish`, or a
+`publication`, `site`, `agent` or `stream` command, the CLI looks for the
+nearest skills record starting at `--root` or the current folder, then its
+parents, then the global record. If the record is older than the running
+release, the CLI refreshes those skills, keeps local edits and reports the
+refresh on standard error.
+Help, dry runs and failed commands skip the refresh. An unreadable record
+stops the search. If the installation falls inside a managed repository or
+session, its paths or recorded system details are unsafe, or the refresh
+fails, the CLI suggests a manual install on standard error.
+`TIMDS_SKILLS_REFRESH=off` (also `0` or `false`) selects suggestion-only
+behavior. See [installed TimDS Cloud skills](docs/timds-cloud.md#give-your-agent-the-skills)
+for the allowed paths. `timds init
 --standalone --provider hosted --portal-url https://YOUR-HOST` scaffolds local
 source configured for a host; it does not create or register a system there.
 Hosted creation through `systems create` is not an implemented command.

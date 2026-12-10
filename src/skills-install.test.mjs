@@ -39,22 +39,22 @@ test("the hosted skill template is a CLI workflow with only the placeholders the
   assert.match(skill, /npx --yes @dtconcepts\/timds@latest/);
   assert.doesNotMatch(skill, /@dtconcepts\/timds@\d/, "never a pinned version");
   for (const command of [
-    "timds auth login --portal-url __HOST_ORIGIN__",
+    'timds auth login --portal-url "__HOST_ORIGIN__"',
     "timds auth status",
-    "timds principals --system-id __SYSTEM_ID__ --portal-url __HOST_ORIGIN__",
-    "timds active-work --system-id __SYSTEM_ID__ --portal-url __HOST_ORIGIN__",
-    "timds draft create <name> --system-id __SYSTEM_ID__ --portal-url __HOST_ORIGIN__",
-    "timds draft list --system-id __SYSTEM_ID__ --portal-url __HOST_ORIGIN__",
-    "timds draft close <name> --system-id __SYSTEM_ID__ --portal-url __HOST_ORIGIN__",
+    'timds principals --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"',
+    'timds active-work --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"',
+    'timds draft create <name> --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"',
+    'timds draft list --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"',
+    'timds draft close <name> --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"',
     "timds sessions close",
     "timds join <session id> --principal-id <id>",
     "timds assets add <file> --key <key>",
     "## Unreleased",
     "timds whoami",
     "timds systems",
-    "timds skills install --portal-url __HOST_ORIGIN__ --system-id __SYSTEM_ID__ --system-name \"__SYSTEM_NAME__\" --studio-url __STUDIO_URL__",
-    "timds skills install --portal-url __HOST_ORIGIN__ --system-id <id>",
-    "timds start __SYSTEM_ID__ --root ./<folder> --portal-url __HOST_ORIGIN__",
+    'timds skills install --portal-url "__HOST_ORIGIN__" --system-id __SYSTEM_ID__ --system-name "__SYSTEM_NAME__" --studio-url "__STUDIO_URL__"',
+    'timds skills install --portal-url "__HOST_ORIGIN__" --system-id <id>',
+    'timds start __SYSTEM_ID__ --root ./<folder> --portal-url "__HOST_ORIGIN__"',
     'timds join "<invite link>"',
     "timds draft create <name> --system-id __SYSTEM_ID__",
     "timds active-work",
@@ -90,8 +90,8 @@ test("skills install writes the filled designer skills into every agent folder a
   const skill = await fs.readFile(path.join(root, ".claude", "skills", hosted, "SKILL.md"), "utf8");
   assert.doesNotMatch(skill, /__[A-Z_]+__/);
   assert.match(skill, /^name: timds-core$/m);
-  assert.match(skill, /timds auth login --portal-url https:\/\/host\.example\.com`/);
-  assert.match(skill, /timds skills install --portal-url https:\/\/host\.example\.com --system-id timds-example\/core --system-name "timds-example\/core" --studio-url https:\/\/host\.example\.com\/studio\//);
+  assert.match(skill, /timds auth login --portal-url "https:\/\/host\.example\.com"`/);
+  assert.match(skill, /timds skills install --portal-url "https:\/\/host\.example\.com" --system-id timds-example\/core --system-name "timds-example\/core" --studio-url "https:\/\/host\.example\.com\/studio\/"/);
   assert.doesNotMatch(skill, /--oauth/, "the sign-in flow is chosen by the host; --oauth fails where none is advertised");
   assert.match(skill, /timds start timds-example\/core --root/);
   assert.match(skill, /Studio, where the designer reviews: https:\/\/host\.example\.com\/studio\//);
@@ -116,6 +116,32 @@ test("without a host and system only the system-independent skills are installed
   assert.match(lines.join("\n"), /No hosted skill[\s\S]*--portal-url URL and --system-id ID/);
   await assert.rejects(installSkills({ root, portalUrl: "https://host.example.com", output: quiet }), /--portal-url and --system-id go together/);
   await assert.rejects(installSkills({ root, portalUrl: "ftp://host.example.com", systemId: "a/b", output: quiet }), /HTTP or HTTPS/);
+});
+
+test("skills install keeps the hosted system and the owner's agent skill independently usable when a system ID ends in operate-agents", async (t) => {
+  const root = await temporaryDirectory(t);
+  const install = (...args) => runWithOutputSink(quiet, () => runCli(["skills", "install", "--root", root, ...args]));
+  await install();
+  const ownerFile = path.join(root, ".agents/skills/operate-timds-agents/SKILL.md");
+  await fs.appendFile(ownerFile, "\nAn owner's local instruction.\n");
+  await install("--portal-url", "https://host.example", "--system-id", "example/operate-agents");
+  const hostedName = "timds-operate-agents";
+  const ownerName = "operate-timds-agents";
+  for (const directory of SKILL_DIRECTORIES) {
+    const hosted = await fs.readFile(path.join(root, directory, hostedName, "SKILL.md"), "utf8");
+    assert.match(hosted, /^name: timds-operate-agents$/m);
+    assert.match(hosted, /example\/operate-agents/);
+    const owner = await fs.readFile(path.join(root, directory, ownerName, "SKILL.md"), "utf8");
+    assert.match(owner, /^name: operate-timds-agents$/m);
+    const prompt = await fs.readFile(path.join(root, directory, ownerName, "agents/openai.yaml"), "utf8");
+    assert.ok(prompt.includes(`$${ownerName}`));
+  }
+  assert.match(await fs.readFile(ownerFile, "utf8"), /An owner's local instruction\./);
+  const edited = path.join(root, ".agents/skills", hostedName, "SKILL.md");
+  await fs.appendFile(edited, "\nA local instruction.\n");
+  await install();
+  assert.match(await fs.readFile(edited, "utf8"), /A local instruction\./);
+  await assert.rejects(install("--portal-url", "https://host.example", "--system-id", "example/edit-design-system"), /collides with a bundled toolkit skill/);
 });
 
 test("a rerun refreshes unmodified files, keeps edits unless forced, rerenders recorded systems, and removes retired files", async (t) => {
@@ -197,6 +223,7 @@ test("hosted commands say when the nearest installed skills are from an older re
   // After a hosted command's own output the CLI refreshes them and says so on stderr.
   const originalFetch = globalThis.fetch;
   const originalWrite = process.stderr.write;
+  const previousEnv = { TIMDS_SKILLS_REFRESH: process.env.TIMDS_SKILLS_REFRESH, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   t.after(() => { globalThis.fetch = originalFetch; process.stderr.write = originalWrite; });
   const principal = { id: "11111111-1111-4111-8111-111111111111", type: "user", name: "Example Person", admin: false };
   globalThis.fetch = async () => new Response(JSON.stringify({ apiVersion: 1, principal }), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -204,8 +231,15 @@ test("hosted commands say when the nearest installed skills are from an older re
   const errors = [];
   process.stderr.write = (chunk) => { errors.push(String(chunk)); return true; };
   try {
+    Object.assign(process.env, { TIMDS_SKILLS_REFRESH: "", XDG_CONFIG_HOME: env.XDG_CONFIG_HOME });
     await runWithOutputSink((line) => lines.push(line), () => runCli(["whoami", "--root", path.join(work, "session-1"), "--portal-url", "https://host.example", "--token", "timds_test"]));
-  } finally { process.stderr.write = originalWrite; }
+  } finally {
+    process.stderr.write = originalWrite;
+    for (const [key, value] of Object.entries(previousEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
   assert.equal(lines.length, 1);
   assert.equal(JSON.parse(await fs.readFile(record, "utf8")).version, toolkitVersion);
   assert.match(errors.join("").trimEnd(), new RegExp(`^Refreshed TimDS skills under .* from 0\\.1\\.9 to ${toolkitVersion.replaceAll(".", "\\.")} \\(your edits are kept\\)\\.$`));
@@ -228,8 +262,8 @@ test("skills install refuses folders whose skills another TimDS record owns", as
 
 test("the installable skill names are the Design System's designer skills plus the owner's agent skill, from one source", async () => {
   const { designSystemSkillNames, designerSkillNames } = await import("./core.mjs");
-  assert.deepEqual([...INSTALLABLE_SKILL_NAMES], [...designSystemSkillNames.filter((name) => name !== "timds-create-video"), "timds-operate-agents"]);
-  assert.deepEqual([...INSTALLABLE_SKILL_NAMES], ["timds-edit-design-system", ...designerSkillNames, "timds-operate-agents"]);
-  assert.ok(!designSystemSkillNames.includes("timds-operate-agents"), "a Design System repository never carries the owner's agent skill");
+  assert.deepEqual([...INSTALLABLE_SKILL_NAMES], [...designSystemSkillNames.filter((name) => name !== "timds-create-video"), "operate-timds-agents"]);
+  assert.deepEqual([...INSTALLABLE_SKILL_NAMES], ["timds-edit-design-system", ...designerSkillNames, "operate-timds-agents"]);
+  assert.ok(!designSystemSkillNames.includes("operate-timds-agents"), "a Design System repository never carries the owner's agent skill");
   for (const name of INSTALLABLE_SKILL_NAMES) await fs.access(new URL(`../skills/${name}/SKILL.md`, import.meta.url));
 });

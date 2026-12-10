@@ -261,7 +261,7 @@ async function runOutsideCli([action, operation, name, tool, ...extra], values, 
   throw new Error(help);
 }
 
-export async function runSystemAgentCli(args, { output }) {
+export async function runSystemAgentCli(args, { output, afterSuccess = result => result }) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     "system-id": { type: "string" }, "portal-url": { type: "string" }, root: { type: "string" }, "credentials-path": { type: "string" },
     json: { type: "boolean" }, file: { type: "string" }, stdin: { type: "boolean" }, after: { type: "string" }, limit: { type: "string" },
@@ -269,8 +269,12 @@ export async function runSystemAgentCli(args, { output }) {
     "event-id": { type: "string" }, out: { type: "string" }, "soul-file": { type: "string" }, "soul-stdin": { type: "boolean" },
     model: { type: "string" }, "wake-min": { type: "string" }, "wake-max": { type: "string" },
   } });
+  if (values.help || !positionals[0] || positionals[0] === "help") return output(help);
+  return afterSuccess(await runAgentAction(positionals, values, output), values.root);
+}
+
+async function runAgentAction(positionals, values, output) {
   const [action, ...rest] = positionals;
-  if (values.help || !action || action === "help") return output(help);
   const registry = ["list", "create", "delete", "rename"].includes(action);
   const key = registry ? rest[0] : values.agent;
   const run = (command, agent) => runHostedCommand(command, {

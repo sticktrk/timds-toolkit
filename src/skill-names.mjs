@@ -5,7 +5,7 @@
 // `installableSkillNames`, into the folder a designer's agent works from. The
 // video skill is installed only into a Design System, by `video init` and the
 // managed boundary, so it is not in the installable set. The owner's agent
-// skill, `timds-operate-agents`, is installed only by `skills install`: it is
+// skill, `operate-timds-agents`, is installed only by `skills install`: it is
 // in no Design System set, so `init`, `upgrade`, the managed-file boundary and
 // release metadata are unchanged by it. AGENTS.md names these lists; keep it
 // accurate when one changes.
@@ -15,6 +15,6 @@ export const designerSkillNames = Object.freeze(["design-start", "design-media",
 /** Every skill a Design System repository carries under `.agents/skills/`. */
 export const designSystemSkillNames = Object.freeze(["timds-edit-design-system", "timds-create-video", ...designerSkillNames]);
 /** The owner's skill for a hosted system's agents; never part of a Design System repository. */
-export const ownerSkillNames = Object.freeze(["timds-operate-agents"]);
+export const ownerSkillNames = Object.freeze(["operate-timds-agents"]);
 /** The skills `timds skills install` copies as they ship: the editing procedure, the designer set and the owner's agent skill. */
 export const installableSkillNames = Object.freeze([...designSystemSkillNames.filter((name) => name !== "timds-create-video"), ...ownerSkillNames]);

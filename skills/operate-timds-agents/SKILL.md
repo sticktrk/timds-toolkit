@@ -1,5 +1,5 @@
 ---
-name: timds-operate-agents
+name: operate-timds-agents
 description: Set up, start, check on and direct the agents of a Design System hosted on TimDS, as their owner, with the TimDS CLI. Create an agent, connect an outside MCP server and give the host its key, set the charter, resume or pause it, read its status, log and inbox, answer its questions, open or withdraw tasks, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
 ---
 
@@ -14,57 +14,44 @@ and agent they name.
 
 ## Run the CLI
 
-Run the CLI as `npx --yes @dtconcepts/timds@latest <command>`, or install it
-once with `npm install --global @dtconcepts/timds@latest` and run `timds
-<command>`. Below, `timds` stands for either. Always `@latest`; never pin a
-version.
-
-Signing in is the folder's hosted TimDS skill's first step (`timds-<system>`,
-which `timds skills install` writes); `timds whoami` confirms the host and the
-account. Flags and exact syntax come from `timds agent --help`: read it before
-the first command, and again when a command is refused for its arguments.
-This skill gives the order and the rules, not a copy of the help. The host
-checks keys, names and text sizes and states its own limits in its refusals;
-report a refusal as it reads.
+Use `npx --yes @dtconcepts/timds@latest` for the `timds` commands below.
+Read `timds agent --help` for the syntax supported by this release.
 
 ## Which system and which agent
 
-Pass `--system-id ID --portal-url URL` on every command that acts on one
-system. Take both from the hosted TimDS skill for that system or from the
-`systems` entries in `.timds/skills.json` (`systemId` and `portalUrl`). Inside
-a hosted session workspace, or with `--root PATH` pointing at one, the CLI
-reads the system from the workspace instead; `--system-id` still wins. A
-session workspace belongs to one host: there, a `--portal-url` naming another
-host is refused.
-`timds systems` lists the systems the signed-in account can see.
+Use the host URL and system ID the owner supplied, or find them in the
+system's hosted skill or the `portalUrl` and `systemId` fields of its skills
+record. Sign in with `timds auth login --portal-url URL` if needed. The
+owner completes the browser sign-in. Confirm their account and host with
+`timds whoami --portal-url URL`. To find a system ID, run
+`timds systems --portal-url URL`.
 
-`--agent KEY` selects one agent. Without it a command acts on the system's
-only agent; when the system has several, it stops before doing anything and
-lists their keys. Always pass `--agent` once a system has more than one.
+Pass `--system-id ID --portal-url URL` on each system command. In a hosted
+session workspace, or with `--root PATH` pointing at one, the CLI can read
+the system and host from the workspace. Pass `--agent KEY` on commands for
+one agent. The list and create commands operate on the system, and rename
+and delete take the agent key as a positional argument. The agent key
+identifies the agent and can appear in commands. Outside server credentials
+are handled separately below.
 
 ## Set one up
 
-Do these in order and check each before the next.
-
 1. `timds agent list` shows the system's agents with their keys and names.
-   Reuse one that already does the job instead of creating another.
-2. `timds agent create KEY --name NAME` adds one. A new agent starts paused.
-   A deleted agent's key cannot be used again, so choose the key with care.
-3. `timds agent servers --file PATH` (or `--stdin`) sends the agent's outside
-   MCP servers as a JSON array. It replaces the whole list: start from what
-   `timds agent tools` shows and send every server the agent should keep. Each
-   entry names the server, its URL, the name of its key, and `tools`, the
-   list of tools the agent may call there. For example:
+   Reuse the intended agent if it exists.
+2. For a new agent, run `timds agent create KEY --name NAME`. It starts
+   paused. A deleted agent's key cannot be reused.
+3. If the owner wants an outside MCP server, read the current configuration
+   with `timds agent tools`, then send the full server list using
+   `timds agent servers --file PATH` or `--stdin`. Preserve the entries the
+   owner wants to keep, including each tool allowlist. Give the new server
+   only the tools the agent needs. For example,
    `[{"name":"example","url":"https://tools.example.com/mcp","key":"example","tools":["search"]}]`.
-   Always give `tools`, naming only what the agent's work needs: an entry
-   without it lets the agent call every tool the server offers. Never drop
-   `tools` from an entry that has it. `[]` removes every server.
-4. Give the host the key, as the secrets rule below says.
-5. `timds agent tools` shows the server entries and the key names, never a
-   key's value. Then `timds agent tool list SERVER` discovers, through the
-   host, the allowed tools that server offers, which shows the entry and the
-   key work together. When it is refused, read the host's message: fix the
-   server entry (step 3) or the key (step 4) it points at, and run it again.
+   The `key` field names the credential. An entry without `tools` allows
+   every tool the server offers. Sending `[]` removes every server.
+4. If the server needs a credential, follow the secrets rule below to set it.
+5. For a configured server, check the server entry and credential name with
+   `timds agent tools`. Run `timds agent tool list SERVER` to discover the
+   allowed tools through the host.
 6. `timds agent charter --file PATH` sets the charter from the person's own
    text. `timds agent charter` with no file prints the one in force. A charter
    is written whole each time, so start a change from the current text.
@@ -74,9 +61,8 @@ Do these in order and check each before the next.
 
 ## The secrets rule
 
-A key is a credential. Never ask the person to paste it into the
-conversation, never print it, and never put it in a file, a note, a task, a
-charter, an answer, or a command-line argument.
+Keep the outside server's credential value out of conversations, files,
+notes, tasks, charters, answers and command-line arguments.
 
 - The person runs `timds agent key set NAME` themselves, in their own
   terminal, with the same `--agent`, `--system-id` and `--portal-url`. On a
@@ -100,21 +86,23 @@ charter, an answer, or a command-line argument.
 - `timds agent answer ASK_SEQ TEXT` answers one of its questions. `status`
   lists the open questions and tasks with their numbers.
 - `timds agent pause --reason TEXT` and `timds agent resume`.
-- `timds agent inbox` lists, across systems, the agents waiting for an
-  owner's answer; `timds agent fleet` reads agents' state across systems, a
-  page at a time: its answer says when there are more, and `--limit` asks
-  for a larger page. Both take `--portal-url` and no `--system-id`.
+- `timds agent inbox` lists agents waiting for an owner's answer across
+  systems. `timds agent fleet` reads agent state across systems. When its
+  result says `hasMore: true`, a larger `--limit` can include more agents.
+  Both commands take `--portal-url URL` and operate across the host.
 
-Write only the person's own words into a note, task, answer, withdrawal
-reason or charter; take longer text from a file of theirs with `--file`.
-Each write prints its event id before sending. If a write loses its
-response, send the same content again with `--event-id` and that id, with
-the same `--agent`, `--system-id` and `--portal-url`. Pass `--yes` to
-`delete`, `redact` or `withdraw` only when the person asked for that specific
-agent to be deleted, event to be redacted or task to be withdrawn. Change
-`timds agent settings` only when asked: they apply to every agent on the
-host, and `--model` also changes designer Requests, toolkit repairs and
-follower updates.
+Use the owner's words for notes, tasks, answers, withdrawal reasons and
+charters. Notes, tasks, answers and charters accept text from a file with
+`--file`. Use `--reason TEXT` for a withdrawal or pause.
+
+Note, task, answer, withdraw, pause, resume and charter writes print their
+event ID before sending. If one loses its response, retry with the same
+content, `--event-id`, `--agent`, `--system-id` and `--portal-url`.
+Pass `--yes` to `delete`, `redact` or `withdraw` only when the person asked
+for that specific agent to be deleted, event to be redacted or task to be
+withdrawn. `timds agent settings` applies to every agent on the host. Change
+settings only when asked. The `--model` option also changes the model used
+for designer Requests, toolkit repairs and follower updates.
 
 ## Call its outside tools yourself
 

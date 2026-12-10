@@ -432,14 +432,17 @@ links `.claude/skills` to `.agents/skills` in both repository kinds.
 `src/skills-install.mjs` is `timds skills install`, for the folder a
 designer's agent works from (never a Design System, consumer, or session
 workspace): `installableSkillNames` (the editing procedure, the designer
-skills and `timds-operate-agents`, the owner's skill for a hosted system's
+skills and `operate-timds-agents`, the owner's skill for a hosted system's
 agents, which is in no Design System set) plus `skills/timds-hosted-design-system`
 rendered per system (`hostedSkillPlaceholders` must match the host's fill),
 into `.agents/`, `.claude/` and `.cursor/skills/`, tracked by digest in
-`.timds/skills.json`. Hosted commands (session commands, `submit`, hosted
-`publish`, `publication`, `site`, `agent`, `stream`) refresh a stale record
-with `refreshStaleSkills` and therefore write files, confined to the record's
-folder; `TIMDS_SKILLS_REFRESH=off` turns that into a printed suggestion. `upgrade` compares managed files by hash against
+`.timds/skills.json`. Successful hosted session, submission, publication,
+site, agent and stream commands refresh the nearest stale installation
+with `refreshStaleSkills`. Help, dry runs and failures skip it.
+`TIMDS_SKILLS_REFRESH=off` selects suggestion-only behavior. The global
+installation keeps its skills under home and its record in the configured
+XDG directory. See `docs/timds-cloud.md` for the refresh boundaries.
+`upgrade` compares managed files by hash against
 `.timds/installation.json` and refuses locally modified files without
 `--force`; `legacyStandaloneAutomationHashes` in core lists every stock
 version of the release automation files a release shipped, consulted by the

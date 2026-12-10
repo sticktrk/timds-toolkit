@@ -44,10 +44,15 @@ test("hosted session commands link the changed design, on the local preview firs
   await mkdir(temporary);
 
   let snapshot;
+  let rejectSubmission = false;
   const host = createServer(async (request, response) => {
     let body = "";
     for await (const chunk of request) body += chunk;
     const sent = body ? JSON.parse(body) : null;
+    if (rejectSubmission && request.url.endsWith("/submit")) {
+      response.writeHead(409, { "Content-Type": "application/json" }).end(JSON.stringify({ apiVersion: 1, conflicts: [page] }));
+      return;
+    }
     if (/\/(?:update|submit)$/.test(request.url)) {
       const files = new Map(snapshot.files.map((file) => [file.path, file]));
       for (const name of sent.deletedPaths || []) files.delete(name);
@@ -120,4 +125,19 @@ test("hosted session commands link the changed design, on the local preview firs
   const stopped = await run("status");
   assert.doesNotMatch(stopped, /Preview: http:\/\/127\.0\.0\.1/);
   assert.match(stopped, new RegExp(`Hosted copy \\(shows only what the last timds update sent\\): ${liveUrl}${route}\\n`));
+
+  // Previewing a submission or getting a conflict preserves the owner's stale skills.
+  await run("skills", "install", "--root", scratch);
+  const record = path.join(scratch, ".timds", "skills.json");
+  const older = { ...JSON.parse(await readFile(record, "utf8")), version: "0.1.1" };
+  await writeFile(record, JSON.stringify(older));
+  const submit = (...flags) => exec(process.execPath, [cli, "submit", "--json", "--note", "Smoke change", ...flags], {
+    cwd: root, env: { ...env, HOME: scratch, XDG_CONFIG_HOME: path.join(scratch, ".config"), TIMDS_SKILLS_REFRESH: "" }, timeout: 60_000,
+  });
+  const preview = await submit("--dry-run");
+  assert.equal(JSON.parse(preview.stdout).dryRun, true);
+  assert.deepEqual(JSON.parse(await readFile(record, "utf8")), older);
+  rejectSubmission = true;
+  await assert.rejects(submit(), error => error.code === 1 && JSON.parse(error.stdout).conflicts.includes(page));
+  assert.deepEqual(JSON.parse(await readFile(record, "utf8")), older);
 });

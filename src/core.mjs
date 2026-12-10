@@ -2466,11 +2466,11 @@ ${STREAM_USAGE}
   under .agents/skills, .claude/skills and .cursor/skills. Local digests live in
   .timds/skills.json; --global uses the home skill directories and
   $XDG_CONFIG_HOME/timds/skills.json (default ~/.config/timds/skills.json).
-  Reruns refresh unmodified files and keep edits unless --force. Session
-  commands, submit, hosted publish, publication, site, agent and stream
-  rerun it the same way, confined to the record's folder, when the nearest
-  record (from --root or the current folder) is from an older release, and
-  say so on stderr; TIMDS_SKILLS_REFRESH=off only suggests the rerun. Repository
+  Reruns refresh unmodified files and keep edits unless --force. After a
+  successful session command, hosted submit or publish, publication, site,
+  agent or stream, the CLI checks the nearest installation from --root or
+  the current folder, refreshes it if stale and reports it on stderr. Dry runs skip
+  the refresh. TIMDS_SKILLS_REFRESH=off only suggests the rerun. Repository
   skills belong to init/upgrade at that repository's selected toolkit release.`;
 }
 
@@ -2629,13 +2629,6 @@ async function refreshSkillsAfterHostedCommand(result, root) {
   return result;
 }
 
-/** The `--root` of a command group that parses its own flags. */
-function rootArgument(args) {
-  const index = args.indexOf("--root");
-  if (index >= 0) return args[index + 1];
-  return args.find((arg) => arg.startsWith("--root="))?.slice("--root=".length);
-}
-
 export async function runCli(argv) {
   const [command = "help", ...rest] = argv;
   if (["--version", "-v", "version"].includes(command)) { output(runtimeIdentity.version); return runtimeIdentity; }
@@ -2712,15 +2705,15 @@ export async function runCli(argv) {
       return refreshSkillsAfterHostedCommand(result, values.root);
     }
     const { runSiteSecrets } = await import("./site-secrets.mjs");
-    return refreshSkillsAfterHostedCommand(await runSiteSecrets(rest[0] === "help" ? [] : rest, { output }), rootArgument(rest));
+    return refreshSkillsAfterHostedCommand(await runSiteSecrets(rest[0] === "help" ? [] : rest, { output }));
   }
   if (command === "agent") {
     // The system agent group owns its flags (see hosted-agent.mjs).
-    return refreshSkillsAfterHostedCommand(await runSystemAgentCli(rest, { output }), rootArgument(rest));
+    return runSystemAgentCli(rest, { output, afterSuccess: refreshSkillsAfterHostedCommand });
   }
   if (command === "stream") {
     // The system event stream group owns its flags (see hosted-stream.mjs).
-    return refreshSkillsAfterHostedCommand(await runSystemStreamCli(rest, { output }), rootArgument(rest));
+    return runSystemStreamCli(rest, { output, afterSuccess: refreshSkillsAfterHostedCommand });
   }
   if (command === "consumer") {
     // Consumer subcommands own their flags (see consumer.mjs).
@@ -2869,7 +2862,7 @@ export async function runCli(argv) {
         output('After editing: timds check, then timds update --note "Describe the change" to share it with the session.');
       }
     }
-    // Installed skills are static files; bring them up to this release.
+    if (result.applied === false || (command === "rollback" && options.dryRun)) return result;
     return refreshSkillsAfterHostedCommand(result, root);
   }
   if (command === "skills") {
@@ -3265,7 +3258,7 @@ export async function runCli(argv) {
       if (options.waitSite && result.siteDeployment && result.siteDeployment.status !== "ready") {
         throw new Error(`Design System publication succeeded. ${terminalText(result.siteDeployment.error)}`);
       }
-      return refreshSkillsAfterHostedCommand(result, root);
+      return options.dryRun ? result : refreshSkillsAfterHostedCommand(result, root);
     }
     if (options.waitSite) throw new Error("--wait-site applies to hosted publications.");
     if (options.noWait) throw new Error("--no-wait applies to hosted publications.");
@@ -3423,7 +3416,7 @@ export async function runCli(argv) {
     if (!message && (await workspaceProvider(root))?.kind !== "hosted") throw new Error("submit requires --message \"Change summary\"");
     const result = await submitWorkspace(root, message, options);
     if (result.apiVersion === 1) {
-      if (result.conflicts?.length || result.stale) { output(JSON.stringify(result, null, 2)); process.exitCode = 1; return refreshSkillsAfterHostedCommand(result, root); }
+      if (result.conflicts?.length || result.stale) { output(JSON.stringify(result, null, 2)); process.exitCode = 1; return result; }
       // The frozen Preview opens on the pages this session changed.
       const frozen = result.submission?.previewUrl;
       const work = frozen && !result.dryRun ? await workspacePreview(await findHostedRoot(root)).catch(() => null) : null;
@@ -3436,7 +3429,7 @@ export async function runCli(argv) {
         for (const url of previews.slice(1)) output(`Preview: ${url}`);
         if (work?.more) output(`Preview: ${work.more} more changed page${work.more === 1 ? "" : "s"} under ${frozen}`);
       }
-      return refreshSkillsAfterHostedCommand(result, root);
+      return options.dryRun ? result : refreshSkillsAfterHostedCommand(result, root);
     }
     if (result.dryRun) {
       output(`Dry run: would submit branch ${result.branch}`);

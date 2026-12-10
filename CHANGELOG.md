@@ -2,25 +2,18 @@
 
 ## Unreleased
 
-- Installed skills refresh themselves. After the session commands, `submit`,
-  hosted `publish`, `publication`, `site`, `agent` and `stream` finish, a
-  `.timds/skills.json` older than the running release (the nearest from
-  `--root` or the current folder, its parents, then the global record) is
-  reinstalled in place, keeping edits and recorded systems, and one line on
-  standard error says so, so standard output stays the command's own. A newer
-  record is never touched. The refresh is confined: it never follows a link
-  out of the folder, never runs in or below a Design System repository,
-  consumer repository or session workspace, and refuses recorded system text
-  it cannot render safely; then, or when it cannot write, it prints the
-  earlier rerun suggestion instead and never fails the command.
-  `TIMDS_SKILLS_REFRESH=off` (or `0`, `false`) keeps only the suggestion.
-  The skills record is now written to a temporary file and renamed into place.
+- Successful hosted session, submission, publication, site, agent and stream
+  commands refresh skills installed with `timds skills install` when the
+  nearest installation is older than the running CLI. The refresh keeps
+  local edits and re-renders recorded systems. Help, dry runs and failures
+  skip the refresh. Status and manual refresh suggestions go to standard
+  error. Set `TIMDS_SKILLS_REFRESH=off` (also `0` or `false`) to keep only
+  the suggestion.
 
-- `timds skills install` also installs `timds-operate-agents`, a skill for
-  the owner of a hosted system's agents: the order to set one up (create,
-  outside servers, key, charter, resume), how to watch and steer it, and how
-  to handle a key without showing it. A Design System repository's own skills
-  are unchanged.
+- `timds skills install` includes `operate-timds-agents` for owners of a
+  hosted system's agents. It covers setup, outside servers and credentials,
+  charters, tasks and status. Design System repositories keep their existing
+  set of skills.
 
 - The local dev viewer finishes serving an open file when a rebuild replaces
   or removes its path. Later requests see the new output or a 404.
