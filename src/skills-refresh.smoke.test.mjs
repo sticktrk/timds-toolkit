@@ -82,6 +82,35 @@ test("a hosted agent command refreshes stale installed skills, keeps edits, and 
   assert.equal(current.code, 0, current.stderr);
   assert.doesNotMatch(current.stdout + current.stderr, /TimDS skills/);
 
+  // Another command holds the installation lock: this one says nothing and leaves the refresh to it.
+  await ageInstall();
+  const { default: lockfile } = await import("proper-lockfile");
+  const release = await lockfile.lock(recordPath, { realpath: false });
+  const busy = await run(agentList);
+  await release();
+  assert.equal(busy.code, 0, busy.stderr);
+  assert.doesNotMatch(busy.stdout + busy.stderr, /TimDS skills/);
+  assert.equal(JSON.parse(await readFile(recordPath, "utf8")).version, "0.1.1");
+
+  // The next refresh clears the staging folders an interrupted run left; one a failed rollback kept stays.
+  const hostedFolder = path.dirname(path.join(work, hosted));
+  const abandoned = [path.join(hostedFolder, ".timds-skills-Ab12Cd"), path.join(work, ".timds", ".timds-skills-Ef34Gh")];
+  for (const folder of abandoned) {
+    await mkdir(folder);
+    await writeFile(path.join(folder, "new"), "staged\n");
+    await writeFile(path.join(folder, "original"), "before\n");
+  }
+  const keptStaging = path.join(hostedFolder, ".timds-skills-Ij56Kl");
+  await mkdir(keptStaging);
+  await writeFile(path.join(keptStaging, "original"), "before\n");
+  await writeFile(path.join(keptStaging, "kept"), "");
+  const swept = await run(agentList);
+  assert.equal(swept.code, 0, swept.stderr);
+  assert.equal(lines(swept.stderr, refreshed), 1, swept.stderr);
+  for (const folder of abandoned) await assert.rejects(lstat(folder), { code: "ENOENT" });
+  assert.deepEqual((await readdir(keptStaging)).sort(), ["kept", "original"]);
+  await rm(keptStaging, { recursive: true });
+
   // A current or unreadable local record shadows even an older global install.
   const globalEnv = { XDG_CONFIG_HOME: path.join(directory, "xdg-config") };
   const globalInstall = await run(["skills", "install", "--global"], globalEnv);

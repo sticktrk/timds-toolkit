@@ -435,6 +435,8 @@ async function planWrites(base, destinations, skills, recorded, force, realBase)
       physicalDirectories.set(destination.relative, real);
     }
   }
+  // Every folder a confined run stages in: the parents of the managed files.
+  const stagingParents = new Set();
   async function inspect(destination, relative) {
     const target = path.join(base, relative);
     if (!realBase) {
@@ -443,6 +445,7 @@ async function planWrites(base, destinations, skills, recorded, force, realBase)
     }
     const expected = path.join(physicalDirectories.get(destination.relative), relative.slice(destination.relative.length + 1));
     if (await assertConfined(realBase, target) !== expected) throw new Error(`${relative} leads outside its skill folder`);
+    stagingParents.add(path.dirname(expected));
     return { target: expected, digest: await regularFileDigest(expected) };
   }
   const changes = [];
@@ -486,7 +489,36 @@ async function planWrites(base, destinations, skills, recorded, force, realBase)
     if (remove) changes.push(existing);
     statuses.push({ path: relative, status: remove ? "removed" : "kept" });
   }
-  return { changes, statuses };
+  return { changes, statuses, stagingParents };
+}
+
+const STAGING_PREFIX = ".timds-skills-";
+/** Written into a staging folder that a failed rollback keeps on purpose. */
+const STAGING_KEPT = "kept";
+
+/**
+ * Remove the staging folders an interrupted confined run left beside the
+ * managed files: only real folders with the staging name that hold nothing but
+ * the staged copies. A folder a failed rollback kept carries its marker and
+ * stays. Called under the installation lock, so none is in use. Best effort:
+ * a leftover that cannot be removed never fails the refresh.
+ */
+async function removeAbandonedStaging(directories) {
+  for (const directory of directories) {
+    const entries = await fs.readdir(directory, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !/^\.timds-skills-[A-Za-z0-9]{6}$/u.test(entry.name)) continue;
+      const leftover = path.join(directory, entry.name);
+      try {
+        if (await physicalPath(leftover) !== leftover) continue;
+        const staged = await fs.readdir(leftover, { withFileTypes: true });
+        if (staged.some(file => !file.isFile() || !["new", "original"].includes(file.name))) continue;
+        await fs.rm(leftover, { recursive: true, force: true });
+      } catch {
+        // Left in place.
+      }
+    }
+  }
 }
 
 /**
@@ -511,7 +543,7 @@ async function applyConfinedChanges(changes, assertHeld) {
       if (first) {
         for (let directory = parent; within(first, directory); directory = path.dirname(directory)) createdDirectories.add(directory);
       }
-      const temporary = await fs.mkdtemp(path.join(parent, ".timds-skills-"));
+      const temporary = await fs.mkdtemp(path.join(parent, STAGING_PREFIX));
       const entry = { ...change, temporary, incoming: path.join(temporary, "new"), backup: null };
       staged.push(entry);
       const stat = await fs.lstat(entry.target).catch(error => {
@@ -541,6 +573,8 @@ async function applyConfinedChanges(changes, assertHeld) {
       } catch {
         // Preserve the original and any concurrent edit if rollback cannot safely restore this file.
         keepBackups.add(entry.temporary);
+        // Marked, so a later run does not take it for an interrupted run's leftover.
+        await fs.writeFile(path.join(entry.temporary, STAGING_KEPT), "").catch(() => {});
       }
     }
     throw error;
@@ -628,7 +662,15 @@ export async function installSkills({ root = process.cwd(), global = false, forc
   // a slow hosted command must not undo a newer install or drop a newly added system.
   const { default: lockfile } = await import("proper-lockfile");
   let compromised = false;
-  const release = await lockfile.lock(lockTarget, { realpath: false, retries: confined ? 0 : { retries: 5, minTimeout: 100 }, onCompromised: () => { compromised = true; } });
+  let release;
+  try {
+    release = await lockfile.lock(lockTarget, { realpath: false, retries: confined ? 0 : { retries: 5, minTimeout: 100 }, onCompromised: () => { compromised = true; } });
+  } catch (error) {
+    // Another command is installing or refreshing here right now: an automatic
+    // refresh has nothing to add and nothing to say.
+    if (confined && error.code === "ELOCKED") return null;
+    throw error;
+  }
   const assertHeld = () => { if (compromised) throw new Error("The skills installation lock was lost"); };
   try {
     const recordState = confined ? await readBoundedRecord(candidate) : null;
@@ -672,7 +714,7 @@ async function installFromRecord({ base, global, force, portalUrl, systemId, sys
 
   const destinations = await resolveDestinations(base);
   const skills = await installableSkills(systems);
-  const { changes, statuses } = await planWrites(base, destinations, skills, recorded, force, realBase);
+  const { changes, statuses, stagingParents } = await planWrites(base, destinations, skills, recorded, force, realBase);
   const managedFiles = {};
   for (const destination of destinations.filter((entry) => !entry.linkedTo)) {
     for (const { skill, files } of skills) {
@@ -693,6 +735,7 @@ async function installFromRecord({ base, global, force, portalUrl, systemId, sys
   if (realBase) {
     if (Buffer.byteLength(recordContent) > RECORD_LIMIT) throw new Error("Refreshed skills record would exceed 1 MiB");
     changes.push({ target: recordState.target, digest: recordState.digest, content: recordContent });
+    await removeAbandonedStaging([...stagingParents, path.dirname(recordState.target)]);
     await applyConfinedChanges(changes, assertHeld);
   } else {
     for (const change of changes) {

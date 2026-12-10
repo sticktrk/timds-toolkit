@@ -7,8 +7,11 @@
   nearest installation is older than the running CLI. The refresh keeps
   local edits and re-renders recorded systems. Help, dry runs and failures
   skip the refresh. Status and manual refresh suggestions go to standard
-  error. Set `TIMDS_SKILLS_REFRESH=off` (also `0` or `false`) to keep only
-  the suggestion.
+  error. A command that finds another one installing or refreshing the same
+  skills says nothing and leaves it to that one. A refresh also clears the
+  staging folders an interrupted refresh left beside the skill files. Set
+  `TIMDS_SKILLS_REFRESH=off` (also `0` or `false`) to keep only the
+  suggestion.
 
 - `timds skills install` includes `operate-timds-agents` for owners of a
   hosted system's agents. It covers setup, outside servers and credentials,
