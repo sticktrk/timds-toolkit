@@ -18,6 +18,12 @@
   charters, tasks and status. Design System repositories keep their existing
   set of skills.
 
+- The `operate-timds-agents` skill and the TimDS Cloud guide describe the
+  `auth` field of an agent's outside server entry: `"basic"` for a
+  `login:password` key and `{"header": NAME}` for a key sent under a named
+  header. `timds agent servers` already passes the field to the host, which
+  must support it.
+
 - The local dev viewer finishes serving an open file when a rebuild replaces
   or removes its path. Later requests see the new output or a 404.
 
