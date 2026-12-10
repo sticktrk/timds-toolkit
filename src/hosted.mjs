@@ -187,6 +187,7 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     agentFleet: limit => request("GET", limit === undefined ? "" : `?limit=${encodeURIComponent(limit)}`, undefined, "agents"),
     agentTools: (id, key) => request("GET", toolsPath(id, key), undefined, "design-systems"),
     setAgentServers: (id, key, servers) => request("POST", toolsPath(id, key) + "/servers", { servers }, "design-systems"),
+    setAgentGateway: (id, key, gateway) => request("POST", toolsPath(id, key) + "/gateway", { gateway }, "design-systems"),
     setAgentKey: (id, key, name, value) => request("POST", toolsPath(id, key) + "/keys/" + outsideName(name), { value }, "design-systems", { agentKeyName: name }),
     removeAgentKey: (id, key, name) => request("POST", toolsPath(id, key) + "/keys/" + outsideName(name) + "/deletion", {}, "design-systems"),
     listAgentTools: (id, key, server) => request("GET", toolsPath(id, key) + "/servers/" + outsideName(server) + "/tools", undefined, "design-systems"),
@@ -459,7 +460,7 @@ async function applySnapshot(root, snapshot, previous, provider, replace = false
   return { ...snapshot, conflicts: [], applied: true };
 }
 
-const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "stream-senders", "stream-add", "stream-remove", "stream-events"];
+const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "stream-senders", "stream-add", "stream-remove", "stream-events"];
 // The host-wide settings that govern every system agent. The host's settings
 // answer also holds other settings and a secret's state; only these leave it.
 // Each is optional: a host older than agentEffort answers without it.
@@ -515,7 +516,7 @@ function soleAgent({ agents }) {
  * key, and one event stream with its senders. An agent's log is read whole,
  * following hasMore with an advancing cursor; the stream is read a page at a
  * time. The host's own sentence says what a 404 means. */
-async function systemAgentRequest(command, host, system, { key, name, servers, server, tool, arguments: args, value, kind, after = 0, limit, event, seq, onAgentSelected } = {}) {
+async function systemAgentRequest(command, host, system, { key, name, servers, gateway, server, tool, arguments: args, value, kind, after = 0, limit, event, seq, onAgentSelected } = {}) {
   try {
     if (command === "stream-senders") return await host.streamSenders(system);
     if (command === "stream-add") return await host.createStreamSender(system, { key, kind });
@@ -538,6 +539,7 @@ async function systemAgentRequest(command, host, system, { key, name, servers, s
     await onAgentSelected?.(key);
     if (command === "agent-tools") return await host.agentTools(system, key);
     if (command === "agent-servers") return await host.setAgentServers(system, key, servers);
+    if (command === "agent-gateway") return await host.setAgentGateway(system, key, gateway);
     if (command === "agent-key-set") return await host.setAgentKey(system, key, name, value);
     if (command === "agent-key-remove") return await host.removeAgentKey(system, key, name);
     if (command === "agent-tool-list") return await host.listAgentTools(system, key, server);
@@ -568,6 +570,7 @@ async function systemAgentRequest(command, host, system, { key, name, servers, s
     const feature = {
       "agent-inbox": "the agent inbox", "agent-fleet": "the cross-system agent list", "agent-rename": "agent renaming",
       "agent-tools": "outside agent servers", "agent-servers": "outside agent servers", "agent-key-remove": "outside agent keys",
+      "agent-gateway": "the tool gateway",
       "agent-tool-list": "listing an outside server's tools", "agent-tool-call": "calling an outside server's tools",
     }[command] ?? (command.startsWith("stream-") ? "the system event stream" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents");
     const message = missing === "Agent not found" ? `This design system has no agent "${key}"; run timds agent list to see its agents.`

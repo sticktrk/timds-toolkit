@@ -1,6 +1,6 @@
 ---
 name: operate-timds-agents
-description: Set up, start, check on and direct the agents of a Design System hosted on TimDS, as their owner, with the TimDS CLI. Create an agent, connect an outside MCP server and give the host its key, set the charter, choose its model and reasoning effort, resume or pause it, read its status, log and inbox, answer its questions, open or withdraw tasks, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
+description: Set up, start, check on and direct the agents of a Design System hosted on TimDS, as their owner, with the TimDS CLI. Create an agent, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, resume or pause it, read its status, log and inbox, answer its questions, open or withdraw tasks, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
 ---
 
 # Operate a Design System's agents
@@ -48,15 +48,9 @@ are handled separately below.
    `[{"name":"example","url":"https://tools.example.com/mcp","key":"example","tools":["search"]}]`.
    The `key` field names the credential. An entry without `tools` allows
    every tool the server offers. Sending `[]` removes every server.
-   The host sends the credential as `Authorization: Bearer <value>`. When the
-   server signs in another way, add `auth` to its entry:
-   - `"auth":"basic"` for a login and password. The credential value is then
-     `login:password`, and the host sends it as `Authorization: Basic`.
-   - `"auth":{"header":"x-api-key"}` for a server that reads its key from a
-     named header. The host sends the value alone under that header.
-   Check the server's own documentation for which it takes. A server that
-   needs two secret headers, a key in the address's query string, or a
-   sign-in that expires cannot be connected.
+   The host sends the credential as `Authorization: Bearer <value>` and
+   takes no other sign-in form. Reach a service that does not take a bearer
+   key through the tool gateway instead; see "Use the tool gateway" below.
 4. If the server needs a credential, follow the secrets rule below to set it.
 5. For a configured server, check the server entry and credential name with
    `timds agent tools`. Run `timds agent tool list SERVER` to discover the
@@ -85,12 +79,64 @@ notes, tasks, charters, answers and command-line arguments.
   example), pipe it straight into `timds agent key set NAME --stdin` so it
   never appears in any output. Without a terminal and without `--stdin` the
   command refuses to read the key.
-- For a server entry with `"auth":"basic"`, the value they enter is the login
-  and the password joined by a colon, `login:password`, with no spaces.
 - Its receipt confirms the key is configured; it never echoes the value.
 - `timds agent key remove NAME` removes the key from the host. `agent tools`
   then no longer lists it among the key names, and every server entry that
   still names it stops working until the key is set again.
+
+## Use the tool gateway
+
+A host administrator can set up one tool gateway for the whole host in
+Studio's Host settings: its address, key and approval mode. That is not done
+with the CLI. Each agent then opts in or out. Prefer the gateway when the
+services the agent needs are already apps there, when one needs a sign-in
+other than a bearer key, or when the agent would need more than four
+servers. Keep direct servers for a single service with its own bearer key.
+
+- `timds agent tools` shows `gateway` when the host offers it, or while the
+  agent is still opted in. `timds agent status` prints `Tool gateway:
+  offered by this host` when it does.
+- `timds agent gateway on --paths sample,other.notes` opts the agent in and
+  limits its calls to apps under those dotted names. Without `--paths` it can
+  call any ordinary app, but not the gateway's own management app
+  (`executor`) unless a prefix names it; `--paths ""` allows no app calls.
+  Give it only the apps its work needs. `--execute` also lets it run code
+  with everything the gateway's key reaches, management tools included;
+  the host refuses it with `--paths`, and so does the CLI. Use it only when
+  the owner asks.
+- From its next wake the agent sees one server, `tools`, with `search`,
+  `describe`, `call` and, when offered, `skills` (and `execute` when
+  allowed). Its direct servers and keys are kept but not used, and
+  `agent tool list|call` on them answers 404 until it opts out.
+- Check what it sees with `timds agent tool list tools`. A call the owner
+  makes with `timds agent tool call tools call --file PATH` (for example
+  `{"calls":[{"path":"tools.sample.notes.read","input":{}}]}`) passes the
+  same path checks as the agent's.
+- When a call comes back `approval-required` or `input-required`, it is
+  held. Only the owner answers it: inspect the hold, then, when the person
+  agrees, `timds agent tool call tools resume --file PATH` with the
+  arguments the gateway's held answer and `tool list tools` describe. A hold
+  is kept by the gateway for a limited time, and repeating a held call
+  instead can repeat its effects.
+- `timds agent gateway off` returns the agent to its direct servers from its
+  next wake. A host whose gateway is switched off accepts only `off`, and
+  until then an opted-in agent wakes with no outside tools at all.
+
+A wake that cannot start with the gateway shows `Last wake: ... (REASON,
+step gateway)` in `status`:
+
+- `gateway_not_configured`: the host has no gateway address or key. Ask an
+  administrator to set them in Host settings.
+- `gateway_key_refused`: the gateway refused the host's key. Ask an
+  administrator to enter a valid key there.
+- `gateway_unavailable`: the gateway could not be reached or its settings
+  could not be read. The wake ends `lost`, the host retries on its own and
+  the agent is never held for it; tell an administrator if it persists.
+
+The first two count as failures. After three in a row the agent is held,
+and stays held once the key is fixed until the owner writes to it (a note
+or a task). While a gateway wake runs, `Wake:` adds its gateway tool calls.
+The gateway keeps its own record of each app call.
 
 ## Direct it
 

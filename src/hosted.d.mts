@@ -93,7 +93,10 @@ type SiteContentOptions = {
   limit?: number;
 };
 type AgentServer = { name: string; url: string; key: string; tools?: string[] };
-type AgentToolsResponse = HostResponse & { sourceId: string; servers: AgentServer[]; keys: { name: string; updatedAt: string }[] };
+/** An agent's use of the host's tool gateway. execute cannot be combined with pathPrefixes. */
+type AgentGatewayPolicy = { enabled: boolean; execute?: boolean; pathPrefixes?: string[] };
+/** gateway is present while the host offers the tool gateway, or while this agent is still opted in. */
+type AgentToolsResponse = HostResponse & { sourceId: string; servers: AgentServer[]; keys: { name: string; updatedAt: string }[]; gateway?: AgentGatewayPolicy };
 type SignalOptions = { signal?: AbortSignal };
 type SessionStatus = HostResponse & {
   session: Omit<HostedSession, "baseRevision"> & { baseRevision?: string };
@@ -126,6 +129,8 @@ type AgentStatus = HostResponse & {
   hostSettingsUnavailable?: true;
   openTasks?: Array<{ seq: number; at: string; writer: "owner" | "agent"; body: string | null; refs: { noteSeq?: number; streamSeq?: number }; cost: AgentTaskCost }>;
   tasksWithoutNextWake?: boolean;
+  /** Present when the host offers the tool gateway. */
+  toolGatewayAvailable?: true;
 };
 type AgentResponse = HostResponse & { sourceId: string; agent: HostAgent };
 type AgentEventInput = { eventId: string; kind: string; body?: string; refs?: HostObject };
@@ -166,6 +171,7 @@ export interface HostProvider {
   agentFleet(limit?: number): Promise<HostResponse & { agents: Array<HostAgent & HostObject>; hasMore?: true; incomplete?: true }>;
   agentTools(id: string, key: string): Promise<AgentToolsResponse>;
   setAgentServers(id: string, key: string, servers: AgentServer[]): Promise<AgentToolsResponse>;
+  setAgentGateway(id: string, key: string, gateway: AgentGatewayPolicy): Promise<AgentToolsResponse>;
   setAgentKey(id: string, key: string, name: string, value: string): Promise<HostResponse & { configured: true }>;
   removeAgentKey(id: string, key: string, name: string): Promise<AgentToolsResponse>;
   listAgentTools(id: string, key: string, server: string): Promise<HostResponse & { tools: HostObject[] }>;
@@ -266,6 +272,7 @@ export interface HostedCommandOptions {
     key?: string;
     name?: string;
     servers?: AgentServer[];
+    gateway?: AgentGatewayPolicy;
     server?: string;
     value?: string;
     tool?: string;
