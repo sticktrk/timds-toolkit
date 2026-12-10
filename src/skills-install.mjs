@@ -493,17 +493,13 @@ async function planWrites(base, destinations, skills, recorded, force, realBase)
 }
 
 const STAGING_PREFIX = ".timds-skills-";
-/** Written into a staging folder that a failed rollback keeps on purpose. */
-const STAGING_KEPT = "kept";
 
 /**
- * Remove the staging folders an interrupted confined run left beside the
- * managed files: only real folders with the staging name that hold nothing but
- * the staged copies. A folder a failed rollback kept carries its marker and
- * stays. Called under the installation lock, so none is in use. Best effort:
- * a leftover that cannot be removed never fails the refresh.
+ * A staging folder carries its installation's marker only while its contents
+ * can be discarded. Once a live file may have changed, the original in its
+ * staging folder may be the only recovery copy.
  */
-async function removeAbandonedStaging(directories) {
+async function removeAbandonedStaging(directories, marker, assertHeld) {
   for (const directory of directories) {
     const entries = await fs.readdir(directory, { withFileTypes: true }).catch(() => []);
     for (const entry of entries) {
@@ -512,8 +508,14 @@ async function removeAbandonedStaging(directories) {
       try {
         if (await physicalPath(leftover) !== leftover) continue;
         const staged = await fs.readdir(leftover, { withFileTypes: true });
-        if (staged.some(file => !file.isFile() || !["new", "original"].includes(file.name))) continue;
-        await fs.rm(leftover, { recursive: true, force: true });
+        if (!staged.some(file => file.name === marker) ||
+          staged.some(file => !file.isFile() || ![marker, "new", "original"].includes(file.name))) continue;
+        assertHeld();
+        for (const file of staged) {
+          if (file.name !== marker) await fs.unlink(path.join(leftover, file.name));
+        }
+        await fs.unlink(path.join(leftover, marker));
+        await fs.rmdir(leftover);
       } catch {
         // Left in place.
       }
@@ -526,7 +528,7 @@ async function removeAbandonedStaging(directories) {
  * preserves any hard-linked copy elsewhere. Publish the record last and restore
  * earlier files if a later rename or removal fails.
  */
-async function applyConfinedChanges(changes, assertHeld) {
+async function applyConfinedChanges(changes, marker, assertHeld) {
   const staged = [], applied = [], createdDirectories = new Set();
   const keepBackups = new Set();
   async function verifyTarget(change, digest) {
@@ -546,6 +548,7 @@ async function applyConfinedChanges(changes, assertHeld) {
       const temporary = await fs.mkdtemp(path.join(parent, STAGING_PREFIX));
       const entry = { ...change, temporary, incoming: path.join(temporary, "new"), backup: null };
       staged.push(entry);
+      await fs.writeFile(path.join(temporary, marker), "", { flag: "wx" });
       const stat = await fs.lstat(entry.target).catch(error => {
         if (error.code === "ENOENT") return null;
         throw error;
@@ -560,6 +563,9 @@ async function applyConfinedChanges(changes, assertHeld) {
     }
     for (const entry of staged) {
       await verifyTarget(entry, entry.digest);
+      // Revoke cleanup permission before changing the live file, even if the
+      // process stops before it can run rollback or tag a backup.
+      await fs.unlink(path.join(entry.temporary, marker));
       if (entry.content === undefined) await fs.unlink(entry.target);
       else await fs.rename(entry.incoming, entry.target);
       applied.push(entry);
@@ -573,8 +579,6 @@ async function applyConfinedChanges(changes, assertHeld) {
       } catch {
         // Preserve the original and any concurrent edit if rollback cannot safely restore this file.
         keepBackups.add(entry.temporary);
-        // Marked, so a later run does not take it for an interrupted run's leftover.
-        await fs.writeFile(path.join(entry.temporary, STAGING_KEPT), "").catch(() => {});
       }
     }
     throw error;
@@ -735,8 +739,10 @@ async function installFromRecord({ base, global, force, portalUrl, systemId, sys
   if (realBase) {
     if (Buffer.byteLength(recordContent) > RECORD_LIMIT) throw new Error("Refreshed skills record would exceed 1 MiB");
     changes.push({ target: recordState.target, digest: recordState.digest, content: recordContent });
-    await removeAbandonedStaging([...stagingParents, path.dirname(recordState.target)]);
-    await applyConfinedChanges(changes, assertHeld);
+    // Local and global records can have the same skill directories but distinct locks.
+    const marker = `discardable-${sha256(recordState.target)}`;
+    await removeAbandonedStaging([...stagingParents, path.dirname(recordState.target)], marker, assertHeld);
+    await applyConfinedChanges(changes, marker, assertHeld);
   } else {
     for (const change of changes) {
       if (change.content === undefined) await fs.rm(change.target, { force: true });

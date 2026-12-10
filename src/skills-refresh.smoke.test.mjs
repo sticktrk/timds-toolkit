@@ -92,24 +92,30 @@ test("a hosted agent command refreshes stale installed skills, keeps edits, and 
   assert.doesNotMatch(busy.stdout + busy.stderr, /TimDS skills/);
   assert.equal(JSON.parse(await readFile(recordPath, "utf8")).version, "0.1.1");
 
-  // The next refresh clears the staging folders an interrupted run left; one a failed rollback kept stays.
+  // Only discardable staging for this record can be swept. An interrupted
+  // replacement may have left its only recovery copy in an unmarked folder.
   const hostedFolder = path.dirname(path.join(work, hosted));
   const abandoned = [path.join(hostedFolder, ".timds-skills-Ab12Cd"), path.join(work, ".timds", ".timds-skills-Ef34Gh")];
   for (const folder of abandoned) {
     await mkdir(folder);
+    await writeFile(path.join(folder, `discardable-${sha256(recordPath)}`), "");
     await writeFile(path.join(folder, "new"), "staged\n");
     await writeFile(path.join(folder, "original"), "before\n");
   }
   const keptStaging = path.join(hostedFolder, ".timds-skills-Ij56Kl");
   await mkdir(keptStaging);
   await writeFile(path.join(keptStaging, "original"), "before\n");
-  await writeFile(path.join(keptStaging, "kept"), "");
+  const otherStage = path.join(hostedFolder, ".timds-skills-Mn78Op");
+  await mkdir(otherStage);
+  const otherMarker = `discardable-${sha256(path.join(home, ".config/timds/skills.json"))}`;
+  await writeFile(path.join(otherStage, otherMarker), "");
+  await writeFile(path.join(otherStage, "new"), "another installation\n");
   const swept = await run(agentList);
   assert.equal(swept.code, 0, swept.stderr);
   assert.equal(lines(swept.stderr, refreshed), 1, swept.stderr);
   for (const folder of abandoned) await assert.rejects(lstat(folder), { code: "ENOENT" });
-  assert.deepEqual((await readdir(keptStaging)).sort(), ["kept", "original"]);
-  await rm(keptStaging, { recursive: true });
+  assert.equal(await readFile(path.join(keptStaging, "original"), "utf8"), "before\n");
+  assert.equal(await readFile(path.join(otherStage, "new"), "utf8"), "another installation\n");
 
   // A current or unreadable local record shadows even an older global install.
   const globalEnv = { XDG_CONFIG_HOME: path.join(directory, "xdg-config") };

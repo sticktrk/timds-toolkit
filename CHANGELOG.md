@@ -8,8 +8,8 @@
   local edits and re-renders recorded systems. Help, dry runs and failures
   skip the refresh. Status and manual refresh suggestions go to standard
   error. A command that finds another one installing or refreshing the same
-  skills says nothing and leaves it to that one. A refresh also clears the
-  staging folders an interrupted refresh left beside the skill files. Set
+  skills says nothing and leaves it to that one. A refresh clears its own
+  interrupted staging work while preserving possible recovery copies. Set
   `TIMDS_SKILLS_REFRESH=off` (also `0` or `false`) to keep only the
   suggestion.
 
