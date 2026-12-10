@@ -208,8 +208,7 @@ unmodified files are replaced, files a release no longer ships are removed,
 and a file someone edited is kept and reported unless `--force`. The command
 refuses to run in a Design System repository, a consumer repository or a
 hosted session workspace. Repository skills belong to `init`, `consumer init`
-and `upgrade`. The per-system hosted
-skill is part of [TimDS Cloud](#timds-cloud).
+and `upgrade`. See [TimDS Cloud](#timds-cloud) for the hosted skills.
 
 An agent starts with the workspace's `AGENTS.md` and installed skill, then
 checks the selected CLI's help before using a command. Use `npm run timds --`
@@ -1444,7 +1443,23 @@ of `npm ci` when the fetched source has no lockfile.
 
 `timds skills install --portal-url https://YOUR-HOST --system-id example/core`
 adds the per-system hosted skill (`timds-<system>`, rendered from
-`skills/timds-hosted-design-system/`) beside the designer skills. `timds init
+`skills/timds-hosted-design-system/`). The same install includes
+`operate-timds-agents`, which guides an owner through setting up and
+directing a hosted system's agents.
+
+After a successful session command, hosted `submit` or `publish`, or a
+`publication`, `site`, `agent` or `stream` command, the CLI looks for the
+nearest skills record starting at `--root` or the current folder, then its
+parents, then the global record. If the record is older than the running
+release, the CLI refreshes those skills, keeps local edits and reports the
+refresh on standard error.
+Help, dry runs and failed commands skip the refresh. An unreadable record
+stops the search. If the installation falls inside a managed repository or
+session, its paths or recorded system details are unsafe, or the refresh
+fails, the CLI suggests a manual install on standard error.
+`TIMDS_SKILLS_REFRESH=off` (also `0` or `false`) selects suggestion-only
+behavior. See [installed TimDS Cloud skills](docs/timds-cloud.md#give-your-agent-the-skills)
+for the allowed paths. `timds init
 --standalone --provider hosted --portal-url https://YOUR-HOST` scaffolds local
 source configured for a host; it does not create or register a system there.
 Hosted creation through `systems create` is not an implemented command.

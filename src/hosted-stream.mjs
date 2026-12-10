@@ -34,13 +34,17 @@ function describeEvent(event) {
   return lines;
 }
 
-export async function runSystemStreamCli(args, { output }) {
+export async function runSystemStreamCli(args, { output, afterSuccess = result => result }) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     "system-id": { type: "string" }, "portal-url": { type: "string" }, root: { type: "string" }, "credentials-path": { type: "string" },
     json: { type: "boolean" }, mail: { type: "boolean" }, after: { type: "string" }, limit: { type: "string" }, help: { type: "boolean", short: "h" },
   } });
+  if (values.help || !positionals[0] || positionals[0] === "help") return output(help);
+  return afterSuccess(await runStreamAction(positionals, values, output), values.root);
+}
+
+async function runStreamAction(positionals, values, output) {
   const [action, ...rest] = positionals;
-  if (values.help || !action || action === "help") return output(help);
   const keyed = ["add", "remove"].includes(action);
   // A key fills one URL path segment, so it is never empty or a dot segment;
   // its shape is the host's to check.

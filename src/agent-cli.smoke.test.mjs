@@ -169,7 +169,7 @@ async function fixture(t, { refusal, command = "agent", agentStatus = status, sn
     // Agent settings and the owner inbox are host-wide.
     const system = useWorkspace || (command === "agent" && ["settings", "inbox", "fleet"].includes(args[0])) ? [] : ["--system-id", systemId];
     const child = spawn(process.execPath, [cli, command, ...args, ...system, "--portal-url", portal], {
-      cwd: directory, env: { ...process.env, TIMDS_ACCESS_TOKEN: "synthetic-cli-token" }, signal: AbortSignal.timeout(10_000),
+      cwd: directory, env: { ...process.env, TIMDS_ACCESS_TOKEN: "synthetic-cli-token", TIMDS_SKILLS_REFRESH: "off" }, signal: AbortSignal.timeout(10_000),
     });
     const stdout = [];
     const stderr = [];

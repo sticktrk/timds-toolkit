@@ -54,7 +54,8 @@ npx --yes @dtconcepts/timds@latest skills install --portal-url https://YOUR-HOST
 ```
 
 This writes the designer skills (`timds-edit-design-system`, `design-start`,
-`design-media`, `design-ship`, `design-handoff`) and, for the named system,
+`design-media`, `design-ship`, `design-handoff`), `operate-timds-agents` for
+the owner of a system's agents and, for the named system,
 the hosted skill (`timds-<system>`, rendered from
 `skills/timds-hosted-design-system/` with the host, system and Studio link
 filled in) into `.agents/skills/`, `.claude/skills/` and `.cursor/skills/`.
@@ -69,24 +70,45 @@ kit is published. To publish a finished kit from a manual session, use
 Older hosts show **Stage unavailable**. Use
 `timds systems --json` to read the host's `stage` field (`concept` or
 `design-system`) across the whole list in one request.
-Installed skills are files and do not update themselves, while the CLI
-always runs at `@latest`: the hosted skill has the agent rerun the install at
-the start of each conversation, and every hosted command prints one line
-after its output when the nearest `.timds/skills.json` (this folder, its
-parents, then the home folder) was written by an older release.
-`--global` installs under the home folder instead; `--system-name` and
-`--studio-url` override the names the skill shows. A folder that is a link
-to another of the three is written once.
+After the initial installation, session commands, hosted `submit` and
+`publish`, and the `publication`, `site`, `agent` and `stream` commands
+refresh installed skills on success. Help, dry runs and failed commands skip
+the refresh. The CLI looks for `.timds/skills.json` starting at `--root` or
+the current folder and walking up its parents, then checks the global record.
+The first record determines the scope. An unreadable or malformed record
+stops the search and produces a manual installation suggestion on standard
+error. A current or newer record needs no refresh.
 
-Every written file's digest is recorded in `.timds/skills.json` (with
-`--global`, in `skills.json` beside the TimDS credentials file). Rerun the
-same command at `@latest` to refresh: unmodified files are replaced, systems
-installed earlier are rendered again without their flags, files a release no
-longer ships are removed, and a file someone edited is kept and reported
-unless `--force`. The command refuses to run in a Design System repository
-or a consumer repository, whose skills `init`, `consumer init` and
-`upgrade` manage, and in a hosted session workspace, where the files would
-be submitted with the system.
+With an older record, the CLI re-renders the skills for its recorded systems,
+preserves edited files and reports the refresh on standard error. It removes
+obsolete files only inside skills it still recognizes, and only while they
+match their recorded digests. Automatic refresh accepts links between the
+three installation directories. A linked skill file or a nested folder that
+redirects a file elsewhere prevents the refresh. The physical installation
+folder and its parents must also be outside Design System repositories,
+consumer repositories and session workspaces.
+
+The record must be a regular file of at most 1 MiB at its expected physical
+path, with a supported format and scope. A link that redirects the record
+also prevents refresh. Recorded system names, IDs and HTTP(S) URLs must be
+safe to include in the rendered instructions. Studio links may include a
+query string or fragment. If the CLI cannot refresh, it suggests
+a manual installation and preserves the hosted command's result.
+`TIMDS_SKILLS_REFRESH=off` (also `0` or `false`) selects suggestion-only
+behavior.
+
+Use `--global` to install skills under the home folder. Its record lives at
+`$XDG_CONFIG_HOME/timds/skills.json`, defaulting to
+`~/.config/timds/skills.json`. An explicit XDG config directory can be
+outside the home folder. In that case the global record is checked within
+the configured directory, and the skills are still written under home.
+
+For a manual install, `--system-name` and `--studio-url` override the name
+and Studio address shown in a hosted skill. Rerunning the install updates
+unmodified files, re-renders previously recorded systems and removes
+unmodified files it no longer ships. The CLI reports local edits and
+replaces them only with `--force`. A destination linked to another one of
+the three is written once.
 
 Repository skills managed by `upgrade` have separate policies and hashes.
 

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Successful hosted session, submission, publication, site, agent and stream
+  commands refresh skills installed with `timds skills install` when the
+  nearest installation is older than the running CLI. The refresh keeps
+  local edits and re-renders recorded systems. Help, dry runs and failures
+  skip the refresh. Status and manual refresh suggestions go to standard
+  error. A command that finds another one installing or refreshing the same
+  skills says nothing and leaves it to that one. A refresh clears its own
+  interrupted staging work while preserving possible recovery copies. Set
+  `TIMDS_SKILLS_REFRESH=off` (also `0` or `false`) to keep only the
+  suggestion.
+
+- `timds skills install` includes `operate-timds-agents` for owners of a
+  hosted system's agents. It covers setup, outside servers and credentials,
+  charters, tasks and status. Design System repositories keep their existing
+  set of skills.
+
 - The local dev viewer finishes serving an open file when a rebuild replaces
   or removes its path. Later requests see the new output or a 404.
 

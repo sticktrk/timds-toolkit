@@ -53,7 +53,8 @@ administering a host belong in the host repository (`sticktrk/timds-host`).
 Hosted features stay documented here only as the clearly separated "TimDS
 Cloud" layer: the last section of `README.md`, the "If you use TimDS Cloud"
 asides in the skills and scaffold templates, and the
-`timds-hosted-design-system` skill. Design-system authoring, the local and
+hosted skills `timds-hosted-design-system` and `operate-timds-agents`.
+Design-system authoring, the local and
 Git paths, consumers, offshoots and video must work and read complete
 without a host.
 
@@ -83,7 +84,9 @@ source. The always-managed repository-local boundary is
 `.timds/installation.json`, `.agents/skills/timds-edit-design-system/`,
 `.agents/skills/timds-create-video/`, the four designer skills
 (`.agents/skills/design-start/`, `design-media/`, `design-ship/`,
-`design-handoff/`, listed in `designSystemSkillNames` in `src/skill-names.mjs`),
+`design-handoff/`, listed in `designSystemSkillNames` in `src/skill-names.mjs`;
+the owner's `operate-timds-agents` skill is in `installableSkillNames` only and
+never enters a Design System repository),
 and the legacy `.timds/cli/` tree only
 while removing it during migration. `init` and `upgrade` also create the
 `.claude/skills -> ../.agents/skills` link (`src/agent-skills.mjs`) when
@@ -98,6 +101,11 @@ Existing standalone repos enter that expanded boundary only through the
 explicit `upgrade --auto-release` migration; refuse customized files unless
 replacement is forced. Package and lockfile changes select the resolved package
 release.
+`timds skills install` (`src/skills-install.mjs`) is for folders outside
+those repositories. Successful hosted commands refresh stale installed
+skills there unless `TIMDS_SKILLS_REFRESH=off`. The global installation
+keeps its skills under home and its record in the configured XDG directory.
+See `docs/timds-cloud.md` for the refresh boundaries.
 
 In a consumer (product) repository, the consumer-managed boundary is
 `.agents/skills/timds-consume-design-system/` (a designer's change inside

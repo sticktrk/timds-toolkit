@@ -12,7 +12,7 @@ import { hostedSkillPlaceholders as placeholders } from "./skills-install.mjs";
 
 test("the hosted design-system skill is a complete template with only the served placeholders", async () => {
   const source = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "skills", "timds-hosted-design-system", "SKILL.md"), "utf8");
-  assert.match(source, /^---\nname: __SKILL_NAME__\ndescription: .+\n---\n/);
+  assert.match(source, /^---\nname: __SKILL_NAME__\ndescription: >-\n  .+\n---\n/);
   for (const placeholder of placeholders) assert.ok(source.includes(placeholder), placeholder);
   const unknown = [...source.matchAll(/__[A-Z_]+__/g)].map((match) => match[0]).filter((name) => !placeholders.includes(name));
   assert.deepEqual(unknown, []);
