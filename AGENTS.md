@@ -53,7 +53,8 @@ administering a host belong in the host repository (`sticktrk/timds-host`).
 Hosted features stay documented here only as the clearly separated "TimDS
 Cloud" layer: the last section of `README.md`, the "If you use TimDS Cloud"
 asides in the skills and scaffold templates, and the
-hosted skills `timds-hosted-design-system` and `operate-timds-agents`.
+hosted skills `timds-hosted-design-system`, `operate-timds-agents` and
+`timds-publish-unattended`.
 Design-system authoring, the local and
 Git paths, consumers, offshoots and video must work and read complete
 without a host.
@@ -85,8 +86,9 @@ source. The always-managed repository-local boundary is
 `.agents/skills/timds-create-video/`, the four designer skills
 (`.agents/skills/design-start/`, `design-media/`, `design-ship/`,
 `design-handoff/`, listed in `designSystemSkillNames` in `src/skill-names.mjs`;
-the owner's `operate-timds-agents` skill is in `installableSkillNames` only and
-never enters a Design System repository),
+the owner's `operate-timds-agents` skill and the hosted procedure
+`timds-publish-unattended` are in `installableSkillNames` only and never
+enter a Design System repository),
 and the legacy `.timds/cli/` tree only
 while removing it during migration. `init` and `upgrade` also create the
 `.claude/skills -> ../.agents/skills` link (`src/agent-skills.mjs`) when

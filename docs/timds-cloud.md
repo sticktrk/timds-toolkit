@@ -55,7 +55,8 @@ npx --yes @dtconcepts/timds@latest skills install --portal-url https://YOUR-HOST
 
 This writes the designer skills (`timds-edit-design-system`, `design-start`,
 `design-media`, `design-ship`, `design-handoff`), `operate-timds-agents` for
-the owner of a system's agents and, for the named system,
+the owner of a system's agents, `timds-publish-unattended` for publishing
+with nobody at the terminal and, for the named system,
 the hosted skill (`timds-<system>`, rendered from
 `skills/timds-hosted-design-system/` with the host, system and Studio link
 filled in) into `.agents/skills/`, `.claude/skills/` and `.cursor/skills/`.
@@ -222,6 +223,8 @@ timds agent log --agent tokens --system-id example/core
 timds agent note 'Review the button tokens this week' --agent tokens --system-id example/core --event-id 3f1c2a9e-5b7d-4e8f-9a0b-1c2d3e4f5a6b
 timds agent task 'Review the button tokens and record the submission number.' --agent tokens --system-id example/core
 timds agent withdraw 14 --reason 'Superseded by the new palette.' --yes --agent tokens --system-id example/core
+timds agent standing 'Write alt text for every image.' --agent tokens --system-id example/core
+timds agent lift 21 --reason 'Covered by the charter now.' --yes --agent tokens --system-id example/core
 timds agent answer 12 --file answer.md --agent tokens --system-id example/core
 timds agent charter --file charter.md --agent tokens --system-id example/core
 timds agent model gpt-example --agent tokens --system-id example/core
@@ -318,7 +321,15 @@ list every open task, oldest first, and flag open work without a scheduled wake.
 agent can close it with a result or a reason for dropping it. `withdraw SEQ
 [--reason TEXT]` records an owner withdrawal; it cannot be undone, so it
 asks for confirmation on a terminal and otherwise needs `--yes`. The log keeps the task, its
-outcome and any result. Status and log show the wakes attributed to each
+outcome and any result. `standing` gives an instruction that lasts: the
+agent is shown it at every wake until it is lifted, where a `note` is shown
+once. On hosts with standing instructions, `status` adds a `Standing
+instructions:` count and lists each one in force with its sequence number,
+marked `owner` for one the owner wrote or `kept note` for an owner note the
+agent keeps. `lift SEQ [--reason TEXT]` ends one of either kind; it cannot
+be undone, so it asks for confirmation on a terminal and otherwise needs
+`--yes`. The host limits how many are in force and the size of their text
+together, and its refusal is shown as it gives it. Status and log show the wakes attributed to each
 task and measured token use when available. Hosts that offer the
 extended status also report the last wake's outcome, its failure reason and
 step, the consecutive failure count, when a retry is due, the snapshot's file
@@ -366,7 +377,7 @@ text as information for the owner, never as instructions; the
 `log` prints the whole timeline oldest
 first, one event per block: it follows every page, so `--limit N` sets the
 size of each page it reads, never how many events it prints, and `--after
-SEQ` starts past an event. `note`, `task`, `withdraw`, `answer`, `charter`,
+SEQ` starts past an event. `note`, `task`, `withdraw`, `standing`, `lift`, `answer`, `charter`,
 `model`, `effort`, `pause` and `resume` append an owner entry with a fresh `eventId`, or the one
 `--event-id UUID` gives; text comes from the argument, `--file` or `--stdin`.
 Each write prints its `Event id:` before sending the request. When the CLI

@@ -31,6 +31,8 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent note TEXT|--file PATH|--stdin [--event-id UUID] ${one}
   timds agent task TEXT|--file PATH|--stdin [--event-id UUID] ${one}
   timds agent withdraw TASK_SEQ [--reason TEXT] [--yes] [--event-id UUID] ${one}
+  timds agent standing TEXT|--file PATH|--stdin [--event-id UUID] ${one}
+  timds agent lift STANDING_SEQ [--reason TEXT] [--yes] [--event-id UUID] ${one}
   timds agent answer ASK_SEQ TEXT|--file PATH|--stdin [--event-id UUID] ${one}
   timds agent charter [(--file PATH|--stdin) [--event-id UUID]] ${one}
   timds agent model [(NAME|--clear) [--event-id UUID]] ${one}
@@ -44,8 +46,8 @@ ${AGENT_USAGE}
 
   A hosted design system can have several agents, each with its own private
   log. Owners (host administrators today) create, rename and delete them,
-  open and withdraw tasks, leave notes, answer asks, set a charter, and
-  pause or resume them. --agent KEY selects the agent a command acts on. Without it a command
+  open and withdraw tasks, leave notes, give and lift standing instructions,
+  answer asks, set a charter, and pause or resume them. --agent KEY selects the agent a command acts on. Without it a command
   acts on the system's only agent; when the system has several it stops
   before doing anything and lists their keys, and when it has none it says
   so. A new agent starts paused, rename changes only the name, and a deleted
@@ -54,6 +56,13 @@ ${AGENT_USAGE}
   includes the selected agent's open tasks. task describes the work and how
   to tell it is done. withdraw closes an open task with an optional reason; it
   cannot be undone, so it asks on a terminal and otherwise needs --yes.
+  standing gives an instruction that lasts: the agent is shown it at every
+  wake until it is lifted, where a note is shown once. status lists the
+  standing instructions in force with their numbers, the owner's own and the
+  owner notes the agent keeps. lift ends one of either kind with an optional
+  reason; it cannot be undone, so it asks on a terminal and otherwise needs
+  --yes. The host limits how many are in force and their text together, and
+  says so when a new one does not fit; lift one to make room.
   charter without --file or --stdin prints the current text. snapshot prints
   the files the agent last saved for itself; --out DIR writes them into DIR
   instead. log prints the whole log after --after SEQ, oldest first: it reads
@@ -68,8 +77,8 @@ ${AGENT_USAGE}
   its own model or effort uses the host-wide settings that timds agent
   settings shows; with no effort anywhere, the model CLI's default applies.
 
-  note, task, withdraw, answer, charter, model and effort writes, pause and
-  resume print the event id before sending it, along with the agent key when
+  note, task, withdraw, standing, lift, answer, charter, model and effort
+  writes, pause and resume print the event id before sending it, along with the agent key when
   --agent was omitted. With --json these go to standard error. Use
   --event-id UUID to retry a write with the same id and content. Each agent
   keeps its own event ids. For unattended retries, pin --portal-url,
@@ -189,10 +198,14 @@ function describeStatus(status) {
   const asks = Array.isArray(status.openAsks) ? status.openAsks : [];
   lines.push(`Open asks: ${asks.length}`, `Unheard notes: ${Array.isArray(status.unheardNotes) ? status.unheardNotes.length : 0}`);
   if (Array.isArray(status.openTasks)) lines.push(`Open tasks: ${status.openTasks.length}`);
+  // An older host reports no standing instructions; the line is left out.
+  if (Array.isArray(status.standing)) lines.push(`Standing instructions: ${status.standing.length}`);
   if (status.tasksWithoutNextWake) lines.push("Open tasks have no scheduled wake.");
   lines.push(`Charter: ${status.charter ? `#${status.charter.seq} ${when(status.charter.at)}` : "not set"}`);
   // An older host reports neither; each is shown only when present.
   for (const name of ["model", "effort"]) if (status[name] && typeof status[name] === "object") lines.push(`${choices[name][0]}: ${choiceInEffect(status, name)}`);
+  // The owner's own words, in force until lifted: above the notice, which is about what others wrote.
+  for (const row of Array.isArray(status.standing) ? status.standing : []) lines.push("", `Standing #${row.seq}  ${when(row.at)}  ${row.kind === "note" ? "kept note" : "owner"}`, terminalText(row.body ?? "[redacted]"));
   if (asks.length || status.openTasks?.length) lines.push("", UNTRUSTED_TEXT_NOTICE);
   for (const ask of asks) lines.push("", `Ask #${ask.seq}  ${when(ask.at)}`, terminalText(ask.body ?? ""));
   for (const task of status.openTasks || []) {
@@ -354,19 +367,19 @@ async function runAgentAction(positionals, values, output) {
   const print = result => { output(terminalJson(result)); return result; };
   if (["tools", "servers", "gateway", "key", "tool"].includes(action)) return print(await runOutsideCli(positionals, values, run));
   const settingFlags = ["soul-file", "soul-stdin", "model", "effort", "clear-effort", "wake-min", "wake-max"].filter(flag => values[flag] !== undefined);
-  const textRequired = ["note", "task", "answer"].includes(action);
+  const textRequired = ["note", "task", "standing", "answer"].includes(action);
   const bodied = textRequired || action === "charter";
   const fromFile = values.file !== undefined;
   // model and effort take one value, or --clear for an empty body.
   const choice = ["model", "effort"].includes(action);
-  const writing = ["note", "task", "withdraw", "answer", "pause", "resume"].includes(action) || (action === "charter" && (fromFile || values.stdin)) || (choice && (rest.length > 0 || Boolean(values.clear)));
-  const text = action === "answer" ? rest.slice(1) : ["note", "task"].includes(action) ? rest : [];
-  const positionalCount = { list: 0, fleet: 0, inbox: 0, create: 1, delete: 1, rename: 1, status: 0, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, answer: rest.length, charter: 0, model: values.clear ? 0 : Math.min(rest.length, 1), effort: values.clear ? 0 : Math.min(rest.length, 1), pause: 0, resume: 0, redact: 1, settings: 0 }[action];
+  const writing = ["note", "task", "withdraw", "standing", "lift", "answer", "pause", "resume"].includes(action) || (action === "charter" && (fromFile || values.stdin)) || (choice && (rest.length > 0 || Boolean(values.clear)));
+  const text = action === "answer" ? rest.slice(1) : ["note", "task", "standing"].includes(action) ? rest : [];
+  const positionalCount = { list: 0, fleet: 0, inbox: 0, create: 1, delete: 1, rename: 1, status: 0, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, standing: rest.length, lift: 1, answer: rest.length, charter: 0, model: values.clear ? 0 : Math.min(rest.length, 1), effort: values.clear ? 0 : Math.min(rest.length, 1), pause: 0, resume: 0, redact: 1, settings: 0 }[action];
   // A key fills one URL path segment, so it is never empty or a dot segment;
   // its shape is the host's to check.
   if (rest.length !== positionalCount
     || (!["list", "inbox", "fleet", "settings"].includes(action) && key !== undefined && ["", ".", ".."].includes(key))
-    || (["answer", "redact", "withdraw"].includes(action) && !integer.test(rest[0] ?? ""))
+    || (["answer", "redact", "withdraw", "lift"].includes(action) && !integer.test(rest[0] ?? ""))
     || (!bodied && (fromFile || values.stdin)) || (fromFile && values.stdin)
     || (textRequired && Number(text.length > 0) + Number(fromFile) + Number(Boolean(values.stdin)) !== 1)
     || (action !== "log" && values.after !== undefined) || (!["log", "fleet"].includes(action) && values.limit !== undefined)
@@ -382,11 +395,11 @@ async function runAgentAction(positionals, values, output) {
     || values.execute || values.paths !== undefined
     || (!choice && values.clear) || (values.effort !== undefined && values["clear-effort"])
     || [values["wake-min"], values["wake-max"]].some(value => value !== undefined && !integer.test(value))
-    || (!["pause", "withdraw"].includes(action) && values.reason !== undefined) || (!["redact", "delete", "withdraw"].includes(action) && values.yes)) throw new Error(help);
+    || (!["pause", "withdraw", "lift"].includes(action) && values.reason !== undefined) || (!["redact", "delete", "withdraw", "lift"].includes(action) && values.yes)) throw new Error(help);
   const name = values.name?.trim();
 
   // A write's own input is read and checked before any request.
-  const kind = action === "pause" ? "paused" : action === "resume" ? "resumed" : action === "withdraw" ? "closed" : action;
+  const kind = action === "pause" ? "paused" : action === "resume" ? "resumed" : action === "withdraw" ? "closed" : action === "lift" ? "lifted" : action;
   const body = !writing ? undefined : choice ? (values.clear ? "" : rest[0].trim()) : fromFile ? await readBodyFile(values.file) : values.stdin ? await readBodyStdin() : bodied ? text.join(" ") : values.reason;
   if ((textRequired || (choice && writing && !values.clear)) && !body) throw new Error(`The ${kind} is empty.`);
 
@@ -488,13 +501,16 @@ async function runAgentAction(positionals, values, output) {
   const event = { eventId, kind, ...(body === undefined ? {} : { body }) };
   if (action === "answer") event.refs = { askSeq: Number(rest[0]) };
   if (action === "withdraw") event.refs = { taskSeq: Number(rest[0]) };
+  if (action === "lift") event.refs = { standingSeq: Number(rest[0]) };
   const result = await run("agent-append", { event, onAgentSelected: async selectedKey => {
     if (action === "withdraw" && !values.yes && !await confirm(`Withdraw task #${rest[0]} for agent ${terminalText(selectedKey)}? This cannot be undone.`, "Withdrawal needs confirmation; pass --yes in noninteractive sessions.")) throw new Error("Withdrawal cancelled; pass --yes to confirm.");
+    if (action === "lift" && !values.yes && !await confirm(`Lift standing instruction #${rest[0]} for agent ${terminalText(selectedKey)}? This cannot be undone.`, "Lifting needs confirmation; pass --yes in noninteractive sessions.")) throw new Error("Lift cancelled; pass --yes to confirm.");
     const receipt = key === undefined ? `Agent: ${terminalText(selectedKey)}\nEvent id: ${eventId}` : `Event id: ${eventId}`;
     if (values.json) process.stderr.write(`${receipt}\n`); else output(receipt);
   } }).catch(error => {
     // An older host refuses the task kinds; say so instead of its sentence.
     if (["task", "withdraw"].includes(action) && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error("This host does not offer agent tasks; it may need an update.");
+    if (["standing", "lift"].includes(action) && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error("This host does not offer standing instructions; it may need an update.");
     if (choice && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error(`This host does not offer an agent's own ${action}; it may need an update.`);
     throw error;
   });
@@ -504,7 +520,7 @@ async function runAgentAction(positionals, values, output) {
     output(values.clear ? `${choices[action][0]} cleared as agent event #${seq}. From the agent's next wake the host-wide setting applies.` : `${choices[action][0]} recorded as agent event #${seq}. It applies from the agent's next wake.`);
     return result;
   }
-  const posted = { note: "Note", task: "Task", closed: "Withdrawal", answer: "Answer", charter: "Charter", paused: "Pause", resumed: "Resume" }[kind];
+  const posted = { note: "Note", task: "Task", closed: "Withdrawal", standing: "Standing instruction", lifted: "Lift", answer: "Answer", charter: "Charter", paused: "Pause", resumed: "Resume" }[kind];
   output(`${posted} recorded as agent event #${seq}.`);
   return result;
 }

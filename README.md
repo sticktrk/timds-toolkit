@@ -1408,12 +1408,13 @@ npx --yes @dtconcepts/timds@latest submit --note "Describe the change" --json
 
 **System agents.** A hosted design system can have several agents, each with
 a private log. `timds agent list|create|delete|rename` manages them, and
-`timds agent status|snapshot|log|note|task|withdraw|answer|charter|model|effort|pause|resume|redact` reads
+`timds agent status|snapshot|log|note|task|withdraw|standing|lift|answer|charter|model|effort|pause|resume|redact` reads
 one agent's log and writes the owner's entries, the same as Studio's Agent
 tab. `timds agent model NAME` and `timds agent effort VALUE` give one agent
 its own model and reasoning effort from its next wake, without waking it;
 `--clear` returns it to the host-wide settings. Open work appears in `status` until the agent records a result or an
-owner withdraws the task, which needs `--yes` off a terminal. `timds agent inbox` lists agents waiting for an
+owner withdraws the task, which needs `--yes` off a terminal. `timds agent standing TEXT` gives an instruction the agent is
+shown at every wake until `timds agent lift SEQ` ends it; `status` lists those in force. `timds agent inbox` lists agents waiting for an
 owner answer across systems. `--agent KEY` names the agent; without it a command acts on the system's
 only agent and stops, listing the keys, when the system has several.
 For a retry, pass the same `--agent KEY`, `--event-id UUID` and content
@@ -1452,7 +1453,10 @@ of `npm ci` when the fetched source has no lockfile.
 adds the per-system hosted skill (`timds-<system>`, rendered from
 `skills/timds-hosted-design-system/`). The same install includes
 `operate-timds-agents`, which guides an owner through setting up and
-directing a hosted system's agents.
+directing a hosted system's agents, and `timds-publish-unattended`, the
+procedure for publishing with nobody at the terminal: start with
+`--no-wait`, read what a cut-off command printed, check the publication
+and its site later, and find a publication whose id was lost.
 
 After a successful session command, hosted `submit` or `publish`, or a
 `publication`, `site`, `agent` or `stream` command, the CLI looks for the
