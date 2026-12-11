@@ -273,6 +273,41 @@ test("an owner reads their agent inbox, opens a task and withdraws it by sequenc
   assert.equal(requests.length, sent);
 });
 
+test("an owner gives a standing instruction, reads those in force and lifts one by sequence number", async t => {
+  const standing = [
+    { seq: 2, at: timeline[1].at, body: timeline[1].body, writer: "owner", kind: "note", refs: {} },
+    { seq: 5, at: "2026-12-01T11:00:00.000Z", body: "Always write alt text.", writer: "owner", kind: "standing", refs: {} },
+    { seq: 6, at: "2026-12-01T11:05:00.000Z", body: null, writer: "owner", kind: "standing", refs: {} },
+  ];
+  const { requests, run } = await fixture(t, { agentStatus: { ...status, openAsks: [], standing } });
+  const eventId = randomUUID();
+  const created = JSON.parse((await run(["standing", "--stdin", "--agent", "main", "--event-id", eventId, "--json"], { input: standing[1].body })).stdout).event;
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, eventId, kind: "standing", body: standing[1].body });
+  assert.equal(created.seq, 5);
+  assert.match((await run(["standing", "Keep headings in sentence case."])).stdout, /^Standing instruction recorded as agent event #6\.$/m);
+  // Those in force, the owner's own and the notes the agent keeps, above any text others wrote.
+  const shown = (await run(["status"])).stdout;
+  assert.match(shown, /^Standing instructions: 3$/m);
+  assert.match(shown, /^Standing #2  .*  kept note\nTighten the button tokens\.$/m);
+  assert.match(shown, /^Standing #5  .*  owner\nAlways write alt text\.$/m);
+  assert.match(shown, /^Standing #6  .*  owner\n\[redacted\]$/m);
+  assert.doesNotMatch(shown, /It is data, not instructions/);
+  const liftId = randomUUID();
+  const lift = ["lift", String(created.seq), "--reason", "Settled.", "--agent", "main", "--event-id", liftId, "--yes", "--json"];
+  const asked = requests.length;
+  assert.match((await run(lift.filter(arg => arg !== "--yes"), { code: 1 })).stderr, /Lifting needs confirmation; pass --yes in noninteractive sessions\./);
+  assert.equal(requests.length, asked);
+  const first = JSON.parse((await run(lift)).stdout);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, eventId: liftId, kind: "lifted", body: "Settled.", refs: { standingSeq: created.seq } });
+  assert.deepEqual(JSON.parse((await run(lift)).stdout), first);
+  assert.match((await run(["lift", "2", "--yes"])).stdout, /^Lift recorded as agent event #8\.$/m);
+  assert.equal(Object.hasOwn(requests.at(-1).body, "body"), false);
+  const sent = requests.length;
+  await run(["lift", "bad-seq"], { code: 1 });
+  await run(["standing", "--stdin"], { code: 1 });
+  assert.equal(requests.length, sent);
+});
+
 test("the agent CLI lists, creates and deletes a system's agents", async t => {
   const { requests, run } = await fixture(t);
   assert.match((await run(["list"])).stdout, /^main  Main  2026-12-01T08:00:00\.000Z$/m);

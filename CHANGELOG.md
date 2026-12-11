@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `timds agent standing TEXT|--file PATH|--stdin` gives a hosted agent an
+  instruction that lasts: the agent is shown it at every wake until it is
+  lifted. `timds agent lift STANDING_SEQ [--reason TEXT] --yes` ends one,
+  whether the owner wrote it or it is an owner note the agent keeps.
+  `timds agent status` adds a `Standing instructions:` count and lists those
+  in force with their sequence numbers. Both writes print their event id
+  and take `--event-id` like the other owner writes. On a host without
+  standing instructions the two commands say so and `status` is unchanged.
+  The `operate-timds-agents` skill describes them.
+
 - `timds skills install` adds a `timds-publish-unattended` skill: the
   procedure for publishing or rolling back a hosted Design System with
   nobody at the terminal (an agent working on its own, a scheduled job, a
