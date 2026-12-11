@@ -1452,7 +1452,10 @@ of `npm ci` when the fetched source has no lockfile.
 adds the per-system hosted skill (`timds-<system>`, rendered from
 `skills/timds-hosted-design-system/`). The same install includes
 `operate-timds-agents`, which guides an owner through setting up and
-directing a hosted system's agents.
+directing a hosted system's agents, and `timds-publish-unattended`, the
+procedure for publishing with nobody at the terminal: start with
+`--no-wait`, read what a cut-off command printed, check the publication
+and its site later, and find a publication whose id was lost.
 
 After a successful session command, hosted `submit` or `publish`, or a
 `publication`, `site`, `agent` or `stream` command, the CLI looks for the

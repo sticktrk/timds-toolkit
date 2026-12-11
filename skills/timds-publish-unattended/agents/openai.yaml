@@ -1,0 +1,4 @@
+interface:
+  display_name: "Publish with nobody at the terminal"
+  short_description: "Start, check and recover a hosted publication without waiting"
+  default_prompt: "Use $timds-publish-unattended to publish this submission on TimDS without waiting and tell me how to check it later."

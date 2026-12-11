@@ -432,8 +432,9 @@ links `.claude/skills` to `.agents/skills` in both repository kinds.
 `src/skills-install.mjs` is `timds skills install`, for the folder a
 designer's agent works from (never a Design System, consumer, or session
 workspace): `installableSkillNames` (the editing procedure, the designer
-skills and `operate-timds-agents`, the owner's skill for a hosted system's
-agents, which is in no Design System set) plus `skills/timds-hosted-design-system`
+skills, `operate-timds-agents`, the owner's skill for a hosted system's
+agents, and `timds-publish-unattended`, the procedure for publishing with
+nobody at the terminal; neither is in a Design System set) plus `skills/timds-hosted-design-system`
 rendered per system (`hostedSkillPlaceholders` must match the host's fill),
 into `.agents/`, `.claude/` and `.cursor/skills/`, tracked by digest in
 `.timds/skills.json`. Successful hosted session, submission, publication,

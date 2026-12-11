@@ -250,7 +250,11 @@ When you should not wait, use `timds publish --yes --submission SUBMISSION_ID --
 Save the printed `publication show` command, which includes the publication
 id and the host, and run it later to check the result. Inspect the returned
 status even when the command succeeds. Running `timds publish` again repeats
-the preflight and, after a failure, queues the publication again.
+the preflight and, after a failure, queues the publication again. With
+nobody at the terminal (an agent working on its own, a scheduled job, a tool
+call that may be cut off), follow the `timds-publish-unattended` skill that
+`timds skills install` puts beside this one: it covers a command that was
+cut off, a later check and a lost publication id.
 
 Rolling back makes an earlier release live again, by its version label:
 `timds rollback VERSION --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__" --yes`

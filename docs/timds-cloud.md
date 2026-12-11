@@ -55,7 +55,8 @@ npx --yes @dtconcepts/timds@latest skills install --portal-url https://YOUR-HOST
 
 This writes the designer skills (`timds-edit-design-system`, `design-start`,
 `design-media`, `design-ship`, `design-handoff`), `operate-timds-agents` for
-the owner of a system's agents and, for the named system,
+the owner of a system's agents, `timds-publish-unattended` for publishing
+with nobody at the terminal and, for the named system,
 the hosted skill (`timds-<system>`, rendered from
 `skills/timds-hosted-design-system/` with the host, system and Studio link
 filled in) into `.agents/skills/`, `.claude/skills/` and `.cursor/skills/`.
