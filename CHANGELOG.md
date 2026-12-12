@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `timds agent log --one-page` reads a single page. Controllers can use
+  `--json` and resume with `--after` at the last processed event. Existing
+  calls still collect all pages.
+
 - `timds agent standing TEXT|--file PATH|--stdin` gives a hosted agent an
   instruction that lasts: the agent is shown it at every wake until it is
   lifted. `timds agent lift STANDING_SEQ [--reason TEXT] --yes` ends one,

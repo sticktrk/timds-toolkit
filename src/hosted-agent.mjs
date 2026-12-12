@@ -27,7 +27,7 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent rename KEY --name NAME ${common}
   timds agent status ${one}
   timds agent snapshot [--out DIR] ${one}
-  timds agent log [--after SEQ] [--limit N] ${one}
+  timds agent log [--after SEQ] [--limit N] [--one-page] ${one}
   timds agent note TEXT|--file PATH|--stdin [--event-id UUID] ${one}
   timds agent task TEXT|--file PATH|--stdin [--event-id UUID] ${one}
   timds agent withdraw TASK_SEQ [--reason TEXT] [--yes] [--event-id UUID] ${one}
@@ -65,9 +65,10 @@ ${AGENT_USAGE}
   says so when a new one does not fit; lift one to make room.
   charter without --file or --stdin prints the current text. snapshot prints
   the files the agent last saved for itself; --out DIR writes them into DIR
-  instead. log prints the whole log after --after SEQ, oldest first: it reads
-  every page, and --limit N sets the size of each page, not how many events
-  are printed.
+  instead. log reads every page after --after SEQ by default, oldest first.
+  --limit N sets the page size (1..500). Use --one-page to stop after one
+  page. With --json, check hasMore and continue with --after set to the
+  last processed event's seq. Using latestSeq can skip unread events.
 
   Read status --json for the current wake, nextWake, listen rules and last
   outcome. Open tasks alone do not schedule wakes. Check for open asks,
@@ -358,6 +359,7 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
     json: { type: "boolean" }, file: { type: "string" }, stdin: { type: "boolean" }, after: { type: "string" }, limit: { type: "string" },
     reason: { type: "string" }, yes: { type: "boolean" }, agent: { type: "string" }, name: { type: "string" }, help: { type: "boolean", short: "h" },
     "event-id": { type: "string" }, out: { type: "string" }, "soul-file": { type: "string" }, "soul-stdin": { type: "boolean" },
+    "one-page": { type: "boolean" },
     model: { type: "string" }, "wake-min": { type: "string" }, "wake-max": { type: "string" },
     effort: { type: "string" }, "clear-effort": { type: "boolean" }, clear: { type: "boolean" },
     execute: { type: "boolean" }, paths: { type: "string" },
@@ -391,7 +393,7 @@ async function runAgentAction(positionals, values, output) {
     || (["answer", "redact", "withdraw", "lift"].includes(action) && !integer.test(rest[0] ?? ""))
     || (!bodied && (fromFile || values.stdin)) || (fromFile && values.stdin)
     || (textRequired && Number(text.length > 0) + Number(fromFile) + Number(Boolean(values.stdin)) !== 1)
-    || (action !== "log" && values.after !== undefined) || (!["log", "fleet"].includes(action) && values.limit !== undefined)
+    || (action !== "log" && (values.after !== undefined || values["one-page"])) || (!["log", "fleet"].includes(action) && values.limit !== undefined)
     || (action === "fleet" && values.limit !== undefined && (Number(values.limit) < 1 || Number(values.limit) > 500))
     || (values.after !== undefined && !integer.test(values.after))
     || (values.limit !== undefined && !integer.test(values.limit))
@@ -489,11 +491,12 @@ async function runAgentAction(positionals, values, output) {
     return snapshot;
   }
   if (action === "log") {
-    const result = await run("agent-events", { after: values.after === undefined ? 0 : Number(values.after), limit: values.limit === undefined ? undefined : Number(values.limit) });
+    const result = await run("agent-events", { after: values.after === undefined ? 0 : Number(values.after), limit: values.limit === undefined ? undefined : Number(values.limit), onePage: values["one-page"] });
     if (values.json) return print(result);
     if (result.events.length) output(UNTRUSTED_TEXT_NOTICE);
     result.events.forEach((event, index) => { if (index) output(""); for (const line of describeEvent(event)) output(line); });
     if (!result.events.length) output("No agent events.");
+    if (result.hasMore) output(`\nThere are more events. Continue with the same selectors and --one-page --after ${result.events.at(-1).seq}.`);
     return result;
   }
   if (action === "redact") {

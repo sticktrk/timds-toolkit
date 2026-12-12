@@ -27,23 +27,25 @@ trigger if you need one.
 - The order is check, submit, publish. Publish right after you submit: a
   `timds update` after a `timds submit` withdraws the submission until you
   submit again.
-- `timds publish --dry-run` shows the submission, its version, preview and
-  changes, and publishes nothing. Publish only what you reviewed.
+- Save the submission ID. Review `timds publish --submission SUBMISSION_ID
+  --dry-run` for the version, preview and changes. Use that exact ID again
+  when publishing, even in a session folder. Another member can replace the
+  session's submission between commands. If the host refuses a superseded
+  or changed submission, stop and review the new work.
 - To publish a finished kit tied to a customer approval, supply the same
-  `--kit-approval-id UUID` for review and publication. Pin the reviewed
-  submission with `--submission SUBMISSION_ID`.
+  `--kit-approval-id UUID` for review and publication.
 - Publishing needs the publisher's right on the system. A 403 that says so
   is final: report it, do not retry.
 
 ## Start the publication
 
-From the session folder:
+After review, substitute the saved ID.
 
 ```bash
-timds publish --yes --no-wait
+timds publish --submission SUBMISSION_ID --yes --no-wait
 ```
 
-From anywhere else, name the submission with `--submission SUBMISSION_ID`.
+Outside the session folder, include `--portal-url URL`.
 Use `--yes` for a noninteractive publish or rollback after review.
 `--no-wait` is incompatible with `--wait-site` and `--dry-run`.
 `--timeout-seconds` applies only to `--wait-site`.
@@ -51,7 +53,7 @@ Use `--yes` for a noninteractive publish or rollback after review.
 The command first checks the submission. That check can take a few minutes
 and the CLI does not bound it. If your tool call has a time limit, or you
 want one, bound the command yourself, for example
-`timeout 300 timds publish --yes --no-wait`.
+`timeout 300 timds publish --submission SUBMISSION_ID --yes --no-wait`.
 
 ## Read what it printed
 
@@ -149,15 +151,15 @@ publication finishes closing its session. When you are able to wait,
 ## Roll back
 
 ```bash
-timds rollback VERSION --system-id ID --yes
+timds rollback VERSION --system-id ID --dry-run --json
+timds rollback VERSION --system-id ID --expected-current-version-id CURRENT_ID --yes
 ```
 
-This makes an earlier release live again, by its version label. `--dry-run`
-in place of `--yes` shows what it would do and changes nothing. To undo a specific release, first confirm which version to restore
-and add `--expected-current-version-id UUID` using
-`result.publication.version_id` from that release's
-`timds publication show PUBLICATION_ID --json` receipt. Stop if the
-current release has changed.
+Confirm the target version label and the dry run's `currentVersionId` before
+the second command. To undo a specific release, first match that ID to
+`result.publication.version_id` from its `timds publication show
+PUBLICATION_ID --json` receipt. Use the reviewed ID for `CURRENT_ID`.
+If the current release has changed, stop and report it.
 
 ## What to keep
 

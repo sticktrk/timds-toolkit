@@ -55,10 +55,14 @@ executable), stop and tell the designer; never change
    on later runs; `--force` signs in again or switches accounts.
 2. `timds whoami --portal-url "__HOST_ORIGIN__"` confirms the host and who you are signed in as. Report the
    name and principal id: a session owner needs the id to invite you.
-3. When setting up this system's skills for the first time, run
-   `timds skills install --portal-url "__HOST_ORIGIN__" --system-id __SYSTEM_ID__ --system-name "__SYSTEM_NAME__" --studio-url "__STUDIO_URL__"`
-   from the folder your agent works from, outside a session, Design System
-   or product repository. Use `--global` for a home-folder installation.
+3. Set up the skills from the folder your agent works from, outside a
+   session, Design System or product repository.
+
+   ```sh
+   timds skills install --portal-url "__HOST_ORIGIN__" --system-id __SYSTEM_ID__ --system-name "__SYSTEM_NAME__" --studio-url "__STUDIO_URL__"
+   ```
+
+   Use `--global` for a home-folder installation.
    On later visits, hosted commands refresh the installed skills when their
    record is older than the CLI. If the CLI suggests a manual refresh, tell
    the designer. Run the install again when they request it.
@@ -271,15 +275,17 @@ call that may be cut off), follow the `timds-publish-unattended` skill that
 `timds skills install` puts beside this one: it covers a command that was
 cut off, a later check and a lost publication id.
 
-Rolling back makes an earlier release live again, by its version label:
-`timds rollback VERSION --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__" --yes`
-(`--dry-run` instead of `--yes` shows what it would do and changes nothing).
-It needs the same publisher's right. When undoing a broken release you
-published, first confirm the earlier version to restore. Add
-`--expected-current-version-id BROKEN_VERSION_ID` to the rollback command.
-Use `result.publication.version_id` from your published receipt
-(`timds publication show PUBLICATION_ID --json`). If the current release
-has changed, report that to the designer.
+Rollback needs the same publisher's right. Confirm the target version
+label and the dry run's `currentVersionId` before the second command.
+When undoing a specific release, first match that ID to
+`result.publication.version_id` from `timds publication show PUBLICATION_ID
+--json`. Use the reviewed ID for `CURRENT_ID`. If the current release
+has changed, stop and report that to the designer.
+
+```sh
+timds rollback VERSION --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__" --dry-run --json
+timds rollback VERSION --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__" --expected-current-version-id CURRENT_ID --yes
+```
 
 After publication or `timds sessions close`, leave that workspace in
 place and start or join the next session in a fresh folder beside it. Close a
@@ -302,10 +308,11 @@ a publisher may close a session", so report that instead of retrying.
   system's skill beside this one, from the folder you work from (not inside
   a session folder), and follow it from then on:
   `timds skills install --portal-url "__HOST_ORIGIN__" --system-id <id> --system-name "<name>"`.
-  This skill stays for __SYSTEM_NAME__; every system has its own, named
-  `timds-` plus the last segment of its id, so two systems whose ids end
-  the same way would share a folder and the later install would replace
-  the earlier.
+  Two systems with the same normalized last segment use the same skill
+  folder. A later install can replace the first. To keep both, use the
+  source UUID from `timds systems --json` as `--system-id` for the second
+  system. Use its UUID too if the skill name would exceed 64 characters
+  or collide with a bundled skill.
 
 ## The system agents
 

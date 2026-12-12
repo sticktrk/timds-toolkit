@@ -130,14 +130,15 @@ test("skills install keeps the hosted system and the owner's agent skill indepen
   await install();
   const ownerFile = path.join(root, ".agents/skills/operate-timds-agents/SKILL.md");
   await fs.appendFile(ownerFile, "\nAn owner's local instruction.\n");
-  const displayName = 'Example: "Core"';
-  await install("--portal-url", "https://host.example", "--system-id", "example/operate-agents", "--system-name", displayName);
+  const displayName = 'Example: "Core" $5';
+  await install("--portal-url", "https://host.example", "--system-id", "example/operate-agents", "--system-name", 'Example:\n"Core" $5');
   const hostedName = "timds-operate-agents";
   const ownerName = "operate-timds-agents";
   for (const directory of SKILL_DIRECTORIES) {
     const hosted = await fs.readFile(path.join(root, directory, hostedName, "SKILL.md"), "utf8");
     assert.match(hosted, /^name: timds-operate-agents$/m);
     assert.ok(parseYaml(hosted.split(/^---$/m)[1]).description.includes(displayName));
+    assert.ok(hosted.includes('--system-name "Example: \\"Core\\" \\$5"'));
     const ui = parseYaml(await fs.readFile(path.join(root, directory, hostedName, "agents/openai.yaml"), "utf8"));
     assert.ok(ui.interface.display_name.includes(displayName));
     assert.match(hosted, /example\/operate-agents/);
@@ -152,6 +153,7 @@ test("skills install keeps the hosted system and the owner's agent skill indepen
   await install();
   assert.match(await fs.readFile(edited, "utf8"), /A local instruction\./);
   await assert.rejects(install("--portal-url", "https://host.example", "--system-id", "example/edit-design-system"), /collides with a bundled toolkit skill/);
+  await assert.rejects(install("--portal-url", "https://host.example", "--system-id", "example/publish-unattended"), /collides with a bundled toolkit skill/);
 });
 
 test("a rerun refreshes unmodified files, keeps edits unless forced, rerenders recorded systems, and removes retired files", async (t) => {

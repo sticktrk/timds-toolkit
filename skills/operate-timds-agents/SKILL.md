@@ -269,13 +269,17 @@ timds agent status --agent "$key" --system-id "$system" --portal-url "$host" --j
 timds agent task 'Review the latest submission and report missing alt text.' --agent "$key" --system-id "$system" --portal-url "$host" --json
 ```
 
-1. Save `event.seq` from the write. A task on a paused agent waits for
+1. Save `event.seq` from the write. For unattended work, persist a fresh
+   `--event-id UUID` with the task and selectors before sending so another
+   worker can retry the same request. A task on a paused agent waits for
    `resume`. A task arriving while a wake runs can trigger another wake.
 2. Read `timds agent status --json` with the same selectors. Look for that
    sequence in `openTasks`, and check `openAsks` for decisions. For ask 12,
    use `timds agent answer 12 --file answer.md` with the owner's response.
-3. Follow `timds agent log --after SEQ --json` from the last processed row.
-   It follows every page. `--limit` sets page size. Save a cursor per agent.
+3. Follow `timds agent log --one-page --after SEQ --json` from the last
+   processed row. While `hasMore`, repeat with the last processed `seq`.
+   Save it per host, source and agent. Jumping to `latestSeq` can skip
+   rows. Without `--one-page` the CLI collects all pages, even with `--limit`.
    A `closed` event naming the task in `refs.taskSeq` carries the result or
    reason in `body` and `data.outcome` of `done`, `dropped` or `withdrawn`.
 4. A successful wake can leave the task open. A completed publishing task

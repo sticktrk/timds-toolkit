@@ -280,6 +280,8 @@ export interface HostedCommandOptions {
     kind?: "http" | "email";
     after?: number;
     limit?: number;
+    /** Return one agent-events page with the host's hasMore flag. */
+    onePage?: boolean;
     seq?: number;
     event?: AgentEventInput;
     settings?: AgentSettings;

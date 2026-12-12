@@ -240,7 +240,9 @@ export function hostedSkillSystem({ portalUrl, systemId, systemName = null, stud
   const origin = hostOrigin(portalUrl);
   const id = validateSystemId(systemId);
   const studio = studioUrl ? new URL(String(studioUrl)).href : new URL("/studio/", `${origin}/`).href;
-  return { portalUrl: origin, systemId: id, systemName: String(systemName || "").trim() || id, studioUrl: studio, skill: hostedSkillName(id) };
+  // This value also appears in folded YAML and a Markdown heading.
+  const name = String(systemName || "").replace(/[\s\u0000-\u001f\u007f-\u009f]+/gu, " ").trim();
+  return { portalUrl: origin, systemId: id, systemName: name || id, studioUrl: studio, skill: hostedSkillName(id) };
 }
 
 /** Every file under `skills/<name>` in the package as `{ relative, content }`, sorted. */
@@ -274,9 +276,10 @@ export async function renderHostedSkillFiles(system, options) {
   };
   return (await bundledSkillFiles(HOSTED_SKILL_TEMPLATE, options)).map((file) => ({
     relative: file.relative,
-    content: file.content.replace(/__[A-Z_]+__/g, (placeholder) => {
+    // Escape double-quoted shell arguments without changing the name in prose or YAML.
+    content: file.content.replace(/(--[a-z-]+ ")?(__[A-Z_]+__)/g, (_, argument, placeholder) => {
       if (!(placeholder in values)) throw new Error(`Unfilled hosted skill placeholder ${placeholder} in skills/${HOSTED_SKILL_TEMPLATE}/${file.relative}`);
-      return values[placeholder];
+      return argument ? argument + values[placeholder].replace(/["$`\\]/g, "\\$&") : values[placeholder];
     }),
   }));
 }
@@ -362,18 +365,18 @@ async function assertConfined(realBase, target, { directory = false } = {}) {
 
 /** Recorded system text that is placed in rendered skills (and inside a quoted shell command) must be plain. */
 function assertPlainSystem(system) {
-  const unsafe = /[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069"`$\\]/u;
+  const unsafe = /[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069`$\\]/u;
   if (typeof system.systemId !== "string" || typeof system.portalUrl !== "string" || !system.portalUrl) throw new Error("A recorded system lacks its id or portal");
-  for (const field of ["systemId", "systemName"]) {
-    if (system[field] != null && (typeof system[field] !== "string" || unsafe.test(system[field]))) throw new Error(`A recorded system's ${field} is unsafe to render`);
-  }
+  if (validateSystemId(system.systemId) !== system.systemId) throw new Error("A recorded system's systemId is unsafe to render");
+  // Quotation marks in a display name are escaped in the install command.
+  if (system.systemName != null && (typeof system.systemName !== "string" || unsafe.test(system.systemName))) throw new Error("A recorded system's systemName is unsafe to render");
   for (const field of ["portalUrl", "studioUrl"]) {
     if (system[field] == null) continue;
     if (typeof system[field] !== "string") throw new Error(`A recorded system's ${field} is not a URL`);
     const url = new URL(system[field]);
     const rendered = field === "portalUrl" ? url.origin : url.href;
     // These values appear inside double-quoted arguments in the hosted skill.
-    if (!["http:", "https:"].includes(url.protocol) || unsafe.test(rendered)) throw new Error(`A recorded system's ${field} is unsafe to render`);
+    if (!["http:", "https:"].includes(url.protocol) || unsafe.test(rendered) || rendered.includes('"')) throw new Error(`A recorded system's ${field} is unsafe to render`);
   }
 }
 
@@ -695,7 +698,6 @@ async function installFromRecord({ base, global, force, portalUrl, systemId, sys
     for (const system of previous.systems) {
       if (!system || typeof system !== "object") throw new Error("A recorded system is not an object");
       assertPlainSystem(system);
-      validateSystemId(system.systemId);
     }
   }
   const recorded = previous?.managedFiles && typeof previous.managedFiles === "object" ? previous.managedFiles : {};
