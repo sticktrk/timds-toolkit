@@ -108,11 +108,11 @@ production. Saved lab inputs land under `video.lab` (default `video/lab/`)
 and are validated by `timds video check`. Planning estimates timing without
 synthesis; rendering generates narration and uses measured word timings.
 
-The web lab and the CLI lab (`video lab NAME`) choose Python differently:
-both take `TIMDS_PYTHON`, then the client's `.venv-tts`, then `python3`, and
-the CLI lab alone also honours `--python PATH` and `--voice NAME` for a local
-take; the web lab ignores those two flags and uses the contract's `voiceover`
-voice, rate and pitch. Use `--silent` or the browser's Silent preview option
+Both `video lab NAME` and `video lab --serve` accept `--python PATH` and
+`--voice NAME`. The web lab applies the flags to every render it starts.
+Without `--python`, both use `TIMDS_PYTHON`, then the client's `.venv-tts`,
+then `python3`. The voice flag overrides the contract's voice while retaining
+its rate and pitch. Use `--silent` or the browser's Silent preview option
 only when a silent result is wanted. Generated lab takes are cached separately
 from authored productions; never force-replace a production's locked take to
 repair a lab render.

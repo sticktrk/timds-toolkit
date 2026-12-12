@@ -43,9 +43,9 @@ key and the optimized derivative under the key the pages reference.
 
 ## Stage and reference
 
-1. Choose a stable logical key: lowercase letters, digits, dots, underscores
-   and hyphens, descriptive of the subject rather than the campaign
-   (`founder-portrait`, `hero-loop`). The part before the first `.` or `/`
+1. Choose a stable logical key of 1–80 lowercase letters, digits, dots,
+   underscores or hyphens, starting with a letter or digit. Describe the
+   subject (`founder-portrait`, `hero-loop`). The part before the first `.`
    names the group file the record lands in (`photos.founder` goes to
    `media/photos.json`; a plain `founder-portrait` gets its own file). Keys
    are permanent once consumers reference them. In a brand kit
@@ -66,13 +66,11 @@ npm run timds -- assets add PATH/TO/FILE --key KEY --title "Title" --tags tag1,t
    is needed and stop for that file. `assets backfill-metadata` is only for
    older catalogs published before measurement existed.
 3. Reference the file by what resolves everywhere. The starter viewer
-   resolves `{{media:KEY}}` to the record's regular path under `src/assets/`
-   (a display copy such as a logo, whose record carries that `path`; in a
-   brand kit the stock pages already carry the slot markup, so filling a
-   slot is the record and the file, never a page rewrite); it never
-   resolves a key to a remote URL, so a published-only asset is referenced
-   by the `publicUrl` in its catalog record. Until it is published, a
-   staged file resolves only on this machine.
+   resolves `{{media:KEY}}` to a regular file under `src/assets/` using
+   the record's `path` or, by default, `src/assets/<filename>`. Staging
+   alone in `media-local/` leaves the viewer without a display copy. For
+   a brand kit, supply the record and file for the existing slot. Use the
+   catalog's `publicUrl` to reference published-only media.
 
 ## Replacing media
 

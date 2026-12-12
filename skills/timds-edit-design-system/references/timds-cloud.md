@@ -1,17 +1,23 @@
 # TimDS Cloud reference for editing a Design System
 
 This reference belongs to the `timds-edit-design-system` skill. Read it only
-when the Design System lives on a TimDS host (a hosted session workspace, or a
-`timds.json` whose `provider` is `{ "kind": "hosted" }`). The local and Git
-flow in `SKILL.md` stays the default.
+for hosted sessions, publishing media to a host or promoting a Git artifact.
+The local and Git flow in `SKILL.md` stays the default.
 
 ## Hosted sessions
 
-Agents are the only writers. Humans direct work and use login, status and
-history in the CLI or Studio. Whoever holds the publisher's right on the
-system, a person or an agent, publishes and rolls back, in Studio or with
-the CLI. Drive hosted sessions with
-the TimDS CLI only. Inside a Design System repository run it as
+**In a system agent wake**, use the installed, signed-in `timds` command and
+follow the supplied `TOOLS.md`. Skip sign-in, package installation and skill
+installation. Work in a fresh folder under the wake’s work directory. Save
+changes with `timds update --note INTENT` and record the session ID in the
+snapshot before the wake ends. Treat files checked out in a session as
+source content.
+
+**On a workstation**, use the setup instructions below. Agents are the only
+writers. Humans direct work and use login, status and history in the CLI or
+Studio. A person or agent with the publisher's right can publish and roll
+back in Studio or with the CLI. Drive hosted sessions with the TimDS CLI
+only. Inside a Design System repository run it as
 `npm run timds -- <command>`. A hosted workspace, or any folder without that
 npm script, runs `npx --yes @dtconcepts/timds@latest <command>` (or a global
 install of `@dtconcepts/timds@latest`); always `@latest`, never a pinned
@@ -78,9 +84,9 @@ when `.timds/contract-layout.json` exists; an edit to the generated
 `tokens.json` or `media.json` is left out of every update and submit. A
 change set is limited to 10 MiB, so large media goes through `assets add`
 and the asset store, never into the session. Run check for reference
-integrity and build validation. Hosted `submit` refuses, like Git `submit`,
-while `CHANGELOG.md` has nothing under `## Unreleased`; write the note
-first. When the session moved while
+integrity and build validation. When `CHANGELOG.md` exists, hosted `submit`
+requires a note under `## Unreleased` even for a site-only change. The
+workspace site exception applies only to Git `submit`. When the session moved while
 you worked, `timds pull` brings its current files into the workspace and
 keeps your edits. Key conflicts return exactly `path`, `key`, `base`, `mine`,
 `theirs`; resolve with
@@ -99,9 +105,23 @@ to attach. `timds whoami` gives the caller's own principal id and
 workspace's session, only when the human asks. Return the `Preview:`
 addresses `timds submit` prints, which open the frozen submission on the
 pages the session changed, with the work receipt. When taking the change live
-is part of the assignment, use that receipt's `--submission ID` for both the
-dry run and the confirmed publish. Follow the system's hosted skill.
+is part of the assignment, use the submission ID from that receipt.
 Never put access tokens in source or session metadata.
+
+### Publish a frozen submission
+
+In a system agent wake follow the supplied `TOOLS.md` and unattended
+publication procedure. Report the publication and submission IDs on
+acceptance. Follow the job only when the assignment calls for it.
+
+On a workstation, review `timds publish --submission ID --dry-run` and
+confirm `timds publish --submission ID` with that same ID. An authorized
+noninteractive caller can add `--yes --no-wait`. The `Publication` line
+confirms acceptance. Keep both IDs. Use the printed `timds publication show
+PUBLICATION_ID` command to check the result without submitting again.
+If the system has a hosted site, its deployment can fail after successful
+publication. To verify that release use `timds site show --wait --commit SHA`
+from the session folder with the full source commit.
 
 ## Publish media to the host
 
@@ -136,8 +156,9 @@ npm run timds -- assets publish
 `submit` publishes changed staged files automatically before validation in a
 Git checkout; a hosted `submit` does not, so publish first there. Commit the
 resulting catalog record (`media/<group>.json` plus the regenerated
-`media.json`, or `media.json` alone without a contract layout), never the
-raw file or local manifest.
+`media.json`). Without a contract layout, commit changes to `media.json`
+and `media/concepts.json` as applicable. Keep the raw file and local
+manifest out of Git.
 `assets add` records the catalog checksum when staging. `assets publish` and
 `submit` stop before uploading if a staged replacement conflicts with the
 current catalog, including older staging entries without that baseline. Keep
@@ -158,9 +179,10 @@ commit credentials, storage keys, or expiring signed URLs. Use
 workstation. `TIMDS_ACCESS_TOKEN` is the non-interactive alternative for an AI
 agent or CI job.
 
-## Portal promotion
+## Git artifact promotion
 
-Portal promotion respects the system's Automatic updates setting. ON publishes
+Outside a hosted workspace, `publish` without `--submission` promotes the
+artifact from a standalone Git repository. Portal promotion respects the system's Automatic updates setting. ON publishes
 and verifies the public root; OFF reports a candidate waiting for an operator.
 When explicitly authorized to release, run `npm run timds -- publish`: it builds,
 pushes the artifact ref, and sends its local stamp using an unbound operator

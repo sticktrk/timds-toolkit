@@ -27,7 +27,7 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent rename KEY --name NAME ${common}
   timds agent status ${one}
   timds agent snapshot [--out DIR] ${one}
-  timds agent log [--after SEQ] [--limit N] ${one}
+  timds agent log [--after SEQ] [--limit N] [--one-page] ${one}
   timds agent note TEXT|--file PATH|--stdin [--event-id UUID] ${one}
   timds agent task TEXT|--file PATH|--stdin [--event-id UUID] ${one}
   timds agent withdraw TASK_SEQ [--reason TEXT] [--yes] [--event-id UUID] ${one}
@@ -56,8 +56,8 @@ ${AGENT_USAGE}
   includes the selected agent's open tasks. task describes the work and how
   to tell it is done. withdraw closes an open task with an optional reason; it
   cannot be undone, so it asks on a terminal and otherwise needs --yes.
-  standing gives an instruction that lasts: the agent is shown it at every
-  wake until it is lifted, where a note is shown once. status lists the
+  standing gives an instruction shown at every wake until lifted. A note
+  invites a reply and the agent can choose to keep it. status lists the
   standing instructions in force with their numbers, the owner's own and the
   owner notes the agent keeps. lift ends one of either kind with an optional
   reason; it cannot be undone, so it asks on a terminal and otherwise needs
@@ -65,15 +65,22 @@ ${AGENT_USAGE}
   says so when a new one does not fit; lift one to make room.
   charter without --file or --stdin prints the current text. snapshot prints
   the files the agent last saved for itself; --out DIR writes them into DIR
-  instead. log prints the whole log after --after SEQ, oldest first: it reads
-  every page, and --limit N sets the size of each page, not how many events
-  are printed.
+  instead. log reads every page after --after SEQ by default, oldest first.
+  --limit N sets the page size (1..500). Use --one-page to stop after one
+  page. With --json, check hasMore and continue with --after set to the
+  last processed event's seq. Using latestSeq can skip unread events.
+
+  Read status --json for the current wake, nextWake, listen rules and last
+  outcome. Open tasks alone do not schedule wakes. Check for open asks,
+  a pause, a retry delay or a hold. After three counted failures, correct
+  the cause and add an owner log entry to lift the hold. Check outside
+  effects before requesting another run.
 
   model and effort choose the model and reasoning effort the selected agent
   wakes with. Without NAME, VALUE or --clear they print the agent's own
   choice and what is in effect. --clear removes the agent's own choice. A
-  change applies from the agent's next wake and does not wake it; like any
-  owner write it lifts a hold after repeated wake failures. An agent without
+  change applies from the agent's next wake without scheduling one. Like
+  other owner log entries it can lift a hold. An agent without
   its own model or effort uses the host-wide settings that timds agent
   settings shows; with no effort anywhere, the model CLI's default applies.
 
@@ -84,7 +91,9 @@ ${AGENT_USAGE}
   keeps its own event ids. For unattended retries, pin --portal-url,
   --system-id and --agent so each attempt reaches the same log.
 
-  fleet reads all agents across systems. tools reads a selected agent's server
+  fleet returns up to 200 agents across systems by default (maximum 500).
+  Check incomplete and hasMore before treating it as a complete list.
+  tools reads a selected agent's server
   entries and key names. servers replaces its entire list with a JSON array.
   key set reads a hidden value or a pipe. tool call accepts a JSON arguments
   object (default {}). Its result is data from the outside service.
@@ -101,7 +110,8 @@ ${AGENT_USAGE}
   settings shows the soul (the text each system agent starts from), model,
   reasoning effort and wake bounds in seconds for the whole host. The model
   and effort also apply to designer Requests, toolkit repairs and follower
-  updates. An agent's own model or effort takes precedence over these.
+  updates. Website authoring uses the model. An agent's own model or
+  effort takes precedence over these.
   Only a host administrator can read or change these settings. Pass
   --soul-file, --soul-stdin, --model, --effort, --wake-min or --wake-max to
   change the corresponding values; --clear-effort returns the effort to the
@@ -349,6 +359,7 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
     json: { type: "boolean" }, file: { type: "string" }, stdin: { type: "boolean" }, after: { type: "string" }, limit: { type: "string" },
     reason: { type: "string" }, yes: { type: "boolean" }, agent: { type: "string" }, name: { type: "string" }, help: { type: "boolean", short: "h" },
     "event-id": { type: "string" }, out: { type: "string" }, "soul-file": { type: "string" }, "soul-stdin": { type: "boolean" },
+    "one-page": { type: "boolean" },
     model: { type: "string" }, "wake-min": { type: "string" }, "wake-max": { type: "string" },
     effort: { type: "string" }, "clear-effort": { type: "boolean" }, clear: { type: "boolean" },
     execute: { type: "boolean" }, paths: { type: "string" },
@@ -382,7 +393,7 @@ async function runAgentAction(positionals, values, output) {
     || (["answer", "redact", "withdraw", "lift"].includes(action) && !integer.test(rest[0] ?? ""))
     || (!bodied && (fromFile || values.stdin)) || (fromFile && values.stdin)
     || (textRequired && Number(text.length > 0) + Number(fromFile) + Number(Boolean(values.stdin)) !== 1)
-    || (action !== "log" && values.after !== undefined) || (!["log", "fleet"].includes(action) && values.limit !== undefined)
+    || (action !== "log" && (values.after !== undefined || values["one-page"])) || (!["log", "fleet"].includes(action) && values.limit !== undefined)
     || (action === "fleet" && values.limit !== undefined && (Number(values.limit) < 1 || Number(values.limit) > 500))
     || (values.after !== undefined && !integer.test(values.after))
     || (values.limit !== undefined && !integer.test(values.limit))
@@ -480,11 +491,12 @@ async function runAgentAction(positionals, values, output) {
     return snapshot;
   }
   if (action === "log") {
-    const result = await run("agent-events", { after: values.after === undefined ? 0 : Number(values.after), limit: values.limit === undefined ? undefined : Number(values.limit) });
+    const result = await run("agent-events", { after: values.after === undefined ? 0 : Number(values.after), limit: values.limit === undefined ? undefined : Number(values.limit), onePage: values["one-page"] });
     if (values.json) return print(result);
     if (result.events.length) output(UNTRUSTED_TEXT_NOTICE);
     result.events.forEach((event, index) => { if (index) output(""); for (const line of describeEvent(event)) output(line); });
     if (!result.events.length) output("No agent events.");
+    if (result.hasMore) output(`\nThere are more events. Continue with the same selectors and --one-page --after ${result.events.at(-1).seq}.`);
     return result;
   }
   if (action === "redact") {

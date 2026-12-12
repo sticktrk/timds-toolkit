@@ -45,7 +45,7 @@ test("a hosted agent command refreshes stale installed skills, keeps edits, and 
   };
   const agentList = ["agent", "list", "--system-id", systemId, "--portal-url", portal];
 
-  assert.equal((await run(["skills", "install", "--portal-url", portal, "--system-id", systemId])).code, 0);
+  assert.equal((await run(["skills", "install", "--portal-url", portal, "--system-id", systemId, "--system-name", 'Example: "Core"'])).code, 0);
   const recordPath = path.join(work, ".timds", "skills.json");
   const installed = await readFile(recordPath, "utf8");
   const hosted = ".agents/skills/timds-core/SKILL.md";

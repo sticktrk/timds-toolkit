@@ -1,6 +1,7 @@
 ---
 name: design-handoff
-description: Write the developer handoff for a TimDS Design System release: what changed since the version the product pins, which website designs, routes, and states to port, which tokens, styles, media, and guidance moved, and the version to pin. Use when a designer says a release is ready for the developers, asks what the site still needs to pick up, or wants to brief engineering; or when a developer asks what changed since the product's pin.
+description: >-
+  Write the developer handoff for a TimDS Design System release: what changed since the version the product pins, which website designs, routes, and states to port, which tokens, styles, media, and guidance moved, and the version to pin. Use when a designer says a release is ready for the developers, asks what the site still needs to pick up, or wants to brief engineering; or when a developer asks what changed since the product's pin.
 ---
 
 # Hand a release to the developers
@@ -43,10 +44,9 @@ standalone system, `design-system/` in an embedded one.
 2. What the product pins. In a sibling checkout read
    `designSystem.version` in `timds.consumer.json` (a published pin) or the
    commit the `design-system` submodule points at. Otherwise ask. A pin of
-   `current` follows every release on its own: the product already moves,
-   so take the version its synced `design-system/.timds-bundle.json`
-   records (or the last version the developer says they verified against)
-   as "pinned now", and write the brief as the porting guide it still needs.
+   `current` resolves on sync. Use the last verified release, or read
+   `.timds-bundle.json` under the configured bundle path for the last
+   sync's version or source commit. The port may still be outstanding.
    In an embedded system the product is this repository and there is no
    pin: the two ends are the last handoff (a tag, a commit, or the issue the
    last brief was filed in) and the current tree.
@@ -76,8 +76,9 @@ tree, when the designer wants a preview of unreleased work), gather:
   designer's own description of each change. The published system carries
   the same history as `changelog.json` beside `index.json` and as the
   `/changelog/` page, so a developer without this checkout reads it there.
-  A version is its UTC release day and number that day (`2026.10.12-1`);
-  older releases may carry `MAJOR.MINOR.PATCH`.
+  Treat release labels as opaque. Managed releases use UTC day and
+  sequence (`2026.10.12-1`). For an unversioned publication, get the
+  immutable label assigned by the host before recommending a pin.
 - Website designs: from the Design System root,
   `git diff --stat PINNED_COMMIT RELEASE_COMMIT -- src/designs/` lists
   the routes and states that changed or were added; use the verified commit
@@ -136,8 +137,9 @@ Pinned now: <pinned version>. Pin: <current version>.
 ## Review
 - Routes, widths, and schemes to check after the port.
 - New routes to pair with their design in `timds.consumer.json`
-  `preview.designs` (`"/contact": "website:/contact"`), so the product's
-  review shows the design beside the route at desktop, tablet and phone.
+  `preview.designs` (`"/contact": "website:/contact"`). With a checkout,
+  previews can capture the design beside its route. With a published
+  bundle, include a link to the reference for comparison.
 ```
 
 Leave out sections with nothing in them. Link designs by their published

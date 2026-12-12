@@ -513,10 +513,9 @@ function soleAgent({ agents }) {
 }
 
 /** The system agent routes. A system has several agents, each found by its
- * key, and one event stream with its senders. An agent's log is read whole,
- * following hasMore with an advancing cursor; the stream is read a page at a
- * time. The host's own sentence says what a 404 means. */
-async function systemAgentRequest(command, host, system, { key, name, servers, gateway, server, tool, arguments: args, value, kind, after = 0, limit, event, seq, onAgentSelected } = {}) {
+ * key, and one event stream with its senders. The log follows hasMore unless
+ * onePage is requested. The stream always reads one page. */
+async function systemAgentRequest(command, host, system, { key, name, servers, gateway, server, tool, arguments: args, value, kind, after = 0, limit, onePage = false, event, seq, onAgentSelected } = {}) {
   try {
     if (command === "stream-senders") return await host.streamSenders(system);
     if (command === "stream-add") return await host.createStreamSender(system, { key, kind });
@@ -560,6 +559,7 @@ async function systemAgentRequest(command, host, system, { key, name, servers, g
       if (!page.hasMore) return { ...page, events };
       const next = page.events.at(-1)?.seq;
       if (!Number.isSafeInteger(next) || next <= after) throw new Error("The host returned an agent event cursor that does not advance.");
+      if (onePage) return page;
       after = next;
       page = await host.agentEvents(system, key, { after, limit });
     }

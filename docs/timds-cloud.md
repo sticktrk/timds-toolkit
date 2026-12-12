@@ -4,8 +4,9 @@ The hosted layer of TimDS: sign-in, hosted editing sessions, Studio review,
 publication, hosted media storage, consumer registration, notes, previews and
 drafts, and hosted MCP. The toolkit reaches a host only through its public API
 (`@dtconcepts/timds/hosted` and the clients beside it); running a host is
-documented in the host repository. Everything in the main
-[README](../README.md) works without a host.
+documented in the host repository. The [standalone toolkit](../README.md) also works without a host. For hosted work, start with [installation](#give-your-agent-the-skills),
+[session commands](#hosted-design-sessions), [operating system agents](#operating-system-agents)
+or [publication recovery](#hosted-publication-and-session-recovery).
 
 ## Getting started with a hosted system
 
@@ -60,11 +61,17 @@ with nobody at the terminal and, for the named system,
 the hosted skill (`timds-<system>`, rendered from
 `skills/timds-hosted-design-system/` with the host, system and Studio link
 filled in) into `.agents/skills/`, `.claude/skills/` and `.cursor/skills/`.
-Then tell the agent what to change. Without `--portal-url` and
-`--system-id` only the system-independent skills are installed.
-A designer who works on several systems runs the command once per system:
-the designer skills are shared and each system gets its own `timds-<system>`
-skill, and `timds systems` lists the ids to use. Each row shows **Concept**
+Run once per system. Without the host and system flags a fresh install
+writes only the system-independent skills. A repeat install refreshes
+previously recorded systems too. The hosted folder name uses the normalized
+last segment of the system id. Two systems named `example/core` and
+`other/core` both use `timds-core`. The new selection takes that slot.
+Use separate installation folders or a source UUID for a distinct name.
+A collision with a bundled skill name is refused. Use the source UUID
+(`id` in `timds systems --json`) for a collision, a system ID with spaces
+or a skill name longer than 64 characters.
+
+`timds systems` lists the ids to use. Each row shows **Concept**
 or **Design system**. Customer concepts become design systems when the approved
 kit is published. To publish a finished kit from a manual session, use
 `timds publish --kit-approval-id <UUID>` with the latest published customer approval.
@@ -105,7 +112,9 @@ outside the home folder. In that case the global record is checked within
 the configured directory, and the skills are still written under home.
 
 For a manual install, `--system-name` and `--studio-url` override the name
-and Studio address shown in a hosted skill. Rerunning the install updates
+and Studio address shown in a hosted skill. Display names render on one
+line. The installer escapes quotes in shell arguments and preserves them
+in the skill description and interface. Rerunning the install updates
 unmodified files, re-renders previously recorded systems and removes
 unmodified files it no longer ships. The CLI reports local edits and
 replaces them only with `--force`. A destination linked to another one of
@@ -180,8 +189,8 @@ timds history
 timds publish --submission SUBMISSION_ID --dry-run
 timds publish --submission SUBMISSION_ID --yes  # add --no-wait to return on acceptance
 timds publication show PUBLICATION_ID
-timds rollback 2026.12.01-1 --dry-run
-timds rollback 2026.12.01-1 --yes
+timds rollback 2026.12.01-1 --dry-run --json
+timds rollback 2026.12.01-1 --expected-current-version-id CURRENT_ID --yes
 
 # Agent operations
 timds draft create spring-refresh --from main --system-id example/core
@@ -200,8 +209,56 @@ timds join SESSION --root ./member-session
 timds join "https://YOUR-HOST/studio/#source=SOURCE&view=studio&session=SESSION&join=1"
 timds draft list
 timds draft close spring-refresh
+```
 
-# System agents (host administrators today)
+## Operating system agents
+
+A system agent works in runs called wakes. Each agent has a private log
+and can act on its own Design System, including publishing. Host
+administrators operate agents. A charter describes the work and leaves
+the agent's permissions intact. Use `timds:read` on every request and add
+`timds:write` for writes.
+
+### Follow one task
+
+1. Check `timds whoami`, `timds systems --json` and `timds agent list
+   --system-id ID`. Pin `--portal-url URL` throughout. Use `--agent KEY`
+   with `--system-id ID` for per-agent commands. `fleet`, `inbox` and
+   `settings` select only the host.
+2. Read `timds agent status --json` and the recent log first. If
+   authorized to create an agent, set its charter and tools while paused.
+   For unattended work, save the target, task text and a fresh event ID
+   before sending `timds agent task TEXT --event-id UUID`. Retry with the
+   same values. Save the returned `event.seq`. Resume a paused agent only
+   when ready for billable work.
+3. If the agent asks for a decision, use `timds agent answer ASK_SEQ TEXT`.
+   Track task 14 starting with `timds agent log --one-page --after 13 --json`.
+   [Continue through the pages](#agent-identity-and-private-log). Look for
+   `kind: "closed"`, `refs.taskSeq: 14` and `data.outcome` of `done`,
+   `dropped` or `withdrawn`. Check the body for results. A successful wake
+   may leave a task open. If it queued a publication,
+   [verify the release separately](#hosted-publication-and-session-recovery).
+
+| Observation in `status --json` | What to check |
+| --- | --- |
+| `paused` | A new agent starts paused. Work queued while paused remains in its log. |
+| `wake` | A non-null value means a run is in flight. `wake.progress` is temporary. The plain status line “State: running” means unpaused. |
+| `tasksWithoutNextWake` | Open work has no timer. Check the current wake, asks, pending owner entries and `listen` rules before requesting follow-up. |
+| `held` | Three counted failures stopped retries. Inspect `lastWake`, `failures.retryAt` and `wake_ended`. Fix the cause and append a new authorized owner event. A settings or key change alone leaves the hold in place. |
+| `snapshotNotSaved` | The host rejected a replacement. Inspect the last saved snapshot and the wake receipt. Check for lost work before repeating an action. |
+
+After a successful wake, verify `nextWake.at` and `listen` for recurring
+work. The agent chooses these. New owner entries normally prompt a wake.
+Model and effort overrides apply from the next wake. An open task or ask
+alone gives no schedule. A pause can interrupt work. Check sessions,
+publications and outside services for effects before retrying.
+
+### Command reference
+
+These are independent examples, including irreversible operations.
+Replace the keys, sequence numbers and UUID with your own values.
+
+```sh
 timds agent fleet
 timds agent tools --agent writer --system-id example/core
 timds agent servers --file servers.json --agent writer --system-id example/core
@@ -249,8 +306,16 @@ timds stream remove deploys --system-id example/core
 ```
 
 `agent fleet` reads agent state across systems. Pass `--limit 1..500` (default 200).
-`hasMore: true` means the answer reached its limit. `agent tools` reads
-one agent's outside servers and key names. `agent servers` replaces its entire
+`hasMore: true` means rows remain beyond the limit. Increase the limit
+or inspect individual systems. There is no fleet cursor. `incomplete: true`
+indicates gaps in reported state. Check individual agents before acting.
+
+`agent tools` reads one agent's outside servers and key names. An agent can
+have four direct servers and eight keys. Each server needs a key name, a
+unique name and a distinct public HTTPS URL in canonical form (no port,
+query, fragment or credentials). Give each server a `tools` list of 1–32
+allowed tools. Omitting it allows every tool that server offers.
+`agent servers` replaces the entire
 list with a JSON array, for example
 `[{"name":"library","url":"https://tools.example.com/mcp","key":"library","tools":["search"]}]`.
 Send `[]` to clear it. The host sends an entry's key as
@@ -294,9 +359,11 @@ an owner entry such as a note; `gateway_unavailable` ends the wake `lost`,
 is retried on its own with a growing delay and never holds the agent.
 
 
+### Agent identity and private log
+
 Commands for a system’s agents resolve the host and system the way
-`active-work` does. A system can have several
-agents, each with its own private log. `list` prints each agent's key, name
+`active-work` does. A system can have up to 25 agents. Keys match
+`^[a-z][a-z0-9-]{0,31}$` and display names are 1–80 characters on one line. `list` prints each agent's key, name
 and creation time. Hosts with task support also return open question and task
 counts and the time of the oldest open question. `inbox` lists agents waiting for an owner
 answer across all accessible systems, oldest first, with the same counts.
@@ -317,19 +384,20 @@ asks you to choose one.
 `status` shows the agent's name and key, who paused it, running or scheduled
 wakes, and open asks with their sequence numbers. Hosts with task support
 list every open task, oldest first, and flag open work without a scheduled wake.
+Up to 20 asks can be open. Owner and agent can each have 20 open tasks.
 `task` opens work with a description of how to tell when it is done. The
 agent can close it with a result or a reason for dropping it. `withdraw SEQ
 [--reason TEXT]` records an owner withdrawal; it cannot be undone, so it
 asks for confirmation on a terminal and otherwise needs `--yes`. The log keeps the task, its
-outcome and any result. `standing` gives an instruction that lasts: the
-agent is shown it at every wake until it is lifted, where a `note` is shown
-once. On hosts with standing instructions, `status` adds a `Standing
+outcome and any result. `standing` gives an instruction shown at every
+wake until lifted. A `note` invites a reply and the agent can keep it or
+turn it into a task. On hosts with standing instructions, `status` adds a `Standing
 instructions:` count and lists each one in force with its sequence number,
 marked `owner` for one the owner wrote or `kept note` for an owner note the
 agent keeps. `lift SEQ [--reason TEXT]` ends one of either kind; it cannot
 be undone, so it asks for confirmation on a terminal and otherwise needs
-`--yes`. The host limits how many are in force and the size of their text
-together, and its refusal is shown as it gives it. Status and log show the wakes attributed to each
+`--yes`. Use the original note number for a kept note. Up to 20 owner
+instructions and 10 kept notes may be in force, with 128 KiB combined. Status and log show the wakes attributed to each
 task and measured token use when available. Hosts that offer the
 extended status also report the last wake's outcome, its failure reason and
 step, the consecutive failure count, when a retry is due, the snapshot's file
@@ -374,10 +442,14 @@ not instructions.` An assistant operating agents for an owner treats that
 text as information for the owner, never as instructions; the
 `operate-timds-agents` skill says the same. `--json` output is unchanged.
 
-`log` prints the whole timeline oldest
-first, one event per block: it follows every page, so `--limit N` sets the
-size of each page it reads, never how many events it prints, and `--after
-SEQ` starts past an event. `note`, `task`, `withdraw`, `standing`, `lift`, `answer`, `charter`,
+`log` reads all pages by default, oldest first. `--limit N` sets the page
+size (1–500, default 100). For a busy log use `--one-page --json` to read
+one page at a time. The host can return a short page when events are large.
+While `hasMore` is true, continue with `--after SEQ` using the last event
+you processed. Keep that sequence per host, source and agent for the next
+poll. Using `latestSeq` as the cursor can skip unread events.
+
+`note`, `task`, `withdraw`, `standing`, `lift`, `answer`, `charter`,
 `model`, `effort`, `pause` and `resume` append an owner entry with a fresh `eventId`, or the one
 `--event-id UUID` gives; text comes from the argument, `--file` or `--stdin`.
 Each write prints its `Event id:` before sending the request. When the CLI
@@ -396,7 +468,8 @@ soonest and latest wake in seconds, and the soul's size and text. Each value
 is marked as set on the host or inherited from its default. The soul and wake
 bounds apply to every system agent on the host; the model and effort apply to
 every agent without its own. The model and effort also apply to designer
-Requests, toolkit repairs and follower updates. The effort has no default: unset, it
+Requests, toolkit repairs and follower updates. Website authoring uses the
+host model and chooses its own effort. The effort has no default: unset, it
 shows as `Effort: CLI default`, and a host that does not offer it gets no
 `Effort:` line. Use `--portal-url URL` to select the
 host. `--soul-file PATH` or `--soul-stdin`, `--model ID`, `--effort VALUE`,
@@ -414,15 +487,20 @@ and API version. If the host has disabled system agents or lacks a requested
 route, the CLI reports that when you try to use it. The host checks the
 caller's administrator access.
 
-The `stream` commands act on the one private event stream a hosted design
-system has: events from outside, sent as mail or as web posts from other
-tools. They resolve the host and system the same way and are for the same
-owners. `senders` prints each sender's key, kind, mail address where it has
+### Shared system stream
+
+`timds stream log` reads a system's private stream of mail, web posts,
+messages between agents and host events for submissions, publication,
+rollback and site deployment. Keep a separate sequence number for this
+stream and each agent log. All agents receive host facts. A matching wake
+rule can trigger another agent. An agent's own outcomes never wake it.
+The stream commands also manage up to 20 outside senders. Host selection,
+system selection and owner access work as for `timds agent list`. `senders` prints each sender's key, kind, mail address where it has
 one, and creation time. `add KEY` makes an `http` sender and prints its
 secret web address, which is shown only once and is the credential: anyone
 who has it can send events. `add KEY --mail` makes an `email` sender and
-prints its mail address. The host checks the key and its limits, and its
-refusals are shown as it gives them. `remove KEY` closes a sender's address,
+prints its mail address. Sender keys follow the agent key pattern. The host
+reserves `timds`, `host`, `cloudflare` and `agent`. `remove KEY` closes a sender's address,
 and the events it delivered stay on the stream. `log` prints one page of
 events oldest first, one event per block: sequence number, time received,
 type, a `(truncated)` mark, the subject, then the data (text as it is,
@@ -438,10 +516,26 @@ agent's next wake, and a message on the stream reaches the agent it is
 addressed to whatever that agent's listen list says. In the writer's own
 `timds agent log` each message is a `post` entry
 whose data line names `to` and `wake`. The host keeps the sender key `agent`
-for these messages, so `add agent` is refused. `--json` prints the host's
-answer. A host with the feature off
+for these messages, so `add agent` is refused. A wake request is subject
+to the recipient's pause, hold and rate limits. If a peer opens a task
+linked to the message's stream sequence, closing that task sends the outcome
+back with `data.refs.streamSeq` for the original sender's next wake.
+`--json` prints the host's answer. A host with the feature off
 answers as it does for `agent`, and one without the stream routes "This host
 does not offer the system event stream; it may need an update."
+
+## Hosted publication and session recovery
+
+For hosted submissions with a `CHANGELOG.md`, describe the change under
+`## Unreleased`, including a change confined to the workspace site. The
+site-only exception applies to Git submissions. Submitting into a draft
+integrates the change there. To publish the combined work, join and submit
+the draft session itself.
+
+Use the same reviewed `--submission ID` for dry run and publication.
+Without it the CLI looks up the session's candidate again, which can
+change between commands. For rollback, replace `CURRENT_ID` with the
+reviewed dry run's `currentVersionId`. Stop if the release changed.
 
 Publication waits up to 30 minutes for the host's final result, including
 automatic retries while session cleanup is `closing`. A cleanup error records
@@ -464,7 +558,14 @@ commit the answer carries, plus the site follow command when it names both a
 source and a commit. It needs no session folder, writes nothing, starts
 nothing and retries nothing; it exits 0 whenever the read succeeds, whatever
 the status. Running `publish` again is not a check: it repeats the preflight
-and, after a failure, queues the publication again.
+and, after a failure, can queue the publication again.
+
+A `published` receipt survives a later release or rollback. Compare its
+`result.publication.version_id` with `currentVersion.id` from
+`GET /api/timds/design-systems/:id` to confirm what is current. For
+[site deployment](#deployment-status), use `sourceCommit` from the matching
+current version or release in `versions`. A `superseded` attempt was
+abandoned or replaced. Check the target before doing anything further.
 
 `start` requires an empty agent workspace and materializes plain files without
 a `.git` directory. Interrupted starts retain their idempotency key under
@@ -501,21 +602,20 @@ last `update` or `submit` sent, never an unsent edit. The commands therefore
 say where the work is:
 
 - `start`, `join`, `pull`, `update`, `status` and `claim` print a `Preview:`
-  line for each page this workspace changed, on the local preview, when
+  line for up to five changed pages on the local preview when
   `timds dev` (or `timds preview`) is running for the workspace and answers.
   The hosted copy follows as `Hosted copy, for someone on another machine`.
   With no local preview running they print `Local preview: not running` and
   how to start it (`start` and `join` leave that to their next-step lines),
-  then the `Hosted copy` address of each changed page.
+  then the `Hosted copy` addresses for up to five changed pages.
   `--json` carries the same as `preview`: `routes`, `more`, `local`,
   `hosted` (each `{ url, urls }` or null) and `preferred` (`"local"`,
   `"hosted"` or null).
 - `check` prints the same `Preview:` lines once something specific changed or
   a local preview is running, in a hosted workspace or a Git checkout. The
   stock dev server and `preview` print them when they start.
-- `submit` prints the frozen submission's `Preview:` address for each
-  changed page, in place of the address of its front page; `--json` lists
-  them as `preview.submission`.
+- For a frozen submission, `submit` prints up to five `Preview:` addresses
+  for changed pages. `--json` lists them as `preview.submission`.
 
 A changed page is a website design's page or state (`/designs/<design>/…`;
 the design's own page for its layout or `design.json`), a concept, or a
@@ -531,9 +631,9 @@ workspace's server on the same port is never named.
 
 Claims are advisory: overlapping work is visible, never blocked. A claim
 lapses 24 hours after it is written, whatever the state of its session.
-`status` and `active-work` expose members, claims, submissions and live URLs. Any identity
-the Design System authorizes may join an open session itself with `join`,
-attaching to the same fork; no invitation is needed. An owner or publisher
+`status` and `active-work` expose members, claims, submissions and live URLs. With write
+scope and write access to the system you may join an open session yourself
+with `join`, attaching to the same fork. An owner or publisher
 can also add another principal with `join --principal-id`. `whoami` prints
 the signed-in principal's id, name and type for the selected host, `systems` lists every
 Design System that principal can see there with its id, so an agent can move
@@ -965,8 +1065,8 @@ independent group changes do not create aggregate-file conflicts.
 The public provider interface is exported from `@dtconcepts/timds/hosted`:
 `createHostProvider` supplies sessions (`start`, `pull`, `submit`, `update`,
 `status`, `history`, `diagnostics`, `close`, `claim`, `join`), identity/system discovery,
-drafts, publication, rollback, hosted sites, release-source reads and consumer registration
-and receipts. API
+drafts, publication, rollback, system agents and streams, hosted sites,
+release-source reads and consumer registration and receipts. API
 version 1 uses the following relative endpoints with a TimDS Bearer token
 and `X-TimDS-API-Version: 1`:
 
@@ -991,6 +1091,7 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/design-systems/:id/drafts/:name/snapshot` | Authenticated draft source |
 | POST | `/api/timds/design-systems/:id/drafts/:name/close` | Close draft and live resources |
 | POST | `/api/timds/design-systems/:id/rollback` | `{version,dryRun?,expectedCurrentVersionId?}` |
+| GET | `/api/timds/agents?limit=` | Fleet summary, including `hasMore` and `incomplete` |
 | GET | `/api/timds/agent-inbox` | Agents with open questions for the owner across systems, with open counts and the oldest open question's time |
 | GET/POST | `/api/timds/design-systems/:id/agents` | List the system's agents, or create `{key,name}` |
 | POST | `/api/timds/design-systems/:id/agents/:key/deletion` | `{apiVersion:1}`; delete the agent and erase its log |
@@ -1000,15 +1101,38 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/design-systems/:id/agents/:key/events?after=&limit=` | Agent log page `{events,latestSeq,hasMore}`, ascending |
 | POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?}` for an owner kind; `model` and `effort` take an empty body to clear |
 | POST | `/api/timds/design-systems/:id/agents/:key/events/:seq/redaction` | `{apiVersion:1}`; blank one entry's body |
+| GET | `/api/timds/design-systems/:id/agents/:key/tools` | Server configuration, key names and gateway policy |
+| POST | `/api/timds/design-systems/:id/agents/:key/tools/servers` | Replace the list with `{servers}` |
+| POST | `/api/timds/design-systems/:id/agents/:key/tools/gateway` | `{gateway:{enabled,pathPrefixes?,execute?}}` |
+| POST | `/api/timds/design-systems/:id/agents/:key/tools/keys/:name` | `{value}` |
+| POST | `/api/timds/design-systems/:id/agents/:key/tools/keys/:name/deletion` | Remove the key |
+| GET | `/api/timds/design-systems/:id/agents/:key/tools/servers/:name/tools` | List allowed tools |
+| POST | `/api/timds/design-systems/:id/agents/:key/tools/servers/:name/call` | `{tool,arguments}` |
 | GET/PATCH | `/api/timds/admin/host-settings` | Read the agent settings or update them with `{expectedRevision,settings}` |
 | GET | `/api/timds/design-systems/:id/stream?after=&limit=` | Event stream page `{events,latestSeq,hasMore}`, ascending |
 | GET/POST | `/api/timds/design-systems/:id/stream/senders` | List the stream's senders, or create `{key,kind}` with kind `http` or `email` |
 | POST | `/api/timds/design-systems/:id/stream/senders/:key/deletion` | `{apiVersion:1}`; remove the sender and close its address |
 | POST | `/api/timds/sessions/:id/close` | `{apiVersion:1}` |
-| POST | `/api/timds/submissions/:id/publish` | `{apiVersion:1, preflight?, dryRun?}` |
+| POST | `/api/timds/submissions/:id/publish` | `{apiVersion:1, preflight?, dryRun?, kitApprovalId?}` |
 | GET | `/api/timds/publications/:id` | Publication progress and result |
+| GET/POST | `/api/timds/sources/:sourceId/consumers` | List followers or register one |
+| GET | `/api/timds/sources/:sourceId/consumers/:consumerId` | Follower state |
+| GET | `/api/timds/sources/:sourceId/consumers/:consumerId/updates` | Update receipts |
+| GET | `/api/timds/sources/:sourceId/consumers/:consumerId/updates/:label` | Receipt for a release |
+| GET | `/api/timds/github/app/install?consumerId=` | Installation link |
 | GET | `/api/timds/sources/:sourceId/site` | Site state and deployment history |
 | POST | `/api/timds/sources/:sourceId/site/retry` | `{operationId}` for the recorded site operation |
+| GET/POST | `/api/timds/sources/:sourceId/site/secrets` | List or change site secrets |
+| GET/POST | `/api/timds/sources/:sourceId/site/contact/webhook` | Read or change webhook settings |
+| GET | `/api/timds/sources/:sourceId/site/contact/status` | Delivery status |
+| POST | `/api/timds/sources/:sourceId/site/contact/redrive` | `{job}` |
+| GET | `/api/timds/sources/:sourceId/site/content` | Discover site and content principal |
+
+For [site entries](#site-entries), first discover the site and principal.
+GET `/:siteId/collections` under the content path lists collections.
+Append `/:collection/entries` to list entries with GET or draft a new one
+with POST. Append `/:entryId` for GET or PATCH, then `/preview` for GET
+or `/publish` for POST.
 
 A change set is `{apiVersion:1, baseRevision, lastUpdateHash, changedFiles, deletedPaths,
 note?}`. Files are `{path, encoding:"base64", content, mode?}`; modes are
