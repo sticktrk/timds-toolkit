@@ -75,7 +75,7 @@ What you saw decides what you do:
 | The command ended | What happened | What to do |
 | --- | --- | --- |
 | after the `Publication` line | The host accepted it. | Record the publication id and the submission id. You are done unless you were asked to follow the release. |
-| with a confirmed preflight failure | This attempt stopped before requesting publication. | Resolve the error before trying again. |
+| before the `Submission` line, with the output intact (an error, or your own timeout such as exit 124) | Nothing was requested. | Fix what the error names, or allow more time, then run the same command again. |
 | after the `Submission` line, with no `Publication` line | The host may have accepted it. | Do not run it again. Find the publication first, as below. |
 
 If output was lost or truncated, treat acceptance as unknown even if you
@@ -125,9 +125,10 @@ and leave the decision to them. Do not publish again to be safe.
 ## Verify the release and site
 
 Read `timds publication show PUBLICATION_ID --json`. The receipt may
-omit the commit. With an authenticated client, read
-`GET /api/timds/design-systems/SOURCE_UUID` on the same host with API
-version 1. Match `result.publication.version_id` from the receipt to
+omit the commit. Read the system with a client that is already signed in:
+the host's MCP `get_system` tool, or inside a system agent wake a fetch of
+`GET /api/timds/design-systems/SOURCE_UUID` with API version 1, made the
+way its `TOOLS.md` shows for submissions. Never copy the CLI's saved token into a command. Match `result.publication.version_id` from the receipt to
 `currentVersion.id` or a row in `versions` and take that row's
 `sourceCommit`. Only a match to `currentVersion.id` confirms that release
 is current. History is bounded. A `published` event for the same
