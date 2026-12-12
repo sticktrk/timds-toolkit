@@ -54,9 +54,9 @@ retain their declared prerequisites. The agent runs these steps for the designer
    (the starter serves `http://127.0.0.1:4321`, with website designs under
    `/designs/`; a system with no `workspace.dev` command falls back to
    `preview` on 4400). Give the designer the address of what they are about
-   to work on, not only the front page: the server and every later `check`
-   print a `Preview:` line for each page the workspace has changed, and a
-   design's own address is `/designs/<design>/`. If that
+   to work on, not only the front page: when the URL is known, look for up to five changed pages in the
+   `Preview:` lines and a count of additional pages. A design's own
+   address is `/designs/<design>/`. If that
    port is busy, use `npm run timds -- dev --port 4322`; do not stop another
    workspace's server. The starter server does not watch files: after every
    edit you make, rerun `npm run timds -- check` and tell the designer to
@@ -72,9 +72,10 @@ Git commands, and follow the installed hosted skill for that system
 (`timds-<system>`, which `timds skills install` renders) to sign in, start or
 join a session; when no session exists yet, that skill's start or join
 step comes first. The local preview stays the one the designer looks at:
-the session's hosted copy shows only what the last `timds update` sent. Run the CLI there as
-`npx --yes @dtconcepts/timds@latest <command>` (a session folder has no
-package script for it), and skip step 3 and the branch in step 2.
+the session's hosted copy shows only what the last `timds update` sent.
+Skip step 2. Keep step 3 for an npm workspace. Follow the hosted skill's
+CLI selection, typically `npx --yes @dtconcepts/timds@latest <command>`
+in npm mode.
 
 ## Tell the designer where things stand
 

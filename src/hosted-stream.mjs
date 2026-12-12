@@ -11,16 +11,18 @@ export const STREAM_USAGE = `  timds stream senders ${common}
 const help = `Usage:
 ${STREAM_USAGE}
 
-  A hosted design system has one private stream of events from outside: mail
-  and web posts from other tools. Owners (host administrators today) add and
+  A hosted design system has one private stream for mail, web posts, agent
+  messages and host events about submissions, publications, rollbacks and
+  site deployments. Owners (host administrators today) add and
   remove its senders and read it. add gives a sender a secret web address to
   post to, or a mail address with --mail. A web address is shown only once and
   is the credential: anyone who has it can send events. remove closes a
   sender's address, and the events it delivered stay on the stream. log prints
   one page of events, oldest first: --limit N sets how many events the page
-  holds at most, and --after SEQ continues past an event. It also shows what
-  the system's agents wrote to each other, as events whose type begins with
-  agent. The host checks keys and limits and answers with its own message.
+  holds at most. Pass the last stream sequence to --after SEQ to continue.
+  Each agent log has separate sequence numbers. Messages between agents use
+  agent.FROM.TO. An agent's own publication and site events never wake it.
+  The host reserves the sender keys timds, host, cloudflare and agent.
   --json prints the host's answer as-is.
 `;
 // Digits Number() carries exactly; the host decides which numbers it accepts.

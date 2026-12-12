@@ -54,9 +54,11 @@ repository root, so each one is also a slash command.
    version.
 3. Run `__TIMDS_CLI__ check`, then `__TIMDS_CLI__ brand`. `check` builds
    `dist/` and validates it; `brand` lists what the brand kit still lacks,
-   with the fix for each gap. The ordinary starter passes with two expected
-   warnings: no `brand/voice` page and no annotated logo. A brand kit authors
-   its Voice page, reports its assumed sample voice, and still needs a logo.
+   with the fix for each gap. The ordinary starter has two brand
+   warnings for the missing `brand/voice` page and annotated logo. A brand kit
+   authors its Voice page, reports its assumed sample voice, and still needs a
+   logo. Either starter also warns when a versioned system has concepts and
+   no approved direction. Only approve a concept after a design decision.
    `__TIMDS_CLI__ check --json` returns findings with the workspace-relative
    path and one-based line when a validator identifies the authored value.
 4. Read `.agents/skills/timds-edit-design-system/SKILL.md` at the repository
@@ -216,7 +218,7 @@ the designer reviews and the developer later ports released whole-page designs.
 
 A concept is a proposal stored in `src/concepts/<id>/concept.json` beside its pieces. Take colors, fonts and media from the system. Read a concept to learn the direction and its reasons, or because the task is about that concept.
 
-Review the directions under `/concepts/`. Add a proposal with `__TIMDS_CLI__ concepts add PATH [--id ID]` or seed the sample in an existing system with `__TIMDS_CLI__ concepts init`. Mark at most one concept approved. Put a card into a page with `{{concept:ID}}`, list the approved direction with `{{concepts:approved}}`, and run `__TIMDS_CLI__ check`. A revision keeps its id. A new direction gets a new id. Hiding archives a concept. A published concept is public. Use `__TIMDS_CLI__ concepts list` to inspect all directions and `__TIMDS_CLI__ concepts hide ID` to archive a proposal. Put published raster pieces in the media catalog under `media/concepts.json` and reference each by its key.
+Review the directions under `/concepts/`. Add a proposal with `__TIMDS_CLI__ concepts add PATH [--id ID]` or seed the sample in an existing system with `__TIMDS_CLI__ concepts init`. Mark at most one concept approved. Put a card into a page with `{{concept:ID}}`, list the approved direction with `{{concepts:approved}}`, and run `__TIMDS_CLI__ check`. A revision keeps its id. A new direction gets a new id. Hiding archives a concept. Everyone who can read a release can still see its archived concepts. Use `__TIMDS_CLI__ concepts list` to inspect all directions and `__TIMDS_CLI__ concepts hide ID` to archive a proposal. Put published raster pieces in the media catalog under `media/concepts.json` and reference each by its key.
 
 ## Website designs
 
@@ -593,15 +595,16 @@ them, logos, asset formats), so what reaches the kit reaches every tool.
    article designs, and add the client's pages, each state as its own file,
    using only the system's classes. Add a layout piece or component to
    `src/styles/system.css` and `web/components` when a page needs one.
-7. Run `__TIMDS_CLI__ check` until it passes without warnings and
-   `__TIMDS_CLI__ brand` lists the logo and the voice guidance.
+7. Run `__TIMDS_CLI__ check` until it passes. Review any remaining warnings
+   and verify `__TIMDS_CLI__ brand` lists the logo and the voice guidance.
 8. Inspect `__TIMDS_CLI__ preview` at desktop and mobile widths, the designs
    under `/designs/` included.
 9. Append the change after the existing notes under `## Unreleased` in
    `CHANGELOG.md`, preserving existing notes and their order: one or two
    sentences for the people who use the system, led by the area it touches
-   (`Brand · Color: ...`, `Print DS: ...`). `submit` refuses a change
-   without one.
+   (`Brand · Color: ...`, `Print DS: ...`). When the file exists, Git `submit`
+   checks for a note unless the branch and working tree change only the
+   workspace site.
 
 ## Source and artifact boundary
 
@@ -625,7 +628,8 @@ them, logos, asset formats), so what reaches the kit reaches every tool.
 - The starter viewer resolves `{{media:KEY}}` to a catalog asset's optional regular `src/assets/` path; its published URL and metadata remain in the media catalog. Missing keys use labeled stock fallbacks. An explicitly named missing path, a link, or traversal fails the build. Existing pages may still reference a published asset by its stable `publicUrl`. A framework viewer can resolve keys with `resolveMediaSource` and serve staged local files with `localMediaResponse` from `@dtconcepts/timds/media`.
 - TimDS measures video and audio metadata with `ffprobe` during `assets add`.
 - Commit the returned stable record in the authored `media/<group>.json` and
-  regenerated `media.json` (or `media.json` alone without a contract layout).
+  regenerated `media.json`. Without a contract layout, commit the changed
+  `media.json` or `media/concepts.json` records.
   Never place access tokens, R2 credentials, object keys, expiring signed URLs,
   `.timds/local-media.json`, or raw `media-local/` files in Git.
 - Small optimized images, icons, and fonts required to render the viewer may remain in `dist/` within the artifact limits.
@@ -824,7 +828,13 @@ at the repository root has the detail.
   original into the ignored local workspace, and
   `__TIMDS_CLI__ assets backfill-metadata` to repair older records from stable
   public URLs without re-uploading them.
-- Publication: the portal's Automatic updates setting controls promotion of
+- For an authorized hosted release, review `__TIMDS_CLI__ publish --submission ID --dry-run`
+  from the session and confirm the same submission with `__TIMDS_CLI__ publish --submission ID`.
+  If using `--yes --no-wait`, keep the returned publication ID. Acceptance
+  starts the job. `publication show PUBLICATION_ID` reports its outcome and
+  `site show` reports any hosted site deployment separately.
+- For standalone Git publication outside a hosted workspace and without
+  `--submission`, the portal's Automatic updates setting controls promotion of
   each release candidate: ON releases the root; OFF requires operator
   publication in the portal. Only when authorized, `__TIMDS_CLI__ publish`
   builds, pushes the artifact ref and requests promotion with an unbound
@@ -840,7 +850,9 @@ at the repository root has the detail.
   holds the publisher's right, a person or an agent, publishes and rolls
   back. Follow the installed system-specific hosted skill and the Cloud
   reference linked above. The agent runs the CLI to start or join a session,
-  edits, checks, and sends `submit --note INTENT`. In a shared session it
+  edits, checks, and sends `submit --note INTENT`. If `CHANGELOG.md` exists,
+  hosted `submit` requires an Unreleased note even for site-only work.
+  In a shared session it
   first reads `active-work`, claims paths with `claim --on GLOB,... --note
   INTENT`, and shares work in progress with `update --note INTENT`. Claims
   are advisory. A named draft has members and no expiry; `start --draft NAME`

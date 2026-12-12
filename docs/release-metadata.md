@@ -201,8 +201,8 @@ installs (`consumer scaffold emdash --workspace`, see
 }
 ```
 
-The example is abridged at version 3; this release's `version` is 11, with
-one `history` entry for each version from 1 to 11.
+The example stops at version 3. This release's `version` is 13, with one
+`history` entry for each version from 1 to 13.
 
 `version` equals `templates/emdash/site.json` `version`, the `template` a
 site records in `.timds/emdash.json`; `history` has one entry per version from
@@ -225,7 +225,7 @@ Hosted workspace templates use `emdashWorkspaceContract: 3` and
 `emdashCompositionContract: 1`. Template 5 adds `emdashTrackingContract: 1`
 for the contact schema. Template 6 retains that tracking contract and extends
 contact forms to mounted previews and custom layouts. Template 7 raises it to
-`emdashTrackingContract: 2`, and templates 8 through 11 use template 7's
+`emdashTrackingContract: 2`, and templates 8 through 13 use template 7's
 capabilities: a hosted build of any of them acknowledges
 `{ template: 7, workspace: 3, sections: 2, composition: 1, tracking: 2 }`. The host selects the acknowledgment from the site's
 recorded template and verifies the matching build metadata. Standalone Astro
@@ -244,6 +244,6 @@ fallback.
 `src/release-metadata.test.mjs` checks both kinds against actual initialization,
 template versus rendered skill hashes, authored/conditional boundaries, packed
 package import and declarations outside the checkout without dependencies,
-deterministic explicit inputs, and invalid schema/resource failures. Run
-`npm test` and `npm run pack:check` before publishing a release containing a
-metadata change.
+deterministic explicit inputs, and invalid schema/resource failures. CI runs
+`npm test` and `npm run pack:check`. Agents run `node --test src/release-metadata.test.mjs`
+when a targeted check is needed and `npm run pack:check` before committing.

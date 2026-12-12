@@ -357,7 +357,9 @@ preparation and rendering generate each scene's narration with Edge TTS,
 then finalize footage and captions using the measured word timings. A speech
 failure stops the render instead of returning a silent video.
 
-Use Python with `edge-tts` installed. For lab narration TimDS selects `--python`, then
+Use Python with `edge-tts` installed. Both `video lab NAME` and
+`video lab --serve` accept `--python PATH` and `--voice NAME`. The server
+applies them to each render it starts. TimDS selects `--python`, then
 `TIMDS_PYTHON`, then the client's `.venv-tts` Python if present, then `python3`.
 The default voice is `en-US-AriaNeural`; override it with `--voice` or declare
 `voiceover: { "voice": "en-US-AriaNeural", "rate": "+0%", "pitch": "+0Hz" }`

@@ -22,18 +22,20 @@ node bin/timds.mjs <command> --root /path/to/client-design-system   # run the CL
 node bin/timds.mjs starter sync --root /path/to/client-design-system  # re-sync a starter-based system (every upgrade does it too)
 ```
 
-CI (`.github/workflows/ci.yml`) runs `npm ci && npm test && npm run pack:check`
-and `node scripts/check-starter-history.mjs` on Node 24 for every pull
-request and master push. The native executables (`binary.yml`, a matrix of
-native macOS arm64 and Linux x64 runners) and the shared upgrade proof
-(`npm run test:shared-upgrades` and `scripts/check-brand-kit-rendering.mjs`,
-Remotion plus a browser) run only when the change matches the path filters
-in `ci.yml`'s `changes` job (the `binaries` and `upgrades` regexes there are
-the source; roughly the binary, executable and runtime modules, the package
-files and the two workflows; and `video/`, `templates/`, `skills/`, the
-video, starter, brand-kit and core modules and the proof scripts) or on a
-manual run. A release rebuilds and verifies the executables in `release.yml`;
-the upgrade proof never runs there. A newer push to a pull request cancels
+CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm test`,
+`npm run check:read-tools`, `npm run pack:check`,
+`node scripts/check-starter-history.mjs` and
+`node scripts/check-posting-template.mjs` on Node 24 for every pull request,
+master push and manual run. The `changes` job selects three more checks by
+path. Manual runs select all three.
+
+- `binaries` runs `binary.yml` on native macOS arm64 and Linux x64 runners.
+- `upgrades` runs `npm run test:shared-upgrades` and
+  `node scripts/check-brand-kit-rendering.mjs`.
+- `emdash` runs `node scripts/check-emdash-article-publishing.mjs`.
+
+A release rebuilds and verifies the executables in `release.yml`.
+The upgrade proof never runs there. A newer push to a pull request cancels
 its running checks. Agents leave the full suite to PR CI and run the package
 check before committing.
 
@@ -81,16 +83,22 @@ must be added to both.
 dispatcher over `command` + positional args. `helpText()` in the same file is
 the public inventory (`timds --help`) and every usage line there has a
 branch: `version`, `run`, `init`, the hosted session set (`start`, `pull`,
-`update`, `status`, `history`, `sessions close`, `join`, `whoami`,
+`update`, `status`, `history`, `diagnostics`, `sessions close`, `join`, `whoami`,
 `systems`, `principals`, `claim`, `active-work`, `draft create|list|close`,
-`rollback`), `agent list|inbox|create|delete|rename|status|snapshot|log|note|task|withdraw|standing|lift|answer|charter|pause|resume|redact|settings`
-(the system agent, delegated to `runSystemAgentCli` in `src/hosted-agent.mjs`),
+`rollback`, `publication show`),
+`site show|retry`, `site content list|read|preview|draft|publish`,
+`site secrets status|set|unset`, `site webhook status|set|unset`,
+`site contact status|redrive` (`src/hosted-site.mjs` and `src/site-secrets.mjs`),
+`agent list|fleet|inbox|create|delete|rename|status|snapshot|log|note|task|withdraw|standing|lift|answer|charter|model|effort|pause|resume|redact|settings`,
+`agent tools`, `agent servers`, `agent gateway on|off`, `agent key set|remove`,
+`agent tool list|call` (delegated to `runSystemAgentCli` in `src/hosted-agent.mjs`,
+see [TimDS Cloud](docs/timds-cloud.md) for the user workflow),
 `stream senders|add|remove|log` (the system event stream, delegated to
 `runSystemStreamCli` in `src/hosted-stream.mjs`),
 `upgrade`, `dependencies check`, `login` and `auth
 login|status|logout`, `skills install`, `defaults`, `designs init`, `concepts
 init|add|list|hide`, `starter
-sync|status|migrate`, `shoot`, `feed`, `sever`, `installation adopt`, `doctor`, `brand`,
+sync|status|migrate`, `shoot`, `feed`, `sever`, `installation adopt`, `doctor`, `brand`, `themes`,
 `dev`, `check`, `extract`, `publish`, `artifact publish`, `preview`, `diff`, `assets` (alias
 `media`) `list|add|backfill-metadata|publish|pull`, `video` (its own
 `VIDEO_HELP` in `src/video.mjs`), `mcp [edit]` and `mcp read`, `submit`, and
@@ -123,14 +131,16 @@ workspace loading can regenerate compatibility views.
 Design-system build/dev/check are delegated to the commands declared in
 `timds.json` `workspace.*`; the stock commands invoke the package viewer.
 Custom build steps belong in `workspace.after.build`.
-`checkWorkspace` (`check`) validates the offshoot records, runs the workspace
-`build`, renders the designs (`buildWorkspaceDesigns`) and the changelog
+`checkWorkspace` (`check`) validates the offshoot records and starter level,
+runs the workspace `build`, renders the designs (`buildWorkspaceDesigns`),
+concepts (`buildConcepts`) and the changelog
 (`buildWorkspaceChangelog`), runs the workspace `check` command, checks the
 designs, copies the consumer bundle (`buildWorkspaceBundle`), extracts the
 derived layer, then `validateArtifact` walks `dist/` (size/depth/symlink
 limits, internal link resolution), then the video check when video is
 enabled, then `--require-clean-dist` compares the rebuilt artifact with the
-committed one.
+committed one. `check --json` reports structured findings with the source path
+and line when available.
 
 Human-readable progress goes through `output()` in core, which routes via
 `setOutputStream` / `runWithOutputSink`. This matters because the stdio MCP
@@ -404,7 +414,8 @@ The starter's views (Brand, Web DS,
 Digital DS, Social DS, Print DS, and Use, the toolkit's own guidance on
 consuming a system) are the canonical structure; client systems are a source
 of ideas, not a mirror. Planned pages are never built, so a fresh scaffold
-keeps its two expected brand warnings. The kit instead authors its Voice page,
+keeps its two expected brand warnings. A versioned system with concepts and
+no approved direction also reports a warning. The kit authors its Voice page,
 reports the assumed sample voice, and reports no logo until its media is filled.
 Its template formats render in Minimal, Accent, Bold and Photo treatments.
 The ordinary starter's sample design (`website`: home, the default About,
@@ -470,8 +481,12 @@ leave the full suite to PR CI and do not write unit tests.
   answers with its token), and the session's hosted copy. `check`, the stock
   dev server, `preview`, the hosted commands and `submit` print its lines:
   local first, deep links to the changed pages, never only the front page.
-- `src/publish.mjs` is `timds publish` (build, push `artifact.publishRef`,
-  request portal promotion); `src/publication-snapshot.mjs` stamps a
+- `timds publish` selects hosted publication in `src/hosted.mjs` with
+  `--submission` or a hosted workspace. `--no-wait` returns on acceptance.
+  `timds publication show ID` reports publication status and `timds site show`
+  reports site deployment separately. The standalone Git path in `src/publish.mjs`
+  builds, pushes `artifact.publishRef` and requests portal promotion.
+  `src/publication-snapshot.mjs` stamps a
   workspace-free publication, `src/artifact-files.mjs` holds the artifact
   limits and file walk, and `src/git-blobs.mjs` reads committed trees.
 - `src/upgrade.mjs` is `upgrade --version` and `dependencies check` (one

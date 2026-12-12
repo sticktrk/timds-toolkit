@@ -430,10 +430,9 @@ having no port yet; the `timds-update-design-system` skill ports it.
 
 ### Article sections
 
-Template versions 3 and 4 declare their sections in `site/sections.json` with declaration
-version 2. A fresh
-site has the same single `articles` section. Any non-empty set can replace
-it; `articles` is not mandatory:
+Template 3 introduced section declaration version 2, which the current
+template still uses in `site/sections.json`. A fresh site starts with a
+single `articles` section. You can replace it with any non-empty set.
 
 ```json
 {
@@ -963,9 +962,10 @@ other:
   and only when the repository root is not itself a consumer
   (`timds.consumer.json`, or `consumer` in `.timds/installation.json`): a
   product's own consumer skills never enter a system submission. Deleting
-  an owned skill folder whole is staged too. A change confined to the site
-  needs no note under `## Unreleased` in the system's `CHANGELOG.md`; any
-  change to the system still does.
+  an owned skill folder whole is staged too. Git `submit` skips the
+  `## Unreleased` check only when the branch and working tree changes
+  stay inside the workspace site. Hosted `submit` requires an Unreleased
+  note whenever the system has a `CHANGELOG.md`, even for site-only work.
 - `shoot` never copies the parent's site: an offshoot is a new system and
   starts without one. The site's consumer skills and `AGENTS.md` section stay
   behind with it while they are unedited, so the offshoot can scaffold a site

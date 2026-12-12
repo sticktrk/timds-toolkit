@@ -199,10 +199,10 @@ badge print frames. Every piece reads only slot tokens.
 One view per channel, the way the published systems are organized and the
 way `feed` grows a kit. Each channel view opens on an authored overview (the
 treatments, that channel's format catalog, the template) and lists a short
-set of planned pages, five or six chosen from the ordinary starter's structure, so the
-app bar reads as what the system grows into rather than as empty. A planned
-page is declared in the navigation and not yet authored; a designer authors
-it in place, and feed adds new ones as the parent gains them.
+set of planned pages from the ordinary starter. Web, Ads and Events each
+have three planned pages, Social has six, Print has five and Email and Decks
+each have two. The navigation declares each planned page so a designer can
+author it in place. Feed adds new ones as the parent gains them.
 
 Fresh kits select `home: "use"`: `/` is Landing and `/overview/` holds the
 overview (coverage, what was assumed, what to check, one line per view on
@@ -342,6 +342,8 @@ guidance clears that diagnostic. Its authored Voice & Tone page is valid
 guidance, so it does not report the ordinary starter's missing-voice-page
 warning. The derived brand reports no annotated logo until a real logo slot
 is filled. The ordinary starter retains its two expected brand warnings.
+For either starter, a versioned system with concepts and no approved
+direction also gets a concept warning.
 
 Tests check the exact slot, copy, page and stock vocabulary; render every
 format and stage on stock and inverted palettes; and verify computed

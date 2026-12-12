@@ -1,4 +1,6 @@
 interface:
-  display_name: "Contribute to __SYSTEM_NAME__ on TimDS"
+  display_name: >-
+    Contribute to __SYSTEM_NAME__ on TimDS
   short_description: "Edit, submit and publish changes to this hosted design system"
-  default_prompt: "Use $__SKILL_NAME__ to make this change to __SYSTEM_NAME__ and submit it for review."
+  default_prompt: >-
+    Use $__SKILL_NAME__ to make this change to __SYSTEM_NAME__ and submit it for review.

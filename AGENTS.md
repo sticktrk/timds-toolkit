@@ -51,8 +51,10 @@ Server implementation, storage, Studio internals, deployment, maintenance
 fleets, host conformance, runbooks and anything about running or
 administering a host belong in the host repository (`sticktrk/timds-host`).
 Hosted features stay documented here only as the clearly separated "TimDS
-Cloud" layer: the last section of `README.md`, the "If you use TimDS Cloud"
-asides in the skills and scaffold templates, and the
+Cloud" layer. That includes the last section of `README.md`,
+[the hosted client guide](docs/timds-cloud.md) and its
+[agent workflow](docs/timds-cloud.md#operating-system-agents), the
+"If you use TimDS Cloud" asides in skills and scaffold templates, and the
 hosted skills `timds-hosted-design-system`, `operate-timds-agents` and
 `timds-publish-unattended`.
 Design-system authoring, the local and
@@ -97,8 +99,9 @@ commands; an existing path there is never touched. Standalone
 initialization also owns the stock release workflows and preparation scripts
 (`scripts/release.mjs`, `release.sh`, `check-versions.mjs`,
 `prepare-merge-release.mjs` and its test). `CHANGELOG.md` is the client's;
-the toolkit only reads it, renders it into the artifact, and refuses a
-`submit` without an Unreleased note.
+the toolkit reads it and renders it into the artifact. When the file exists,
+hosted `submit` requires an Unreleased note. Git `submit` makes one exception
+when both the branch and working tree changes stay inside the workspace site.
 Existing standalone repos enter that expanded boundary only through the
 explicit `upgrade --auto-release` migration; refuse customized files unless
 replacement is forced. Package and lockfile changes select the resolved package
@@ -217,10 +220,11 @@ publishes the template version beside `hostContract` and must equal
 would need to receive raises `version` in both places and adds a `history`
 entry saying what changed.
 
-Template version 3 introduced article sections in `site/sections.json` (section
-contract 2) and their shared fields and features in `site/section-schema.json`.
-Declaration version 2 permits single or nested literal prefixes inside one
-Design System; older section contracts are refused.
+Template version 2 introduced article sections in `site/sections.json`
+and their shared fields and features in `site/section-schema.json`.
+Template 3 adds section contract 2 with nested literal prefixes.
+Section declaration version 2 permits single or nested prefixes inside one
+Design System. Older section contracts are refused.
 `src/integrations/section-routes.mjs` is the shared route inventory
 for integration, consumer checks and previews: version 2 keeps stock samples
 and design pages explicitly marked `site: "reference"` nonpublic, and rejects
@@ -263,8 +267,13 @@ the article HTML policy to version 2 (`aside`), and names the
 question-and-answer body blocks (`answer-box`, `detailed-answer`,
 `clock-to-watch`, `cta`, `disclaimer`); both stock `system.css` files style
 them by id inside `.prose` and both article designs show them.
-Keep package `emdashWorkspaceContract: 3`, `emdashSectionsContract: 2` and
-`emdashCompositionContract: 1` in step with these exports. See
+Templates 10 and 11 connect contact forms in the chosen design and preserve
+consent settings. Template 12 adds site-rendered HTML article blocks and
+approved photographs from the system media catalog. Template 13 adds field
+references in signed previews. All still use template 7’s host capabilities.
+Keep package `emdashWorkspaceContract: 3`, `emdashSectionsContract: 2`,
+`emdashCompositionContract: 1` and `emdashTrackingContract: 2` in step
+with these exports. See
 `docs/emdash.md` for the existing-database boundary.
 
 `upgrade --version VERSION` selects one exact tested resolution, restores the

@@ -4,6 +4,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { parse as parseYaml } from "yaml";
 import { fileURLToPath } from "node:url";
 
 import { runCli, runWithOutputSink } from "./core.mjs";
@@ -81,8 +82,13 @@ test("skills install writes the filled designer skills into every agent folder a
   assert.equal(hosted, "timds-core", "the same folder name the host gives the skill");
   for (const directory of SKILL_DIRECTORIES) {
     for (const name of [...INSTALLABLE_SKILL_NAMES, hosted]) {
-      await fs.access(path.join(root, directory, name, "SKILL.md"));
-      await fs.access(path.join(root, directory, name, "agents", "openai.yaml"));
+      const folder = path.join(root, directory, name);
+      const markdown = await fs.readFile(path.join(folder, "SKILL.md"), "utf8");
+      const header = parseYaml(markdown.split(/^---$/m)[1]);
+      assert.equal(header.name, name);
+      assert.ok(header.description.trim());
+      const ui = parseYaml(await fs.readFile(path.join(folder, "agents", "openai.yaml"), "utf8"));
+      assert.ok(ui.interface.short_description.trim());
     }
     await assert.rejects(fs.access(path.join(root, directory, "timds-consume-design-system")), "consumer skills belong to consumer init");
     await assert.rejects(fs.access(path.join(root, directory, "timds-hosted-design-system")), "the template folder is never installed as is");
@@ -124,12 +130,16 @@ test("skills install keeps the hosted system and the owner's agent skill indepen
   await install();
   const ownerFile = path.join(root, ".agents/skills/operate-timds-agents/SKILL.md");
   await fs.appendFile(ownerFile, "\nAn owner's local instruction.\n");
-  await install("--portal-url", "https://host.example", "--system-id", "example/operate-agents");
+  const displayName = 'Example: "Core"';
+  await install("--portal-url", "https://host.example", "--system-id", "example/operate-agents", "--system-name", displayName);
   const hostedName = "timds-operate-agents";
   const ownerName = "operate-timds-agents";
   for (const directory of SKILL_DIRECTORIES) {
     const hosted = await fs.readFile(path.join(root, directory, hostedName, "SKILL.md"), "utf8");
     assert.match(hosted, /^name: timds-operate-agents$/m);
+    assert.ok(parseYaml(hosted.split(/^---$/m)[1]).description.includes(displayName));
+    const ui = parseYaml(await fs.readFile(path.join(root, directory, hostedName, "agents/openai.yaml"), "utf8"));
+    assert.ok(ui.interface.display_name.includes(displayName));
     assert.match(hosted, /example\/operate-agents/);
     const owner = await fs.readFile(path.join(root, directory, ownerName, "SKILL.md"), "utf8");
     assert.match(owner, /^name: operate-timds-agents$/m);

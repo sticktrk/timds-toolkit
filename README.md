@@ -119,7 +119,9 @@ presets show the trim dimensions in inches alongside the PNG proof.
 a `CHANGELOG.md`: notes go under `## Unreleased`, a release rolls them under
 its dated version, the built system renders the history at `/changelog/`
 (linked from the version chip in the app bar) and publishes it as
-`changelog.json`, and `submit` refuses a change without an Unreleased note.
+`changelog.json`. Where `CHANGELOG.md` exists, `submit` requires an
+Unreleased note. Git submission skips this check when the only changes
+are within the workspace site. Hosted submission still checks it.
 
 `init --starter brand-kit` scaffolds the second starter instead: a
 slot-driven brand kit for a website-to-kit parent, with nine channel views
@@ -181,25 +183,27 @@ inside the system's [workspace site](docs/emdash.md#two-builds-in-one-repository
 
 ## Agent skills
 
-Every Design System repository carries the managed skills under
-`.agents/skills/` (linked from `.claude/skills` so Claude Code lists them as
-slash commands): `timds-edit-design-system` and `timds-create-video`, the
+Design System repositories carry managed skills under `.agents/skills/`.
+The toolkit links `.claude/skills` when that path is free. The set includes
+`timds-edit-design-system` and `timds-create-video`, the
 editing and video procedures, and four designer skills, `design-start`,
 `design-media`, `design-ship`, and `design-handoff`, that run the toolkit for
 the designer at each moment of the work. `init` writes them and `upgrade`
 refreshes them; see [Upgrade a client repository](#upgrade-a-client-repository).
 A consumer repository carries `timds-consume-design-system` and
 `timds-update-design-system`, written by `consumer init` and refreshed by
-`upgrade` there.
+`upgrade` there. For a workspace site, scaffolding renders those two
+skills in the Design System repository with the site's paths and source
+checks. Bring them forward with the site templates.
 
-To give an agent the designer skills in a folder that is not a Design System
-or consumer repository:
+To install skills in a separate agent workspace, run the following command.
 
 ```sh
 npx --yes @dtconcepts/timds@latest skills install
 ```
 
-This writes the system-independent skills into `.agents/skills/`,
+This installs `timds-edit-design-system`, the four designer skills,
+`operate-timds-agents` and `timds-publish-unattended` into `.agents/skills/`,
 `.claude/skills/` and `.cursor/skills/` and records every written file's digest
 in `.timds/skills.json`. `--global` writes those skill directories under the
 home folder and records digests in `$XDG_CONFIG_HOME/timds/skills.json`
@@ -719,8 +723,10 @@ npm run timds -- assets add media-local/interview.mp4 \
   --tags interview,b-roll
 ```
 
-The local viewer resolves `founder-interview` to that local file. Timed
-media is inspected with `ffprobe` during `assets add`, so video and audio
+Staging records `founder-interview` in `.timds/local-media.json`.
+The starter viewer resolves `{{media:KEY}}` from a regular display copy
+under `src/assets/`. For published-only files, use the catalog's `publicUrl`.
+Timed media is inspected with `ffprobe` during `assets add`, so video and audio
 records also carry their measured duration, and video records carry
 dimensions, frame rate, and codec when available. Publication writes only the
 stable key, checksum, metadata, and public URL to the catalog. Set `FFPROBE_PATH` only when
@@ -886,18 +892,20 @@ anything, when a `.gitignore` pattern would keep a file they write out of git
 package, lockfile, manifest, installation record, or managed file that git
 ignores, on a published pin whose package or lockfile is missing, and warns
 on ones not committed yet.
-`timds consumer update [VERSION]` moves the pin to a version, or to the
-current published release, and syncs; a pin of `"current"` follows every
-release at the next install instead. A pin is an opaque label: sync fetches
+
+`timds consumer update VERSION` sets the requested pin and syncs. Without
+a target, the command moves a fixed pin to the current published version
+and leaves `"current"` tracking the publication at each sync. Treat release
+labels as opaque. For a named pin, sync fetches
 `v/<label>/bundle.json` from the prefix, and accepts a manifest that carries
 no version (an unversioned system whose host filed it under that label) as
 long as every file matches its sha256; a manifest naming a different version
 is refused. For an unversioned system `"current"` first checks that the current
 index declares a bundle, then reads the `bundle.json` the stamp locates and
 records the stamp's `sourceCommit` (and
-`contentDigest` when present) in `.timds-bundle.json`; `consumer update` and
-`consumer init --system` without a label refuse, since such a publication
-carries no label to pin. Sync refuses a publication that retired its bundle,
+`contentDigest` when present) in `.timds-bundle.json`. When initializing with
+`consumer init --system` or updating a fixed pin, supply the host's label
+if the current publication carries none. Sync refuses a publication that retired its bundle,
 even when the CDN retains the previous bundle's files. `url` overrides the public prefix
 (default `https://design-systems.timds.com/<systemId>/artifact`). A system
 published by a TimDS host needs `url` set to its public root, without a
@@ -1040,8 +1048,9 @@ Declared `routes` always come first and always stay.
   portal's upload limits, the least useful images are left out and listed
   under `dropped`.
 - `timds consumer init [--skip-install] [--portal-url URL]` writes a manifest
-  skeleton and installs both managed consumer skills, the preview and
-  designer-change workflows, `.claude/launch.json` entries, and the
+  skeleton and installs both managed consumer skills, preview,
+  designer-change and designer-run workflows, `.claude/launch.json`
+  entries, and the
   `timds-design-system-read` HTTP MCP server in `.mcp.json`. On first install, select the host with `--portal-url HOST` or `TIMDS_PORTAL_URL`.
   With neither configured, init completes the local setup and prints the command
   to add the connector. Later runs preserve the selected origin. Authorize the client through its browser sign-in. Merged entries beside your own
@@ -1313,9 +1322,9 @@ notes, and publishes to npm. After npm publishes successfully, `binary.yml`
 builds and verifies the native macOS arm64 and Linux x64 executables, including
 signing and notarizing the macOS build. The release workflow uploads the
 executables to the public download host and attaches them with their
-`SHA256SUMS` to the GitHub Release. The `dry_run`
-input only exchanges the workflow's OIDC token with npm and prints the
-answer, with no release and no publish. Release runs are serialized. If
+`SHA256SUMS` to the GitHub Release. With `dry_run` the workflow installs
+dependencies, runs `npm publish --dry-run` and filters diagnostic output.
+It creates no release and provides no proof that npm will accept a publish. Release runs are serialized. If
 `master` changes during validation, the push fails without publishing a stale
 release; start a new run against the updated branch.
 
@@ -1406,25 +1415,29 @@ npx --yes @dtconcepts/timds@latest check
 npx --yes @dtconcepts/timds@latest submit --note "Describe the change" --json
 ```
 
-**System agents.** A hosted design system can have several agents, each with
-a private log. `timds agent list|create|delete|rename` manages them, and
+**[System agents](docs/timds-cloud.md#operating-system-agents).** A host
+administrator can manage up to 25 agents per Design System. Each starts
+paused and has a private log. Use `timds agent list --system-id ID` and
+`timds agent status --system-id ID --agent KEY --json` to check existing
+work before requesting a wake. `timds agent list|create|delete|rename` manages them, and
 `timds agent status|snapshot|log|note|task|withdraw|standing|lift|answer|charter|model|effort|pause|resume|redact` reads
-one agent's log and writes the owner's entries, the same as Studio's Agent
-tab. `timds agent model NAME` and `timds agent effort VALUE` give one agent
+one agent's state and manages its log. `timds agent model NAME` and `timds agent effort VALUE` give one agent
 its own model and reasoning effort from its next wake, without waking it;
-`--clear` returns it to the host-wide settings. Open work appears in `status` until the agent records a result or an
-owner withdraws the task, which needs `--yes` off a terminal. `timds agent standing TEXT` gives an instruction the agent is
-shown at every wake until `timds agent lift SEQ` ends it; `status` lists those in force. `timds agent inbox` lists agents waiting for an
-owner answer across systems. `--agent KEY` names the agent; without it a command acts on the system's
+`--clear` restores inheritance. Open tasks stay in `status` until closed
+or withdrawn. An open task alone does not schedule a wake. `timds agent
+standing TEXT` gives an instruction shown at every wake until `timds agent
+lift SEQ` ends it. Withdrawal and lifting need `--yes` off a terminal.
+`timds agent inbox` lists agents awaiting an owner answer across systems. `--agent KEY` names the agent; without it a command acts on the system's
 only agent and stops, listing the keys, when the system has several.
-For a retry, pass the same `--agent KEY`, `--event-id UUID` and content
+To retry an owner log append, pass the same `--agent KEY`, `--event-id UUID` and content
 to the same system and host. The agent records the event once. Host
 administrators can use `timds agent settings` to read or change the soul,
 model, reasoning effort and wake bounds for every system agent; an agent's
 own model or effort takes precedence. The model and effort also apply to
 designer Requests, toolkit repairs and follower updates.
 
-Use `timds agent fleet` to read the state of every agent. Manage one agent's
+Use `timds agent fleet` for up to 200 agents by default, 500 with
+`--limit 500`. Check `incomplete` and `hasMore` for gaps. Manage one agent's
 outside connections with `timds agent tools`, `servers` and `key set|remove`.
 Use `timds agent tool list|call` to work through its configured servers.
 `timds agent gateway on [--paths APP,...]|off` opts an agent into the host's
@@ -1435,16 +1448,18 @@ then get one server named `tools`, which the owner reaches with
 and publishes entries with your TimDS content permissions.
 
 **System event stream.** A hosted design system also has one private stream
-of events from outside: mail and web posts from other tools.
+of mail, web posts, host events and messages between agents. Host events
+include publication and site outcomes. These never wake their initiator.
 `timds stream senders|add|remove` manages who can send, and
-`timds stream log` reads what arrived. `add` prints a sender's web address
+`timds stream log` reads one page. Advance with `--after SEQ`. `add` prints a sender's web address
 once, and that address is the credential. The same administrators use these
 commands. Agents on one system can also write to each other: the agent that
 writes chooses whether its message wakes the other agent or waits for that
 agent's next wake. These messages show in `timds stream log` too, from the
 source `agent` with the type `agent.<from>.<to>`.
 
-Hosted session agents follow the per-system hosted skill and use `@latest`.
+For external hosted session work, follow the per-system skill and use
+`@latest`. Inside a system agent wake use the supplied CLI and identity.
 If a workspace enforces a binary selection, use that exact verified executable;
 never rewrite the installation record to bypass it. Use `npm install` instead
 of `npm ci` when the fetched source has no lockfile.

@@ -1,6 +1,6 @@
 ---
 name: design-ship
-description: Finish a design change in a TimDS Design System and send it for review without the designer touching git or the toolkit. Validates the build, reviews the changed pages at desktop and phone widths, writes the changelog note, and opens the draft pull request. Use when the designer says the change is done, ready, or should be submitted, shipped, or sent for review.
+description: Finish a design change in a TimDS Design System and send it for review without the designer touching git or the toolkit. Validates the build, reviews the changed pages at desktop and phone widths, writes the release note when needed, and submits through Git or TimDS Cloud. Use when the designer says the change is done, ready, or should be submitted, shipped, or sent for review.
 ---
 
 # Ship a design change
@@ -58,8 +58,8 @@ retain their declared prerequisites. The agent runs these steps for the designer
 
 ## Look at it
 
-Serve the exact artifact with `npm run timds -- preview` (it prints a
-`Preview:` address for each page the workspace changed) and open every
+Serve the exact artifact with `npm run timds -- preview` (look for up to
+five changed-page addresses under `Preview:`) and open every
 changed page, every website design route and state the change touched, and
 the storyboard of every journey those pages belong to,
 at desktop and phone widths (1440 and 390, the widths the product's review
@@ -70,7 +70,10 @@ the pages were built and validated but not viewed.
 
 ## Write the note
 
-Append one entry after the existing notes under `## Unreleased` in
+For a Git change confined to the workspace site, skip the Design System
+note. Include the branch's existing changes when deciding this. If the
+system keeps a changelog, append one entry after the existing notes under
+`## Unreleased` in
 `CHANGELOG.md`; preserve the existing notes and their order so concurrent
 additions can merge. Write in the designer's
 language: what changed and where, as someone reading the release notes would
@@ -79,15 +82,15 @@ Lead with the area the change touches: the view label from `src/site.json`,
 then the page, so the note reads `Brand · Color: ...`, `Print DS: ...`, or
 `Web DS · Components: ...` (a brand kit's labels are `Web`, `Print`, `Ads`
 and so on; toolkit work is `Maintenance: ...`); the published system shows
-every release at `/changelog/` with that area as its label. Write a note for
-every change even when others are already listed: `submit` refuses to run
-while `## Unreleased` is empty. Versioned standalone merges roll the notes
+every release at `/changelog/` with that area as its label. Write a note
+even when others are already listed. Hosted `submit` requires an
+Unreleased note whenever `CHANGELOG.md` exists, even for site changes. Versioned standalone merges roll the notes
 into the release; systems without a declared version retain them under
 Unreleased. The gate checks only that the section is not empty.
 
 ## Submit
 
-In a Git checkout, run, with a title the designer would recognize:
+Use a title the designer would recognize in a Git checkout.
 
 ```bash
 npm run timds -- submit --message "Describe the change"
@@ -105,8 +108,7 @@ submit at all; say so.
 Give the designer the pull-request link (or the submission id and its
 `Preview:` addresses) and a two-sentence summary of what is in it. An
 address to look at is the page that changed, never only the system's front
-page. Then explain the path to
-production once, in order:
+page. In Git, explain how that change reaches production.
 
 1. An operator reviews and merges the pull request. In a standalone system
    with managed releases, merging is the release decision: every accepted
@@ -133,15 +135,14 @@ unless the person asking is authorized to and says so.
   `npm run timds -- auth login`.
 - In a hosted workspace (`timds.json` has a hosted provider, or
   `.timds/session.json` exists) there is no Git: `timds status` and the
-  `Preview:` lines it prints say what this workspace changed. Publish any
+  `Preview:` lines it prints say what this workspace changed. For a
+  workspace site, run `consumer check --root SITE_PATH` without the Git
+  `--base` option. Publish any
   staged media first, then
   `timds submit --note "Describe the change"` (`--message` is accepted too).
-  It freezes a submission with a preview for review in Studio; there is no
-  branch and no pull request. Report the submission id and every `Preview:`
-  address it prints; they open on the pages the session changed.
-- On the path to production, a hosted system's submission is published, in
-  Studio or with `timds publish`, by whoever holds the publisher's right on
-  it, a person or an agent; the system's hosted skill says when.
-  For a standalone system, publication to its public root follows the
-  system's Automatic updates setting (on: published and verified; off: an
-  operator publishes the candidate).
+  Inspect the receipt even on a nonzero exit. Report any conflicts or
+  stale base. A child session submits into its named draft. Submit the
+  draft itself for review against main. For a frozen submission, give the
+  designer its ID and the changed-page links once its Preview is ready.
+- A publisher can publish the submission in Studio or with `timds publish`.
+  Follow the system's hosted skill for authority, review and verification.

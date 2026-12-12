@@ -102,6 +102,10 @@ the CLI as `node`, which could recursively launch the CLI or break Remotion.
 
 ## Build, proof and checks
 
+The full validation and native build commands are listed below. Agents leave
+`npm test` to CI, select individual test files as needed and run
+`npm run pack:check` before committing.
+
 ```sh
 npm ci
 npm test

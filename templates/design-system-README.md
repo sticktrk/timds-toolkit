@@ -372,10 +372,13 @@ organization. `timds consumer migrate` in the product moves it from the
 submodule to a published pin.
 
 Day-to-day changes go under `## Unreleased` in `CHANGELOG.md`, each note
-led by the area it touches (`Brand · Color: ...`, `Print DS: ...`). Merging
-an accepted change rolls those notes into the next version automatically:
-the UTC day of the release and its number that day (`2026.10.12-1`, then
-`2026.10.12-2`). The built system shows the history at `/changelog/`,
+led by the area it touches (`Brand · Color: ...`, `Print DS: ...`). When the
+file exists, Git `submit` checks for a note unless the branch and working
+tree change only the workspace site. In a versioned standalone repository,
+merging an accepted change rolls those notes into the next version. The
+label combines the UTC date with the release number for that day
+(`2026.10.12-1`, then `2026.10.12-2`). The built system shows the history
+at `/changelog/`,
 linked from the version in the app bar, and publishes it as
 `changelog.json` for products moving their pin. Use `./scripts/release.sh`
 only when intentionally releasing at a chosen moment or under a chosen
@@ -470,9 +473,20 @@ TimDS host, or works in hosted sessions. Media upload and `extract --publish`
 use the hosted session's host, else `--portal-url`, `TIMDS_PORTAL_URL`, an
 optional `media.portalUrl` in `timds.json`, or the host you signed in to.
 
-### Release publication (standalone repositories)
+### Hosted submission publication
 
-Publication needs the `artifact.publishRef` a standalone `timds.json`
+In a hosted workspace or with `--submission ID`, `publish` uses the frozen
+submission. With permission to publish, review `__TIMDS_CLI__ publish --submission ID --dry-run`
+and confirm `__TIMDS_CLI__ publish --submission ID` for that same ID. For
+unattended publication add `--yes --no-wait`. Save the publication ID from
+the acceptance line and use the printed `publication show` command for its
+outcome. A hosted site deploys separately. Use `site show --wait --commit SHA`
+with the release’s full source commit to verify that specific deployment.
+
+### Git artifact publication (standalone repositories)
+
+Outside a hosted workspace, `publish` without `--submission` needs the
+`artifact.publishRef` a standalone `timds.json`
 declares; an embedded manifest has none, so `publish` refuses there and the
 product consumes the committed `design-system/dist/` directly.
 
@@ -504,8 +518,10 @@ __TIMDS_CLI__ assets publish
 
 Git `submit` performs the publish step automatically before building and
 preparing the pull request. A hosted `submit` does not; publish staged media
-explicitly before submitting there. Git receives only the stable public record in the media
-catalog (`media/<group>.json`, with `media.json` regenerated from it).
+explicitly before submitting there. Commit the stable catalog record in
+`media/<group>.json` and the regenerated `media.json`. In older systems
+without `.timds/contract-layout.json`, commit the changes to `media.json`
+and `media/concepts.json` as applicable.
 Staging remembers the catalog checksum. Publication refuses stale replacements,
 including older staging entries without a baseline, and never removes another
 logical key when storage reuses its asset ID. To keep the published asset,
@@ -536,8 +552,10 @@ additionally needs its host catalog lineage updated before publication;
 Humans direct work and inspect status/history; whoever holds the publisher's
 right, a person or an agent, publishes and rolls back. The agent
 follows the installed hosted skill through the CLI: start or join a session,
-edit, check, and submit with `--note INTENT`. In a shared session it first
-reads `active-work`, claims paths, and shares work in progress with `update`.
+edit, check, and submit with `--note INTENT`. When `CHANGELOG.md` exists,
+hosted `submit` requires an Unreleased note even for site-only work.
+In a shared session the agent first reads `active-work`, claims paths,
+and shares work in progress with `update`.
 Claims are advisory. A named draft has members and no expiry; `start --draft
 NAME` targets it. `status --json` and `history --json` expose structured session
 results. Resolve exactly the returned conflict with

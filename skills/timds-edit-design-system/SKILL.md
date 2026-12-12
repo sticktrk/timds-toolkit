@@ -5,8 +5,9 @@ description: Edit repository-owned TimDS design systems in either a standalone d
 
 # Edit a TimDS Design System
 
-Keep Git as the editable source of truth and TimDS as the reviewed publication
-surface. Work only in the client repository supplied by the user.
+For Git work, edit the client repository supplied by the user. For a hosted
+session, use the [TimDS Cloud reference](references/timds-cloud.md) before
+starting. Skip workstation setup and Git submission in a system agent wake.
 
 ## Installation mode
 
@@ -65,14 +66,16 @@ command supports `--json`.
 
 ## Authored and generated contract files
 
-When `.timds/contract-layout.json` exists (every system scaffolded or
-upgraded by a current release), the authored token and media records are
-the key maps under `tokens/<group>.json` and `media/<group>.json`.
+When `.timds/contract-layout.json` exists, the authored token and media
+records are the key maps under `tokens/` and `media/`, including nested
+groups. Check for the file even after an upgrade. A system can retain its
+single-file layout when its records fail group validation.
 `tokens.json` and `media.json` at the Design System root are generated
 compatibility views: `check`, `assets` commands and `upgrade` rewrite them
 from the groups, so never hand-edit them and never commit a change to them
-alone. Without that record, `tokens.json` and `media.json` are the authored
-files themselves. The viewer and the hosted session transport follow the
+alone. Without that record, edit `tokens.json` and `media.json` directly.
+New `concepts.*` media keys go in `media/concepts.json` in either layout.
+The viewer and the hosted session transport follow the
 same rule, so an edit to a generated view is lost on the next build or is
 left out of the next update.
 
@@ -223,7 +226,7 @@ for it whatever the framework:
 
 A concept is a proposal stored in `src/concepts/<id>/concept.json` beside its pieces. Take colors, fonts and media from the system. Read a concept to learn the direction and its reasons, or because the task is about that concept.
 
-Review the directions under `/concepts/`. Add a proposal with `npm run timds -- concepts add PATH [--id ID]` or seed the sample in an existing system with `npm run timds -- concepts init`. Mark at most one concept approved. Put a card into a page with `{{concept:ID}}`, list the approved direction with `{{concepts:approved}}`, and run `npm run timds -- check`. A revision keeps its id. A new direction gets a new id. Hiding archives a concept. A published concept is public. Use `npm run timds -- concepts list` to inspect all directions and `npm run timds -- concepts hide ID` to archive a proposal. Put published raster pieces in the media catalog under `media/concepts.json` and reference each by its key.
+Review the directions under `/concepts/`. Add a proposal with `npm run timds -- concepts add PATH [--id ID]` or seed the sample in an existing system with `npm run timds -- concepts init`. Mark at most one concept approved. Put a card into a page with `{{concept:ID}}`, list the approved direction with `{{concepts:approved}}`, and run `npm run timds -- check`. A revision keeps its id. A new direction gets a new id. Hiding archives a concept. Everyone who can read a release can still see its archived concepts. Use `npm run timds -- concepts list` to inspect all directions and `npm run timds -- concepts hide ID` to archive a proposal. Put published raster pieces in the media catalog under `media/concepts.json` and reference each by its key.
 
 ## Design whole pages in the system
 
@@ -634,14 +637,15 @@ copying a workstation credential into GitHub Actions.
 
 ## Submit only when requested
 
-Every change carries its release note: `submit` refuses to run while
-`CHANGELOG.md` has nothing under `## Unreleased`. A versioned standalone merge
-rolls those notes into the dated version; an unversioned system retains them
-under Unreleased. Before submitting, append one or two sentences there in
-the designer's words, leading with the area (`Brand · Color: ...`,
-`Maintenance: ...`), as the `design-ship` skill describes; the published
-system shows them at `/changelog/` and in `changelog.json`. Then, when asked
-to push or open a pull request, run:
+When `CHANGELOG.md` exists, Git `submit` requires a note under `## Unreleased`
+unless the branch and working tree change only the workspace site.
+A versioned standalone merge rolls those notes into the dated version.
+An unversioned system retains them under Unreleased. For a system change,
+append one or two sentences in the designer's words. Lead with the area
+(`Brand · Color: ...`, `Maintenance: ...`) as the `design-ship` skill
+describes. The published system shows them at `/changelog/` and in
+`changelog.json`. When asked to push or open a pull request, use this
+command.
 
 ```bash
 npm run timds -- submit --message "Concise change summary"
@@ -670,10 +674,11 @@ covers:
 - Publishing staged media: `auth login`, then `assets publish` (Git `submit`
   also publishes staged media), committing the resulting catalog record,
   replacement conflicts, `assets backfill-metadata`, and `assets pull`.
-- Portal promotion with `npm run timds -- publish`, only when explicitly
-  authorized to release.
-- Hosted sessions: `start`, `join`, `claim`, `update`, `submit`, drafts and
-  conflicts, driven with the TimDS CLI only.
+- Publishing a frozen hosted submission or promoting a standalone Git
+  artifact, only when explicitly authorized to release.
+- Hosted sessions include `start`, `join`, `claim`, `update`, `submit`, drafts
+  and conflicts. Use the TimDS CLI only. When `CHANGELOG.md` exists, hosted
+  `submit` requires an Unreleased note even for site-only work.
 
 When the hosted skill for the system (`timds-<system>`) is installed, follow it
 for the session flow.

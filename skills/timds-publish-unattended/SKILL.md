@@ -15,6 +15,13 @@ person present. Follow it up to the submission, then continue here.
 folder, add `--portal-url URL` to every command, and `--system-id ID` where
 a command takes it.
 
+Inside a system agent wake, use the installed `timds` and the identity and
+selectors in `TOOLS.md`. Skip sign-in and package setup. Once the publication
+is accepted, report both IDs in the task result or reply. Follow it later
+only when assigned that work or when the accepting command was interrupted.
+Your own publication and site outcomes never wake you. Arrange another
+trigger if you need one.
+
 ## Before you start
 
 - The order is check, submit, publish. Publish right after you submit: a
@@ -22,6 +29,9 @@ a command takes it.
   submit again.
 - `timds publish --dry-run` shows the submission, its version, preview and
   changes, and publishes nothing. Publish only what you reviewed.
+- To publish a finished kit tied to a customer approval, supply the same
+  `--kit-approval-id UUID` for review and publication. Pin the reviewed
+  submission with `--submission SUBMISSION_ID`.
 - Publishing needs the publisher's right on the system. A 403 that says so
   is final: report it, do not retry.
 
@@ -34,8 +44,9 @@ timds publish --yes --no-wait
 ```
 
 From anywhere else, name the submission with `--submission SUBMISSION_ID`.
-Without a terminal, `timds publish` and `timds rollback` stop unless you
-pass `--yes`.
+Use `--yes` for a noninteractive publish or rollback after review.
+`--no-wait` is incompatible with `--wait-site` and `--dry-run`.
+`--timeout-seconds` applies only to `--wait-site`.
 
 The command first checks the submission. That check can take a few minutes
 and the CLI does not bound it. If your tool call has a time limit, or you
@@ -52,16 +63,21 @@ The command prints two things, in this order:
    line that holds the `publication show` command for it. The host accepted
    the publication, and from here it runs without you.
 
-With `--json`, both go to standard error and standard output is one JSON
-document.
+With `--json`, both lines go to standard error. A successful command
+writes one JSON document to standard output. Check the returned status.
+Exit zero with `--no-wait` means acceptance. A successful
+`publication show` means the receipt was read.
 
 What you saw decides what you do:
 
 | The command ended | What happened | What to do |
 | --- | --- | --- |
 | after the `Publication` line | The host accepted it. | Record the publication id and the submission id. You are done unless you were asked to follow the release. |
-| before the `Submission` line (an error, a timeout such as exit 124, a cut-off call) | Nothing was requested. | Fix what the error names, then run the command again. |
+| with a confirmed preflight failure | This attempt stopped before requesting publication. | Resolve the error before trying again. |
 | after the `Submission` line, with no `Publication` line | The host may have accepted it. | Do not run it again. Find the publication first, as below. |
+
+If output was lost or truncated, treat acceptance as unknown even if you
+saw neither line. Use the lost-ID procedure below.
 
 Never run `timds publish` to find out how a publication went. It repeats
 the check and, after a failure, queues the publication again.
@@ -78,10 +94,10 @@ the submission, version, error, public root, source and source commit, each
 when known. `--json` gives the whole receipt. The status is the current
 one, even after the host retried.
 
-- `published`: the release is live. Record the version and the source
-  commit.
-- `superseded`: a newer publication took its place. Record that and do not
-  retry.
+- `published` means the release was published. A later release or rollback
+  may have changed what is live. Check the current version below.
+- `superseded` means the attempt was replaced or abandoned. Record that
+  outcome and stop.
 - `queued`, `running` or `closing`: still in flight. `closing` means the
   release is committed and the session is being closed. Check again later
   and request nothing.
@@ -104,21 +120,31 @@ The listing keeps a limited history, so a missing row does not prove that
 nothing was requested. When you cannot tell, say so to whoever you work for
 and leave the decision to them. Do not publish again to be safe.
 
-## The site
+## Verify the release and site
 
-When the workspace has a site, the publication also deploys it. The
-deployment is a separate step that ends after the publication does.
+Read `timds publication show PUBLICATION_ID --json`. The receipt may
+omit the commit. With an authenticated client, read
+`GET /api/timds/design-systems/SOURCE_UUID` on the same host with API
+version 1. Match `result.publication.version_id` from the receipt to
+`currentVersion.id` or a row in `versions` and take that row's
+`sourceCommit`. Only a match to `currentVersion.id` confirms that release
+is current. History is bounded. A `published` event for the same
+`details_json.publicationId` in `timds active-work --system-id ID --json`
+can also supply `details_json.sourceCommit`. Report any gap in the evidence.
+
+If there is a site, track its deployment separately by commit.
 
 ```bash
 timds site show --source-id SOURCE_UUID --json
 ```
 
-The source UUID is the `Source:` line of `publication show`, and the `id`
+The source UUID is on the `Source:` line of `publication show`, and the `id`
 of the system in `timds systems --json`. Compare `site.deployedCommit` with
 the full source commit of your publication. When a newer commit has been
 requested since, find your commit in `site.deployments`. Report the status,
-stage and error for your commit only. When you are able to wait,
-`timds site show --wait --commit SHA` follows that commit to its end.
+stage and error for your commit only. A deployment may finish before the
+publication finishes closing its session. When you are able to wait,
+`timds site show --source-id SOURCE_UUID --wait --commit SHA` follows that commit to its end.
 
 ## Roll back
 
@@ -127,14 +153,16 @@ timds rollback VERSION --system-id ID --yes
 ```
 
 This makes an earlier release live again, by its version label. `--dry-run`
-in place of `--yes` shows what it would do and changes nothing. The hosted
-skill explains the guard to add when you undo a release you published
-yourself.
+in place of `--yes` shows what it would do and changes nothing. To undo a specific release, first confirm which version to restore
+and add `--expected-current-version-id UUID` using
+`result.publication.version_id` from that release's
+`timds publication show PUBLICATION_ID --json` receipt. Stop if the
+current release has changed.
 
 ## What to keep
 
 Write down the submission id as soon as you submit and the publication id
-as soon as it is printed, somewhere that outlasts this run. While a
-publication is in flight, keep a note that says so. A later run then checks
+as soon as it is printed, somewhere that outlasts this run. When assigned to follow a
+publication in flight, keep a note that says so. A later run then checks
 that publication and does not start a second one. Clear the note when the
 status is `published` or `superseded`.

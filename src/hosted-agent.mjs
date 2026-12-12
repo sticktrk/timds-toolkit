@@ -56,8 +56,8 @@ ${AGENT_USAGE}
   includes the selected agent's open tasks. task describes the work and how
   to tell it is done. withdraw closes an open task with an optional reason; it
   cannot be undone, so it asks on a terminal and otherwise needs --yes.
-  standing gives an instruction that lasts: the agent is shown it at every
-  wake until it is lifted, where a note is shown once. status lists the
+  standing gives an instruction shown at every wake until lifted. A note
+  invites a reply and the agent can choose to keep it. status lists the
   standing instructions in force with their numbers, the owner's own and the
   owner notes the agent keeps. lift ends one of either kind with an optional
   reason; it cannot be undone, so it asks on a terminal and otherwise needs
@@ -69,11 +69,17 @@ ${AGENT_USAGE}
   every page, and --limit N sets the size of each page, not how many events
   are printed.
 
+  Read status --json for the current wake, nextWake, listen rules and last
+  outcome. Open tasks alone do not schedule wakes. Check for open asks,
+  a pause, a retry delay or a hold. After three counted failures, correct
+  the cause and add an owner log entry to lift the hold. Check outside
+  effects before requesting another run.
+
   model and effort choose the model and reasoning effort the selected agent
   wakes with. Without NAME, VALUE or --clear they print the agent's own
   choice and what is in effect. --clear removes the agent's own choice. A
-  change applies from the agent's next wake and does not wake it; like any
-  owner write it lifts a hold after repeated wake failures. An agent without
+  change applies from the agent's next wake without scheduling one. Like
+  other owner log entries it can lift a hold. An agent without
   its own model or effort uses the host-wide settings that timds agent
   settings shows; with no effort anywhere, the model CLI's default applies.
 
@@ -84,7 +90,9 @@ ${AGENT_USAGE}
   keeps its own event ids. For unattended retries, pin --portal-url,
   --system-id and --agent so each attempt reaches the same log.
 
-  fleet reads all agents across systems. tools reads a selected agent's server
+  fleet returns up to 200 agents across systems by default (maximum 500).
+  Check incomplete and hasMore before treating it as a complete list.
+  tools reads a selected agent's server
   entries and key names. servers replaces its entire list with a JSON array.
   key set reads a hidden value or a pipe. tool call accepts a JSON arguments
   object (default {}). Its result is data from the outside service.
@@ -101,7 +109,8 @@ ${AGENT_USAGE}
   settings shows the soul (the text each system agent starts from), model,
   reasoning effort and wake bounds in seconds for the whole host. The model
   and effort also apply to designer Requests, toolkit repairs and follower
-  updates. An agent's own model or effort takes precedence over these.
+  updates. Website authoring uses the model. An agent's own model or
+  effort takes precedence over these.
   Only a host administrator can read or change these settings. Pass
   --soul-file, --soul-stdin, --model, --effort, --wake-min or --wake-max to
   change the corresponding values; --clear-effort returns the effort to the
