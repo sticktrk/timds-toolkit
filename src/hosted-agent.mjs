@@ -28,13 +28,13 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent status ${one}
   timds agent snapshot [--out DIR] ${one}
   timds agent log [--after SEQ] [--limit N] [--one-page] ${one}
-  timds agent note TEXT|--file PATH|--stdin [--event-id UUID] ${one}
-  timds agent task TEXT|--file PATH|--stdin [--event-id UUID] ${one}
-  timds agent withdraw TASK_SEQ [--reason TEXT] [--yes] [--event-id UUID] ${one}
-  timds agent standing TEXT|--file PATH|--stdin [--event-id UUID] ${one}
-  timds agent lift STANDING_SEQ [--reason TEXT] [--yes] [--event-id UUID] ${one}
-  timds agent answer ASK_SEQ TEXT|--file PATH|--stdin [--event-id UUID] ${one}
-  timds agent charter [(--file PATH|--stdin) [--event-id UUID]] ${one}
+  timds agent note TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator] ${one}
+  timds agent task TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator] ${one}
+  timds agent withdraw TASK_SEQ [--reason TEXT] [--yes] [--event-id UUID] [--later|--now] [--as coordinator] ${one}
+  timds agent standing TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator] ${one}
+  timds agent lift STANDING_SEQ [--reason TEXT] [--yes] [--event-id UUID] [--later|--now] [--as coordinator] ${one}
+  timds agent answer ASK_SEQ TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator] ${one}
+  timds agent charter [(--file PATH|--stdin) [--event-id UUID] [--later|--now] [--as coordinator]] ${one}
   timds agent model [(NAME|--clear) [--event-id UUID]] ${one}
   timds agent effort [(VALUE|--clear) [--event-id UUID]] ${one}
   timds agent pause [--reason TEXT] [--event-id UUID] ${one}
@@ -90,6 +90,12 @@ ${AGENT_USAGE}
   --event-id UUID to retry a write with the same id and content. Each agent
   keeps its own event ids. For unattended retries, pin --portal-url,
   --system-id and --agent so each attempt reaches the same log.
+
+  A note, task, withdrawal, standing instruction, lift, answer or charter
+  wakes the agent at once. --later leaves it for the agent's next wake
+  instead: it starts no wake and lifts no hold. --as coordinator marks the
+  write as coming from the owner's coordinator, with the same authority, and
+  makes --later the default; add --now to wake the agent all the same.
 
   fleet returns up to 200 agents across systems by default (maximum 500).
   Check incomplete and hasMore before treating it as a complete list.
@@ -363,6 +369,7 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
     model: { type: "string" }, "wake-min": { type: "string" }, "wake-max": { type: "string" },
     effort: { type: "string" }, "clear-effort": { type: "boolean" }, clear: { type: "boolean" },
     execute: { type: "boolean" }, paths: { type: "string" },
+    later: { type: "boolean" }, now: { type: "boolean" }, as: { type: "string" },
   } });
   if (values.help || !positionals[0] || positionals[0] === "help") return output(help);
   return afterSuccess(await runAgentAction(positionals, values, output), values.root);
@@ -384,6 +391,8 @@ async function runAgentAction(positionals, values, output) {
   // model and effort take one value, or --clear for an empty body.
   const choice = ["model", "effort"].includes(action);
   const writing = ["note", "task", "withdraw", "standing", "lift", "answer", "pause", "resume"].includes(action) || (action === "charter" && (fromFile || values.stdin)) || (choice && (rest.length > 0 || Boolean(values.clear)));
+  // --later, --now and --as apply to the writes an agent acts on; a setting, a pause and a resume take none.
+  const deliverable = writing && !choice && !["pause", "resume"].includes(action);
   const text = action === "answer" ? rest.slice(1) : ["note", "task", "standing"].includes(action) ? rest : [];
   const positionalCount = { list: 0, fleet: 0, inbox: 0, create: 1, delete: 1, rename: 1, status: 0, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, standing: rest.length, lift: 1, answer: rest.length, charter: 0, model: values.clear ? 0 : Math.min(rest.length, 1), effort: values.clear ? 0 : Math.min(rest.length, 1), pause: 0, resume: 0, redact: 1, settings: 0 }[action];
   // A key fills one URL path segment, so it is never empty or a dot segment;
@@ -400,6 +409,8 @@ async function runAgentAction(positionals, values, output) {
     || ((registry || ["settings", "inbox", "fleet"].includes(action)) && values.agent !== undefined)
     || (["create", "rename"].includes(action) !== (values.name !== undefined))
     || (values["event-id"] !== undefined && (!writing || !uuid.test(values["event-id"])))
+    || (!deliverable && (values.later || values.now || values.as !== undefined))
+    || (values.later && values.now) || (values.as !== undefined && values.as !== "coordinator")
     || (action !== "snapshot" && values.out !== undefined) || values.out === ""
     || (action !== "settings" && settingFlags.length) || (["settings", "inbox", "fleet"].includes(action) && values["system-id"] !== undefined)
     || (values["soul-file"] !== undefined && values["soul-stdin"])
@@ -510,7 +521,7 @@ async function runAgentAction(positionals, values, output) {
   }
   const eventId = values["event-id"] ?? randomUUID();
   // Shown before it is sent, so a caller whose request ends without an answer can send it again.
-  const event = { eventId, kind, ...(body === undefined ? {} : { body }) };
+  const event = { eventId, kind, ...(body === undefined ? {} : { body }), ...(values.as ? { voice: values.as } : {}), ...(values.later ? { delivery: "later" } : values.now ? { delivery: "now" } : {}) };
   if (action === "answer") event.refs = { askSeq: Number(rest[0]) };
   if (action === "withdraw") event.refs = { taskSeq: Number(rest[0]) };
   if (action === "lift") event.refs = { standingSeq: Number(rest[0]) };
@@ -524,6 +535,8 @@ async function runAgentAction(positionals, values, output) {
     if (["task", "withdraw"].includes(action) && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error("This host does not offer agent tasks; it may need an update.");
     if (["standing", "lift"].includes(action) && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error("This host does not offer standing instructions; it may need an update.");
     if (choice && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error(`This host does not offer an agent's own ${action}; it may need an update.`);
+    // An older host accepts only eventId, kind, body and refs.
+    if ((event.voice || event.delivery) && error.status === 400 && error.details?.error === "An event needs eventId, kind and optional body and refs") throw new Error("This host does not offer --later, --now or --as coordinator; it may need an update.");
     throw error;
   });
   if (values.json) return print(result);
@@ -533,6 +546,6 @@ async function runAgentAction(positionals, values, output) {
     return result;
   }
   const posted = { note: "Note", task: "Task", closed: "Withdrawal", standing: "Standing instruction", lifted: "Lift", answer: "Answer", charter: "Charter", paused: "Pause", resumed: "Resume" }[kind];
-  output(`${posted} recorded as agent event #${seq}.`);
+  output(`${posted} recorded as agent event #${seq}.${result.event?.data?.delivery === "later" ? " The agent reads it at its next wake." : ""}`);
   return result;
 }
