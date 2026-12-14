@@ -137,8 +137,13 @@ Neither is a publication. Work only in the Design System the user gave you.
   ${STOCK_RECORD_PATH_KINDS.map((kind) => `\`${kind}\``).join(", ")}
   files. Globs and symbolic links are refused by \`run_check\`.
 - A workspace API (\`app/\` with \`timds.app.json\`) belongs to the source too.
-  Edit its operations and additive migrations there. Run \`npm run manifest\`
-  and \`npm run build\` in that package separately from the system check.
+  Edit its operations, tests and migrations there. A migration may use any
+  SQL except dropping or renaming a table or column, statements on
+  \`_timds_*\`, \`sqlite_*\` or \`_cf_*\` tables, and connection-level
+  statements, and must keep the previous release working on the same
+  database. Never edit or reorder an applied migration. Run
+  \`npm run manifest\` and \`npm run build\` in that package separately
+  from the system check.
 - A workspace site (\`site/\` with a \`timds.consumer.json\` of the workspace
   form) is editable with the system in one change: its pages, layouts and
   configuration. Its \`package.json\`, \`package-lock.json\`,

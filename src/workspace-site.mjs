@@ -24,12 +24,14 @@ export const APP_MANIFEST = "timds.app.json";
 export const APP_GUIDANCE = `<!-- timds:app -->
 ## Workspace app
 
-Keep API handlers, product rules and additive SQL migrations in app/.
+Keep API handlers, product rules, tests and SQL migrations in app/.
 Use the Design System for shared design decisions and site/ for website pages
 when present. Keep credentials outside the source. Read app/README.md
-before changing session, export or erasure behavior. In app/, run npm run
+before changing session, export or erasure behavior. Add a package with
+npm install inside app/ and commit its lockfile. In app/, run npm run
 manifest after changing operations or adding a migration, review the diff
-and run npm run build. Never edit or reorder an applied migration.
+and run npm run build. Each migration must keep the previous release
+working on the same database. Never edit or reorder an applied migration.
 <!-- /timds:app -->
 `;
 

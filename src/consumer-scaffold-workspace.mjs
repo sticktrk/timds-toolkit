@@ -58,7 +58,7 @@ import { normalizeSections, normalizeSectionSchema, createSectionSeed, validateS
 import { sectionRouteInventory, readSectionRouteFiles } from "../templates/emdash/site-workspace/src/integrations/section-routes.mjs";
 import { compositionRouteInventory, readDivisionComposition } from "../templates/emdash/site-workspace/src/integrations/composition.mjs";
 import { contactFormTargets, divisionStyles, renderWorkspaceDesign } from "../templates/emdash/site-workspace/src/integrations/design-system.mjs";
-import { APP_DIRECTORY, APP_GUIDANCE, WORKSPACE_SITE_AGENTS_MARKER, WORKSPACE_SITE_DIRECTORY, WORKSPACE_SITE_MOUNT } from "./workspace-site.mjs";
+import { APP_DIRECTORY, APP_GUIDANCE, APP_MANIFEST, isLocalAppPath, WORKSPACE_SITE_AGENTS_MARKER, WORKSPACE_SITE_DIRECTORY, WORKSPACE_SITE_MOUNT } from "./workspace-site.mjs";
 
 /** The template directory the workspace mode lays over the shared set. */
 export const WORKSPACE_TEMPLATE_DIRECTORY = "site-workspace";
@@ -692,10 +692,10 @@ async function planGuidance(repoRoot, designSystemRoot, writes, marker, render) 
   return { agentsRelative, section };
 }
 
-async function defaultRunInstall(cwd) {
+async function defaultRunInstall(cwd, flags = []) {
   const { spawn } = await import("node:child_process");
   return new Promise((resolve) => {
-    const child = spawn("npm", ["ci", "--no-audit", "--no-fund"], { cwd, shell: false, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn("npm", ["ci", "--no-audit", "--no-fund", ...flags], { cwd, shell: false, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding("utf8");
@@ -819,21 +819,20 @@ export async function scaffoldWorkspaceApp(rootInput, { skipInstall, output }) {
   const templates = fileURLToPath(new URL("../templates/app/", import.meta.url));
   const { output: manifest } = await import("../templates/app/manifest.mjs");
   const files = [{ path: "timds.app.json", content: manifest }];
+  // The template ships its package.json and registry-resolved lockfile.
+  // Local install or build output in a toolkit checkout is never copied.
   for (const { relative, file } of await listFiles(templates)) {
+    if (isLocalAppPath(`${APP_DIRECTORY}/${relative}`) || relative === APP_MANIFEST) continue;
     if (!file) throw new Error("Expected regular app template files");
     files.push({ path: relative, content: await fs.readFile(path.join(templates, relative)) });
   }
-  const identity = { name: "workspace-app", version: "1.0.0" };
-  files.push(
-    { path: "package.json", content: toJson({ ...identity, private: true, type: "module", scripts: { manifest: "node build.mjs --sync", build: "node build.mjs" } }) },
-    { path: "package-lock.json", content: toJson({ ...identity, lockfileVersion: 3, requires: true, packages: { "": identity } }) },
-    { path: ".gitignore", content: "node_modules/\ndist/\n.wrangler/\n.dev.vars*\n.env*\n!.env.example\n" },
-  );
+  files.push({ path: ".gitignore", content: "node_modules/\ndist/\n.wrangler/\n.dev.vars*\n.env*\n!.env.example\n" });
   const writes = files.map(file => ({ ...file, path: `${APP_DIRECTORY}/${file.path}` }));
   await planGuidance(root, root, writes, "timds:app", () => APP_GUIDANCE);
   const written = await applyWritesWithRollback(root, writes);
   output(`Created the API Worker in ${app}.`);
-  if (!skipInstall && (await defaultRunInstall(app)).code !== 0) throw new Error(`The app was written. Run npm ci in ${app} to retry installation.`);
-  output("Run npm run build inside app/ and see app/README.md for the operation registry.");
+  // Install scripts are not needed: the build tool's platform binary is an optional package.
+  if (!skipInstall && (await defaultRunInstall(app, ["--ignore-scripts"])).code !== 0) throw new Error(`The app was written. Run npm ci --ignore-scripts in ${app} to retry installation.`);
+  output(`${skipInstall ? "Run npm ci --ignore-scripts, then npm run build" : "Run npm run build"} inside app/ and see app/README.md for the operation registry.`);
   return { app, written };
 }

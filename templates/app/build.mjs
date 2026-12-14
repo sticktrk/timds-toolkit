@@ -1,4 +1,4 @@
-import { cp, readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { output } from "./manifest.mjs";
 
 if (process.argv.includes("--sync")) {
@@ -6,5 +6,19 @@ if (process.argv.includes("--sync")) {
 } else {
   if (await readFile("timds.app.json", "utf8") !== output) throw new Error("Run npm run manifest and review timds.app.json");
   await rm("dist", { recursive: true, force: true });
-  await cp("src", "dist", { recursive: true });
+  // One readable module. Packages are bundled in; only runtime modules stay imports.
+  const { build } = await import("esbuild");
+  await build({
+    entryPoints: ["src/main.mjs"],
+    outfile: "dist/main.mjs",
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    target: "es2022",
+    conditions: ["workerd", "worker", "browser"],
+    mainFields: ["browser", "module", "main"],
+    external: ["cloudflare:*", "node:*"],
+    minify: false,
+    logLevel: "warning",
+  });
 }

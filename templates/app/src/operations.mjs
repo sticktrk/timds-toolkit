@@ -6,6 +6,8 @@ export const config = {
   events: ["status.changed"],
   egress: [],
   smoke: [{ path: "/api/status", status: 200 }],
+  // src/tests.mjs runs on the staging database before each release.
+  tests: true,
   quietHour: 3,
 };
 

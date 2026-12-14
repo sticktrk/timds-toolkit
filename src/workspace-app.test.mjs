@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -20,14 +20,19 @@ test("a scaffolded app builds offline and keeps agent tools separate from privat
   const scaffold = () => execFileSync(process.execPath, [fileURLToPath(new URL("../bin/timds.mjs", import.meta.url)), "consumer", "scaffold", "app", "--workspace", "--root", root, "--skip-install"], { stdio: "pipe" });
   scaffold();
   assert.throws(scaffold);
+  execFileSync("npm", ["ci", "--ignore-scripts", "--prefer-offline", "--no-audit", "--no-fund"], { cwd: app, stdio: "pipe" });
   execFileSync("npm", ["run", "build", "--offline"], { cwd: app, stdio: "pipe" });
+  assert.deepEqual(await readdir(path.join(app, "dist")), ["main.mjs"]);
+  const bundled = await readFile(path.join(app, "dist/main.mjs"), "utf8");
+  assert.deepEqual(bundled.match(/^\s*(?:import|export)\b[^;]*?\bfrom\s*["'](?!(?:cloudflare|node):)[^"']+["']/gm) ?? [], []);
   const { files } = await sessionChanges(root, { files: [], session: { baseRevision: "base" } });
   assert.equal(files.get("package-lock.json").toString(), original);
   assert.ok(files.has("app/timds.app.json") && files.has("app/package-lock.json") && files.has("app/src/session.mjs"));
-  assert.ok(!files.has("app/dist/main.mjs"));
+  assert.ok(![...files.keys()].some(name => name.startsWith("app/dist/") || name.startsWith("app/node_modules/")));
   const bundle = await collectBundleFiles(root, { include: ["**"], exclude: [] });
   assert.ok(!bundle.files.some(file => file.path.startsWith("app/")));
   const manifest = JSON.parse(await readFile(path.join(app, "timds.app.json"), "utf8"));
+  assert.equal(manifest.tests, true);
   const { default: worker } = await import(pathToFileURL(path.join(app, "dist", manifest.mainModule)));
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
@@ -38,7 +43,7 @@ test("a scaffolded app builds offline and keeps agent tools separate from privat
     TIMDS_TICK_SECRET: "example", TIMDS: { emit: event => events.push(event) },
     DB: { prepare(sql) {
       const statement = db.prepare(sql);
-      return { first: () => statement.get(), bind: (...args) => ({ first: () => statement.get(...args), run: () => statement.run(...args) }) };
+      return { first: () => statement.get(), run: () => statement.run(), bind: (...args) => ({ first: () => statement.get(...args), run: () => statement.run(...args) }) };
     } },
   };
   const request = (route, init) => worker.fetch(new Request("https://app.example.com" + route, init), env);
@@ -63,7 +68,7 @@ test("a scaffolded app builds offline and keeps agent tools separate from privat
       body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params }),
     })).status, 403);
   }
-  const { createSession } = await import(pathToFileURL(path.join(app, "dist", "session.mjs")));
+  const { createSession } = await import(pathToFileURL(path.join(app, "src", "session.mjs")));
   db.exec("INSERT INTO app_people VALUES ('a','One'), ('b','Two')");
   const cookie = await createSession(env, "a");
   assert.match(cookie, /; Path=\/api;/);
@@ -79,6 +84,16 @@ test("a scaffolded app builds offline and keeps agent tools separate from privat
   assert.equal(db.prepare("SELECT count(*) AS n FROM app_sessions WHERE person_id='a'").get().n, 0);
   assert.equal((await (await request("/api/me", { headers: other })).json()).id, "b");
   assert.deepEqual(events.map(event => event.type), ["status.changed"]);
+  const stored = () => db.prepare("SELECT (SELECT state FROM app_status) AS state, (SELECT count(*) FROM app_people) AS people, (SELECT count(*) FROM app_sessions) AS sessions").get();
+  const before = stored();
+  const run = () => request("/_timds/app/test", { method: "POST", headers: { authorization: "Bearer example" } });
+  assert.equal((await run()).status, 404);
+  env.TIMDS_APP_STAGING = "1";
+  assert.equal((await request("/_timds/app/test", { method: "POST" })).status, 403);
+  const report = await (await run()).json();
+  assert.deepEqual({ ...report, passed: report.passed > 0 }, { ok: true, passed: true, failed: 0, failures: [] });
+  assert.deepEqual(stored(), before);
+  assert.equal(events.length, 1);
 });
 
 test("a plain app folder keeps its authored files and excludes leftover local state", async t => {

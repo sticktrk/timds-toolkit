@@ -1175,10 +1175,13 @@ serves `GET /api/status` from D1 and publishes its public operations at
 `GET /api/openapi.json`. The same registry supplies the app's private MCP
 operations and manifest. Authenticated profile export and erasure at
 `/api/me` need your app's own sign-in. They are unavailable to agents.
-Keep app changes, including additive SQL migrations, in the source. Review the
-generated manifest and add a changelog note before submitting. The Design
-System build leaves the app out of its public bundle. See the
-[app guide](templates/app/README.md).
+Keep app changes, including SQL migrations and the app's own end-to-end
+tests in `app/src/tests.mjs`, in the source. Each migration must keep the
+previous release working on the same database. The app may use npm
+packages: install them inside `app/` and commit its lockfile, and the build
+bundles them into `app/dist/main.mjs`. Review the generated manifest and add
+a changelog note before submitting. The Design System build leaves the app
+out of its public bundle. See the [app guide](templates/app/README.md).
 
 Removing the tracked app can leave local credentials, Wrangler data and
 build output on disk. Even without the manifest or `app/.gitignore`, TimDS

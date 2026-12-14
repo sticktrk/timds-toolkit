@@ -142,7 +142,9 @@ its CLI help and the developer update skill compatible in one release.
 `consumer scaffold app --workspace` creates an independent Worker in
 `app/` with or without a workspace site. Keep `appTemplate.version` and
 `appWorkspaceContract` in step with `templates/app/`. Check the public CLI after a registry or
-migration change with `node --test src/workspace-app.test.mjs`. The package and its root
+migration change with `node --test src/workspace-app.test.mjs`. The template ships its
+own `package.json` and registry-resolved `package-lock.json`; when its esbuild pin
+moves, regenerate the lockfile with `npm install --package-lock-only`. The package and its root
 guidance are authored source. Keep app files out of system bundles and
 offshoots, and local app state out of sessions.
 

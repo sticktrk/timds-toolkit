@@ -1,5 +1,6 @@
 import { config, operations } from "./operations.mjs";
 import { clearSession, cookieName, sessionHash } from "./session.mjs";
+import { runTests } from "./tests.mjs";
 
 const routes = operations.filter(op => op.route && (op.route.authenticated || (op.route.method === "GET" && op.access === "read" && !op.personalData)));
 const openapi = {
@@ -30,7 +31,7 @@ async function call(request, env) {
   return json({ jsonrpc, id, result: { content: [{ type: "text", text: JSON.stringify(result) }] } });
 }
 
-export default {
+const worker = {
   async fetch(request, env) {
     const { pathname: path, origin } = new URL(request.url);
     try {
@@ -46,6 +47,8 @@ export default {
           return new Response(null, { status: 204 });
         }
         if (path === "/_timds/app/mcp" && request.method === "POST") return await call(request, env);
+        // Tests write to the database, so they run only on the staging copy.
+        if (path === "/_timds/app/test" && request.method === "POST" && env.TIMDS_APP_STAGING === "1") return json(await runTests(worker, env, origin));
       }
       if (request.method === "GET" && path === "/api/openapi.json") return json(openapi);
       const op = routes.find(({ route }) => route.path === path && route.method === request.method);
@@ -64,3 +67,5 @@ export default {
     }
   },
 };
+
+export default worker;
