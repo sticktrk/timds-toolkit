@@ -139,9 +139,10 @@ Neither is a publication. Work only in the Design System the user gave you.
 - A workspace API (\`app/\` with \`timds.app.json\`) belongs to the source too.
   Edit its operations, tests and migrations there. A migration may use any
   SQL except dropping or renaming a table or column, statements on
-  \`_timds_*\`, \`sqlite_*\` or \`_cf_*\` tables, and connection-level
-  statements, and must keep the previous release working on the same
-  database. Never edit or reorder an applied migration. Run
+  \`_timds_*\`, \`sqlite_*\` or \`_cf_*\` tables, temporary objects,
+  \`load_extension\` and connection-level statements (\`PRAGMA\`,
+  \`ATTACH\`, \`VACUUM\` and transaction control, \`END\` included), and
+  must keep the previous release working on the same database. Never edit or reorder an applied migration. Run
   \`npm run manifest\` and \`npm run build\` in that package separately
   from the system check.
 - A workspace site (\`site/\` with a \`timds.consumer.json\` of the workspace

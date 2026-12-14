@@ -2382,8 +2382,9 @@ Authoring and maintenance:
   clean submodule with a published pin. init installs both consumer skills,
   workflows, launch entries and MCP configuration; --draft-preview explicitly
   adds the product-owned browser module and an available root HTML hook.
-  scaffold app --workspace adds an independent Worker under app/.
-  Build it with npm --prefix app run build. It needs no site.
+  scaffold app --workspace adds an independent Worker under the Design
+  System's app/ folder (design-system/app/ when embedded). Build it with
+  npm run build in that folder. It needs no site.
   scaffold emdash runs EmDash's generator and reads styles, tokens and assets
   from the pinned submodule. Product source remains outside ordinary upgrades.
 

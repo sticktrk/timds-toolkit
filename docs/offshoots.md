@@ -47,6 +47,13 @@ result's `siteGuidance` and printed, so it can be removed before the offshoot
 runs `timds consumer scaffold emdash --workspace`, which refuses a skill
 folder it did not write.
 
+A parent's workspace API (`app/` with `timds.app.json`) is not carried
+either: every file under `app/` is left out, and the `<!-- timds:app -->`
+section of `AGENTS.md` is removed while it still matches the text the
+scaffold wrote. Source paths holding local app state (`.wrangler`,
+`.dev.vars*`, `.env*` other than `.env.example`, `node_modules` or `dist`
+under `app/`) are refused.
+
 A local parent is read from its committed Git tree, ignoring worktree edits:
 
 ```bash

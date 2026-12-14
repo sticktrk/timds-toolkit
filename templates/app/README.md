@@ -40,9 +40,11 @@ A migration may use any SQL except:
 
 - `DROP TABLE`, or dropping or renaming a column or table;
 - statements that touch `_timds_*`, `sqlite_*` or `_cf_*` tables;
-- connection-level statements: `PRAGMA`, `ATTACH`, `DETACH`, `VACUUM` and
-  transaction control (`BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`,
-  `RELEASE`).
+- temporary objects (`CREATE TEMP` or `CREATE TEMPORARY`);
+- connection-level statements: `PRAGMA`, `ATTACH`, `DETACH`, `VACUUM`,
+  `load_extension` and transaction control (`BEGIN`, `END`, `COMMIT`,
+  `ROLLBACK`, `SAVEPOINT`, `RELEASE`). Quote a column named `commit` or
+  `release`, since those words are refused anywhere outside quotes.
 
 ## Packages
 

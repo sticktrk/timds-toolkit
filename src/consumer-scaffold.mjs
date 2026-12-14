@@ -111,7 +111,8 @@ const SCAFFOLD_HELP = `Usage:
 
 The app command creates a standalone API Worker package inside app/ of the
 Design System. It requires --workspace and works with or without a site.
-Run npm --prefix app run build separately from the Design System check.
+Run npm run build in that folder (design-system/app/ in an embedded system)
+separately from the Design System check.
 
 The emdash command creates a new EmDash CMS site repository at --root (which must not exist, or
 be empty) that consumes a TimDS Design System: the Design System is pinned as
