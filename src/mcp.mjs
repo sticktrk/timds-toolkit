@@ -32,7 +32,7 @@ import { readDerivedLayer, summarizeBrandKit } from "./derived.mjs";
 import { readMediaCatalog } from "./media.mjs";
 import { runHostedCommand, sessionIgnoredMatcher } from "./hosted.mjs";
 import { STOCK_RECORD_PATH_KINDS, isDesignerRecordPath, isLineagePath } from "./offshoot-contract.mjs";
-import { WORKSPACE_SITE_DIRECTORY, findWorkspaceSite } from "./workspace-site.mjs";
+import { APP_DIRECTORY, hasWorkspaceApp, WORKSPACE_SITE_DIRECTORY, findWorkspaceSite } from "./workspace-site.mjs";
 
 export const DESIGN_SYSTEM_MCP_SERVER_NAME = "timds-design-system";
 export const EDITING_GUIDE_URI = "timds://guide";
@@ -136,6 +136,9 @@ Neither is a publication. Work only in the Design System the user gave you.
   \`.timds/\`: schemaVersion 1 and a \`paths\` array naming exact existing
   ${STOCK_RECORD_PATH_KINDS.map((kind) => `\`${kind}\``).join(", ")}
   files. Globs and symbolic links are refused by \`run_check\`.
+- A workspace API (\`app/\` with \`timds.app.json\`) belongs to the source too.
+  Edit its operations and additive migrations there. Run \`npm run manifest\`
+  and \`npm run build\` in that package separately from the system check.
 - A workspace site (\`site/\` with a \`timds.consumer.json\` of the workspace
   form) is editable with the system in one change: its pages, layouts and
   configuration. Its \`package.json\`, \`package-lock.json\`,
@@ -301,12 +304,16 @@ function designSystemRelative(workspace, repoRelative) {
   return repoRelative.slice(surface.length + 1);
 }
 
-const workspaceSites = new WeakMap();
-/** The workspace site's folder relative to the Design System root, or null; looked up once per workspace object. */
-function workspaceSiteDirectory(workspace) {
-  if (!workspace || typeof workspace !== "object") return null;
-  if (!workspaceSites.has(workspace)) workspaceSites.set(workspace, workspace.designSystemRoot && findWorkspaceSite(workspace.designSystemRoot) ? WORKSPACE_SITE_DIRECTORY : null);
-  return workspaceSites.get(workspace);
+const packageRoots = new WeakMap();
+function workspacePackages(workspace) {
+  if (!workspace?.designSystemRoot) return [];
+  if (!packageRoots.has(workspace)) {
+    const folders = [];
+    if (findWorkspaceSite(workspace.designSystemRoot)) folders.push(WORKSPACE_SITE_DIRECTORY);
+    if (hasWorkspaceApp(workspace.designSystemRoot)) folders.push(APP_DIRECTORY);
+    packageRoots.set(workspace, folders);
+  }
+  return packageRoots.get(workspace);
 }
 
 function protectedInSite(siteRelative) {
@@ -319,8 +326,9 @@ function protectedInSite(siteRelative) {
 
 function protectedByPattern(workspace, dsRelative) {
   if (!dsRelative) return true; // the Design System root itself is not a file
-  const site = workspaceSiteDirectory(workspace);
-  if (site && dsRelative.startsWith(`${site}/`) && protectedInSite(dsRelative.slice(site.length + 1))) return true;
+  for (const folder of workspacePackages(workspace)) {
+    if (dsRelative.startsWith(`${folder}/`) && protectedInSite(dsRelative.slice(folder.length + 1))) return true;
+  }
   if (isLineagePath(dsRelative)) return true;
   const segments = dsRelative.split("/");
   if (segments.some((segment) => PROTECTED_SEGMENTS.has(segment))) return true;
@@ -532,10 +540,9 @@ async function describe(workspace) {
         if (video[key] && video[key].split("/")[0] === name && name !== "video") return label;
       }
     }
-    if (name === workspaceSiteDirectory(workspace)) return SITE_DIRECTORY_PURPOSE;
+    if (workspacePackages(workspace).includes(name)) return name === APP_DIRECTORY ? "The workspace API Worker, operations and migrations" : SITE_DIRECTORY_PURPOSE;
     return DIRECTORY_PURPOSES[name] ?? "Authored files";
   };
-  const site = workspaceSiteDirectory(workspace);
   const prefix = surface === "." ? "" : `${surface}/`;
   const derived = await readDerivedLayer(workspace.designSystemRoot, workspace.manifest, {parentRecord: workspace.parentRecord});
   return {
@@ -562,11 +569,11 @@ async function describe(workspace) {
       "**/.gitignore",
       "any symbolic link",
       ...(surface === "." ? [] : [`everything outside ${surface}/`]),
-      ...(site ? [
+      ...workspacePackages(workspace).flatMap(site => [
         ...SITE_PROTECTED_DIRECTORIES.map((name) => `${prefix}${site}/${name}/**`),
         ...SITE_PROTECTED_FILES.map((name) => `${prefix}${site}/${name}`),
         `${prefix}${site}/.env and .dev.vars files (except .env.example)`,
-      ] : []),
+      ]),
     ],
     workspaceCommands: Object.fromEntries(Object.entries(workspace.manifest.workspace).filter(([, command]) => command)),
     artifact: { entry: workspace.manifest.artifact.entry, publishRef: workspace.manifest.artifact.publishRef || null },

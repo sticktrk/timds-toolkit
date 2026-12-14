@@ -51,13 +51,14 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, promises as fs } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { CONSUMER_MANIFEST_FILE, CONSUMER_SKILL_NAMES, validateConsumerManifest } from "./consumer.mjs";
 import { normalizeSections, normalizeSectionSchema, createSectionSeed, validateSectionSeed, isSectionRoute, writerSectionTable } from "../templates/emdash/site/src/lib/articles/sections.mjs";
 import { sectionRouteInventory, readSectionRouteFiles } from "../templates/emdash/site-workspace/src/integrations/section-routes.mjs";
 import { compositionRouteInventory, readDivisionComposition } from "../templates/emdash/site-workspace/src/integrations/composition.mjs";
 import { contactFormTargets, divisionStyles, renderWorkspaceDesign } from "../templates/emdash/site-workspace/src/integrations/design-system.mjs";
-import { WORKSPACE_SITE_AGENTS_MARKER, WORKSPACE_SITE_DIRECTORY, WORKSPACE_SITE_MOUNT } from "./workspace-site.mjs";
+import { APP_DIRECTORY, APP_GUIDANCE, WORKSPACE_SITE_AGENTS_MARKER, WORKSPACE_SITE_DIRECTORY, WORKSPACE_SITE_MOUNT } from "./workspace-site.mjs";
 
 /** The template directory the workspace mode lays over the shared set. */
 export const WORKSPACE_TEMPLATE_DIRECTORY = "site-workspace";
@@ -613,10 +614,10 @@ async function listFiles(directory, prefix = "") {
 }
 
 /** The section of `text` between the marker comments, both included; to the end of the text when it is not closed. */
-function agentsSection(text) {
-  const start = text.indexOf(`<!-- ${WORKSPACE_AGENTS_MARKER} -->`);
+function agentsSection(text, marker) {
+  const start = text.indexOf(`<!-- ${marker} -->`);
   if (start === -1) return null;
-  const closing = `<!-- /${WORKSPACE_AGENTS_MARKER} -->`;
+  const closing = `<!-- /${marker} -->`;
   const end = text.indexOf(closing, start);
   if (end === -1) return text.slice(start);
   const after = end + closing.length;
@@ -661,27 +662,34 @@ export async function planWorkspaceRootFiles({ repoRoot, designSystemRoot, templ
     // Exactly the planned bytes: kept, and recorded as the scaffold's.
   }
 
-  const agentsPath = path.join(designSystemRoot, AGENTS_FILE);
-  const agentsRelative = path.relative(repoRoot, agentsPath).split(path.sep).join("/");
-  const agentsInfo = await fs.lstat(agentsPath).catch(() => null);
-  if (agentsInfo && !agentsInfo.isFile()) throw new Error(`${agentsPath} is not a regular file, so the site's section cannot be added to it. Fix it, then rerun. Nothing was written.`);
-  const agents = agentsInfo ? await fs.readFile(agentsPath, "utf8") : "";
-  let section = agentsSection(agents);
-  if (section === null) {
+  const { agentsRelative, section } = await planGuidance(repoRoot, designSystemRoot, writes, WORKSPACE_AGENTS_MARKER, async () => {
     const skillsPath = `${path.relative(designSystemRoot, path.join(repoRoot, ".agents", "skills")).split(path.sep).join("/")}/`;
-    section = (await fs.readFile(path.join(templatesRoot, AGENTS_SECTION_TEMPLATE), "utf8"))
+    return (await fs.readFile(path.join(templatesRoot, AGENTS_SECTION_TEMPLATE), "utf8"))
       .replaceAll("__DESIGN_ID__", () => designId)
       .replaceAll("__CHECK_COMMAND__", () => siteCheck)
       .replaceAll("__SKILLS_PATH__", () => skillsPath);
-    const kept = agents.replace(/\s*$/, "");
-    writes.push({ path: agentsRelative, content: `${kept}${kept ? "\n\n" : ""}${section}` });
-  }
+  });
   const sorted = (entries) => Object.fromEntries(Object.entries(entries).sort(([left], [right]) => left.localeCompare(right)));
   return {
     writes,
     workspaceFiles: sorted(workspaceFiles),
     workspaceSections: { [agentsRelative]: { marker: WORKSPACE_AGENTS_MARKER, sha256: sha256(section) } },
   };
+}
+
+async function planGuidance(repoRoot, designSystemRoot, writes, marker, render) {
+  const agentsPath = path.join(designSystemRoot, AGENTS_FILE);
+  const agentsRelative = path.relative(repoRoot, agentsPath).split(path.sep).join("/");
+  const agentsInfo = await fs.lstat(agentsPath).catch((error) => { if (error.code !== "ENOENT") throw error; });
+  if (agentsInfo && !agentsInfo.isFile()) throw new Error(`${agentsPath} is not a regular file. Fix it, then rerun. Nothing was written.`);
+  const agents = agentsInfo ? await fs.readFile(agentsPath, "utf8") : "";
+  let section = agentsSection(agents, marker);
+  if (section === null) {
+    section = await render();
+    const kept = agents.replace(/\s*$/, "");
+    writes.push({ path: agentsRelative, content: `${kept}${kept ? "\n\n" : ""}${section}` });
+  }
+  return { agentsRelative, section };
 }
 
 async function defaultRunInstall(cwd) {
@@ -794,4 +802,38 @@ export async function scaffoldWorkspaceEmdashSite(rootInput, {
     stylesheets: plan.ports.stylesheets,
     todos,
   };
+}
+
+/** An app has its own package. No website, design selection or pin is needed. */
+export async function scaffoldWorkspaceApp(rootInput, { skipInstall, output }) {
+  const { applyWritesWithRollback } = await import("./consumer-scaffold.mjs");
+  const workspace = await resolveWorkspaceRoot(rootInput);
+  if (!workspace || !String((await readJsonFile(path.join(workspace.designSystemRoot, "timds.json"), "timds.json"))?.systemId || "").trim()) {
+    throw new Error("Run scaffold app --workspace in a Design System with a systemId in timds.json.");
+  }
+  const root = workspace.designSystemRoot;
+  if (workspace.layout === "embedded" && root !== path.join(workspace.repoRoot, "design-system")) throw new Error("The embedded Design System directory cannot be a link.");
+  const app = path.join(root, APP_DIRECTORY);
+  const existing = await fs.lstat(app).catch((error) => { if (error.code !== "ENOENT") throw error; });
+  if (existing && (!existing.isDirectory() || (await fs.readdir(app)).length)) throw new Error(`${app} already exists. Scaffolding requires a new or empty directory.`);
+  const templates = fileURLToPath(new URL("../templates/app/", import.meta.url));
+  const { output: manifest } = await import("../templates/app/manifest.mjs");
+  const files = [{ path: "timds.app.json", content: manifest }];
+  for (const { relative, file } of await listFiles(templates)) {
+    if (!file) throw new Error("Expected regular app template files");
+    files.push({ path: relative, content: await fs.readFile(path.join(templates, relative)) });
+  }
+  const identity = { name: "workspace-app", version: "1.0.0" };
+  files.push(
+    { path: "package.json", content: toJson({ ...identity, private: true, type: "module", scripts: { manifest: "node build.mjs --sync", build: "node build.mjs" } }) },
+    { path: "package-lock.json", content: toJson({ ...identity, lockfileVersion: 3, requires: true, packages: { "": identity } }) },
+    { path: ".gitignore", content: "node_modules/\ndist/\n.wrangler/\n.dev.vars*\n.env*\n!.env.example\n" },
+  );
+  const writes = files.map(file => ({ ...file, path: `${APP_DIRECTORY}/${file.path}` }));
+  await planGuidance(root, root, writes, "timds:app", () => APP_GUIDANCE);
+  const written = await applyWritesWithRollback(root, writes);
+  output(`Created the API Worker in ${app}.`);
+  if (!skipInstall && (await defaultRunInstall(app)).code !== 0) throw new Error(`The app was written. Run npm ci in ${app} to retry installation.`);
+  output("Run npm run build inside app/ and see app/README.md for the operation registry.");
+  return { app, written };
 }

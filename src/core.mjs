@@ -2302,6 +2302,7 @@ Usage:
   timds consumer preview [--app NAME] [--root PATH] [--base REF] [--output DIR] [--no-install] [--ready-timeout SECONDS] [--publish] [--pull-request N] [--portal-url URL]
   timds consumer init [--root PATH] [--system ID [--version VERSION] [--url URL]] [--force] [--skip-install] [--portal-url URL] [--draft-preview]
   timds consumer scaffold emdash --root PATH --design-system GIT_URL [--platform cloudflare|node] [--stylesheet PATH]... [--site-url URL] [--portal-url URL] [--skip-install]
+  timds consumer scaffold app --workspace [--root PATH] [--skip-install]
   timds consumer scaffold emdash --workspace [--root PATH] [--content-profile portable-text|html] [--skip-install]
 
 Invocation and output:
@@ -2370,6 +2371,8 @@ Authoring and maintenance:
   clean submodule with a published pin. init installs both consumer skills,
   workflows, launch entries and MCP configuration; --draft-preview explicitly
   adds the product-owned browser module and an available root HTML hook.
+  scaffold app --workspace adds an independent Worker under app/.
+  Build it with npm --prefix app run build. It needs no site.
   scaffold emdash runs EmDash's generator and reads styles, tokens and assets
   from the pinned submodule. Product source remains outside ordinary upgrades.
 

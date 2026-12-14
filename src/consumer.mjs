@@ -62,6 +62,7 @@ const CONSUMER_HELP = `Usage:
   timds consumer preview [--app NAME] [--root PATH] [--output DIR] [--base REF] [--no-install] [--ready-timeout SECONDS] [--publish] [--pull-request N] [--portal-url URL]
   timds consumer init [--root PATH] [--system ID [--version VERSION] [--url URL]] [--force] [--skip-install] [--portal-url URL] [--draft-preview]
   timds consumer scaffold emdash --root PATH --design-system GIT_URL [--platform cloudflare|node] [--stylesheet PATH]... [--site-url URL] [--portal-url URL] [--skip-install]
+  timds consumer scaffold app --workspace [--root PATH] [--skip-install]
   timds consumer scaffold emdash --workspace [--root PATH] [--content-profile portable-text|html] [--skip-install]
   timds consumer notes [--root PATH] [--app NAME] [--pull-request N] [--all] [--json] [--portal-url URL]
   timds consumer notes resolve ID [ID...] [--commit SHA] [--dismiss] [--root PATH] [--portal-url URL]
@@ -77,7 +78,8 @@ only the ignored bundle. --allow-pin-update LABEL requires --base and permits
 only that exact published version to change, preserving all other manifest
 values. --draft-preview explicitly adds product-owned browser integration.
 
-A --workspace scaffold lives in site/ of its Design System and has no pin.
+An app scaffold creates an independent API Worker in app/.
+An EmDash --workspace scaffold lives in site/ of its Design System and has no pin.
 Run consumer commands with --root site (design-system/site when embedded),
 using the enclosing system's toolkit. check may rewrite matching color/font
 literals there by default, including with --json; --no-fix reports without

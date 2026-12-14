@@ -1156,6 +1156,24 @@ What each mode writes, the hosting platforms, the deploy workflow, and the
 workspace mode's dev server, check and upload output are described in
 [docs/emdash.md](docs/emdash.md).
 
+## Add an API to a Design System
+
+Run these commands in a standalone Design System.
+
+```bash
+npm run timds -- consumer scaffold app --workspace
+npm --prefix app run build
+```
+
+The independent Worker package lives in `app/` beside `timds.json`, under
+`design-system/` for an embedded system. It needs no site. The example
+serves `GET /api/status` from D1 and publishes its public operations at
+`GET /api/openapi.json`. The same registry supplies the app's private MCP
+operations and manifest. Keep app changes, including additive SQL migrations,
+in the source and review the generated manifest before publishing. The
+Design System build leaves the app out of its public bundle. See the
+[app guide](templates/app/README.md).
+
 ## Offshoots follow a parent release
 
 `timds shoot example/core --system-id example/child --root ../child

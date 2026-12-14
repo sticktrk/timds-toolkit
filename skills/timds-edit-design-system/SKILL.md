@@ -283,6 +283,16 @@ inside this workspace renders the design source directly, as described below.
   stylesheet when the system still uses the starter's token names; otherwise
   it names the classes the sample needs.
 
+## An API inside this workspace
+
+When asked to add the system's own API, run
+`npm run timds -- consumer scaffold app --workspace`. It creates an
+independent Worker in `app/` beside `timds.json`. No site is needed.
+Read `app/README.md` before editing. Keep product rules there, append
+new SQL migrations, and never change an applied migration. Run
+`npm run manifest` inside `app/` after registry or migration changes,
+review `timds.app.json`, then run `npm run build` in the same package.
+
 ## A website inside this workspace
 
 When `site/timds.consumer.json` under the Design System root declares
