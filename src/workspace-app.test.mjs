@@ -5,16 +5,23 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
+import { sessionChanges } from "./hosted.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-test("a scaffolded workspace app builds offline and keeps writes behind the private tool route", async t => {
+test("a scaffolded app builds offline and keeps agent tools separate from private profile access", async t => {
   const root = await mkdtemp(path.join(tmpdir(), "timds-app-")), app = path.join(root, "app");
   t.after(() => rm(root, { recursive: true, force: true }));
   await writeFile(path.join(root, "timds.json"), JSON.stringify({ systemId: "example/core" }));
+  const original = JSON.stringify({ lockfileVersion: 3, packages: { "": { name: "example" } } });
+  await writeFile(path.join(root, "package-lock.json"), original);
   const scaffold = () => execFileSync(process.execPath, [fileURLToPath(new URL("../bin/timds.mjs", import.meta.url)), "consumer", "scaffold", "app", "--workspace", "--root", root, "--skip-install"], { stdio: "pipe" });
   scaffold();
   assert.throws(scaffold);
   execFileSync("npm", ["run", "build", "--offline"], { cwd: app, stdio: "pipe" });
+  const { files } = await sessionChanges(root, { files: [], session: { baseRevision: "base" } });
+  assert.equal(files.get("package-lock.json").toString(), original);
+  assert.ok(files.has("app/timds.app.json") && files.has("app/package-lock.json") && files.has("app/src/session.mjs"));
+  assert.ok(!files.has("app/dist/main.mjs"));
   const manifest = JSON.parse(await readFile(path.join(app, "timds.app.json"), "utf8"));
   const { default: worker } = await import(pathToFileURL(path.join(app, "dist", manifest.mainModule)));
   const db = new DatabaseSync(":memory:");
@@ -26,7 +33,7 @@ test("a scaffolded workspace app builds offline and keeps writes behind the priv
     TIMDS_TICK_SECRET: "example", TIMDS: { emit: event => events.push(event) },
     DB: { prepare(sql) {
       const statement = db.prepare(sql);
-      return { first: () => statement.get(), bind: (...args) => ({ run: () => statement.run(...args) }) };
+      return { first: () => statement.get(), bind: (...args) => ({ first: () => statement.get(...args), run: () => statement.run(...args) }) };
     } },
   };
   const request = (route, init) => worker.fetch(new Request("https://app.example.com" + route, init), env);
@@ -40,5 +47,31 @@ test("a scaffolded workspace app builds offline and keeps writes behind the priv
   assert.equal((await (await request("/api/status")).json()).state, "open");
   assert.equal((await call({ ...caller, "X-TimDS-Grants": "read,write" })).status, 200);
   assert.equal((await (await request("/api/status")).json()).state, "closed");
+  assert.deepEqual(api.paths["/api/me"].delete.security, [{ session: [] }]);
+  for (const name of ["export_me", "erase_me"]) {
+    const operation = manifest.operations.find(item => item.name === name);
+    assert.equal(operation.access, "none");
+    assert.equal(operation.personalData, true);
+    const params = { name, arguments: {} };
+    assert.equal((await request("/_timds/app/mcp", {
+      method: "POST", headers: { ...caller, "X-TimDS-Grants": "read,write" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params }),
+    })).status, 403);
+  }
+  const { createSession } = await import(pathToFileURL(path.join(app, "dist", "session.mjs")));
+  db.exec("INSERT INTO app_people VALUES ('a','One'), ('b','Two')");
+  const cookie = await createSession(env, "a");
+  assert.match(cookie, /; Path=\/api;/);
+  const headers = { Cookie: cookie.split(";")[0], Origin: "https://app.example.com" };
+  const other = { Cookie: (await createSession(env, "b")).split(";")[0] };
+  assert.equal((await request("/api/me?id=a")).status, 403);
+  assert.deepEqual(await (await request("/api/me?id=b", { headers })).json(), { id: "a", displayName: "One" });
+  assert.equal((await request("/api/me", { method: "DELETE", headers: { ...headers, Origin: "https://other.example.com" } })).status, 403);
+  const erased = await request("/api/me?id=b", { method: "DELETE", headers });
+  assert.equal(erased.status, 200);
+  assert.match(erased.headers.get("Set-Cookie"), /Max-Age=0/);
+  assert.equal((await request("/api/me", { headers })).status, 403);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM app_sessions WHERE person_id='a'").get().n, 0);
+  assert.equal((await (await request("/api/me", { headers: other })).json()).id, "b");
   assert.deepEqual(events.map(event => event.type), ["status.changed"]);
 });

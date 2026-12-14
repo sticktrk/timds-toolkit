@@ -26,7 +26,8 @@ export const APP_GUIDANCE = `<!-- timds:app -->
 
 Keep API handlers, product rules and additive SQL migrations in app/.
 Use the Design System for shared design decisions and site/ for website pages
-when present. Keep credentials outside the source. In app/, run npm run
+when present. Keep credentials outside the source. Read app/README.md
+before changing session, export or erasure behavior. In app/, run npm run
 manifest after changing operations or adding a migration, review the diff
 and run npm run build. Never edit or reorder an applied migration.
 <!-- /timds:app -->

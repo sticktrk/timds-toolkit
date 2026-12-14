@@ -12,7 +12,7 @@ event binding is present.
 
 ## Making changes
 
-1. Edit `src/operations.mjs`. Add a `path` only for an anonymous GET.
+1. Edit `src/operations.mjs`. Use a public `route` only for an anonymous GET.
    Validate every operation's input before writing. Use `access: "none"` for
    actions that agents should never perform. Mark personal results with
    `personalData: true`, and keep personal data out of events and logs.
@@ -24,9 +24,32 @@ event binding is present.
    `timds.app.json` and commit them with the source. `npm run build` checks
    that the generated manifest matches. It never connects to the database.
 
-Keep application credentials in runtime bindings. If you add sign-in,
-scope session cookies to `Path=/api`, set `Secure` and `HttpOnly`, and
-authenticate each protected operation. The example has no user accounts.
+## Private profiles
+
+The template has no sign-in endpoint or seeded accounts. Connect your own
+sign-in before using the two profile routes. After verifying the person's
+identity and creating the corresponding row in `app_people`, issue a session
+from trusted server code.
+
+```js
+import { createSession } from "./session.mjs";
+
+const cookie = await createSession(env, verifiedPersonId);
+return new Response(null, { status: 204, headers: { "Set-Cookie": cookie } });
+```
+
+Never take the verified ID from a request parameter. The opaque cookie lasts
+one hour and uses `Path=/api`, `Secure`, `HttpOnly` and strict same-site
+protection. D1 holds only its hash. Keep credentials in runtime bindings.
+
+- `GET /api/me` exports the signed-in person's profile.
+- `DELETE /api/me` requires a matching `Origin` header. It deletes that
+  profile, revokes all its sessions and clears the browser cookie. Verify
+  intent before invoking it. Backups may retain records until they expire.
+
+Both operations resolve identity from the cookie at query time. Keep
+`access: "none"` and `personalData: true`. Neither operation is an agent tool.
+When you store other personal data, extend both operations to cover it.
 
 ## If you use TimDS Cloud
 

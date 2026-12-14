@@ -1,5 +1,5 @@
-// Keep product decisions here. Only operations with a public path accept
-// anonymous reads. The example write is available through the private MCP route.
+// Keep product decisions here. Only the public status is anonymous.
+// The example write is available through the private MCP route.
 export const config = {
   secrets: [],
   files: false,
@@ -9,12 +9,14 @@ export const config = {
   quietHour: 3,
 };
 
+// Check the session in the same statement as the read or deletion.
+const self = " WHERE id = (SELECT person_id FROM app_sessions WHERE token_hash = ? AND expires_at > ?)";
 const states = ["open", "closed"];
 export const operations = [
   {
     name: "get_status",
     description: "Read the current public status.",
-    path: "/api/status",
+    route: { method: "GET", path: "/api/status" },
     inputSchema: { type: "object", additionalProperties: false },
     access: "read",
     personalData: false,
@@ -37,6 +39,28 @@ export const operations = [
         catch { /* Use a durable outbox when delivery must be retried. */ }
       }
       return { state };
+    },
+  },
+  {
+    name: "export_me",
+    description: "Export my profile.",
+    route: { method: "GET", path: "/api/me", authenticated: true },
+    inputSchema: { type: "object", additionalProperties: false },
+    access: "none",
+    personalData: true,
+    async run({ DB }, _, { session }) {
+      return DB.prepare("SELECT id, display_name AS displayName FROM app_people" + self).bind(session, Date.now()).first();
+    },
+  },
+  {
+    name: "erase_me",
+    description: "Erase my profile and revoke all my sessions.",
+    route: { method: "DELETE", path: "/api/me", authenticated: true },
+    inputSchema: { type: "object", additionalProperties: false },
+    access: "none",
+    personalData: true,
+    async run({ DB }, _, { session }) {
+      return DB.prepare("DELETE FROM app_people" + self + " RETURNING 1 AS erased").bind(session, Date.now()).first();
     },
   },
 ];

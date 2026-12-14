@@ -1165,13 +1165,19 @@ npm run timds -- consumer scaffold app --workspace
 npm --prefix app run build
 ```
 
+This command needs a release with `appWorkspaceContract: 1`. For an older
+CLI, [upgrade the repository](#upgrade-a-client-repository) first. Scaffolding
+creates `app/package-lock.json` and leaves the root lockfile untouched.
+
 The independent Worker package lives in `app/` beside `timds.json`, under
 `design-system/` for an embedded system. It needs no site. The example
 serves `GET /api/status` from D1 and publishes its public operations at
 `GET /api/openapi.json`. The same registry supplies the app's private MCP
-operations and manifest. Keep app changes, including additive SQL migrations,
-in the source and review the generated manifest before publishing. The
-Design System build leaves the app out of its public bundle. See the
+operations and manifest. Authenticated profile export and erasure at
+`/api/me` need your app's own sign-in. They are unavailable to agents.
+Keep app changes, including additive SQL migrations, in the source. Review the
+generated manifest and add a changelog note before submitting. The Design
+System build leaves the app out of its public bundle. See the
 [app guide](templates/app/README.md).
 
 ## Offshoots follow a parent release

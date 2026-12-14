@@ -1,13 +1,20 @@
 import { config, operations } from "./operations.mjs";
+import { clearSession, cookieName, sessionHash } from "./session.mjs";
 
-const reads = operations.filter(op => op.path && op.access === "read" && !op.personalData);
+const routes = operations.filter(op => op.route && (op.route.authenticated || (op.route.method === "GET" && op.access === "read" && !op.personalData)));
 const openapi = {
   openapi: "3.1.0",
   info: { title: "Workspace API", version: "1" },
-  paths: Object.fromEntries(reads.map(op => [op.path, {
-    get: { operationId: op.name, description: op.description, responses: { 200: { description: "OK" } } },
-  }])),
+  components: { securitySchemes: { session: { type: "apiKey", in: "cookie", name: cookieName } } },
+  paths: {},
 };
+for (const { route, name, description } of routes) {
+  const path = openapi.paths[route.path] ??= {};
+  path[route.method.toLowerCase()] = {
+    operationId: name, description, responses: { 200: { description: "OK" } },
+    ...(route.authenticated ? { security: [{ session: [] }] } : {}),
+  };
+}
 const json = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 const denied = () => json({ error: "Forbidden" }, 403);
 
@@ -16,7 +23,7 @@ async function call(request, env) {
   const grants = request.headers.get("X-TimDS-Grants")?.split(",");
   const { jsonrpc, id, method, params } = await request.json();
   const op = operations.find(item => item.name === params?.name);
-  if (jsonrpc !== "2.0" || method !== "tools/call" || !principal || !op || !["read", "write"].includes(op.access) || !grants?.includes(op.access)) return denied();
+  if (jsonrpc !== "2.0" || method !== "tools/call" || !principal || !op || op.route?.authenticated || !["read", "write"].includes(op.access) || !grants?.includes(op.access)) return denied();
   const args = params.arguments;
   if (!args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).some(key => !Object.hasOwn(op.inputSchema.properties ?? {}, key))) return denied();
   const result = await op.run(env, args, { principal });
@@ -25,7 +32,7 @@ async function call(request, env) {
 
 export default {
   async fetch(request, env) {
-    const path = new URL(request.url).pathname;
+    const { pathname: path, origin } = new URL(request.url);
     try {
       if (path.startsWith("/_timds/app/")) {
         if (!env.TIMDS_TICK_SECRET || request.headers.get("Authorization") !== "Bearer " + env.TIMDS_TICK_SECRET) return denied();
@@ -34,14 +41,24 @@ export default {
           const secrets = config.secrets.map(item => item.name).filter(name => env[name]);
           return json({ ok: true, migrations: results, secrets });
         }
-        if (path === "/_timds/app/tick" && request.method === "POST") return new Response(null, { status: 204 });
+        if (path === "/_timds/app/tick" && request.method === "POST") {
+          await env.DB.prepare("DELETE FROM app_sessions WHERE token_hash IN (SELECT token_hash FROM app_sessions WHERE expires_at <= ? LIMIT 100)").bind(Date.now()).run();
+          return new Response(null, { status: 204 });
+        }
         if (path === "/_timds/app/mcp" && request.method === "POST") return await call(request, env);
-      } else if (request.method === "GET") {
-        if (path === "/api/openapi.json") return json(openapi);
-        const op = reads.find(item => item.path === path);
-        if (op) return json(await op.run(env, {}));
       }
-      return json({ error: "Not found" }, 404);
+      if (request.method === "GET" && path === "/api/openapi.json") return json(openapi);
+      const op = routes.find(({ route }) => route.path === path && route.method === request.method);
+      if (!op) return json({ error: "Not found" }, 404);
+      if (!op.route.authenticated) return json(await op.run(env, {}));
+      if (request.method !== "GET" && request.headers.get("Origin") !== origin) return denied();
+      const session = await sessionHash(request);
+      if (!session) return denied();
+      const result = await op.run(env, {}, { session });
+      if (!result) return denied();
+      const response = json(result);
+      if (op.name === "erase_me") response.headers.set("Set-Cookie", clearSession);
+      return response;
     } catch {
       return json({ error: "Operation failed" }, 500);
     }

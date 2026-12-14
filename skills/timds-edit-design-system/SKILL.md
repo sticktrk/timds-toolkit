@@ -292,6 +292,8 @@ Read `app/README.md` before editing. Keep product rules there, append
 new SQL migrations, and never change an applied migration. Run
 `npm run manifest` inside `app/` after registry or migration changes,
 review `timds.app.json`, then run `npm run build` in the same package.
+Keep each person's export and erasure protected by their own app session.
+Never expose either as an agent tool or put personal data into events.
 
 ## A website inside this workspace
 

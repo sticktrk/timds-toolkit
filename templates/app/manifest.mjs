@@ -14,6 +14,6 @@ const manifest = {
   mainModule: "main.mjs",
   ...config,
   migrations,
-  operations: operations.map(({ path, run, ...metadata }) => metadata),
+  operations: operations.map(({ route, run, ...metadata }) => metadata),
 };
 export const output = JSON.stringify(manifest, null, 2) + "\n";
