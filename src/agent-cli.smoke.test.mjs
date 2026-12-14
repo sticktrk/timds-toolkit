@@ -232,6 +232,19 @@ test("the agent CLI reads and writes a system agent log over HTTP", async t => {
   assert.deepEqual(requests.at(-1).body, { eventId: requests.at(-1).body.eventId, kind: "answer", body: "Keep the outline.", refs: { askSeq: 3 }, apiVersion: 1 });
   assert.notEqual(requests.at(-1).body.eventId, note.body.eventId);
 
+  // A coordinator's write carries its voice; --later and --now choose the delivery, and a pause takes neither.
+  await run(["note", "Spacing next.", "--as", "coordinator"]);
+  assert.deepEqual([requests.at(-1).body.voice, requests.at(-1).body.delivery], ["coordinator", undefined]);
+  await run(["note", "Start with spacing.", "--as", "coordinator", "--now"]);
+  assert.deepEqual([requests.at(-1).body.voice, requests.at(-1).body.delivery], ["coordinator", "now"]);
+  await run(["note", "For your next wake.", "--later"]);
+  assert.deepEqual([requests.at(-1).body.voice, requests.at(-1).body.delivery], [undefined, "later"]);
+  const beforeDelivery = requests.length;
+  await run(["note", "Both.", "--later", "--now"], { code: 1 });
+  await run(["pause", "--later"], { code: 1 });
+  await run(["note", "Someone else.", "--as", "owner"], { code: 1 });
+  assert.equal(requests.length, beforeDelivery);
+
   const charter = path.join(directory, "charter.md");
   await writeFile(charter, "Look after the tokens.\nAsk before renaming.\n");
   await run(["charter", "--file", charter]);

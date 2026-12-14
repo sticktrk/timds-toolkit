@@ -208,6 +208,13 @@ instructions, answers and charters take `--file PATH` or `--stdin`. A charter
 replaces the whole text (32 KiB). The others take up to 16 KiB each.
 Use `--reason TEXT` for a withdrawal, lift or pause.
 
+A note, task, withdrawal, standing instruction, lift, answer or charter
+wakes the agent at once. When you direct several agents on a schedule, write
+as the coordinator instead: add `--as coordinator`, which marks the write as
+the coordinator's and leaves it for the agent's next wake, and add `--now`
+only when a wake is wanted immediately. `--later` leaves any one write for
+the next wake. A write left for later does not lift a hold.
+
 Note, task, standing, lift, answer, withdraw, pause, resume, charter, model
 and effort writes print their event ID before sending. If one loses its response, retry with
 the same content, references, `--event-id UUID`, `--agent`, `--system-id`

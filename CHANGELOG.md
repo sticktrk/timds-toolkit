@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `timds agent note`, `task`, `withdraw`, `standing`, `lift`, `answer` and
+  `charter` take `--later`, which leaves the write for the agent's next wake
+  instead of waking it at once, and `--as coordinator`, which marks the write
+  as coming from the owner's coordinator and makes `--later` the default;
+  `--now` wakes the agent all the same. A write delivered later lifts no
+  hold. A host that does not offer these says so and stores nothing.
+
 - `timds agent log --one-page` reads a single page. Controllers can use
   `--json` and resume with `--after` at the last processed event. Existing
   calls still collect all pages.

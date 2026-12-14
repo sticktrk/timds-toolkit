@@ -452,6 +452,11 @@ poll. Using `latestSeq` as the cursor can skip unread events.
 `note`, `task`, `withdraw`, `standing`, `lift`, `answer`, `charter`,
 `model`, `effort`, `pause` and `resume` append an owner entry with a fresh `eventId`, or the one
 `--event-id UUID` gives; text comes from the argument, `--file` or `--stdin`.
+Every one except `model` and `effort` wakes the agent at once. On `note`,
+`task`, `withdraw`, `standing`, `lift`, `answer` and `charter`, `--later`
+leaves the write for the agent's next wake instead (it lifts no hold), and
+`--as coordinator` marks it as written by the owner's coordinator and makes
+`--later` the default; `--now` wakes the agent all the same.
 Each write prints its `Event id:` before sending the request. When the CLI
 selects the system’s only agent, it also prints that agent’s key. With
 `--json` these lines go to standard error and the host’s answer goes to standard output.
