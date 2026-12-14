@@ -1180,6 +1180,13 @@ generated manifest and add a changelog note before submitting. The Design
 System build leaves the app out of its public bundle. See the
 [app guide](templates/app/README.md).
 
+Removing the tracked app can leave local credentials, Wrangler data and
+build output on disk. Even without the manifest or `app/.gitignore`, TimDS
+keeps `.dev.vars*`, `.env*` (except `.env.example`), `.wrangler/`,
+`node_modules/` and `dist/` under `app/` out of hosted updates, editing
+tools and bundles. Git submissions and local offshoots refuse those paths
+in source. Keep any remaining local files ignored before staging changes.
+
 ## Offshoots follow a parent release
 
 `timds shoot example/core --system-id example/child --root ../child

@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { sessionChanges } from "./hosted.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { collectBundleFiles } from "./bundle.mjs";
+import { initializeRepository, submitWorkspace } from "./core.mjs";
+import { sessionChanges } from "./hosted.mjs";
+import { loadOffshootSource } from "./offshoots.mjs";
 
 test("a scaffolded app builds offline and keeps agent tools separate from private profile access", async t => {
   const root = await mkdtemp(path.join(tmpdir(), "timds-app-")), app = path.join(root, "app");
@@ -22,6 +25,8 @@ test("a scaffolded app builds offline and keeps agent tools separate from privat
   assert.equal(files.get("package-lock.json").toString(), original);
   assert.ok(files.has("app/timds.app.json") && files.has("app/package-lock.json") && files.has("app/src/session.mjs"));
   assert.ok(!files.has("app/dist/main.mjs"));
+  const bundle = await collectBundleFiles(root, { include: ["**"], exclude: [] });
+  assert.ok(!bundle.files.some(file => file.path.startsWith("app/")));
   const manifest = JSON.parse(await readFile(path.join(app, "timds.app.json"), "utf8"));
   const { default: worker } = await import(pathToFileURL(path.join(app, "dist", manifest.mainModule)));
   const db = new DatabaseSync(":memory:");
@@ -74,4 +79,23 @@ test("a scaffolded app builds offline and keeps agent tools separate from privat
   assert.equal(db.prepare("SELECT count(*) AS n FROM app_sessions WHERE person_id='a'").get().n, 0);
   assert.equal((await (await request("/api/me", { headers: other })).json()).id, "b");
   assert.deepEqual(events.map(event => event.type), ["status.changed"]);
+});
+
+test("a plain app folder keeps its authored files and excludes leftover local state", async t => {
+  const root = await mkdtemp(path.join(tmpdir(), "timds-app-local-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });
+  git("init", "-q", "-b", "main");
+  await initializeRepository(root, { standalone: true, systemId: "example/core", name: "Example" });
+  await mkdir(path.join(root, "app/.wrangler/state"), { recursive: true });
+  const local = ["app/.dev.vars.local", "app/.wrangler/state/db.sqlite"];
+  for (const name of [...local, "app/theme.css"]) await writeFile(path.join(root, name), "example");
+  const bundle = await collectBundleFiles(root, { include: ["app/**"], exclude: [] });
+  assert.deepEqual(bundle.files.map(file => file.path).filter(name => name.startsWith("app/")), ["app/theme.css"]);
+  await assert.rejects(submitWorkspace(root, "Update theme", { dryRun: true }), /local app state/);
+  await writeFile(path.join(root, "app/.gitignore"), ".dev.vars*\n.wrangler/\n");
+  git("add", "-f", "--", ...local);
+  await assert.rejects(submitWorkspace(root, "Update theme", { dryRun: true }), /local app state/);
+  git("-c", "user.name=Example", "-c", "user.email=test@example.com", "commit", "-qm", "Track synthetic state");
+  await assert.rejects(loadOffshootSource(root), /Unsafe offshoot source path/);
 });

@@ -32,7 +32,7 @@ import { readDerivedLayer, summarizeBrandKit } from "./derived.mjs";
 import { readMediaCatalog } from "./media.mjs";
 import { runHostedCommand, sessionIgnoredMatcher } from "./hosted.mjs";
 import { STOCK_RECORD_PATH_KINDS, isDesignerRecordPath, isLineagePath } from "./offshoot-contract.mjs";
-import { APP_DIRECTORY, hasWorkspaceApp, WORKSPACE_SITE_DIRECTORY, findWorkspaceSite } from "./workspace-site.mjs";
+import { APP_DIRECTORY, hasWorkspaceApp, isLocalAppPath, WORKSPACE_SITE_DIRECTORY, findWorkspaceSite } from "./workspace-site.mjs";
 
 export const DESIGN_SYSTEM_MCP_SERVER_NAME = "timds-design-system";
 export const EDITING_GUIDE_URI = "timds://guide";
@@ -326,6 +326,7 @@ function protectedInSite(siteRelative) {
 
 function protectedByPattern(workspace, dsRelative) {
   if (!dsRelative) return true; // the Design System root itself is not a file
+  if (isLocalAppPath(dsRelative)) return true;
   for (const folder of workspacePackages(workspace)) {
     if (dsRelative.startsWith(`${folder}/`) && protectedInSite(dsRelative.slice(folder.length + 1))) return true;
   }

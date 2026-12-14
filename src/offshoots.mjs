@@ -24,7 +24,7 @@ import { readBlobs } from './git-blobs.mjs';
 import { compareDesignSystemVersions } from './changelog.mjs';
 import { runtimeIdentity } from './runtime.mjs';
 import { belowFloorError, starterBelowFloor } from './starter.mjs';
-import {APP_DIRECTORY, APP_MANIFEST, APP_GUIDANCE, WORKSPACE_SITE_DIRECTORY, WORKSPACE_SITE_MANIFEST, WORKSPACE_SITE_RECORD, WORKSPACE_SITE_SKILL_NAMES, isWorkspaceDesignSystem, WORKSPACE_SITE_AGENTS_MARKER} from './workspace-site.mjs';
+import {APP_DIRECTORY, APP_MANIFEST, APP_GUIDANCE, isLocalAppPath, WORKSPACE_SITE_DIRECTORY, WORKSPACE_SITE_MANIFEST, WORKSPACE_SITE_RECORD, WORKSPACE_SITE_SKILL_NAMES, isWorkspaceDesignSystem, WORKSPACE_SITE_AGENTS_MARKER} from './workspace-site.mjs';
 
 const exec = promisify(execFile);
 const json = value => `${JSON.stringify(value, null, 2)}\n`;
@@ -122,7 +122,7 @@ function dropSiteGuidance(original, result, parentId) {
 }
 
 function sourcePath(file) {
-  if (typeof file !== 'string' || !file || file.includes('\\') || /[\x00-\x1f\x7f]/.test(file) || path.posix.isAbsolute(file) || /^[a-z]:/i.test(file) || file.split('/').some(part => !part || part === '.' || part === '..' || ['.git', 'node_modules', 'dist'].includes(part.toLowerCase()) || (/^\.env(?:\.|$)/i.test(part) && part !== '.env.example')) || /^\.timds\/(?:session|auth|start)(?:[./]|$)/i.test(file) || /\.(pem|key|p12|pfx)$/i.test(file)) throw new Error(`Unsafe offshoot source path: ${file}`);
+  if (typeof file !== 'string' || !file || isLocalAppPath(file) || file.includes('\\') || /[\x00-\x1f\x7f]/.test(file) || path.posix.isAbsolute(file) || /^[a-z]:/i.test(file) || file.split('/').some(part => !part || part === '.' || part === '..' || ['.git', 'node_modules', 'dist'].includes(part.toLowerCase()) || (/^\.env(?:\.|$)/i.test(part) && part !== '.env.example')) || /^\.timds\/(?:session|auth|start)(?:[./]|$)/i.test(file) || /\.(pem|key|p12|pfx)$/i.test(file)) throw new Error(`Unsafe offshoot source path: ${file}`);
   return file;
 }
 

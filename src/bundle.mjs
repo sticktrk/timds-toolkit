@@ -44,7 +44,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { POSTING_SOURCE_FILE } from "./posting.mjs";
-import { APP_DIRECTORY, hasWorkspaceApp, WORKSPACE_SITE_DIRECTORY, findWorkspaceSite } from "./workspace-site.mjs";
+import { APP_DIRECTORY, hasWorkspaceApp, isLocalAppPath, WORKSPACE_SITE_DIRECTORY, findWorkspaceSite } from "./workspace-site.mjs";
 import { readMediaCatalog } from "./media.mjs";
 import { isGeneratedConceptsCatalog, isGeneratedConceptsDirectory } from "./concept-assets.mjs";
 
@@ -151,6 +151,7 @@ export async function collectBundleFiles(designSystemRoot, config, { outputDirec
     const entries = (await fs.readdir(directory, { withFileTypes: true })).sort((left, right) => left.name.localeCompare(right.name));
     for (const entry of entries) {
       const relative = relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name;
+      if (isLocalAppPath(relative)) continue;
       if (conceptAssets.has(relative) || relative === "src/concepts" || relative === conceptSection || relative === conceptCatalog) continue;
       if (entry.isSymbolicLink()) {
         if (config.include.some((pattern) => matchesPattern(relative, pattern))) skipped.push(relative);

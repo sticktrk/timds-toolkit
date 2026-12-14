@@ -37,6 +37,15 @@ export function hasWorkspaceApp(root) {
   return Boolean(root && existsSync(path.join(root, APP_DIRECTORY, APP_MANIFEST)));
 }
 
+/** Removing a tracked app also removes its .gitignore, leaving the local
+ * files behind. These paths stay private even without a manifest. */
+export function isLocalAppPath(relative) {
+  const name = relative.toLowerCase();
+  if (!name.startsWith(`${APP_DIRECTORY}/`)) return false;
+  return name.split("/").some(part => part === ".wrangler" || part === "node_modules" || part === "dist"
+    || part.startsWith(".dev.vars") || (part.startsWith(".env") && part !== ".env.example"));
+}
+
 /** The folder, relative to the Design System root, that holds a workspace site. */
 export const WORKSPACE_SITE_DIRECTORY = "site";
 /** The consumer manifest's name; consumer.mjs exports the same value as CONSUMER_MANIFEST_FILE. */

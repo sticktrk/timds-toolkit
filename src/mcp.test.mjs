@@ -82,6 +82,9 @@ const STANDALONE_PROTECTED = [
   "video-local/render.mp4",
   "src/node_modules/x.js",
   "src/.gitignore",
+  "app/.dev.vars",
+  "app/.wrangler/state/db.sqlite",
+  "APP/subfolder/.DEV.VARS.local",
   "scripts/release.mjs",
   "scripts/release.sh",
   "scripts/check-versions.mjs",
@@ -98,6 +101,8 @@ test("refuses every protected path, traversal, and absolute path on a standalone
   }
   assert.equal(isProtectedPath(workspace, "src/index.html"), false);
   assert.equal(isProtectedPath(workspace, "src/pages/new.html"), false);
+  assert.equal(isProtectedPath(workspace, "app/theme.css"), false);
+  assert.equal(isProtectedPath(workspace, "app/.env.example"), false);
   assert.equal(isProtectedPath(workspace, ".timds/stock.json"), false);
   for (const record of ['.TIMDS/stock.json', '.timds/STOCK.JSON', '.TIMDS/STOCK.JSON']) assert.equal(isProtectedPath(workspace, record), false, record);
   for (const authored of ["scripts/build.mjs", "scripts/check.mjs", "scripts/dev.mjs", "scripts/optimize-images.mjs"]) {
