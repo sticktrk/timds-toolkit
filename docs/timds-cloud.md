@@ -1153,8 +1153,12 @@ Snapshots are capped at 4,000 files and 50 MiB of raw content, with at most
 10 MiB per file. A submitted change set remains capped at 10 MiB total. Nested
 `.gitignore` rules exclude new ignored files while already tracked snapshot
 files remain eligible, matching consumer checks. Traversal, credential files,
-`.git`, unsafe symlinks, and session metadata are excluded. Host storage and
-publication remain host responsibilities; no reference host is shipped.
+`.git`, unsafe symlinks, and session metadata are excluded. Under `app/`,
+the CLI also excludes Wrangler state (`.wrangler/`), `.dev.vars*` and
+`.env*` except `.env.example`. They stay local even after a pull removes the
+app manifest and ignore rules. The CLI refuses snapshots containing these
+paths. Host storage and publication remain host responsibilities. No
+reference host is shipped.
 
 A manual designer continuation on an existing pull request reads outstanding notes a host publisher already sent to that repository, app and pull request. Apply reads the selected notes. Resolution records the commit the run pushed and verified on the pull request.
 

@@ -106,9 +106,15 @@ const SCAFFOLD_HELP = `Usage:
   timds consumer scaffold emdash --root PATH --design-system GIT_URL
       [--platform cloudflare|node] [--stylesheet PATH]... [--site-url URL]
       [--portal-url URL] [--skip-install]
+  timds consumer scaffold app --workspace [--root PATH] [--skip-install]
   timds consumer scaffold emdash --workspace [--root PATH] [--content-profile portable-text|html] [--skip-install]
 
-Creates a new EmDash CMS site repository at --root (which must not exist, or
+The app command creates a standalone API Worker package inside app/ of the
+Design System. It requires --workspace and works with or without a site.
+Run npm run build in that folder (design-system/app/ in an embedded system)
+separately from the Design System check.
+
+The emdash command creates a new EmDash CMS site repository at --root (which must not exist, or
 be empty) that consumes a TimDS Design System: the Design System is pinned as
 the design-system submodule, the EmDash starter template is generated with
 ${EMDASH_GENERATOR}, and its theme reads the pin, so every color and font on
@@ -1406,6 +1412,11 @@ export async function runConsumerScaffold(args = [], { output = (message = "") =
   if (options.help || !positional.length) {
     output(SCAFFOLD_HELP);
     return null;
+  }
+  if (positional.length === 1 && positional[0] === "app") {
+    if (!options.workspace || options.stylesheets.length || Object.keys(options).some(key => !["root", "workspace", "skipInstall", "stylesheets"].includes(key))) throw new Error("Use timds consumer scaffold app --workspace [--root PATH] [--skip-install]");
+    const { scaffoldWorkspaceApp } = await import("./consumer-scaffold-workspace.mjs");
+    return scaffoldWorkspaceApp(options.root, { skipInstall: options.skipInstall, output });
   }
   if (positional.length > 1 || positional[0] !== "emdash") throw new Error(`Unknown site kind ${positional.join(" ")}; timds consumer scaffold creates emdash sites\n${SCAFFOLD_HELP}`);
   if (options.existing) throw new Error(EXISTING_WITHDRAWN);

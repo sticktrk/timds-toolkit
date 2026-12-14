@@ -250,6 +250,24 @@ test("change sets honor nested gitignore and the tracked-file exception without 
   assert.deepEqual(changes.changedFiles.map(({ path }) => path), ["src/new.txt", "tracked.log"]);
 });
 
+test("pulling an app removal leaves Wrangler data and credentials local across later updates", async t => {
+  const f = await fixture(t, [file("app/timds.app.json", "{}"), file("app/.gitignore", ".dev.vars*\n.wrangler/\n")]);
+  const local = ["app/.dev.vars", "app/.dev.vars.test", "app/.wrangler/state/db.sqlite"];
+  await fs.mkdir(path.join(f.root, "app/.wrangler/state"), { recursive: true });
+  for (const name of local) await fs.writeFile(path.join(f.root, name), "local");
+  f.set(snapshot([], "removed"));
+  assert.equal((await runHostedCommand("pull", f.options)).applied, true);
+  await assert.rejects(fs.access(path.join(f.root, "app/.gitignore")), { code: "ENOENT" });
+  const authored = [file("app/theme.css", ".theme {}"), file("app/.env.example", "NAME=")];
+  for (const entry of authored) await fs.writeFile(path.join(f.root, entry.path), Buffer.from(entry.content, "base64"));
+  f.set(snapshot(authored, "edited"));
+  await runHostedCommand("update", f.options);
+  assert.deepEqual(f.requests.at(-1).body.changedFiles.map(entry => entry.path).sort(), ["app/.env.example", "app/theme.css"]);
+  f.set(snapshot([file("app/.dev.vars", "remote")], "unsafe"));
+  await assert.rejects(runHostedCommand("pull", f.options), /Unsafe session file path/);
+  for (const name of local) assert.equal(await fs.readFile(path.join(f.root, name), "utf8"), "local");
+});
+
 test('large existing snapshots materialize while uploaded changes remain capped at 10 MiB', async t => {
   const asset = Buffer.alloc(6 * 1024 * 1024, 'a');
   const f = await fixture(t, [file('brand-one.bin', asset), file('brand-two.bin', asset), file('note.txt', 'base')]);

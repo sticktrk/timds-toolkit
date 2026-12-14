@@ -327,6 +327,22 @@ workspace instead renders the design source directly, with one copy; see
   system scaffolded before designs existed adopts them with
   `__TIMDS_CLI__ designs init`.
 
+## An API inside this workspace
+
+When asked to add the system's own API, run
+`__TIMDS_CLI__ consumer scaffold app --workspace`. It creates an
+independent Worker in `app/` beside `timds.json`. No site is needed.
+Read `app/README.md` before editing. Keep product rules there, append
+new SQL migrations, and never change or reorder an applied migration. Each
+migration must keep the previous release working on the same database, so
+never drop or rename a table or column. Add an end-to-end test to
+`app/src/tests.mjs` with each behaviour change. To use a library, run
+`npm install <package>` inside `app/` and commit its lockfile. Run
+`npm run manifest` inside `app/` after registry or migration changes,
+review `timds.app.json`, then run `npm run build` in the same package.
+Keep each person's export and erasure protected by their own app session.
+Never expose either as an agent tool or put personal data into events.
+
 ## A website inside this workspace
 
 When the user asks for the system's own site, run

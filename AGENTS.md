@@ -139,6 +139,15 @@ rules. Hosted skill rendering requires the exact `targetLabel` and
 Ordinary designer checks continue to reject pin moves. Keep registration, the shared host provider,
 its CLI help and the developer update skill compatible in one release.
 
+`consumer scaffold app --workspace` creates an independent Worker in
+`app/` with or without a workspace site. Keep `appTemplate.version` and
+`appWorkspaceContract` in step with `templates/app/`. Check the public CLI after a registry or
+migration change with `node --test src/workspace-app.test.mjs`. The template ships its
+own `package.json` and registry-resolved `package-lock.json`; when its esbuild pin
+moves, regenerate the lockfile with `npm install --package-lock-only`. The package and its root
+guidance are authored source. Keep app files out of system bundles and
+offshoots, and local app state out of sessions.
+
 `consumer scaffold emdash` creates a new EmDash site repository that consumes
 a Design System. It runs EmDash's own generator, never a vendored copy of
 EmDash's template;

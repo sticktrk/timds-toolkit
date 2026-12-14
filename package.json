@@ -4,6 +4,8 @@
   "description": "Versioned CLI, contracts, templates, and AI skill for repository-owned TimDS design systems.",
   "type": "module",
   "hostContract": 2,
+  "appTemplate": { "version": 1 },
+  "appWorkspaceContract": 1,
   "emdashTemplate": {
     "version": 13,
     "history": [

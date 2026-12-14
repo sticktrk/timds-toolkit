@@ -8,7 +8,7 @@ import { readUnreleasedNotes } from "./changelog.mjs";
 import { assertBinaryInstallation } from "./binary-installation.mjs";
 import { hostedCliCommand } from "./executable.mjs";
 import { isLineagePath } from "./offshoot-contract.mjs";
-import { findWorkspaceSite } from "./workspace-site.mjs";
+import { findWorkspaceSite, isLocalAppPath } from "./workspace-site.mjs";
 import { isPublicationId, publicationCheckCommand, reportPublishedSite, runSiteCommand, requestSiteContent, siteFollowCommand, terminalText } from "./hosted-site.mjs";
 
 export const HOST_API_VERSION = 1;
@@ -31,7 +31,7 @@ const RESERVED = new Set([".git", ".github", "node_modules", "dist", ".env", ".e
 export function hostedPath(value) {
   if (typeof value !== "string" || !value || value.includes("\\") || /[\x00-\x1f\x7f]/.test(value) || path.posix.isAbsolute(value) || /^[A-Za-z]:/.test(value)) throw new Error("Invalid session file path");
   const parts = value.split("/");
-  if (parts.some((part) => !part || part === "." || part === ".." || RESERVED.has(part.toLowerCase()) || (part.toLowerCase().startsWith(".env.") && part.toLowerCase() !== ".env.example")) || /^\.timds\/(?:session|auth|start)(?:[./]|$)/i.test(value) || /\.(?:pem|key|p12|pfx)$/i.test(value)) throw new Error(`Unsafe session file path: ${value}`);
+  if (isLocalAppPath(value) || parts.some((part) => !part || part === "." || part === ".." || RESERVED.has(part.toLowerCase()) || (part.toLowerCase().startsWith(".env.") && part.toLowerCase() !== ".env.example")) || /^\.timds\/(?:session|auth|start)(?:[./]|$)/i.test(value) || /\.(?:pem|key|p12|pfx)$/i.test(value)) throw new Error(`Unsafe session file path: ${value}`);
   return value;
 }
 
@@ -305,7 +305,11 @@ async function ignoredMatcher(root) {
     try { entries = await fs.readdir(directory, { withFileTypes: true }); } catch (error) { if (error.code === "ENOENT") return; throw error; }
     const file = entries.find((entry) => entry.name === ".gitignore" && entry.isFile());
     if (file) rules.push({ prefix, matcher: ignore().add(await fs.readFile(path.join(directory, file.name), "utf8")) });
-    for (const entry of entries) if (entry.isDirectory() && ![".git", "node_modules", "dist", ".timds", "media-local", "video-local"].includes(entry.name)) await walk(path.join(directory, entry.name), `${prefix}${entry.name}/`);
+    for (const entry of entries) {
+      if (!entry.isDirectory() || [".git", "node_modules", "dist", ".timds", "media-local", "video-local"].includes(entry.name)) continue;
+      const name = `${prefix}${entry.name}/`;
+      if (!isLocalAppPath(name)) await walk(path.join(directory, entry.name), name);
+    }
   }
   await walk(root);
   return (name) => {
@@ -326,7 +330,7 @@ export async function sessionIgnoredMatcher(root) {
   if (!state && normalizeProvider(manifest?.provider)?.kind !== "hosted") return () => false;
   const tracked = new Set((state?.files || []).map((file) => file.path));
   const ignored = await ignoredMatcher(root);
-  return (name) => !tracked.has(name) && ignored(name);
+  return (name) => isLocalAppPath(name) || (!tracked.has(name) && ignored(name));
 }
 
 async function localFiles(root, base) {
@@ -335,6 +339,7 @@ async function localFiles(root, base) {
   async function walk(directory, prefix = "") {
     for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
       const name = `${prefix}${entry.name}`;
+      if (isLocalAppPath(name)) continue;
       if (name === SESSION_FILE || RESERVED.has(entry.name.toLowerCase()) || /\.(?:pem|key|p12|pfx)$/i.test(entry.name) || entry.name.toLowerCase().startsWith(".env.") && entry.name.toLowerCase() !== ".env.example") continue;
       if (entry.isSymbolicLink()) {
         if (ignored(name) && !base.has(name)) continue;
