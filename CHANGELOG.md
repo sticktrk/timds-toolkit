@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The CLI help and `timds agent status` describe agent holds as the host
+  applies them: one wake whose model call is refused holds the agent at once,
+  and an entry left for later lifts no hold. The top-level help no longer
+  names a default agent key; without `--agent` the system's only agent is
+  used. `skills install` help names every skill it installs.
+
 - `timds agent note`, `task`, `withdraw`, `standing`, `lift`, `answer` and
   `charter` take `--later`, which leaves the write for the agent's next wake
   instead of waking it at once, and `--as coordinator`, which marks the write

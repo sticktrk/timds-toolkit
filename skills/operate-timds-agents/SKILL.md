@@ -171,7 +171,7 @@ step gateway)` in `status`:
 
 The first two count as failures. After three in a row the agent is held,
 and stays held once the key is fixed until the owner writes to it (a note
-or a task). While a gateway wake runs, `Wake:` adds its gateway tool calls.
+or a task, not left for later). While a gateway wake runs, `Wake:` adds its gateway tool calls.
 The gateway keeps its own record of each app call.
 
 ## Direct it
@@ -313,7 +313,8 @@ timds agent task 'Review the latest submission and report missing alt text.' --a
 - `Failures` counts consecutive wake failures and when a retry is due.
   `Held: yes` means repeated failures stopped retries until an owner writes
   again: read `timds agent log` for the cause, and write to it (a note or a
-  task) once the cause is dealt with.
+  task, without `--later`; with `--as coordinator` add `--now`) once the
+  cause is dealt with.
 - `Open asks`, `Unheard notes`, `Open tasks`, `Standing instructions` and
   `Charter` follow, then each standing instruction in force and each open
   question and task with its number. The standing instructions are the
@@ -330,9 +331,9 @@ An older host leaves some of these lines out.
 
 ## Why it woke or stopped
 
-- Owner log entries make a wake due except for model or effort changes.
-  Pause blocks runs and interrupts a wake. A new owner entry after a hold
-  clears it. Changing a server, key or host setting alone leaves it held.
+- Owner log entries make a wake due except for model or effort changes
+  and entries left for later. Pause blocks runs and interrupts a wake. A
+  new owner entry after a hold clears it, unless it was left for later. Changing a server, key or host setting alone leaves it held.
   Resume only a paused agent. A refused wake can indicate that the owner
   who resumed it lost authority.
 - Otherwise a due timer takes priority over a qualifying stream event.
@@ -342,6 +343,11 @@ An older host leaves some of these lines out.
 - Read `lastWake`, `failures.retryAt` and the `wake_ended` event for that
   `wakeId`. Failed, timed-out and refused runs count toward a hold after
   three, with 60 then 120 seconds of backoff. A lost wake does not count.
+  When the run's last model call failed, `lastWake.modelError.kind` in
+  `status --json` decides instead: `limited`, `server` and `network` are
+  not counted and are retried by the host, at most an hour apart;
+  `auth` and `not_found` hold the agent at once. Correct the model name
+  or have an administrator fix the provider credentials, then write.
   A failed run can see the same instructions again. Inspect prior effects
   before asking it to retry.
 - After `ok`, inspect `data.droppedCount` and `data.dropped`. A rejected

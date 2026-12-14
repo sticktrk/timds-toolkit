@@ -72,9 +72,11 @@ ${AGENT_USAGE}
 
   Read status --json for the current wake, nextWake, listen rules and last
   outcome. Open tasks alone do not schedule wakes. Check for open asks,
-  a pause, a retry delay or a hold. After three counted failures, correct
-  the cause and add an owner log entry to lift the hold. Check outside
-  effects before requesting another run.
+  a pause, a retry delay or a hold. Three counted failures hold the agent,
+  and so does one wake whose model call was refused (auth or not_found).
+  Correct the cause and add an owner log entry to lift the hold; an entry
+  left for later (--later, the default with --as coordinator) lifts none.
+  Check outside effects before requesting another run.
 
   model and effort choose the model and reasoning effort the selected agent
   wakes with. Without NAME, VALUE or --clear they print the agent's own
@@ -203,7 +205,7 @@ function describeStatus(status) {
     if (last?.step === "gateway" && gatewayFailures[last.reason]) lines.push(gatewayFailures[last.reason]);
   }
   if (status.failures && typeof status.failures === "object") lines.push(`Failures: ${Number(status.failures.count) || 0}${status.failures.retryAt ? `, retry due ${when(status.failures.retryAt)}` : ""}`);
-  if (status.held) lines.push("Held: yes, repeated wake failures stopped retries until an owner writes again");
+  if (status.held) lines.push("Held: yes, wake failures stopped retries until an owner writes an entry that is not left for later");
   if (Object.hasOwn(status, "snapshot")) {
     const snapshot = status.snapshot;
     const files = Array.isArray(snapshot?.files) ? snapshot.files.map(file => `${terminalText(file.name)} (${file.bytes} bytes)`).join(", ") : "";

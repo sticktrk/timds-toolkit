@@ -244,7 +244,7 @@ the agent's permissions intact. Use `timds:read` on every request and add
 | `paused` | A new agent starts paused. Work queued while paused remains in its log. |
 | `wake` | A non-null value means a run is in flight. `wake.progress` is temporary. The plain status line “State: running” means unpaused. |
 | `tasksWithoutNextWake` | Open work has no timer. Check the current wake, asks, pending owner entries and `listen` rules before requesting follow-up. |
-| `held` | Three counted failures stopped retries. Inspect `lastWake`, `failures.retryAt` and `wake_ended`. Fix the cause and append a new authorized owner event. A settings or key change alone leaves the hold in place. |
+| `held` | Three counted failures stopped retries, or one wake whose last model call failed with an `auth` or `not_found` model error (`lastWake.modelError`). Inspect `lastWake`, `failures.retryAt` and `wake_ended`. Fix the cause and append a new authorized owner event without `--later` (with `--as coordinator`, add `--now`). A settings or key change alone leaves the hold in place. |
 | `snapshotNotSaved` | The host rejected a replacement. Inspect the last saved snapshot and the wake receipt. Check for lost work before repeating an action. |
 
 After a successful wake, verify `nextWake.at` and `listen` for recurring
@@ -355,7 +355,7 @@ and one of three reasons, each followed by a short line in `status`:
 `gateway_not_configured` (no gateway address or key on the host) and
 `gateway_key_refused` (the gateway refused the host's key) count toward the
 hold, so after the administrator fixes the setting a held agent also needs
-an owner entry such as a note; `gateway_unavailable` ends the wake `lost`,
+an owner entry such as a note, not one left for later; `gateway_unavailable` ends the wake `lost`,
 is retried on its own with a growing delay and never holds the agent.
 
 
@@ -452,7 +452,7 @@ poll. Using `latestSeq` as the cursor can skip unread events.
 `note`, `task`, `withdraw`, `standing`, `lift`, `answer`, `charter`,
 `model`, `effort`, `pause` and `resume` append an owner entry with a fresh `eventId`, or the one
 `--event-id UUID` gives; text comes from the argument, `--file` or `--stdin`.
-Every one except `model` and `effort` wakes the agent at once. On `note`,
+Every one except `model`, `effort` and `pause` wakes the agent at once. On `note`,
 `task`, `withdraw`, `standing`, `lift`, `answer` and `charter`, `--later`
 leaves the write for the agent's next wake instead (it lifts no hold), and
 `--as coordinator` marks it as written by the owner's coordinator and makes
