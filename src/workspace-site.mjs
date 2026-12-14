@@ -17,6 +17,37 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+/** The app is an independent package. A regular app/ without its manifest
+ * might be authored design source, so only a declared app owns that path. */
+export const APP_DIRECTORY = "app";
+export const APP_MANIFEST = "timds.app.json";
+export const APP_GUIDANCE = `<!-- timds:app -->
+## Workspace app
+
+Keep API handlers, product rules, tests and SQL migrations in app/.
+Use the Design System for shared design decisions and site/ for website pages
+when present. Keep credentials outside the source. Read app/README.md
+before changing session, export or erasure behavior. Add a package with
+npm install inside app/ and commit its lockfile. In app/, run npm run
+manifest after changing operations or adding a migration, review the diff
+and run npm run build. Each migration must keep the previous release
+working on the same database. Never edit or reorder an applied migration.
+<!-- /timds:app -->
+`;
+
+export function hasWorkspaceApp(root) {
+  return Boolean(root && existsSync(path.join(root, APP_DIRECTORY, APP_MANIFEST)));
+}
+
+/** Removing a tracked app also removes its .gitignore, leaving the local
+ * files behind. These paths stay private even without a manifest. */
+export function isLocalAppPath(relative) {
+  const name = relative.toLowerCase();
+  if (!name.startsWith(`${APP_DIRECTORY}/`)) return false;
+  return name.split("/").some(part => part === ".wrangler" || part === "node_modules" || part === "dist"
+    || part.startsWith(".dev.vars") || (part.startsWith(".env") && part !== ".env.example"));
+}
+
 /** The folder, relative to the Design System root, that holds a workspace site. */
 export const WORKSPACE_SITE_DIRECTORY = "site";
 /** The consumer manifest's name; consumer.mjs exports the same value as CONSUMER_MANIFEST_FILE. */

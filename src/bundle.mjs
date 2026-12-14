@@ -34,7 +34,7 @@
 // readMediaCatalog) and the local files only they name are skipped, and a
 // bundled `media.json` is written without those records.
 //
-// A workspace site (`site/`, see workspace-site.mjs) is its own package with
+// A workspace site or app (see workspace-site.mjs) is its own package with
 // its own dependencies and build output, so the walk never enters it: a
 // system's bundle holds the system's files only, and a check stays as fast
 // with an installed site as without one.
@@ -44,7 +44,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { POSTING_SOURCE_FILE } from "./posting.mjs";
-import { WORKSPACE_SITE_DIRECTORY, findWorkspaceSite } from "./workspace-site.mjs";
+import { APP_DIRECTORY, hasWorkspaceApp, isLocalAppPath, WORKSPACE_SITE_DIRECTORY, findWorkspaceSite } from "./workspace-site.mjs";
 import { readMediaCatalog } from "./media.mjs";
 import { isGeneratedConceptsCatalog, isGeneratedConceptsDirectory } from "./concept-assets.mjs";
 
@@ -142,20 +142,23 @@ export async function collectBundleFiles(designSystemRoot, config, { outputDirec
     for (const source of [...conceptAssets]) conceptAssets.add(path.posix.join(artifactEntryDir, source.slice(4)));
   }
   for (const source of conceptSources) conceptAssets.add(source);
-  const siteDirectory = findWorkspaceSite(designSystemRoot) ? WORKSPACE_SITE_DIRECTORY : null;
+  const packages = new Set(NEVER_WALKED);
+  if (findWorkspaceSite(designSystemRoot)) packages.add(WORKSPACE_SITE_DIRECTORY);
+  if (hasWorkspaceApp(designSystemRoot)) packages.add(APP_DIRECTORY);
   const found = [];
   const skipped = [];
   const walk = async (directory, relativeDirectory) => {
     const entries = (await fs.readdir(directory, { withFileTypes: true })).sort((left, right) => left.name.localeCompare(right.name));
     for (const entry of entries) {
       const relative = relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name;
+      if (isLocalAppPath(relative)) continue;
       if (conceptAssets.has(relative) || relative === "src/concepts" || relative === conceptSection || relative === conceptCatalog) continue;
       if (entry.isSymbolicLink()) {
         if (config.include.some((pattern) => matchesPattern(relative, pattern))) skipped.push(relative);
         continue;
       }
       if (entry.isDirectory()) {
-        if (!relativeDirectory && (NEVER_WALKED.has(entry.name) || entry.name === siteDirectory || (entry.name === "dist" && !wantsDist))) continue;
+        if (!relativeDirectory && (packages.has(entry.name) || (entry.name === "dist" && !wantsDist))) continue;
         if (ownOutput && (relative === ownOutput || relative === `${ownOutput}.json`)) continue;
         await walk(path.join(directory, entry.name), relative);
         continue;

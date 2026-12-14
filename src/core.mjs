@@ -70,7 +70,7 @@ import { migrateVideoComponents } from "./video-migration.mjs";
 import { acceptsToolkitReleaseRange, assertVideoContractRuntime, runtimeIdentity, toolkitReleaseRange } from "./runtime.mjs";
 import { publishExtractedIndex } from "./artifact.mjs";
 import { MAX_ARTIFACT_FILE_BYTES, collectArtifactFiles } from "./artifact-files.mjs";
-import { isWorkspaceSitePath, workspaceSitePath, workspaceSiteSkillFolders } from "./workspace-site.mjs";
+import { APP_DIRECTORY, isLocalAppPath, isWorkspaceSitePath, workspaceSitePath, workspaceSiteSkillFolders } from "./workspace-site.mjs";
 import { publicStampUrl, publishArtifactRef, publishRelease } from "./publish.mjs";
 import { findHostedRoot, normalizeProvider, runHostedCommand, sessionReference, workspaceProvider } from "./hosted.mjs";
 import { previewAddress, previewLines, recordLocalPreview, workspacePreview } from "./preview-links.mjs";
@@ -2100,11 +2100,21 @@ async function changesOnlyWorkspaceSite(repoRoot, sitePath, porcelain, baseRef) 
   return paths.length > 0 && paths.every((filePath) => isWorkspaceSitePath(filePath.replace(/^"|"$/g, ""), sitePath));
 }
 
+// git add would pick up leftover local files after a checkout removed
+// app/.gitignore. Check the index too, including force-added files.
+async function checkAppSubmission(workspace) {
+  const prefix = workspace.layout === "standalone" ? "" : "design-system/";
+  const appFiles = await git(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", `:(icase)${prefix}${APP_DIRECTORY}`], workspace.repoRoot);
+  const local = appFiles.stdout.split("\0").find(file => isLocalAppPath(file.slice(prefix.length)));
+  if (local) throw new Error(`Refusing to submit local app state at ${local}. Keep it untracked and ignored.`);
+}
+
 export async function submitWorkspace(repoRootInput, message, options = {}) {
   const provider = await workspaceProvider(repoRootInput);
   if (provider?.kind === "hosted") return runHostedCommand("submit", { root: repoRootInput, note: message, ...options });
   if (provider?.kind === "local") throw new Error("Local mode does not submit; select git mode for pull requests or hosted mode for sessions.");
   const workspace = await loadWorkspace(repoRootInput);
+  await checkAppSubmission(workspace);
   const preflightStatus = await git(["status", "--porcelain", "--untracked-files=all"], workspace.repoRoot);
   const preflightChangedPaths = preflightStatus.stdout.split("\n").filter(Boolean).map(statusPath);
   const siteSkillFolders = workspaceSiteSkillFolders(workspace.repoRoot, workspace.designSystemRoot);
@@ -2142,6 +2152,7 @@ export async function submitWorkspace(repoRootInput, message, options = {}) {
     ? { published: [], staged: 0, unchanged: [] }
     : await publishStagedMedia(workspace, options);
   const checked = await checkWorkspace(repoRootInput, { skipBuild: options.noBuild });
+  await checkAppSubmission(checked);
   const status = await git(["status", "--porcelain", "--untracked-files=all"], checked.repoRoot);
   const changedPaths = status.stdout.split("\n").filter(Boolean).map(statusPath);
   const outside = changedPaths.filter((filePath) => !allowedSubmitPath(filePath, checked.layout, siteSkillFolders));
@@ -2302,6 +2313,7 @@ Usage:
   timds consumer preview [--app NAME] [--root PATH] [--base REF] [--output DIR] [--no-install] [--ready-timeout SECONDS] [--publish] [--pull-request N] [--portal-url URL]
   timds consumer init [--root PATH] [--system ID [--version VERSION] [--url URL]] [--force] [--skip-install] [--portal-url URL] [--draft-preview]
   timds consumer scaffold emdash --root PATH --design-system GIT_URL [--platform cloudflare|node] [--stylesheet PATH]... [--site-url URL] [--portal-url URL] [--skip-install]
+  timds consumer scaffold app --workspace [--root PATH] [--skip-install]
   timds consumer scaffold emdash --workspace [--root PATH] [--content-profile portable-text|html] [--skip-install]
 
 Invocation and output:
@@ -2370,6 +2382,9 @@ Authoring and maintenance:
   clean submodule with a published pin. init installs both consumer skills,
   workflows, launch entries and MCP configuration; --draft-preview explicitly
   adds the product-owned browser module and an available root HTML hook.
+  scaffold app --workspace adds an independent Worker under the Design
+  System's app/ folder (design-system/app/ when embedded). Build it with
+  npm run build in that folder. It needs no site.
   scaffold emdash runs EmDash's generator and reads styles, tokens and assets
   from the pinned submodule. Product source remains outside ordinary upgrades.
 

@@ -24,7 +24,7 @@ import { readBlobs } from './git-blobs.mjs';
 import { compareDesignSystemVersions } from './changelog.mjs';
 import { runtimeIdentity } from './runtime.mjs';
 import { belowFloorError, starterBelowFloor } from './starter.mjs';
-import {WORKSPACE_SITE_DIRECTORY, WORKSPACE_SITE_MANIFEST, WORKSPACE_SITE_RECORD, WORKSPACE_SITE_SKILL_NAMES, isWorkspaceDesignSystem, WORKSPACE_SITE_AGENTS_MARKER} from './workspace-site.mjs';
+import {APP_DIRECTORY, APP_MANIFEST, APP_GUIDANCE, isLocalAppPath, WORKSPACE_SITE_DIRECTORY, WORKSPACE_SITE_MANIFEST, WORKSPACE_SITE_RECORD, WORKSPACE_SITE_SKILL_NAMES, isWorkspaceDesignSystem, WORKSPACE_SITE_AGENTS_MARKER} from './workspace-site.mjs';
 
 const exec = promisify(execFile);
 const json = value => `${JSON.stringify(value, null, 2)}\n`;
@@ -122,7 +122,7 @@ function dropSiteGuidance(original, result, parentId) {
 }
 
 function sourcePath(file) {
-  if (typeof file !== 'string' || !file || file.includes('\\') || /[\x00-\x1f\x7f]/.test(file) || path.posix.isAbsolute(file) || /^[a-z]:/i.test(file) || file.split('/').some(part => !part || part === '.' || part === '..' || ['.git', 'node_modules', 'dist'].includes(part.toLowerCase()) || (/^\.env(?:\.|$)/i.test(part) && part !== '.env.example')) || /^\.timds\/(?:session|auth|start)(?:[./]|$)/i.test(file) || /\.(pem|key|p12|pfx)$/i.test(file)) throw new Error(`Unsafe offshoot source path: ${file}`);
+  if (typeof file !== 'string' || !file || isLocalAppPath(file) || file.includes('\\') || /[\x00-\x1f\x7f]/.test(file) || path.posix.isAbsolute(file) || /^[a-z]:/i.test(file) || file.split('/').some(part => !part || part === '.' || part === '..' || ['.git', 'node_modules', 'dist'].includes(part.toLowerCase()) || (/^\.env(?:\.|$)/i.test(part) && part !== '.env.example')) || /^\.timds\/(?:session|auth|start)(?:[./]|$)/i.test(file) || /\.(pem|key|p12|pfx)$/i.test(file)) throw new Error(`Unsafe offshoot source path: ${file}`);
   return file;
 }
 
@@ -311,6 +311,15 @@ async function transformDecodedOffshoot(source, {mode = 'full', systemId, name} 
   // The site's guidance outside site/ names the parent's system too; it goes
   // with the site unless edited (structure has already left it out).
   const siteGuidance = dropsSite ? dropSiteGuidance(original, result, parent.systemId) : null;
+  if (original.has(`${APP_DIRECTORY}/${APP_MANIFEST}`)) {
+    for (const file of result.keys()) if (file.startsWith(`${APP_DIRECTORY}/`)) result.delete(file);
+    const agents = result.get('AGENTS.md'), text = agents?.toString('utf8'), start = text?.indexOf(APP_GUIDANCE);
+    if (agents && agents.mode !== '120000' && start >= 0) {
+      const rest = withoutSiteSection(text, [start, start + APP_GUIDANCE.length]);
+      if (rest) { const bytes = Buffer.from(rest); bytes.mode = agents.mode; result.set('AGENTS.md', bytes); }
+      else result.delete('AGENTS.md');
+    }
+  }
   const current = parse(result, 'timds.json');
   current.systemId = systemId; current.name = name || `${manifest.name} offshoot`; current.provider = {kind: 'local'};
   delete current.sourceId;

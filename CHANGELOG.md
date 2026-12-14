@@ -7,6 +7,15 @@
   and an entry left for later lifts no hold. The top-level help no longer
   names a default agent key; without `--agent` the system's only agent is
   used. `skills install` help names every skill it installs.
+- `timds consumer scaffold app --workspace` adds an API Worker package under
+  a Design System's `app/` folder, beside `timds.json` and with or without a
+  site: operations, tests, migrations, a seed and its own lockfile, built
+  with `npm run build` in that folder. The package declares
+  `appWorkspaceContract: 1`. Bundles and the authoring MCP skip the app's
+  local state (credentials, dependencies, build output and Wrangler state),
+  `submit` refuses it, and `shoot` leaves the parent's `app/` out of an
+  offshoot. The editing skill, the scaffolded `AGENTS.md` and the authoring
+  MCP guide describe the migration rules a host applies.
 
 - `timds agent note`, `task`, `withdraw`, `standing`, `lift`, `answer` and
   `charter` take `--later`, which leaves the write for the agent's next wake

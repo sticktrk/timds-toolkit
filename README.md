@@ -1156,6 +1156,40 @@ What each mode writes, the hosting platforms, the deploy workflow, and the
 workspace mode's dev server, check and upload output are described in
 [docs/emdash.md](docs/emdash.md).
 
+## Add an API to a Design System
+
+Run these commands in a standalone Design System.
+
+```bash
+npm run timds -- consumer scaffold app --workspace
+npm --prefix app run build
+```
+
+This command needs a release with `appWorkspaceContract: 1`. For an older
+CLI, [upgrade the repository](#upgrade-a-client-repository) first. Scaffolding
+creates `app/package-lock.json` and leaves the root lockfile untouched.
+
+The independent Worker package lives in `app/` beside `timds.json`, under
+`design-system/` for an embedded system. It needs no site. The example
+serves `GET /api/status` from D1 and publishes its public operations at
+`GET /api/openapi.json`. The same registry supplies the app's private MCP
+operations and manifest. Authenticated profile export and erasure at
+`/api/me` need your app's own sign-in. They are unavailable to agents.
+Keep app changes, including SQL migrations and the app's own end-to-end
+tests in `app/src/tests.mjs`, in the source. Each migration must keep the
+previous release working on the same database. The app may use npm
+packages: install them inside `app/` and commit its lockfile, and the build
+bundles them into `app/dist/main.mjs`. Review the generated manifest and add
+a changelog note before submitting. The Design System build leaves the app
+out of its public bundle. See the [app guide](templates/app/README.md).
+
+Removing the tracked app can leave local credentials, Wrangler data and
+build output on disk. Even without the manifest or `app/.gitignore`, TimDS
+keeps `.dev.vars*`, `.env*` (except `.env.example`), `.wrangler/`,
+`node_modules/` and `dist/` under `app/` out of hosted updates, editing
+tools and bundles. Git submissions and local offshoots refuse those paths
+in source. Keep any remaining local files ignored before staging changes.
+
 ## Offshoots follow a parent release
 
 `timds shoot example/core --system-id example/child --root ../child
