@@ -2465,19 +2465,21 @@ ${STREAM_USAGE}
   extract --publish uploads the derived layer, provenance and referenced assets;
   consumer bundles also get an immutable v/<version>/ prefix.
   consumer update --draft replaces only the ignored bundle, never the pin.
-  agent manages a hosted design system's agents (list, create, delete) and
-  reads and writes one agent's private log, chosen with --agent KEY (default
-  main): status, log, notes, answers, charter, pause, resume and redaction.
-  The host allows it to its administrators today. agent --help describes
-  each command.
+  agent manages a hosted design system's agents (list, create, rename,
+  delete, fleet, inbox, settings) and reads and writes one agent's private
+  log, chosen with --agent KEY (without it, the system's only agent):
+  status, log, notes, tasks, standing instructions, answers, charter, model,
+  effort, pause, resume, redaction and outside tools. The host allows it to
+  its administrators today. agent --help describes each command.
   stream manages the senders of a hosted design system's private event
   stream (mail and web posts from other tools) and reads it: senders, add,
   remove and log. The same administrators use it. stream --help describes
   each command.
 
   skills install is for a folder outside Design System, consumer and session
-  workspaces. It installs the editing procedure and four designer skills, plus
-  a system-specific hosted skill when --portal-url and --system-id are supplied,
+  workspaces. It installs the editing procedure, four designer skills, the
+  owner's operate-timds-agents skill and timds-publish-unattended, plus a
+  system-specific hosted skill when --portal-url and --system-id are supplied,
   under .agents/skills, .claude/skills and .cursor/skills. Local digests live in
   .timds/skills.json; --global uses the home skill directories and
   $XDG_CONFIG_HOME/timds/skills.json (default ~/.config/timds/skills.json).

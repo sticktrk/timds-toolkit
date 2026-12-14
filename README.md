@@ -1464,7 +1464,11 @@ lift SEQ` ends it. Withdrawal and lifting need `--yes` off a terminal.
 `timds agent inbox` lists agents awaiting an owner answer across systems. `--agent KEY` names the agent; without it a command acts on the system's
 only agent and stops, listing the keys, when the system has several.
 To retry an owner log append, pass the same `--agent KEY`, `--event-id UUID` and content
-to the same system and host. The agent records the event once. Host
+to the same system and host. The agent records the event once. A note,
+task, withdrawal, standing instruction, lift, answer or charter wakes the
+agent at once; `--later` leaves it for the next wake, and `--as coordinator`
+marks it as the owner's coordinator's and makes `--later` the default
+(`--now` overrides). Host
 administrators can use `timds agent settings` to read or change the soul,
 model, reasoning effort and wake bounds for every system agent; an agent's
 own model or effort takes precedence. The model and effort also apply to

@@ -7,6 +7,11 @@ manages in client repos, what never enters this package, what `upgrade` may
 touch) and those rules are binding. This file covers commands and architecture
 only.
 
+A change that adds, changes or removes a feature updates its documentation,
+help text and skills in the same pull request, as the documentation
+requirement in `AGENTS.md` describes. Do not open or call such a PR finished
+without it.
+
 ## Commands
 
 Never run the full test suite (`npm test` or an equivalent command); it runs

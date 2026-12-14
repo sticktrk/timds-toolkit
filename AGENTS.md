@@ -26,6 +26,32 @@ resources and renders managed bytes without workspace, clock, or config input.
 Keep its policies aligned with init/upgrade/starter sync; seed-only resources
 never become overwrite permissions. See `docs/release-metadata.md`.
 
+## Documentation requirement
+
+A pull request that adds, changes or removes a feature updates the
+documentation in the same pull request. This is a merge requirement, not a
+follow-up: a feature PR whose documents, help text or skills still describe
+the old behavior is not ready to merge, and neither a person nor an agent
+should open or approve it as finished.
+
+A feature here is anything a user, a client repository or an agent can
+observe. Each kind of change has a place that must agree with it:
+
+| The PR changes | Update in the same PR |
+| --- | --- |
+| A command, flag, default, output line or exit behavior | The CLI help text, `README.md`, the command inventory in `CLAUDE.md` and the guide under `docs/` |
+| A procedure a skill describes | That skill under `skills/`, and the list in `src/skill-names.mjs` when the installed set changes |
+| A template, managed file or scaffold structure | The template's own notes, `docs/upgrade.md` and the ownership rules in this file |
+| The derived layer, release metadata or a package export | Its document under `docs/` and the adjacent `.d.mts` declaration |
+| Hosted behavior the CLI reaches | [The hosted client guide](docs/timds-cloud.md) and the hosted skills, with the host's pull request linked |
+| Anything a user will notice | An entry under "Unreleased" in `CHANGELOG.md` |
+
+A change that is not a feature (a refactor, a test, a fix that restores
+documented behavior) needs no document edit; a fix for behavior the documents
+described wrongly corrects them. Every PR states the outcome under
+"Documentation" in the [PR template](.github/PULL_REQUEST_TEMPLATE.md): the
+documents it updated, or that it changes no feature.
+
 ## Public toolkit boundary
 
 This repository and its npm package are public: an open-source design-system
