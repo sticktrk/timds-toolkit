@@ -1477,8 +1477,9 @@ designer Requests, toolkit repairs and follower updates.
 
 On hosts with [client managers](docs/timds-cloud.md#client-managers),
 `timds agent create --role client --name NAME` adds a read-only agent to
-a system that already has an agent. Its key defaults to `client`. Select it
-explicitly with `--agent KEY`. Check `status` for questions to the owner or
+a system that already has an agent. Its key defaults to `client`. Leave it
+paused until the client joins through the relay. Select it explicitly with
+`--agent KEY`. Check `status` for questions to the owner or
 client. Use `note` or `answer` with `--as client` for the client's words and
 `note --as client --ask SEQ` for a late reply. `timds agent sent MESSAGE_SEQ`
 records delivery of a message to the client. A client manager has no outside

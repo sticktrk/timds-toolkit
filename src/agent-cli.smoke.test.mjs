@@ -123,8 +123,10 @@ async function fixture(t, { refusal, command = "agent", agentStatus = status, sn
         await onAgentList?.(directory);
         return send(200, { apiVersion: 1, sourceId, agents });
       }
-      if (used.has(entry.body.key)) return send(409, { error: "An agent with this key already exists" });
-      const agent = { id: randomUUID(), key: entry.body.key, name: entry.body.name, role: entry.body.role, createdAt: "2026-12-01T11:00:00.000Z", createdBy: main.createdBy };
+      const client = entry.body.role === "client";
+      const key = entry.body.key ?? (client ? "client" : null);
+      if (used.has(key)) return send(409, { error: "An agent with this key already exists" });
+      const agent = { id: randomUUID(), key, name: entry.body.name, role: entry.body.role, ...(client ? { paused: true } : {}), createdAt: "2026-12-01T11:00:00.000Z", createdBy: main.createdBy };
       agents.push(agent); used.add(agent.key);
       return send(201, { apiVersion: 1, sourceId, agent });
     }
@@ -361,8 +363,11 @@ test("client manager commands keep the ordinary agent selected and relay words a
     charter: { source: "default", text: "Help the client.", seq: null, at: null },
     openAsks: [{ seq: 3, to: "client", body: "Can we quote you?" }, { seq: 4, to: "owner", body: "Who should I ask?" }],
   } });
-  await run(["create", "--role", "client", "--name", manager.name]);
-  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, key: "client", name: manager.name, role: "client" });
+  const created = (await run(["create", "--role", "client", "--name", manager.name])).stdout;
+  assert.doesNotMatch(created, /timds agent resume/);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, name: manager.name, role: "client" });
+  const registered = JSON.parse((await run(["list", "--json"])).stdout).agents.find(agent => agent.role === "client");
+  assert.deepEqual([registered.key, registered.paused], ["client", true]);
   await run(["pause"]);
   assert.equal(requests.at(-1).path, `${base}/agents/main/events`);
   const target = ["--agent", manager.key];
@@ -384,6 +389,7 @@ test("client manager commands keep the ordinary agent selected and relay words a
     assert.deepEqual([request.body.kind, request.body.voice, request.body.refs, request.body.body, request.body.delivery], [args[0], "client", refs, input, undefined]);
   }
   const count = requests.length;
+  await run(["create", "--name", "Writer"], { code: 1 });
   for (const args of [["sent", "3"], ["note", "Hi", "--as", "client"], ["task", "Hi", ...target, "--as", "client"], ["note", "Hi", ...target, "--ask", "3"], ["sent", "3", ...target, "--now"], ["create", "writer", "--name", "Writer", "--role", "other"]]) {
     await run(args, { code: 1 });
   }

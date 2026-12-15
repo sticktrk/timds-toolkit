@@ -538,7 +538,7 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
     if (command === "agent-inbox") return await host.agentInbox();
     if (command === "agent-list") return await host.agents(system);
     if (key !== undefined && (typeof key !== "string" || ["", ".", ".."].includes(key))) throw new Error("Invalid agent key.");
-    if (["agent-create", "agent-delete", "agent-rename"].includes(command) && !key) throw new Error("Name the agent to manage.");
+    if ((["agent-delete", "agent-rename"].includes(command) || (command === "agent-create" && role !== "client")) && !key) throw new Error("Name the agent to manage.");
     if (command === "agent-create") {
       const result = await host.createAgent(system, { key, name, role });
       if (role === "client" && result.agent?.role !== role) throw new Error("The host did not confirm the client role. Check the agent list before resuming anyone.");

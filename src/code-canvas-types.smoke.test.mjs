@@ -52,9 +52,22 @@ export async function readPage(portalUrl: string, systemId: string, key: string,
   return { last, more: page.hasMore };
 }
 
+export async function addManager(portalUrl: string, systemId: string, token: string) {
+  const host = createHostProvider({ url: portalUrl, token });
+  const { agent } = await host.createAgent(systemId, { name: "Manager", role: "client" });
+  const paused: boolean | undefined = agent.paused;
+  const result = await runHostedCommand("agent-create", { portalUrl, systemId, agent: { name: "Manager", role: "client" } });
+  // @ts-expect-error Ordinary agents still require a key.
+  await host.createAgent(systemId, { name: "Writer" });
+  // @ts-expect-error The same rule applies to the command adapter.
+  await runHostedCommand("agent-create", { portalUrl, systemId, agent: { name: "Writer" } });
+  return { paused, key: result.agent.key };
+}
+
 export async function answerClient(portalUrl: string, systemId: string, key: string, eventId: string, body: string) {
   const status = await runHostedCommand("agent-status", { portalUrl, systemId, agent: { key } });
-  if (status.agent?.role !== "client") return;
+  const paused: boolean = status.paused;
+  if (status.agent?.role !== "client" || paused) return;
   const ask = status.openAsks?.find(row => row.to === "client");
   if (ask) await runHostedCommand("agent-append", { portalUrl, systemId, agent: { key,
     event: { eventId, kind: "answer", voice: "client", refs: { askSeq: ask.seq }, body },

@@ -3,7 +3,8 @@
 ## Unreleased
 
 - `timds agent create --role client --name NAME` adds a read-only client
-  manager. Commands without `--agent` still select a sole ordinary agent.
+  manager. The host defaults its key to `client`. Leave it paused until the
+  client joins. Commands without `--agent` still select a sole ordinary agent.
   `status` identifies the recipient of each question. Use `--as client` on
   `note` and `answer` for the client's own words, `note --as client --ask SEQ`
   for late replies and `sent SEQ` to record delivery. `settings` shows

@@ -55,7 +55,8 @@ ${AGENT_USAGE}
   starts paused. Rename changes only the name. Deleted keys stay reserved.
 
   create --role client adds one read-only client manager to a system that
-  already has an agent. Its key defaults to client. It has no outside tools.
+  already has an agent. Its key defaults to client. Leave it paused until
+  the client joins through the relay. It has no outside tools.
   Pass --agent KEY explicitly for this role. status shows who should answer
   each ask. Use --as client only on note and answer for the client's words.
   These wake the manager by default. A client answer can only resolve an
@@ -393,7 +394,6 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
 
 async function runAgentAction(positionals, values, output) {
   const [action, ...rest] = positionals;
-  if (action === "create" && values.role === "client" && !rest.length) rest.push("client");
   const registry = ["list", "create", "delete", "rename"].includes(action);
   const key = registry ? rest[0] : values.agent;
   const run = (command, agent) => runHostedCommand(command, {
@@ -411,7 +411,7 @@ async function runAgentAction(positionals, values, output) {
   // --later, --now and --as only apply to the writes an agent acts on.
   const deliverable = writing && !choice && !["pause", "resume", "sent"].includes(action);
   const text = action === "answer" ? rest.slice(1) : ["note", "task", "standing"].includes(action) ? rest : [];
-  const positionalCount = { list: 0, fleet: 0, inbox: 0, create: 1, delete: 1, rename: 1, status: 0, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, standing: rest.length, lift: 1, answer: rest.length, sent: 1, charter: 0, model: values.clear ? 0 : Math.min(rest.length, 1), effort: values.clear ? 0 : Math.min(rest.length, 1), pause: 0, resume: 0, redact: 1, settings: 0 }[action];
+  const positionalCount = { list: 0, fleet: 0, inbox: 0, create: values.role === "client" ? Math.min(rest.length, 1) : 1, delete: 1, rename: 1, status: 0, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, standing: rest.length, lift: 1, answer: rest.length, sent: 1, charter: 0, model: values.clear ? 0 : Math.min(rest.length, 1), effort: values.clear ? 0 : Math.min(rest.length, 1), pause: 0, resume: 0, redact: 1, settings: 0 }[action];
   // A key fills one URL path segment, so it is never empty or a dot segment;
   // its shape is the host's to check.
   if (rest.length !== positionalCount
@@ -465,7 +465,10 @@ async function runAgentAction(positionals, values, output) {
   if (action === "create") {
     const result = await run("agent-create", { name, role: values.role });
     if (values.json) return print(result);
-    output(`Created agent ${terminalText(result.agent?.name ?? name)} (${terminalText(result.agent?.key ?? key)}). It starts paused; run timds agent resume --agent ${key} to start it.`);
+    const guidance = result.agent?.role === "client"
+      ? "Leave it paused until the client joins through the relay."
+      : `It starts paused; run timds agent resume --agent ${key} to start it.`;
+    output(`Created agent ${terminalText(result.agent?.name ?? name)} (${terminalText(result.agent?.key ?? key)}). ${guidance}`);
     return result;
   }
   if (action === "rename") {

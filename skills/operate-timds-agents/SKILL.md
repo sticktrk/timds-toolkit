@@ -70,8 +70,10 @@ Use `timds agent list --json` to find the entry with `role: "client"`.
 Its key may differ from its role. On the owner's request, add one to a system
 that already has an agent with `timds agent create --role client --name NAME`.
 If the default key `client` is taken or was deleted, supply another key
-after `create`. A system can have one active client manager. It starts paused.
-Always specify `--agent KEY` for it. Confirm the role before connecting a client.
+after `create`. A system can have one active client manager. Always specify
+`--agent KEY` for it. Before connecting a client, confirm the role and
+`pausedBy: "default"` in `status --json`. Leave it paused for the relay
+to resume when the client joins.
 
 The manager reads the system and talks to its agents. It cannot publish,
 edit, or use outside servers, the gateway or app tools. Its charter comes

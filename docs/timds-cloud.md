@@ -363,7 +363,8 @@ is retried on its own with a growing delay and never holds the agent.
 ### Client managers
 
 An administrator can add one client manager to a system that already has
-an agent. It starts paused. The manager can read the Design System and
+an agent. Leave the manager paused until the client joins. The relay
+resumes it on connection. The manager can read the Design System and
 communicate with other agents. It cannot edit or publish, or use outside,
 gateway or app tools. Read the default charter with `timds agent settings`
 or `settings.clientCharter` in its JSON output. A charter
@@ -382,9 +383,14 @@ timds agent note --as client --stdin --agent client --system-id example/core
 timds agent note --as client --ask 12 --stdin --agent client --system-id example/core
 ```
 
-`create KEY --role client --name NAME` selects another key if the default
-`client` is taken or was used before. Look up the manager by its `role` in
-`list --json`. Pin `--agent KEY` for every operation on it.
+The host assigns `client` when you omit the key for this role. If that key
+was already used, choose a fresh one with `create KEY --role client --name NAME`.
+The same rule applies to the hosted API's `createAgent` and
+`runHostedCommand("agent-create", …)`. Ordinary agents need an explicit key.
+Look up the manager by its `role` in `list --json` and pin `--agent KEY`
+for every operation on it. The manager's registry entry includes its last
+reported `paused` flag. Check `status --json` for the current `paused` and
+`pausedBy` fields. A fresh manager has `pausedBy: "default"`.
 
 - `status` labels each open ask `to owner` or `to client`. At most one
   client ask is open. The inbox and registry counts include only owner asks.
