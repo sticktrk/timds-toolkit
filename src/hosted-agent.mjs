@@ -23,17 +23,19 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent tool call SERVER TOOL [--file PATH|--stdin] ${one}
   timds agent inbox [--root PATH] [--portal-url URL] [--json]
   timds agent create KEY --name NAME ${common}
+  timds agent create [KEY] --role client --name NAME ${common}
   timds agent delete KEY [--yes] ${common}
   timds agent rename KEY --name NAME ${common}
   timds agent status ${one}
   timds agent snapshot [--out DIR] ${one}
   timds agent log [--after SEQ] [--limit N] [--one-page] ${one}
-  timds agent note TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator] ${one}
+  timds agent note TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator|client] [--ask SEQ] ${one}
   timds agent task TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator] ${one}
   timds agent withdraw TASK_SEQ [--reason TEXT] [--yes] [--event-id UUID] [--later|--now] [--as coordinator] ${one}
   timds agent standing TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator] ${one}
   timds agent lift STANDING_SEQ [--reason TEXT] [--yes] [--event-id UUID] [--later|--now] [--as coordinator] ${one}
-  timds agent answer ASK_SEQ TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator] ${one}
+  timds agent answer ASK_SEQ TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator|client] ${one}
+  timds agent sent MESSAGE_SEQ --agent KEY [--event-id UUID] ${common}
   timds agent charter [(--file PATH|--stdin) [--event-id UUID] [--later|--now] [--as coordinator]] ${one}
   timds agent model [(NAME|--clear) [--event-id UUID]] ${one}
   timds agent effort [(VALUE|--clear) [--event-id UUID]] ${one}
@@ -48,10 +50,18 @@ ${AGENT_USAGE}
   log. Owners (host administrators today) create, rename and delete them,
   open and withdraw tasks, leave notes, give and lift standing instructions,
   answer asks, set a charter, and pause or resume them. --agent KEY selects the agent a command acts on. Without it a command
-  acts on the system's only agent; when the system has several it stops
-  before doing anything and lists their keys, and when it has none it says
-  so. A new agent starts paused, rename changes only the name, and a deleted
-  agent's key cannot be reused.
+  acts on the sole ordinary agent, ignoring a client manager. Otherwise it
+  stops and asks for a key or tells you there are no agents. A new agent
+  starts paused. Rename changes only the name. Deleted keys stay reserved.
+
+  create --role client adds one read-only client manager to a system that
+  already has an agent. Its key defaults to client. It has no outside tools.
+  Pass --agent KEY explicitly for this role. status shows who should answer
+  each ask. Use --as client only on note and answer for the client's words.
+  These wake the manager by default. A client answer can only resolve an
+  open client ask. For a late reply, use note --as client --ask SEQ to
+  name a closed client ask. After delivering an ask, tell or reply to the
+  client, sent MESSAGE_SEQ records delivery without waking or lifting a hold.
   inbox lists agents awaiting an owner answer across design systems. status
   includes the selected agent's open tasks. task describes the work and how
   to tell it is done. withdraw closes an open task with an optional reason; it
@@ -86,7 +96,7 @@ ${AGENT_USAGE}
   its own model or effort uses the host-wide settings that timds agent
   settings shows; with no effort anywhere, the model CLI's default applies.
 
-  note, task, withdraw, standing, lift, answer, charter, model and effort
+  note, task, withdraw, standing, lift, answer, sent, charter, model and effort
   writes, pause and resume print the event id before sending it, along with the agent key when
   --agent was omitted. With --json these go to standard error. Use
   --event-id UUID to retry a write with the same id and content. Each agent
@@ -116,7 +126,8 @@ ${AGENT_USAGE}
   gateway holds for approval. A host without the gateway accepts only off.
 
   settings shows the soul (the text each system agent starts from), model,
-  reasoning effort and wake bounds in seconds for the whole host. The model
+  reasoning effort and wake bounds in seconds for the whole host. Where
+  available it also shows the default client manager charter. The model
   and effort also apply to designer Requests, toolkit repairs and follower
   updates. Website authoring uses the model. An agent's own model or
   effort takes precedence over these.
@@ -191,6 +202,7 @@ const gatewayFailures = {
 
 function describeStatus(status) {
   const agent = status.agent ? [`Agent ${terminalText(status.agent.name)} (${terminalText(status.agent.key)})`] : [];
+  if (status.agent?.role === "client") agent.push("Role: client manager");
   const pausedBy = { default: "not started yet", owner: "by an owner", agent: "by the agent" }[status.pausedBy] || terminalText(status.pausedBy);
   const lines = [...agent, status.paused ? `State: paused ${pausedBy}${status.pausedReason ? `: ${terminalText(status.pausedReason)}` : ""}` : "State: running"];
   lines.push(status.nextWake ? `Next wake: ${when(status.nextWake.at)}${status.nextWake.reason ? ` (${terminalText(status.nextWake.reason)})` : ""}` : "Next wake: none set");
@@ -219,13 +231,13 @@ function describeStatus(status) {
   // An older host reports no standing instructions; the line is left out.
   if (Array.isArray(status.standing)) lines.push(`Standing instructions: ${status.standing.length}`);
   if (status.tasksWithoutNextWake) lines.push("Open tasks have no scheduled wake.");
-  lines.push(`Charter: ${status.charter ? `#${status.charter.seq} ${when(status.charter.at)}` : "not set"}`);
+  lines.push(`Charter: ${status.charter?.source === "default" ? "host default" : status.charter ? `#${status.charter.seq} ${when(status.charter.at)}` : "not set"}`);
   // An older host reports neither; each is shown only when present.
   for (const name of ["model", "effort"]) if (status[name] && typeof status[name] === "object") lines.push(`${choices[name][0]}: ${choiceInEffect(status, name)}`);
   // The owner's own words, in force until lifted: above the notice, which is about what others wrote.
   for (const row of Array.isArray(status.standing) ? status.standing : []) lines.push("", `Standing #${row.seq}  ${when(row.at)}  ${row.kind === "note" ? "kept note" : "owner"}`, terminalText(row.body ?? "[redacted]"));
   if (asks.length || status.openTasks?.length) lines.push("", UNTRUSTED_TEXT_NOTICE);
-  for (const ask of asks) lines.push("", `Ask #${ask.seq}  ${when(ask.at)}`, terminalText(ask.body ?? ""));
+  for (const ask of asks) lines.push("", `Ask #${ask.seq}  ${when(ask.at)}${ask.to ? `  to ${terminalText(ask.to)}` : ""}`, terminalText(ask.body ?? ""));
   for (const task of status.openTasks || []) {
     lines.push("", `Task #${task.seq}  ${when(task.at)}  ${terminalText(task.writer)}`, terminalText(task.body ?? "[redacted]"));
     if (task.cost) lines.push(terminalText(taskCost(task.cost)));
@@ -234,7 +246,7 @@ function describeStatus(status) {
 }
 
 function describeAgentCounts(agent) {
-  const counts = [agent.openAskCount !== undefined && `open asks: ${agent.openAskCount}`, agent.openTaskCount !== undefined && `open tasks: ${agent.openTaskCount}`, agent.oldestAskAt !== undefined && `oldest ask: ${when(agent.oldestAskAt)}`].filter(Boolean);
+  const counts = [agent.role === "client" && "client manager", agent.openAskCount !== undefined && `open asks: ${agent.openAskCount}`, agent.openTaskCount !== undefined && `open tasks: ${agent.openTaskCount}`, agent.oldestAskAt !== undefined && `oldest ask: ${when(agent.oldestAskAt)}`].filter(Boolean);
   return counts.length ? terminalText(`  ${counts.join(", ")}`) : "";
 }
 
@@ -311,7 +323,7 @@ async function writeSnapshot(snapshot, directory) {
   }
 }
 
-function describeSettings(view, { soulText = true } = {}) {
+function describeSettings(view, { showText = true } = {}) {
   const shown = (name, unit = "") => {
     const setting = view.settings[name];
     if (!setting) return "not offered by this host";
@@ -323,12 +335,14 @@ function describeSettings(view, { soulText = true } = {}) {
     // An older host has no host-wide effort; the line is left out.
     ...(view.settings.agentEffort ? [`Effort: ${view.settings.agentEffort.effective === null ? "CLI default" : shown("agentEffort")}`] : []),
     `Soonest wake: ${shown("agentWakeMinSeconds", " seconds")}`, `Latest wake: ${shown("agentWakeMaxSeconds", " seconds")}`];
-  const soul = view.settings.agentSoul;
-  if (!soul) lines.push("Soul: not offered by this host");
-  else if (soul.effective === null) lines.push("Soul: not set");
-  else {
-    lines.push(`Soul: ${Buffer.byteLength(soul.effective)} bytes (${soul.value === null ? "host default" : "set here"})`);
-    if (soulText) lines.push("", terminalText(soul.effective));
+  for (const [key, label] of [["agentSoul", "Soul"], ["clientCharter", "Client manager charter"]]) {
+    const setting = view.settings[key];
+    if (!setting && key === "clientCharter") continue;
+    if (!setting || setting.effective === null) lines.push(`${label}: ${shown(key)}`);
+    else {
+      lines.push(`${label}: ${Buffer.byteLength(setting.effective)} bytes (${setting.value === null ? "host default" : "set here"})`);
+      if (showText) lines.push("", terminalText(setting.effective));
+    }
   }
   return lines;
 }
@@ -371,7 +385,7 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
     model: { type: "string" }, "wake-min": { type: "string" }, "wake-max": { type: "string" },
     effort: { type: "string" }, "clear-effort": { type: "boolean" }, clear: { type: "boolean" },
     execute: { type: "boolean" }, paths: { type: "string" },
-    later: { type: "boolean" }, now: { type: "boolean" }, as: { type: "string" },
+    later: { type: "boolean" }, now: { type: "boolean" }, as: { type: "string" }, role: { type: "string" }, ask: { type: "string" },
   } });
   if (values.help || !positionals[0] || positionals[0] === "help") return output(help);
   return afterSuccess(await runAgentAction(positionals, values, output), values.root);
@@ -379,6 +393,7 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
 
 async function runAgentAction(positionals, values, output) {
   const [action, ...rest] = positionals;
+  if (action === "create" && values.role === "client" && !rest.length) rest.push("client");
   const registry = ["list", "create", "delete", "rename"].includes(action);
   const key = registry ? rest[0] : values.agent;
   const run = (command, agent) => runHostedCommand(command, {
@@ -392,16 +407,16 @@ async function runAgentAction(positionals, values, output) {
   const fromFile = values.file !== undefined;
   // model and effort take one value, or --clear for an empty body.
   const choice = ["model", "effort"].includes(action);
-  const writing = ["note", "task", "withdraw", "standing", "lift", "answer", "pause", "resume"].includes(action) || (action === "charter" && (fromFile || values.stdin)) || (choice && (rest.length > 0 || Boolean(values.clear)));
-  // --later, --now and --as apply to the writes an agent acts on; a setting, a pause and a resume take none.
-  const deliverable = writing && !choice && !["pause", "resume"].includes(action);
+  const writing = ["note", "task", "withdraw", "standing", "lift", "answer", "sent", "pause", "resume"].includes(action) || (action === "charter" && (fromFile || values.stdin)) || (choice && (rest.length > 0 || Boolean(values.clear)));
+  // --later, --now and --as only apply to the writes an agent acts on.
+  const deliverable = writing && !choice && !["pause", "resume", "sent"].includes(action);
   const text = action === "answer" ? rest.slice(1) : ["note", "task", "standing"].includes(action) ? rest : [];
-  const positionalCount = { list: 0, fleet: 0, inbox: 0, create: 1, delete: 1, rename: 1, status: 0, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, standing: rest.length, lift: 1, answer: rest.length, charter: 0, model: values.clear ? 0 : Math.min(rest.length, 1), effort: values.clear ? 0 : Math.min(rest.length, 1), pause: 0, resume: 0, redact: 1, settings: 0 }[action];
+  const positionalCount = { list: 0, fleet: 0, inbox: 0, create: 1, delete: 1, rename: 1, status: 0, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, standing: rest.length, lift: 1, answer: rest.length, sent: 1, charter: 0, model: values.clear ? 0 : Math.min(rest.length, 1), effort: values.clear ? 0 : Math.min(rest.length, 1), pause: 0, resume: 0, redact: 1, settings: 0 }[action];
   // A key fills one URL path segment, so it is never empty or a dot segment;
   // its shape is the host's to check.
   if (rest.length !== positionalCount
     || (!["list", "inbox", "fleet", "settings"].includes(action) && key !== undefined && ["", ".", ".."].includes(key))
-    || (["answer", "redact", "withdraw", "lift"].includes(action) && !integer.test(rest[0] ?? ""))
+    || (["answer", "redact", "withdraw", "lift", "sent"].includes(action) && !integer.test(rest[0] ?? ""))
     || (!bodied && (fromFile || values.stdin)) || (fromFile && values.stdin)
     || (textRequired && Number(text.length > 0) + Number(fromFile) + Number(Boolean(values.stdin)) !== 1)
     || (action !== "log" && (values.after !== undefined || values["one-page"])) || (!["log", "fleet"].includes(action) && values.limit !== undefined)
@@ -412,7 +427,10 @@ async function runAgentAction(positionals, values, output) {
     || (["create", "rename"].includes(action) !== (values.name !== undefined))
     || (values["event-id"] !== undefined && (!writing || !uuid.test(values["event-id"])))
     || (!deliverable && (values.later || values.now || values.as !== undefined))
-    || (values.later && values.now) || (values.as !== undefined && values.as !== "coordinator")
+    || (values.role !== undefined && (action !== "create" || values.role !== "client"))
+    || (values.later && values.now) || (values.as !== undefined && !["coordinator", "client"].includes(values.as))
+    || (values.as === "client" && !["note", "answer"].includes(action))
+    || (values.ask !== undefined && (action !== "note" || values.as !== "client" || !integer.test(values.ask)))
     || (action !== "snapshot" && values.out !== undefined) || values.out === ""
     || (action !== "settings" && settingFlags.length) || (["settings", "inbox", "fleet"].includes(action) && values["system-id"] !== undefined)
     || (values["soul-file"] !== undefined && values["soul-stdin"])
@@ -420,6 +438,7 @@ async function runAgentAction(positionals, values, output) {
     || (!choice && values.clear) || (values.effort !== undefined && values["clear-effort"])
     || [values["wake-min"], values["wake-max"]].some(value => value !== undefined && !integer.test(value))
     || (!["pause", "withdraw", "lift"].includes(action) && values.reason !== undefined) || (!["redact", "delete", "withdraw", "lift"].includes(action) && values.yes)) throw new Error(help);
+  if ((values.as === "client" || action === "sent") && key === undefined) throw new Error("Pass --agent KEY to select the client manager.");
   const name = values.name?.trim();
 
   // A write's own input is read and checked before any request.
@@ -444,7 +463,7 @@ async function runAgentAction(positionals, values, output) {
     return result;
   }
   if (action === "create") {
-    const result = await run("agent-create", { name });
+    const result = await run("agent-create", { name, role: values.role });
     if (values.json) return print(result);
     output(`Created agent ${terminalText(result.agent?.name ?? name)} (${terminalText(result.agent?.key ?? key)}). It starts paused; run timds agent resume --agent ${key} to start it.`);
     return result;
@@ -473,7 +492,7 @@ async function runAgentAction(positionals, values, output) {
     });
     if (values.json) return print(view);
     if (changing) output(`Saved ${Object.keys(settings).length === 1 ? "1 agent setting" : `${Object.keys(settings).length} agent settings`}.`);
-    for (const line of describeSettings(view, { soulText: !changing })) output(line);
+    for (const line of describeSettings(view, { showText: !changing })) output(line);
     return view;
   }
   if (action === "delete") {
@@ -525,6 +544,8 @@ async function runAgentAction(positionals, values, output) {
   // Shown before it is sent, so a caller whose request ends without an answer can send it again.
   const event = { eventId, kind, ...(body === undefined ? {} : { body }), ...(values.as ? { voice: values.as } : {}), ...(values.later ? { delivery: "later" } : values.now ? { delivery: "now" } : {}) };
   if (action === "answer") event.refs = { askSeq: Number(rest[0]) };
+  if (values.ask !== undefined) event.refs = { askSeq: Number(values.ask) };
+  if (action === "sent") event.refs = { messageSeq: Number(rest[0]) };
   if (action === "withdraw") event.refs = { taskSeq: Number(rest[0]) };
   if (action === "lift") event.refs = { standingSeq: Number(rest[0]) };
   const result = await run("agent-append", { event, onAgentSelected: async selectedKey => {
@@ -537,6 +558,7 @@ async function runAgentAction(positionals, values, output) {
     if (["task", "withdraw"].includes(action) && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error("This host does not offer agent tasks; it may need an update.");
     if (["standing", "lift"].includes(action) && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error("This host does not offer standing instructions; it may need an update.");
     if (choice && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error(`This host does not offer an agent's own ${action}; it may need an update.`);
+    if ((event.voice === "client" || action === "sent") && error.status === 400 && ["This kind of event is not accepted", "voice must be coordinator when given", "An event needs eventId, kind and optional body and refs"].includes(error.details?.error)) throw new Error("This host does not offer client managers. It may need an update.");
     // An older host accepts only eventId, kind, body and refs.
     if ((event.voice || event.delivery) && error.status === 400 && error.details?.error === "An event needs eventId, kind and optional body and refs") throw new Error("This host does not offer --later, --now or --as coordinator; it may need an update.");
     throw error;
@@ -547,7 +569,7 @@ async function runAgentAction(positionals, values, output) {
     output(values.clear ? `${choices[action][0]} cleared as agent event #${seq}. From the agent's next wake the host-wide setting applies.` : `${choices[action][0]} recorded as agent event #${seq}. It applies from the agent's next wake.`);
     return result;
   }
-  const posted = { note: "Note", task: "Task", closed: "Withdrawal", standing: "Standing instruction", lifted: "Lift", answer: "Answer", charter: "Charter", paused: "Pause", resumed: "Resume" }[kind];
+  const posted = { note: "Note", task: "Task", closed: "Withdrawal", standing: "Standing instruction", lifted: "Lift", answer: "Answer", sent: "Delivery", charter: "Charter", paused: "Pause", resumed: "Resume" }[kind];
   output(`${posted} recorded as agent event #${seq}.${result.event?.data?.delivery === "later" ? " The agent reads it at its next wake." : ""}`);
   return result;
 }

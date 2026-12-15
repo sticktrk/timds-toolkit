@@ -52,6 +52,15 @@ export async function readPage(portalUrl: string, systemId: string, key: string,
   return { last, more: page.hasMore };
 }
 
+export async function answerClient(portalUrl: string, systemId: string, key: string, eventId: string, body: string) {
+  const status = await runHostedCommand("agent-status", { portalUrl, systemId, agent: { key } });
+  if (status.agent?.role !== "client") return;
+  const ask = status.openAsks?.find(row => row.to === "client");
+  if (ask) await runHostedCommand("agent-append", { portalUrl, systemId, agent: { key,
+    event: { eventId, kind: "answer", voice: "client", refs: { askSeq: ask.seq }, body },
+  } });
+}
+
 export async function preview(url: string, id: string, root: string) {
   const portal = cleanPortalUrl(url);
   const host = createHostProvider({ url: portal, resolveToken: options => resolveAccessToken(portal, options) });

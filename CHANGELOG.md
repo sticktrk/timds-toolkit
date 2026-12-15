@@ -2,10 +2,16 @@
 
 ## Unreleased
 
+- `timds agent create --role client --name NAME` adds a read-only client
+  manager. Commands without `--agent` still select a sole ordinary agent.
+  `status` identifies the recipient of each question. Use `--as client` on
+  `note` and `answer` for the client's own words, `note --as client --ask SEQ`
+  for late replies and `sent SEQ` to record delivery. `settings` shows
+  the host's default client manager charter.
 - The CLI help and `timds agent status` describe agent holds as the host
   applies them: one wake whose model call is refused holds the agent at once,
   and an entry left for later lifts no hold. The top-level help no longer
-  names a default agent key; without `--agent` the system's only agent is
+  names a default agent key; without `--agent` the system's only ordinary agent is
   used. `skills install` help names every skill it installs.
 - `timds consumer scaffold app --workspace` adds an API Worker package under
   a Design System's `app/` folder, beside `timds.json` and with or without a

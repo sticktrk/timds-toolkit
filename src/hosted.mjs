@@ -466,10 +466,10 @@ async function applySnapshot(root, snapshot, previous, provider, replace = false
 }
 
 const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "stream-senders", "stream-add", "stream-remove", "stream-events"];
-// The host-wide settings that govern every system agent. The host's settings
+// The host-wide settings for system agents. The host's settings
 // answer also holds other settings and a secret's state; only these leave it.
 // Each is optional: a host older than agentEffort answers without it.
-const AGENT_SETTINGS = ["agentSoul", "agentModel", "agentEffort", "agentWakeMinSeconds", "agentWakeMaxSeconds"];
+const AGENT_SETTINGS = ["agentSoul", "clientCharter", "agentModel", "agentEffort", "agentWakeMinSeconds", "agentWakeMaxSeconds"];
 const AGENT_SETTINGS_COMMANDS = ["agent-settings", "agent-settings-update"];
 
 function agentSettingsView(answer) {
@@ -512,7 +512,11 @@ function soleAgent({ agents }) {
   if (!Array.isArray(agents)) throw new Error("The host returned no agent list.");
   if (!agents.length) throw new Error("This design system has no agents. Create one with timds agent create KEY --name NAME.");
   if (agents.some(agent => typeof agent?.key !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(agent.key))) throw new Error("The host returned an invalid agent key.");
-  if (agents.length === 1) return agents[0].key;
+  // A client manager always needs an explicit key. Its presence leaves
+  // existing commands against the system's sole ordinary agent unchanged.
+  const ordinary = agents.filter(agent => agent.role !== "client");
+  if (ordinary.length === 1) return ordinary[0].key;
+  if (!ordinary.length) throw new Error(`This system has only a client manager. Pass --agent ${agents[0].key} to select it.`);
   throw new Error([`This design system has ${agents.length} agents. Pass --agent KEY to choose one:`,
     ...agents.map(agent => `  ${terminalText(agent.key)}  ${terminalText(agent.name)}`)].join("\n"));
 }
@@ -520,7 +524,7 @@ function soleAgent({ agents }) {
 /** The system agent routes. A system has several agents, each found by its
  * key, and one event stream with its senders. The log follows hasMore unless
  * onePage is requested. The stream always reads one page. */
-async function systemAgentRequest(command, host, system, { key, name, servers, gateway, server, tool, arguments: args, value, kind, after = 0, limit, onePage = false, event, seq, onAgentSelected } = {}) {
+async function systemAgentRequest(command, host, system, { key, name, role, servers, gateway, server, tool, arguments: args, value, kind, after = 0, limit, onePage = false, event, seq, onAgentSelected } = {}) {
   try {
     if (command === "stream-senders") return await host.streamSenders(system);
     if (command === "stream-add") return await host.createStreamSender(system, { key, kind });
@@ -535,7 +539,11 @@ async function systemAgentRequest(command, host, system, { key, name, servers, g
     if (command === "agent-list") return await host.agents(system);
     if (key !== undefined && (typeof key !== "string" || ["", ".", ".."].includes(key))) throw new Error("Invalid agent key.");
     if (["agent-create", "agent-delete", "agent-rename"].includes(command) && !key) throw new Error("Name the agent to manage.");
-    if (command === "agent-create") return await host.createAgent(system, { key, name });
+    if (command === "agent-create") {
+      const result = await host.createAgent(system, { key, name, role });
+      if (role === "client" && result.agent?.role !== role) throw new Error("The host did not confirm the client role. Check the agent list before resuming anyone.");
+      return result;
+    }
     if (command === "agent-delete") return await host.deleteAgent(system, key);
     if (command === "agent-rename") return await host.renameAgent(system, key, { name });
     // Discovery and the operation use the same resolved host and design system.
