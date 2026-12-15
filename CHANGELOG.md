@@ -7,8 +7,9 @@
   client joins. Commands without `--agent` still select a sole ordinary agent.
   `status` identifies the recipient of each question. Use `--as client` on
   `note` and `answer` for the client's own words, `note --as client --ask SEQ`
-  for late replies and `sent SEQ` to record delivery. `settings` shows
-  the host's default client manager charter.
+  for late replies and `sent SEQ` to record delivery. These writes require
+  the manager's key in the CLI and hosted API and leave failure holds in
+  place. `settings` shows the host's default client manager charter.
 - The CLI help and `timds agent status` describe agent holds as the host
   applies them: one wake whose model call is refused holds the agent at once,
   and an entry left for later lifts no hold. The top-level help no longer

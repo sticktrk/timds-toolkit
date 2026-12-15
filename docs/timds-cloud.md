@@ -245,7 +245,7 @@ the agent's permissions intact. Use `timds:read` on every request and add
 | `paused` | A new agent starts paused. Work queued while paused remains in its log. |
 | `wake` | A non-null value means a run is in flight. `wake.progress` is temporary. The plain status line “State: running” means unpaused. |
 | `tasksWithoutNextWake` | Open work has no timer. Check the current wake, asks, pending owner entries and `listen` rules before requesting follow-up. |
-| `held` | Three counted failures stopped retries, or one wake whose last model call failed with an `auth` or `not_found` model error (`lastWake.modelError`). Inspect `lastWake`, `failures.retryAt` and `wake_ended`. Fix the cause and append a new authorized owner event without `--later` (with `--as coordinator`, add `--now`). A settings or key change alone leaves the hold in place. |
+| `held` | Three counted failures stopped retries, or one wake whose last model call failed with an `auth` or `not_found` model error (`lastWake.modelError`). Inspect `lastWake`, `failures.retryAt` and `wake_ended`. Fix the cause and add an authorized owner note without `--later` (with `--as coordinator`, add `--now`). Client messages, delivery receipts and changes to keys or host settings leave the hold in place. |
 | `snapshotNotSaved` | The host rejected a replacement. Inspect the last saved snapshot and the wake receipt. Check for lost work before repeating an action. |
 
 After a successful wake, verify `nextWake.at` and `listen` for recurring
@@ -359,7 +359,6 @@ hold, so after the administrator fixes the setting a held agent also needs
 an owner entry such as a note, not one left for later; `gateway_unavailable` ends the wake `lost`,
 is retried on its own with a growing delay and never holds the agent.
 
-
 ### Client managers
 
 An administrator can add one client manager to a system that already has
@@ -367,9 +366,10 @@ an agent. Leave the manager paused until the client joins. The relay
 resumes it on connection. The manager can read the Design System and
 communicate with other agents. It cannot edit or publish, or use outside,
 gateway or app tools. Read the default charter with `timds agent settings`
-or `settings.clientCharter` in its JSON output. A charter
+or `settings.clientCharter.effective` in its JSON output. A charter
 written on the manager takes precedence. Check `charter.source` in
-`status --json` for `default` or `own`.
+`status --json` for `default` or `own`. If `hostSettingsUnavailable` is
+true and the inherited text is missing, retry the read before editing.
 
 These independent examples use a synthetic system. Use the actual key and
 sequence numbers from `agent list`, `status` and `log`.
@@ -386,37 +386,46 @@ timds agent note --as client --ask 12 --stdin --agent client --system-id example
 The host assigns `client` when you omit the key for this role. If that key
 was already used, choose a fresh one with `create KEY --role client --name NAME`.
 The same rule applies to the hosted API's `createAgent` and
-`runHostedCommand("agent-create", …)`. Ordinary agents need an explicit key.
+`runHostedCommand("agent-create", …)`. Creating an ordinary agent requires a key.
 Look up the manager by its `role` in `list --json` and pin `--agent KEY`
-for every operation on it. The manager's registry entry includes its last
-reported `paused` flag. Check `status --json` for the current `paused` and
-`pausedBy` fields. A fresh manager has `pausedBy: "default"`.
+for every operation on it. In `runHostedCommand("agent-append", …)`,
+set `agent.key` whenever `agent.event` has `voice: "client"` or `kind: "sent"`.
+The registry shows the last reported `paused` flag. Check `status --json`
+for the current `paused` and `pausedBy` fields. A fresh manager has
+`pausedBy: "default"`.
 
 - `status` labels each open ask `to owner` or `to client`. At most one
   client ask is open. The inbox and registry counts include only owner asks.
-- An external relay delivers that open ask, a `tell`, or a `reply` whose
-  `refs.noteSeq` points to a client note. After delivery, `sent MESSAGE_SEQ`
-  records the outgoing event's sequence in `refs.messageSeq`. It sends
-  nothing itself, starts no wake and lifts no hold. Use a stable
-  `--event-id` to retry the receipt without resending the message.
+- An external relay can deliver an open client ask, a `tell`, or a `reply`
+  whose `refs.noteSeq` points to a note with `data.voice: "client"`. Skip
+  messages already delivered. Recheck the message and any referenced note
+  for redaction just before sending. A redaction leaves `latestSeq` unchanged.
+- After delivery, `sent MESSAGE_SEQ` records the outgoing event's sequence
+  in `refs.messageSeq`. It sends nothing, starts no wake and lifts no hold.
+  Keep a delivery record in the relay. Retry a lost receipt with the same
+  `--event-id` without resending the message.
 - Pass the client's text unchanged through `--stdin` with `--as client`.
-  This marks a note or answer as the client's words on the owner's account.
-  Both wake the manager by default. The agent cannot keep a client note as
-  a standing instruction. Only a client answer can resolve a client ask.
-  Owner asks still need owner answers.
-- A closed question can no longer take an answer. If an answer returns
-  409, confirm that the client ask expired or was answered before recording
-  a late reply as `note --as client --ask SEQ`. This names the old question
-  in `refs.askSeq` and leaves any newer question open.
+  The CLI rejects conflicting `--as` values on one event.
+  The log records it under the owner's account with `data.voice: "client"`.
+  Use `answer` for the delivered client question and `note` for an unsolicited
+  message. Both request a wake by default and leave a hold in place even
+  with `--now`. A client note cannot become a standing instruction. Each
+  answer must come from the question's recipient.
+- If an answer returns 409, check the log. For a new reply to an expired or
+  answered client question, use `note --as client --ask SEQ` with a fresh
+  event ID. This sets `refs.askSeq` and leaves any newer question open.
+- When a client asks to stop, block delivery and clear the relay's queue
+  before pausing the manager. Pausing alone leaves queued messages intact.
 
 ### Agent identity and private log
 
 Commands for a system’s agents resolve the host and system the way
 `active-work` does. A system can have up to 25 agents. Keys match
 `^[a-z][a-z0-9-]{0,31}$` and display names are 1–80 characters on one line. `list` prints each agent's key, name
-and creation time. Hosts with task support also return open question and task
-counts and the time of the oldest open question. `inbox` lists agents waiting for an owner
-answer across all accessible systems, oldest first, with the same counts.
+and creation time. Hosts with task support also return counts of open owner
+questions and open tasks, and the time of the oldest open owner question.
+`inbox` lists agents waiting for an owner answer across all accessible
+systems, oldest first, with the same counts.
 When the host has not counted every agent yet, it ends with `Some agents are
 not counted yet.`
 Use `--portal-url` to select the host. `create KEY --name NAME` adds one, and a new agent starts
@@ -441,7 +450,7 @@ agent can close it with a result or a reason for dropping it. `withdraw SEQ
 [--reason TEXT]` records an owner withdrawal; it cannot be undone, so it
 asks for confirmation on a terminal and otherwise needs `--yes`. The log keeps the task, its
 outcome and any result. `standing` gives an instruction shown at every
-wake until lifted. A `note` invites a reply and the agent can keep it or
+wake until lifted. An owner `note` invites a reply and the agent can keep it or
 turn it into a task. On hosts with standing instructions, `status` adds a `Standing
 instructions:` count and lists each one in force with its sequence number,
 marked `owner` for one the owner wrote or `kept note` for an owner note the
@@ -501,9 +510,10 @@ you processed. Keep that sequence per host, source and agent for the next
 poll. Using `latestSeq` as the cursor can skip unread events.
 
 `note`, `task`, `withdraw`, `standing`, `lift`, `answer`, `sent`, `charter`,
-`model`, `effort`, `pause` and `resume` append an owner entry with a fresh `eventId`, or the one
-`--event-id UUID` gives; text comes from the argument, `--file` or `--stdin`.
-Every one except `model`, `effort`, `sent` and `pause` wakes the agent at once. On `note`,
+`model`, `effort`, `pause` and `resume` append an owner entry with a fresh
+`eventId` or the one supplied by `--event-id UUID`. Text comes from the
+argument, `--file` or `--stdin`. By default these writes request an immediate
+wake except for `model`, `effort`, `sent` and `pause`. On `note`,
 `task`, `withdraw`, `standing`, `lift`, `answer` and `charter`, `--later`
 leaves the write for the agent's next wake instead (it lifts no hold), and
 `--as coordinator` marks it as written by the owner's coordinator and makes
@@ -512,15 +522,16 @@ Each write prints its `Event id:` before sending the request. When the CLI
 selects the system’s only ordinary agent, it also prints that agent’s key. With
 `--json` these lines go to standard error and the host’s answer goes to standard output.
 After a lost response, repeat the write against the same host, system and
-agent key with the same id and content. Each agent keeps its own event ids.
-Changing the kind, references or unredacted body for an existing id returns
-HTTP 409. After redaction, the host can still match the kind and references
-and returns the redacted event. `charter` without a file or standard input
+agent key with the same event ID and content. Each agent keeps its own
+event IDs. Changing the kind, voice, delivery, references or unredacted
+body for an existing ID returns HTTP 409. After redaction, a matching retry
+returns the redacted event. `charter` without a file or standard input
 prints the current text. `redact` blanks one entry’s body after confirmation
 or with `--yes`.
 
 `settings` shows host administrators the model, the reasoning effort, the
-soonest and latest wake in seconds, and the soul's size and text. Each value
+soonest and latest wake in seconds, the soul's size and text, and the
+default client manager charter on hosts that offer it. Each value
 is marked as set on the host or inherited from its default. The soul and wake
 bounds apply to every system agent on the host; the model and effort apply to
 every agent without its own. The model and effort also apply to designer

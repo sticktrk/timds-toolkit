@@ -29,12 +29,14 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent status ${one}
   timds agent snapshot [--out DIR] ${one}
   timds agent log [--after SEQ] [--limit N] [--one-page] ${one}
-  timds agent note TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator|client] [--ask SEQ] ${one}
+  timds agent note TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator] ${one}
+  timds agent note TEXT|--file PATH|--stdin --as client --agent KEY [--ask SEQ] [--event-id UUID] [--later|--now] ${common}
   timds agent task TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator] ${one}
   timds agent withdraw TASK_SEQ [--reason TEXT] [--yes] [--event-id UUID] [--later|--now] [--as coordinator] ${one}
   timds agent standing TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator] ${one}
   timds agent lift STANDING_SEQ [--reason TEXT] [--yes] [--event-id UUID] [--later|--now] [--as coordinator] ${one}
-  timds agent answer ASK_SEQ TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator|client] ${one}
+  timds agent answer ASK_SEQ TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator] ${one}
+  timds agent answer ASK_SEQ TEXT|--file PATH|--stdin --as client --agent KEY [--event-id UUID] [--later|--now] ${common}
   timds agent sent MESSAGE_SEQ --agent KEY [--event-id UUID] ${common}
   timds agent charter [(--file PATH|--stdin) [--event-id UUID] [--later|--now] [--as coordinator]] ${one}
   timds agent model [(NAME|--clear) [--event-id UUID]] ${one}
@@ -49,7 +51,8 @@ ${AGENT_USAGE}
   A hosted design system can have several agents, each with its own private
   log. Owners (host administrators today) create, rename and delete them,
   open and withdraw tasks, leave notes, give and lift standing instructions,
-  answer asks, set a charter, and pause or resume them. --agent KEY selects the agent a command acts on. Without it a command
+  answer asks, set a charter, and pause or resume them. --agent KEY
+  selects the agent a command acts on. Without it a command
   acts on the sole ordinary agent, ignoring a client manager. Otherwise it
   stops and asks for a key or tells you there are no agents. A new agent
   starts paused. Rename changes only the name. Deleted keys stay reserved.
@@ -57,18 +60,22 @@ ${AGENT_USAGE}
   create --role client adds one read-only client manager to a system that
   already has an agent. Its key defaults to client. Leave it paused until
   the client joins through the relay. It has no outside tools.
-  Pass --agent KEY explicitly for this role. status shows who should answer
-  each ask. Use --as client only on note and answer for the client's words.
-  These wake the manager by default. A client answer can only resolve an
-  open client ask. For a late reply, use note --as client --ask SEQ to
-  name a closed client ask. After delivering an ask, tell or reply to the
-  client, sent MESSAGE_SEQ records delivery without waking or lifting a hold.
+  Pass --agent KEY explicitly for this role. list and inbox count owner
+  questions only. status shows who should answer each question.
+  Use --as client on note and answer for the client's words. Choose one
+  voice per event. Client messages request a wake by default and never
+  lift a hold, even with --now. Only a client answer can resolve an open
+  client ask. For a late reply, use note --as client --ask SEQ with the
+  closed question's number and a fresh event ID. After delivering an ask,
+  tell or reply to the client, use sent MESSAGE_SEQ to record delivery
+  without waking the manager or lifting a hold.
+
   inbox lists agents awaiting an owner answer across design systems. status
   includes the selected agent's open tasks. task describes the work and how
   to tell it is done. withdraw closes an open task with an optional reason; it
   cannot be undone, so it asks on a terminal and otherwise needs --yes.
-  standing gives an instruction shown at every wake until lifted. A note
-  invites a reply and the agent can choose to keep it. status lists the
+  standing gives an instruction shown at every wake until lifted. An owner
+  note invites a reply and the agent can choose to keep it. status lists the
   standing instructions in force with their numbers, the owner's own and the
   owner notes the agent keeps. lift ends one of either kind with an optional
   reason; it cannot be undone, so it asks on a terminal and otherwise needs
@@ -85,15 +92,16 @@ ${AGENT_USAGE}
   outcome. Open tasks alone do not schedule wakes. Check for open asks,
   a pause, a retry delay or a hold. Three counted failures hold the agent,
   and so does one wake whose model call was refused (auth or not_found).
-  Correct the cause and add an owner log entry to lift the hold; an entry
-  left for later (--later, the default with --as coordinator) lifts none.
+  Correct the cause and add an immediate owner note to lift the hold.
+  Client messages, delivery receipts and entries left for later
+  (--later, the default with --as coordinator) leave the hold in place.
   Check outside effects before requesting another run.
 
   model and effort choose the model and reasoning effort the selected agent
   wakes with. Without NAME, VALUE or --clear they print the agent's own
   choice and what is in effect. --clear removes the agent's own choice. A
-  change applies from the agent's next wake without scheduling one. Like
-  other owner log entries it can lift a hold. An agent without
+  change applies from the agent's next wake without scheduling one.
+  It can lift a hold. An agent without
   its own model or effort uses the host-wide settings that timds agent
   settings shows; with no effort anywhere, the model CLI's default applies.
 
@@ -105,7 +113,7 @@ ${AGENT_USAGE}
   --system-id and --agent so each attempt reaches the same log.
 
   A note, task, withdrawal, standing instruction, lift, answer or charter
-  wakes the agent at once. --later leaves it for the agent's next wake
+  requests an immediate wake. --later leaves it for the agent's next wake
   instead: it starts no wake and lifts no hold. --as coordinator marks the
   write as coming from the owner's coordinator, with the same authority, and
   makes --later the default; add --now to wake the agent all the same.
@@ -218,7 +226,7 @@ function describeStatus(status) {
     if (last?.step === "gateway" && gatewayFailures[last.reason]) lines.push(gatewayFailures[last.reason]);
   }
   if (status.failures && typeof status.failures === "object") lines.push(`Failures: ${Number(status.failures.count) || 0}${status.failures.retryAt ? `, retry due ${when(status.failures.retryAt)}` : ""}`);
-  if (status.held) lines.push("Held: yes, wake failures stopped retries until an owner writes an entry that is not left for later");
+  if (status.held) lines.push("Held: yes, wake failures stopped retries. After fixing the cause, add an immediate owner note to lift the hold.");
   if (Object.hasOwn(status, "snapshot")) {
     const snapshot = status.snapshot;
     const files = Array.isArray(snapshot?.files) ? snapshot.files.map(file => `${terminalText(file.name)} (${file.bytes} bytes)`).join(", ") : "";
@@ -232,7 +240,9 @@ function describeStatus(status) {
   // An older host reports no standing instructions; the line is left out.
   if (Array.isArray(status.standing)) lines.push(`Standing instructions: ${status.standing.length}`);
   if (status.tasksWithoutNextWake) lines.push("Open tasks have no scheduled wake.");
-  lines.push(`Charter: ${status.charter?.source === "default" ? "host default" : status.charter ? `#${status.charter.seq} ${when(status.charter.at)}` : "not set"}`);
+  const { charter } = status;
+  if (charter?.source === "default") lines.push(charter.text == null ? "Charter: host default unavailable" : "Charter: host default");
+  else lines.push(`Charter: ${charter ? `#${charter.seq} ${when(charter.at)}` : "not set"}`);
   // An older host reports neither; each is shown only when present.
   for (const name of ["model", "effort"]) if (status[name] && typeof status[name] === "object") lines.push(`${choices[name][0]}: ${choiceInEffect(status, name)}`);
   // The owner's own words, in force until lifted: above the notice, which is about what others wrote.
@@ -247,7 +257,14 @@ function describeStatus(status) {
 }
 
 function describeAgentCounts(agent) {
-  const counts = [agent.role === "client" && "client manager", agent.openAskCount !== undefined && `open asks: ${agent.openAskCount}`, agent.openTaskCount !== undefined && `open tasks: ${agent.openTaskCount}`, agent.oldestAskAt !== undefined && `oldest ask: ${when(agent.oldestAskAt)}`].filter(Boolean);
+  const manager = agent.role === "client";
+  const ask = manager ? "owner ask" : "ask";
+  const counts = [
+    manager && "client manager",
+    agent.openAskCount !== undefined && `open ${ask}s: ${agent.openAskCount}`,
+    agent.openTaskCount !== undefined && `open tasks: ${agent.openTaskCount}`,
+    agent.oldestAskAt !== undefined && `oldest ${ask}: ${when(agent.oldestAskAt)}`,
+  ].filter(Boolean);
   return counts.length ? terminalText(`  ${counts.join(", ")}`) : "";
 }
 
@@ -377,7 +394,7 @@ async function runOutsideCli([action, operation, name, tool, ...extra], values, 
 }
 
 export async function runSystemAgentCli(args, { output, afterSuccess = result => result }) {
-  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
+  const { values, positionals, tokens } = parseArgs({ args, allowPositionals: true, tokens: true, options: {
     "system-id": { type: "string" }, "portal-url": { type: "string" }, root: { type: "string" }, "credentials-path": { type: "string" },
     json: { type: "boolean" }, file: { type: "string" }, stdin: { type: "boolean" }, after: { type: "string" }, limit: { type: "string" },
     reason: { type: "string" }, yes: { type: "boolean" }, agent: { type: "string" }, name: { type: "string" }, help: { type: "boolean", short: "h" },
@@ -389,6 +406,10 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
     later: { type: "boolean" }, now: { type: "boolean" }, as: { type: "string" }, role: { type: "string" }, ask: { type: "string" },
   } });
   if (values.help || !positionals[0] || positionals[0] === "help") return output(help);
+  // parseArgs keeps the last value. A coordinator default must never mask client text.
+  if (tokens.some(token => token.kind === "option" && token.name === "as" && token.value !== values.as)) {
+    throw new Error("Choose one --as value for the event.");
+  }
   return afterSuccess(await runAgentAction(positionals, values, output), values.root);
 }
 
@@ -513,6 +534,7 @@ async function runAgentAction(positionals, values, output) {
     if (action === "status") for (const line of describeStatus(status)) output(line);
     else if (choice) for (const line of describeChoice(status, action)) output(line);
     else if (!status.charter) output("No charter is set.");
+    else if (status.charter.source === "default" && status.charter.text == null) output("The host could not read the default client manager charter.");
     else if (typeof status.charter.text !== "string") output("The charter was redacted.");
     else output(terminalText(status.charter.text));
     return status;

@@ -1466,10 +1466,9 @@ lift SEQ` ends it. Withdrawal and lifting need `--yes` off a terminal.
 sole ordinary agent, ignoring any client manager, or stops if it cannot choose.
 To retry an owner log append, pass the same `--agent KEY`, `--event-id UUID` and content
 to the same system and host. The agent records the event once. A note,
-task, withdrawal, standing instruction, lift, answer or charter wakes the
-agent at once; `--later` leaves it for the next wake, and `--as coordinator`
-marks it as the owner's coordinator's and makes `--later` the default
-(`--now` overrides). Host
+task, withdrawal, standing instruction, lift, answer or charter requests an
+immediate wake. Use `--later` to leave it for the next wake. With
+`--as coordinator`, delivery defaults to `--later` unless you add `--now`. Host
 administrators can use `timds agent settings` to read or change the soul,
 model, reasoning effort and wake bounds for every system agent; an agent's
 own model or effort takes precedence. The model and effort also apply to
@@ -1479,11 +1478,13 @@ On hosts with [client managers](docs/timds-cloud.md#client-managers),
 `timds agent create --role client --name NAME` adds a read-only agent to
 a system that already has an agent. Its key defaults to `client`. Leave it
 paused until the client joins through the relay. Select it explicitly with
-`--agent KEY`. Check `status` for questions to the owner or
-client. Use `note` or `answer` with `--as client` for the client's words and
-`note --as client --ask SEQ` for a late reply. `timds agent sent MESSAGE_SEQ`
-records delivery of a message to the client. A client manager has no outside
-tools. `timds agent settings` shows the host's default client manager charter.
+`--agent KEY`. The question counts in `list` and `inbox` cover owner questions.
+Check `status` for questions addressed to the client. Use `note` or `answer`
+with `--as client` for the client's words and `note --as client --ask SEQ`
+for a late reply. After delivery, `timds agent sent MESSAGE_SEQ --agent KEY`
+records a receipt without sending a message or waking the manager. Client
+messages and receipts never clear a failure hold. A client manager has no
+outside tools. `timds agent settings` shows its default charter.
 
 Use `timds agent fleet` for up to 200 agents by default, 500 with
 `--limit 500`. Check `incomplete` and `hasMore` for gaps. Manage one agent's

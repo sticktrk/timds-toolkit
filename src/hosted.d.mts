@@ -142,6 +142,12 @@ type AgentStatus = HostResponse & {
 };
 type AgentResponse = HostResponse & { sourceId: string; agent: HostAgent };
 type AgentEventInput = { eventId: string; kind: string; body?: string; refs?: HostObject; voice?: "coordinator" | "client"; delivery?: "now" | "later" };
+/** Only ordinary writes can use automatic agent selection. */
+type AgentAppendInput<E extends AgentEventInput> = { event: E } &
+  (E extends { voice: "client" } | { kind: "sent" } ? { key: string } : { key?: string });
+// Keep generic command dispatchers callable. Literal writes must match their
+// specific overloads instead of falling through to the optional options below.
+type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never };
 type EventPage = HostResponse & { events: Array<HostObject & { seq: number }>; latestSeq: number; hasMore: boolean };
 type AgentSnapshot = HostResponse & { sourceId: string; seq: number | null; at?: string | null; redactedAt?: string | null; files: Record<string, string> };
 type AgentSettings = Partial<Record<"agentSoul" | "clientCharter" | "agentModel" | "agentEffort" | "agentWakeMinSeconds" | "agentWakeMaxSeconds", string | null>>;
@@ -279,6 +285,7 @@ export interface HostedCommandOptions {
   agent?: {
     key?: string;
     name?: string;
+    /** Selects a role on creation. To address a manager, pass its key. */
     role?: "client";
     servers?: AgentServer[];
     gateway?: AgentGatewayPolicy;
@@ -310,9 +317,10 @@ export function runHostedCommand(command: "submit" | "update", options?: HostedC
 export function runHostedCommand(command: "agent-status", options?: HostedCommandOptions): Promise<AgentStatus>;
 export function runHostedCommand(command: "agent-inbox", options?: HostedCommandOptions): ReturnType<HostProvider["agentInbox"]>;
 export function runHostedCommand(command: "agent-list", options?: HostedCommandOptions): ReturnType<HostProvider["agents"]>;
-export function runHostedCommand(command: "agent-create", options: HostedCommandOptions & { agent: AgentCreateInput }): Promise<AgentResponse>;
+export function runHostedCommand(command: "agent-create" | "agent-delete" | "agent-rename", options: HostedCommandOptions & { agent: AgentCreateInput }): Promise<AgentResponse>;
 export function runHostedCommand(command: "agent-delete" | "agent-rename", options?: HostedCommandOptions): Promise<AgentResponse>;
+export function runHostedCommand<const E extends AgentEventInput>(command: "agent-append", options: HostedCommandOptions & { agent: AgentAppendInput<E> }): Promise<HostResponse>;
 export function runHostedCommand(command: "agent-settings" | "agent-settings-update", options?: HostedCommandOptions): Promise<SettingsResponse>;
 export function runHostedCommand(command: "stream-events" | "agent-events", options?: HostedCommandOptions): Promise<EventPage>;
 export function runHostedCommand(command: "agent-snapshot", options?: HostedCommandOptions): Promise<AgentSnapshot>;
-export function runHostedCommand<C extends string>(command: Exclude<C, "agent-create">, options?: HostedCommandOptions): Promise<HostResponse>;
+export function runHostedCommand<C extends string>(command: C & FallbackCommand[C], options?: HostedCommandOptions): Promise<HostResponse>;

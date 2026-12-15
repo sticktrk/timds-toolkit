@@ -328,9 +328,13 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
 - Keep these selectors on commands for one agent. A new agent starts
   paused. Read the charter before replacing it. `resume` can start a
   billable wake. Use `pause` to stop runs.
+- Leave a new client manager (`agent.role: "client"` in status) paused
+  until the client joins through the relay. It has read-only access and
+  no outside tools. Leave questions marked `to: "client"` to the client.
+  Follow `operate-timds-agents` for authorized relay work.
 - Use `timds agent note TEXT` for a message, `task TEXT` for work with
   a finish condition and `standing TEXT` for a rule that lasts across
-  wakes. Answer an open question with `answer ASK_SEQ TEXT`. Use the
+  wakes. Answer an open owner question with `answer ASK_SEQ TEXT`. Use the
   owner's words. On a lost write response, retry the same owner event with
   the same `--event-id UUID`, content, host, system and agent.
 - Check `status` for open asks, tasks and standing instructions. Follow
