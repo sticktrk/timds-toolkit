@@ -112,7 +112,8 @@ type SessionDiagnostics = HostResponse & {
   wakeStartedAt?: string | null;
   wakePhases?: Record<string, number> | null;
 };
-type HostAgent = { id: string; key: string; name: string; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null };
+type HostAgent = { id: string; key: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null };
+type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
 type AgentTaskCost = {
   wakeCount: number;
   measuredWakes: number;
@@ -123,6 +124,13 @@ type AgentTaskCost = {
 /** An agent's own model or effort (value), the owner event that last set or cleared it, and what applies: value, else the host-wide setting, else null. */
 type AgentChoice = { value: string | null; seq: number | null; at: string | null; effective: string | null };
 type AgentStatus = HostResponse & {
+  agent?: HostAgent;
+  paused: boolean;
+  pausedBy: "default" | "owner" | "agent" | null;
+  pausedReason: string | null;
+  latestSeq: number;
+  charter?: { source?: "own" | "default"; seq: number | null; at: string | null; text: string | null } | null;
+  openAsks?: Array<{ seq: number; at: string; body: string | null; to?: "owner" | "client" }>;
   model?: AgentChoice;
   effort?: AgentChoice;
   /** Present when the host could not read its host-wide settings; a null effective then means unknown. */
@@ -133,10 +141,16 @@ type AgentStatus = HostResponse & {
   toolGatewayAvailable?: true;
 };
 type AgentResponse = HostResponse & { sourceId: string; agent: HostAgent };
-type AgentEventInput = { eventId: string; kind: string; body?: string; refs?: HostObject };
+type AgentEventInput = { eventId: string; kind: string; body?: string; refs?: HostObject; voice?: "coordinator" | "client"; delivery?: "now" | "later" };
+/** Only ordinary writes can use automatic agent selection. */
+type AgentAppendInput<E extends AgentEventInput> = { event: E } &
+  (E extends { voice: "client" } | { kind: "sent" } ? { key: string } : { key?: string });
+// Keep generic command dispatchers callable. Literal writes must match their
+// specific overloads instead of falling through to the optional options below.
+type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never };
 type EventPage = HostResponse & { events: Array<HostObject & { seq: number }>; latestSeq: number; hasMore: boolean };
 type AgentSnapshot = HostResponse & { sourceId: string; seq: number | null; at?: string | null; redactedAt?: string | null; files: Record<string, string> };
-type AgentSettings = Partial<Record<"agentSoul" | "agentModel" | "agentEffort" | "agentWakeMinSeconds" | "agentWakeMaxSeconds", string | null>>;
+type AgentSettings = Partial<Record<"agentSoul" | "clientCharter" | "agentModel" | "agentEffort" | "agentWakeMinSeconds" | "agentWakeMaxSeconds", string | null>>;
 type SettingsResponse = HostResponse & { revision: number; updatedAt: string | null; settings: Partial<Record<keyof AgentSettings, { value: string | null; default: string | null; effective: string | null }>> };
 
 export interface HostProvider {
@@ -178,7 +192,7 @@ export interface HostProvider {
   callAgentTool(id: string, key: string, server: string, tool: string, args: HostObject): Promise<HostResponse & { result: HostObject }>;
   agentInbox(): Promise<HostResponse & { agents: Array<HostAgent & { sourceId: string; systemId: string }>; incomplete?: true }>;
   agents(id: string): Promise<HostResponse & { sourceId: string; agents: HostAgent[] }>;
-  createAgent(id: string, input: { key: string; name: string }): Promise<AgentResponse>;
+  createAgent(id: string, input: AgentCreateInput): Promise<AgentResponse>;
   deleteAgent(id: string, key: string): Promise<AgentResponse>;
   agentStatus(id: string, key: string): Promise<AgentStatus>;
   agentEvents(id: string, key: string, options?: EventPageOptions): Promise<EventPage>;
@@ -271,6 +285,8 @@ export interface HostedCommandOptions {
   agent?: {
     key?: string;
     name?: string;
+    /** Selects a role on creation. To address a manager, pass its key. */
+    role?: "client";
     servers?: AgentServer[];
     gateway?: AgentGatewayPolicy;
     server?: string;
@@ -301,8 +317,10 @@ export function runHostedCommand(command: "submit" | "update", options?: HostedC
 export function runHostedCommand(command: "agent-status", options?: HostedCommandOptions): Promise<AgentStatus>;
 export function runHostedCommand(command: "agent-inbox", options?: HostedCommandOptions): ReturnType<HostProvider["agentInbox"]>;
 export function runHostedCommand(command: "agent-list", options?: HostedCommandOptions): ReturnType<HostProvider["agents"]>;
-export function runHostedCommand(command: "agent-create" | "agent-delete" | "agent-rename", options?: HostedCommandOptions): Promise<AgentResponse>;
+export function runHostedCommand(command: "agent-create" | "agent-delete" | "agent-rename", options: HostedCommandOptions & { agent: AgentCreateInput }): Promise<AgentResponse>;
+export function runHostedCommand(command: "agent-delete" | "agent-rename", options?: HostedCommandOptions): Promise<AgentResponse>;
+export function runHostedCommand<const E extends AgentEventInput>(command: "agent-append", options: HostedCommandOptions & { agent: AgentAppendInput<E> }): Promise<HostResponse>;
 export function runHostedCommand(command: "agent-settings" | "agent-settings-update", options?: HostedCommandOptions): Promise<SettingsResponse>;
 export function runHostedCommand(command: "stream-events" | "agent-events", options?: HostedCommandOptions): Promise<EventPage>;
 export function runHostedCommand(command: "agent-snapshot", options?: HostedCommandOptions): Promise<AgentSnapshot>;
-export function runHostedCommand(command: string, options?: HostedCommandOptions): Promise<HostResponse>;
+export function runHostedCommand<C extends string>(command: C & FallbackCommand[C], options?: HostedCommandOptions): Promise<HostResponse>;

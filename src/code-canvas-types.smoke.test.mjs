@@ -26,7 +26,7 @@ test("a TypeScript canvas client can use the packed session and render APIs", as
   const client = path.join(directory, "canvas.mts");
   await writeFile(client, `
 import { cleanPortalUrl, loginWithHost, resolveAccessToken } from "@dtconcepts/timds/auth";
-import { createHostProvider, materializeHostedSnapshot, runHostedCommand, type HostedFile, type SnapshotRevision } from "@dtconcepts/timds/hosted";
+import { createHostProvider, materializeHostedSnapshot, runHostedCommand, type HostedCommandOptions, type HostedFile, type SnapshotRevision } from "@dtconcepts/timds/hosted";
 import { renderSite } from "@dtconcepts/timds/viewer";
 import { renderDesigns } from "@dtconcepts/timds/designs";
 
@@ -50,6 +50,42 @@ export async function readPage(portalUrl: string, systemId: string, key: string,
   const page = await runHostedCommand("agent-events", { portalUrl, systemId, agent: { key, after, onePage: true } });
   const last: number = page.events.at(-1)?.seq ?? after;
   return { last, more: page.hasMore };
+}
+
+export async function addManager(portalUrl: string, systemId: string, token: string) {
+  const host = createHostProvider({ url: portalUrl, token });
+  const { agent } = await host.createAgent(systemId, { name: "Manager", role: "client" });
+  const paused: boolean | undefined = agent.paused;
+  const result = await runHostedCommand("agent-create", { portalUrl, systemId, agent: { name: "Manager", role: "client" } });
+  // @ts-expect-error Ordinary agents still require a key.
+  await host.createAgent(systemId, { name: "Writer" });
+  // @ts-expect-error The same rule applies to the command adapter.
+  await runHostedCommand("agent-create", { portalUrl, systemId, agent: { name: "Writer" } });
+  return { paused, key: result.agent.key };
+}
+
+export async function answerClient(portalUrl: string, systemId: string, key: string, eventId: string, body: string) {
+  const status = await runHostedCommand("agent-status", { portalUrl, systemId, agent: { key } });
+  const paused: boolean = status.paused;
+  if (status.agent?.role !== "client" || paused) return;
+  const ask = status.openAsks?.find(row => row.to === "client");
+  if (ask) await runHostedCommand("agent-append", { portalUrl, systemId, agent: { key,
+    event: { eventId, kind: "answer", voice: "client", refs: { askSeq: ask.seq }, body },
+  } });
+  // @ts-expect-error A client's words cannot be sent to an inferred ordinary agent.
+  await runHostedCommand("agent-append", { portalUrl, systemId, agent: { event: { eventId, kind: "note", voice: "client", body } } });
+  // @ts-expect-error A delivery receipt also needs the manager's key.
+  await runHostedCommand("agent-append", { portalUrl, systemId, agent: { event: { eventId, kind: "sent", refs: { messageSeq: 3 } } } });
+}
+
+export function dispatch<C extends string>(command: C, options: HostedCommandOptions) {
+  return runHostedCommand(command, options);
+}
+
+export async function writeToAgent(command: "agent-create" | "agent-rename", portalUrl: string, systemId: string, eventId: string) {
+  const result = await runHostedCommand(command, { portalUrl, systemId, agent: { key: "writer", name: "Writer" } });
+  await runHostedCommand("agent-append", { portalUrl, systemId, agent: { event: { eventId, kind: "note", body: "Review the colors." } } });
+  return result.agent.key;
 }
 
 export async function preview(url: string, id: string, root: string) {

@@ -2467,9 +2467,11 @@ ${STREAM_USAGE}
   consumer update --draft replaces only the ignored bundle, never the pin.
   agent manages a hosted design system's agents (list, create, rename,
   delete, fleet, inbox, settings) and reads and writes one agent's private
-  log, chosen with --agent KEY (without it, the system's only agent):
+  log, chosen with --agent KEY (without it, the sole ordinary agent):
   status, log, notes, tasks, standing instructions, answers, charter, model,
-  effort, pause, resume, redaction and outside tools. The host allows it to
+  effort, pause, resume, redaction and outside tools. create --role client
+  adds a read-only client manager. Pass --agent KEY for its client notes,
+  answers and sent receipts. The host allows these commands to
   its administrators today. agent --help describes each command.
   stream manages the senders of a hosted design system's private event
   stream (mail and web posts from other tools) and reads it: senders, add,

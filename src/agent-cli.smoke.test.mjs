@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { createHostProvider, runHostedCommand } from "@dtconcepts/timds/hosted";
 
 const cli = fileURLToPath(new URL("../bin/timds.mjs", import.meta.url));
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
@@ -123,8 +124,10 @@ async function fixture(t, { refusal, command = "agent", agentStatus = status, sn
         await onAgentList?.(directory);
         return send(200, { apiVersion: 1, sourceId, agents });
       }
-      if (used.has(entry.body.key)) return send(409, { error: "An agent with this key already exists" });
-      const agent = { id: randomUUID(), key: entry.body.key, name: entry.body.name, createdAt: "2026-12-01T11:00:00.000Z", createdBy: main.createdBy };
+      const client = entry.body.role === "client";
+      const key = entry.body.key ?? (client ? "client" : null);
+      if (used.has(key)) return send(409, { error: "An agent with this key already exists" });
+      const agent = { id: randomUUID(), key, name: entry.body.name, role: entry.body.role, ...(client ? { paused: true } : {}), createdAt: "2026-12-01T11:00:00.000Z", createdBy: main.createdBy };
       agents.push(agent); used.add(agent.key);
       return send(201, { apiVersion: 1, sourceId, agent });
     }
@@ -181,7 +184,7 @@ async function fixture(t, { refusal, command = "agent", agentStatus = status, sn
     assert.equal(code, expected, result.stderr);
     return result;
   };
-  return { directory, requests, run };
+  return { directory, portal, requests, run };
 }
 
 test("the agent CLI reads and writes a system agent log over HTTP", async t => {
@@ -351,6 +354,108 @@ test("the agent CLI lists, creates and deletes a system's agents", async t => {
   assert.equal(requests.at(-1).path, `${base}/agents/tokens/deletion`);
   assert.equal((await run(["status", "--agent", "tokens"], { code: 1 })).stderr, 'TimDS: This design system has no agent "tokens"; run timds agent list to see its agents.\n');
   assert.equal(requests.length, sent + 2);
+});
+
+test("client manager commands keep the ordinary agent selected and relay words and delivery by sequence", async t => {
+  const manager = { ...main, id: randomUUID(), key: "client", role: "client", name: "Client manager" };
+  const settings = hostSettings();
+  settings.settings.clientCharter = { value: null, default: "Help the client.", effective: "Help the client." };
+  const { requests, run } = await fixture(t, { settings, agentStatus: { ...status, agent: manager,
+    charter: { source: "default", text: "Help the client.", seq: null, at: null },
+    openAsks: [{ seq: 3, to: "client", body: "Can we quote you?" }, { seq: 4, to: "owner", body: "Who should I ask?" }],
+  } });
+  const created = (await run(["create", "--role", "client", "--name", manager.name])).stdout;
+  assert.doesNotMatch(created, /timds agent resume/);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, name: manager.name, role: "client" });
+  const registered = JSON.parse((await run(["list", "--json"])).stdout).agents.find(agent => agent.role === "client");
+  assert.deepEqual([registered.key, registered.paused], ["client", true]);
+  await run(["pause"]);
+  assert.equal(requests.at(-1).path, `${base}/agents/main/events`);
+  const target = ["--agent", manager.key];
+  const shown = (await run(["status", ...target])).stdout;
+  assert.match(shown, /Charter: host default/);
+  assert.equal((await run(["charter", ...target])).stdout, "Help the client.\n");
+  assert.match(shown, /Ask #3 .*to client/);
+  assert.match(shown, /Ask #4 .*to owner/);
+  assert.deepEqual(JSON.parse((await run(["settings", "--json"])).stdout).settings.clientCharter, settings.settings.clientCharter);
+  const id = randomUUID();
+  const sent = ["sent", "3", ...target, "--event-id", id, "--json"];
+  const receipt = JSON.parse((await run(sent)).stdout);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, eventId: id, kind: "sent", refs: { messageSeq: 3 } });
+  assert.equal(JSON.parse((await run(sent)).stdout).event.seq, receipt.event.seq);
+  for (const [args, refs] of [[["answer", "3"], { askSeq: 3 }], [["note", "--ask", "3"], { askSeq: 3 }], [["note"], undefined]]) {
+    const input = "--only the first sentence";
+    await run([...args, ...target, "--as", "client", "--stdin"], { input });
+    const request = requests.at(-1);
+    assert.equal(request.path, `${base}/agents/client/events`);
+    assert.deepEqual([request.body.kind, request.body.voice, request.body.refs, request.body.body, request.body.delivery], [args[0], "client", refs, input, undefined]);
+  }
+  const count = requests.length;
+  await run(["create", "--name", "Writer"], { code: 1 });
+  const mixed = await run(["note", "--as", "client", "--stdin", "--as=coordinator"], { input: "Tuesday works.", code: 1 });
+  assert.match(mixed.stderr, /one --as value/);
+  for (const args of [["sent", "3"], ["note", "Hi", "--as", "client"], ["task", "Hi", ...target, "--as", "client"], ["note", "Hi", ...target, "--ask", "3"], ["sent", "3", ...target, "--now"], ["create", "writer", "--name", "Writer", "--role", "other"]]) {
+    await run(args, { code: 1 });
+  }
+  assert.equal(requests.length, count);
+  // An ordinary agent may own the key "client". A replacement manager has a different key.
+  const ordinary = { ...main, key: "client" };
+  const other = await fixture(t, { initialAgents: [ordinary, { ...manager, key: "liaison" }] });
+  await other.run(["log"]);
+  assert.equal(other.requests.at(-1).path, `${base}/agents/client/events`);
+  const only = await fixture(t, { initialAgents: [manager] });
+  await only.run(["resume"], { code: 1 });
+  assert.deepEqual(only.requests.map(entry => entry.method), ["GET"]);
+});
+
+test("the hosted API requires the manager's key before sending client text or receipts", async t => {
+  const { portal, directory, requests } = await fixture(t);
+  const options = { portalUrl: portal, systemId, root: directory, token: "synthetic-api-token" };
+  const host = createHostProvider({ url: portal, token: options.token });
+  const { agent } = await host.createAgent(systemId, { key: "liaison", name: "Manager", role: "client" });
+  const selected = [];
+  const append = (event, key) => runHostedCommand("agent-append", { ...options, agent: { event, key, onAgentSelected: value => selected.push(value) } });
+  const note = { eventId: randomUUID(), kind: "note", voice: "client", body: "Tuesday works." };
+  const receipt = { eventId: randomUUID(), kind: "sent", refs: { messageSeq: 3 } };
+  for (const input of [note, receipt]) {
+    await assert.rejects(append(input), /agent\.key/);
+    await assert.rejects(host.appendAgentEvent(systemId, undefined, input), /Invalid agent key/);
+  }
+  assert.deepEqual(selected, []);
+  assert.equal(requests.length, 1);
+  await append(note, agent.key);
+  await append(receipt, agent.key);
+  await append({ eventId: randomUUID(), kind: "note", body: "Check the palette." });
+  assert.deepEqual(selected, ["liaison", "liaison", "main"]);
+  assert.deepEqual(requests.slice(1).map(row => row.path), [
+    `${base}/agents/liaison/events`, `${base}/agents/liaison/events`, `${base}/agents`, `${base}/agents/main/events`,
+  ]);
+});
+
+test("manager reads distinguish owner counts and an unavailable default charter", async t => {
+  const agent = { ...main, role: "client", key: "liaison", openAskCount: 1, oldestAskAt: timeline[2].at };
+  const { run } = await fixture(t, { initialAgents: [agent], agentStatus: {
+    ...status, agent, held: true, hostSettingsUnavailable: true, charter: { source: "default", text: null, seq: null, at: null },
+    openAsks: [{ ...status.openAsks[0], to: "owner" }, { seq: 5, to: "client", at: timeline[3].at, body: "Which day?" }],
+  } });
+  for (const command of ["list", "inbox"]) assert.match((await run([command])).stdout, /client manager, open owner asks: 1, oldest owner ask:/);
+  const shown = (await run(["status", "--agent", agent.key])).stdout;
+  assert.match(shown, /Open asks: 2/);
+  assert.match(shown, /Charter: host default unavailable/);
+  assert.match(shown, /Held: yes, .*immediate owner note/);
+  assert.match((await run(["charter", "--agent", agent.key])).stdout, /could not read the default client manager charter/);
+  const own = await fixture(t, { agentStatus: { ...status, charter: { ...status.charter, source: "own", text: null } } });
+  assert.equal((await own.run(["charter"])).stdout, "The charter was redacted.\n");
+});
+
+test("manager creation warns when a host rejects or ignores the requested role", async t => {
+  const args = ["create", "liaison", "--role", "client", "--name", "Manager"];
+  const old = await fixture(t, { outside: () => ({ status: 400, error: "An agent needs a key and a name" }) });
+  assert.match((await old.run(args, { code: 1 })).stderr, /does not offer client managers/);
+  assert.equal(old.requests.length, 1);
+  const unconfirmed = await fixture(t, { outside: () => ({ agent: { ...main, key: "liaison" } }) });
+  assert.match((await unconfirmed.run(args, { code: 1 })).stderr, /did not confirm the client role/);
+  assert.equal(unconfirmed.requests.length, 1);
 });
 
 test("the agent CLI says when the host has system agents off or lacks them, in one request", async t => {

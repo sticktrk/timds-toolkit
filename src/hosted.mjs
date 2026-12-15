@@ -194,11 +194,18 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     callAgentTool: (id, key, server, tool, args) => request("POST", toolsPath(id, key) + "/servers/" + outsideName(server) + "/call", { tool, arguments: args }, "design-systems"),
     agentInbox: () => request("GET", "", undefined, "agent-inbox"),
     agents: (id) => request("GET", `/${encodeURIComponent(id)}/agents`, undefined, 'design-systems'),
-    createAgent: (id, input) => request("POST", `/${encodeURIComponent(id)}/agents`, input, 'design-systems'),
+    createAgent: async (id, input) => {
+      const result = await request("POST", `/${encodeURIComponent(id)}/agents`, input, 'design-systems');
+      if (input.role === "client" && result.agent?.role !== "client") throw new Error("The host did not confirm the client role. Check the agent list before resuming anyone.");
+      return result;
+    },
     deleteAgent: (id, key) => request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/deletion`, {}, 'design-systems'),
     agentStatus: (id, key) => request("GET", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}`, undefined, 'design-systems'),
     agentEvents: (id, key, { after = 0, limit } = {}) => request("GET", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/events?after=${encodeURIComponent(after)}${limit === undefined ? "" : `&limit=${encodeURIComponent(limit)}`}`, undefined, 'design-systems'),
-    appendAgentEvent: (id, key, input) => request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/events`, input, 'design-systems'),
+    appendAgentEvent: async (id, key, input) => {
+      checkAgentKey(key);
+      return request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/events`, input, 'design-systems');
+    },
     redactAgentEvent: (id, key, seq) => request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/events/${encodeURIComponent(seq)}/redaction`, {}, 'design-systems'),
     renameAgent: (id, key, input) => request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/name`, input, 'design-systems'),
     agentSnapshot: (id, key) => request("GET", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/snapshot`, undefined, 'design-systems'),
@@ -466,10 +473,10 @@ async function applySnapshot(root, snapshot, previous, provider, replace = false
 }
 
 const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "stream-senders", "stream-add", "stream-remove", "stream-events"];
-// The host-wide settings that govern every system agent. The host's settings
+// The host-wide settings for system agents. The host's settings
 // answer also holds other settings and a secret's state; only these leave it.
 // Each is optional: a host older than agentEffort answers without it.
-const AGENT_SETTINGS = ["agentSoul", "agentModel", "agentEffort", "agentWakeMinSeconds", "agentWakeMaxSeconds"];
+const AGENT_SETTINGS = ["agentSoul", "clientCharter", "agentModel", "agentEffort", "agentWakeMinSeconds", "agentWakeMaxSeconds"];
 const AGENT_SETTINGS_COMMANDS = ["agent-settings", "agent-settings-update"];
 
 function agentSettingsView(answer) {
@@ -508,11 +515,19 @@ async function agentSettingsRequest(request, changes) {
   }
 }
 
+function checkAgentKey(key) {
+  if (typeof key !== "string" || ["", ".", ".."].includes(key)) throw new Error("Invalid agent key.");
+}
+
 function soleAgent({ agents }) {
   if (!Array.isArray(agents)) throw new Error("The host returned no agent list.");
   if (!agents.length) throw new Error("This design system has no agents. Create one with timds agent create KEY --name NAME.");
   if (agents.some(agent => typeof agent?.key !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(agent.key))) throw new Error("The host returned an invalid agent key.");
-  if (agents.length === 1) return agents[0].key;
+  // A client manager always needs an explicit key. Its presence leaves
+  // existing commands against the system's sole ordinary agent unchanged.
+  const ordinary = agents.filter(agent => agent.role !== "client");
+  if (ordinary.length === 1) return ordinary[0].key;
+  if (!ordinary.length) throw new Error(`This system has only a client manager. Pass --agent ${agents[0].key} to select it.`);
   throw new Error([`This design system has ${agents.length} agents. Pass --agent KEY to choose one:`,
     ...agents.map(agent => `  ${terminalText(agent.key)}  ${terminalText(agent.name)}`)].join("\n"));
 }
@@ -520,7 +535,7 @@ function soleAgent({ agents }) {
 /** The system agent routes. A system has several agents, each found by its
  * key, and one event stream with its senders. The log follows hasMore unless
  * onePage is requested. The stream always reads one page. */
-async function systemAgentRequest(command, host, system, { key, name, servers, gateway, server, tool, arguments: args, value, kind, after = 0, limit, onePage = false, event, seq, onAgentSelected } = {}) {
+async function systemAgentRequest(command, host, system, { key, name, role, servers, gateway, server, tool, arguments: args, value, kind, after = 0, limit, onePage = false, event, seq, onAgentSelected } = {}) {
   try {
     if (command === "stream-senders") return await host.streamSenders(system);
     if (command === "stream-add") return await host.createStreamSender(system, { key, kind });
@@ -533,11 +548,15 @@ async function systemAgentRequest(command, host, system, { key, name, servers, g
     if (command === "agent-fleet") return await host.agentFleet(limit);
     if (command === "agent-inbox") return await host.agentInbox();
     if (command === "agent-list") return await host.agents(system);
-    if (key !== undefined && (typeof key !== "string" || ["", ".", ".."].includes(key))) throw new Error("Invalid agent key.");
-    if (["agent-create", "agent-delete", "agent-rename"].includes(command) && !key) throw new Error("Name the agent to manage.");
-    if (command === "agent-create") return await host.createAgent(system, { key, name });
+    if (key !== undefined) checkAgentKey(key);
+    if ((["agent-delete", "agent-rename"].includes(command) || (command === "agent-create" && role !== "client")) && !key) throw new Error("Name the agent to manage.");
+    if (command === "agent-create") return await host.createAgent(system, { key, name, role });
     if (command === "agent-delete") return await host.deleteAgent(system, key);
     if (command === "agent-rename") return await host.renameAgent(system, key, { name });
+    // Discovery selects an ordinary agent. Never send client text or receipts there.
+    if (key === undefined && (role === "client" || (command === "agent-append" && (event?.voice === "client" || event?.kind === "sent")))) {
+      throw new Error("Provide agent.key to select the client manager.");
+    }
     // Discovery and the operation use the same resolved host and design system.
     if (key === undefined) key = soleAgent(await host.agents(system));
     await onAgentSelected?.(key);
@@ -569,6 +588,9 @@ async function systemAgentRequest(command, host, system, { key, name, servers, g
       page = await host.agentEvents(system, key, { after, limit });
     }
   } catch (error) {
+    if (command === "agent-create" && role === "client" && error.status === 400 && error.details?.error === "An agent needs a key and a name") {
+      throw Object.assign(new Error("This host does not offer client managers. It may need an update."), { status: 400, cause: error });
+    }
     if (error.status !== 404) throw error;
     // Any other 404 (an unknown system, sender, ask or entry) is shown as the host gave it.
     const missing = error.details?.error;

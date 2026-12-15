@@ -1454,25 +1454,37 @@ administrator can manage up to 25 agents per Design System. Each starts
 paused and has a private log. Use `timds agent list --system-id ID` and
 `timds agent status --system-id ID --agent KEY --json` to check existing
 work before requesting a wake. `timds agent list|create|delete|rename` manages them, and
-`timds agent status|snapshot|log|note|task|withdraw|standing|lift|answer|charter|model|effort|pause|resume|redact` reads
+`timds agent status|snapshot|log|note|task|withdraw|standing|lift|answer|sent|charter|model|effort|pause|resume|redact` reads
 one agent's state and manages its log. `timds agent model NAME` and `timds agent effort VALUE` give one agent
 its own model and reasoning effort from its next wake, without waking it;
 `--clear` restores inheritance. Open tasks stay in `status` until closed
 or withdrawn. An open task alone does not schedule a wake. `timds agent
 standing TEXT` gives an instruction shown at every wake until `timds agent
 lift SEQ` ends it. Withdrawal and lifting need `--yes` off a terminal.
-`timds agent inbox` lists agents awaiting an owner answer across systems. `--agent KEY` names the agent; without it a command acts on the system's
-only agent and stops, listing the keys, when the system has several.
+`timds agent inbox` lists agents awaiting an owner answer across systems.
+`--agent KEY` names the agent. Without it a command selects the system's
+sole ordinary agent, ignoring any client manager, or stops if it cannot choose.
 To retry an owner log append, pass the same `--agent KEY`, `--event-id UUID` and content
 to the same system and host. The agent records the event once. A note,
-task, withdrawal, standing instruction, lift, answer or charter wakes the
-agent at once; `--later` leaves it for the next wake, and `--as coordinator`
-marks it as the owner's coordinator's and makes `--later` the default
-(`--now` overrides). Host
+task, withdrawal, standing instruction, lift, answer or charter requests an
+immediate wake. Use `--later` to leave it for the next wake. With
+`--as coordinator`, delivery defaults to `--later` unless you add `--now`. Host
 administrators can use `timds agent settings` to read or change the soul,
 model, reasoning effort and wake bounds for every system agent; an agent's
 own model or effort takes precedence. The model and effort also apply to
 designer Requests, toolkit repairs and follower updates.
+
+On hosts with [client managers](docs/timds-cloud.md#client-managers),
+`timds agent create --role client --name NAME` adds a read-only agent to
+a system that already has an agent. Its key defaults to `client`. Leave it
+paused until the client joins through the relay. Select it explicitly with
+`--agent KEY`. The question counts in `list` and `inbox` cover owner questions.
+Check `status` for questions addressed to the client. Use `note` or `answer`
+with `--as client` for the client's words and `note --as client --ask SEQ`
+for a late reply. After delivery, `timds agent sent MESSAGE_SEQ --agent KEY`
+records a receipt without sending a message or waking the manager. Client
+messages and receipts never clear a failure hold. A client manager has no
+outside tools. `timds agent settings` shows its default charter.
 
 Use `timds agent fleet` for up to 200 agents by default, 500 with
 `--limit 500`. Check `incomplete` and `hasMore` for gaps. Manage one agent's
