@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The agent documentation and the `operate-timds-agents` skill say that an
+  agent opted in to the host's tool gateway keeps its direct servers, each
+  with its own key. The name `tools` is the gateway's. An older host still
+  offers the gateway in place of the direct servers.
 - `timds agent create --role client --name NAME` adds a read-only client
   manager. The host defaults its key to `client`. Leave it paused until the
   client joins. Commands without `--agent` still select a sole ordinary agent.

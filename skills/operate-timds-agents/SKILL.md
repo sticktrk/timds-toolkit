@@ -170,7 +170,9 @@ Studio's Host settings: its address, key and approval mode. That is not done
 with the CLI. Each agent then opts in or out. Prefer the gateway when the
 services the agent needs are already apps there, when one needs a sign-in
 other than a bearer key, or when the agent would need more than four
-servers. Keep direct servers for a single service with its own bearer key.
+servers. Use a direct server for a service with its own bearer key, above all
+one whose key belongs to this agent or one customer: the gateway's paths
+limit which apps an agent calls, not which accounts. An agent can have both.
 
 - `timds agent tools` shows `gateway` when the host offers it, or while the
   agent is still opted in. `timds agent status` prints `Tool gateway:
@@ -183,10 +185,12 @@ servers. Keep direct servers for a single service with its own bearer key.
   with everything the gateway's key reaches, management tools included;
   the host refuses it with `--paths`, and so does the CLI. Use it only when
   the owner asks.
-- From its next wake the agent sees one server, `tools`, with `search`,
+- From its next wake the agent sees the server `tools`, with `search`,
   `describe`, `call` and, when offered, `skills` (and `execute` when
-  allowed). Its direct servers and keys are kept but not used, and
-  `agent tool list|call` on them answers 404 until it opts out.
+  allowed), beside its direct servers. A direct server named `tools` has to
+  be renamed first. An older host offers the gateway instead of the direct
+  servers: there `agent tool list|call` on them answers 404 until the agent
+  opts out, so check with `timds agent tool list SERVER` after opting in.
 - Check what it sees with `timds agent tool list tools`. A call the owner
   makes with `timds agent tool call tools call --file PATH` (for example
   `{"calls":[{"path":"tools.sample.notes.read","input":{}}]}`) passes the
@@ -197,9 +201,11 @@ servers. Keep direct servers for a single service with its own bearer key.
   arguments the gateway's held answer and `tool list tools` describe. A hold
   is kept by the gateway for a limited time, and repeating a held call
   instead can repeat its effects.
-- `timds agent gateway off` returns the agent to its direct servers from its
-  next wake. A host whose gateway is switched off accepts only `off`, and
-  until then an opted-in agent wakes with no outside tools at all.
+- `timds agent gateway off` takes the gateway away and leaves the direct
+  servers. A host whose gateway is switched off accepts only `off`, and an
+  opted-in agent there wakes with only its direct servers.
+- A wake that cannot start with the gateway does not run, even when the
+  agent's direct servers would have been enough.
 
 A wake that cannot start with the gateway shows `Last wake: ... (REASON,
 step gateway)` in `status`:

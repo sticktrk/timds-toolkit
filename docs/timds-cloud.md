@@ -330,21 +330,23 @@ return `result.isError: true` even when transport succeeded.
 
 `agent gateway on` opts one agent into the host's tool gateway, which a host
 administrator sets up once for the whole host in Studio's Host settings.
-From its next wake the agent gets one server named `tools` (`search`,
-`describe`, `call`, optionally `skills`, and `execute` when allowed) in
-place of its direct servers, which stay stored but unused; while it is
-opted in, `tool list` and `tool call` answer 404 for them. `--paths
+From its next wake the agent gets a server named `tools` (`search`,
+`describe`, `call`, optionally `skills`, and `execute` when allowed) beside
+its direct servers, each still with its own key. The name `tools` is the
+gateway's while the agent is opted in: rename a direct server that has it
+first. An older host offers the gateway in place of the direct servers, which
+then answer 404 until the agent opts out. `--paths
 APP[,APP...]` limits `call` to app paths under those dotted prefixes (up to
 32; `--paths ""` allows none). Without it, any app except the gateway's
 management app `executor` is allowed. `--execute` allows code execution
 with the full reach of the gateway's key and cannot be combined with
 `--paths`; the CLI refuses the pair before sending. `agent gateway off`
-returns the agent to its direct servers. Both print the host's answer, the
+takes the gateway away and leaves the direct servers. Both print the host's answer, the
 same view as `agent tools`, whose `gateway` field shows the policy while the
 host offers the gateway or the agent is still opted in. A host with the
 gateway switched off accepts only `off` and answers anything else with
-`The tool gateway is disabled`; an agent left opted in then wakes with no
-outside tools. The owner lists and calls the gateway's tools with `tool
+`The tool gateway is disabled`; an agent left opted in then wakes with only
+its direct servers. The owner lists and calls the gateway's tools with `tool
 list tools` and `tool call tools TOOL`; owner calls pass the same path
 checks as the agent's. Only the owner can call `resume`, which answers a
 call the gateway held as `approval-required` or `input-required`.
