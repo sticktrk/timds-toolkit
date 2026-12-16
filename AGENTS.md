@@ -305,7 +305,8 @@ them by id inside `.prose` and both article designs show them.
 Templates 10 and 11 connect contact forms in the chosen design and preserve
 consent settings. Template 12 adds site-rendered HTML article blocks and
 approved photographs from the system media catalog. Template 13 adds field
-references in signed previews. All still use template 7’s host capabilities.
+references in signed previews. Template 14 pins EmDash and its Cloudflare
+adapter to 1.8.0. All still use template 7’s host capabilities.
 Keep package `emdashWorkspaceContract: 3`, `emdashSectionsContract: 2`,
 `emdashCompositionContract: 1` and `emdashTrackingContract: 2` in step
 with these exports. See

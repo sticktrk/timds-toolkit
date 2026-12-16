@@ -180,7 +180,9 @@ result and records as without the site: it never writes into `site/`, and it
 neither writes nor reports the two consumer skills or the `AGENTS.md`
 section the scaffold added beside the system's guidance, which sit outside
 the managed set. `timds upgrade` inside `site/` refuses and names the
-workspace root; the site has no toolkit of its own.
+workspace root. The site has no toolkit of its own. Follow the
+[EmDash upgrade steps](emdash.md#upgrading-emdash) separately to update
+the site's dependencies and lockfile.
 
 ## One dependency selection
 

@@ -113,7 +113,8 @@ try {
     await command(["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"], directory);
     dependencies = path.join(directory, "node_modules");
   }
-  assert.equal((await json(path.join(dependencies, "emdash/package.json"))).version, "1.4.0");
+  assert.equal((await json(path.join(dependencies, "emdash/package.json"))).version, "1.8.0");
+  assert.equal((await json(path.join(dependencies, "@emdash-cms/cloudflare/package.json"))).version, "1.8.0");
   const astro = await json(path.join(dependencies, "astro/package.json"));
   assert.equal(astro.version, "7.4.10");
   const astroCli = path.join(dependencies, "astro", astro.bin.astro);
@@ -210,7 +211,7 @@ try {
     await mkdir(path.dirname(duplicateForm), { recursive: true });
     output = "";
     await writeFile(duplicateForm, 'export const POST = () => new Response("duplicate-form");\n');
-    await until(async () => output.includes("both handle POST") && await status(prefix) === 503, `${base} guarded duplicate form handler`);
+    await until(async () => await status(prefix) === 503 && output.includes("both handle POST"), `${base} guarded duplicate form handler`);
     await rm(duplicateForm);
     await until(async () => await status(prefix) === 200 && await status(prefix, post) === 201, `${base} duplicate form correction and precedence`);
     assert.equal(await (await request(prefix, post)).text(), "lease-form-handled");
@@ -221,7 +222,7 @@ try {
     assert.ok(validConfig.includes("integrations: ["));
     output = "";
     await writeFile(configFile, validConfig.replace("integrations: [", `integrations: [\n${foreignIntegration}`));
-    await until(async () => output.includes("Site route") && output.includes("conflicts") && await status(`${prefix}${slug}/`) === 503, `${base} foreign injected route refusal`);
+    await until(async () => await status(`${prefix}${slug}/`) === 503 && output.includes("Site route") && output.includes("conflicts"), `${base} foreign injected route refusal`);
     const blocked = await request(`${prefix}${slug}/`);
     assert.equal(blocked.status, 503);
     assert.ok(!(await blocked.text()).includes("foreign route replacement"));
@@ -245,11 +246,14 @@ try {
       [path.join(site, "src/pages", prefix, "override.astro"), "<h1>Conflicting page</h1>"],
       [path.join(site, "public", prefix, "rss.xml"), "Conflicting feed"],
     ];
+    // A request can trigger the route check before the watcher reports the edit.
     for (const [file, contents] of conflicts) {
       await mkdir(path.dirname(file), { recursive: true });
       output = "";
       await writeFile(file, contents);
-      await until(async () => output.includes("Public routes return 503") && await status(prefix) === 503, `${base} guarded ${path.relative(site, file)} conflict`);
+      await until(async () => await status(prefix) === 503 && output.includes("Public routes return 503"), `${base} guarded ${path.relative(site, file)} conflict`);
+      // Let Astro finish loading the new page before removing it again.
+      if (file.endsWith(".astro")) await status(`${prefix}override/`);
       await rm(file);
       await until(async () => await status(prefix) === 200, `${base} route conflict recovery`);
     }
@@ -257,7 +261,7 @@ try {
     await writeFile(target, "<h1>Linked route</h1>");
     output = "";
     await symlink(target, linked);
-    await until(async () => output.includes("symbolic links") && await status(prefix) === 503, `${base} guarded symlink route`);
+    await until(async () => await status(prefix) === 503 && output.includes("symbolic links"), `${base} guarded symlink route`);
     await rm(linked);
     await until(async () => await status(prefix) === 200, `${base} symlink recovery`);
 
@@ -272,6 +276,9 @@ try {
     await until(() => output.includes("server restarted."), `${base} schema Astro restart`);
     await until(async () => (await contract()).sectionSchema.fields.some((field) => field.slug === "review_note"), `${base} schema data reload`);
 
+    // A virtual module can refresh while Astro is still replacing its watcher.
+    // Exercise a rendered route on the restarted server before the next edit.
+    assert.equal(await status(`${prefix}${slug}/`), 200);
     const helper = path.join(site, "src/lib/articles/sections.mjs");
     const originalHelper = await readFile(helper, "utf8");
     assert.ok(originalHelper.includes('label: "Topics"'));

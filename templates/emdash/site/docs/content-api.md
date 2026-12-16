@@ -2,8 +2,8 @@
 
 This site accepts articles from external writers through EmDash's REST API
 and its MCP server. This page is the contract those writers target. It was
-written against EmDash 1.4.0; statements marked **unconfirmed** could not be
-checked against a running site and should be verified on the first one.
+originally written against EmDash 1.4.0. The scaffold now uses 1.8.0. Verify
+statements marked **unconfirmed** against a running site before relying on them.
 
 Renaming the collection, the taxonomy or any field below, or changing a
 field's type, is a breaking change for every writer. Hosted deployment
@@ -294,7 +294,10 @@ site. Scheduling is `POST /_emdash/api/content/articles/<id>/schedule` with
 
 ### Redirect, retire and restore
 
-Use the native `/_emdash/api/redirects` routes to create and manage rules.
+Use `/_emdash/api/redirects` to create and manage rules. Native EmDash 1.8.0
+accepts `content:read` for list reads and requires `settings:manage` for
+changes. Hosted sites can further restrict reads and writes to rules the
+writer owns. Keep the issued writer token's scopes unchanged.
 For a permanent move send `{"source":"/old/","destination":"/new/","type":301}`
 to `POST /_emdash/api/redirects`. For permanent removal send
 `{"source":"/old/","type":410}`. Use same-site paths for source and
