@@ -99,9 +99,10 @@ branch: `version`, `run`, `init`, the hosted session set (`start`, `pull`,
 Use `note|answer --as client` for client words, `note --as client --ask SEQ`
 for a late reply and `sent SEQ` for a delivery receipt. Each requires
 `--agent KEY` and leaves failure holds in place),
-`agent tree`, `agent tree publish|activate` (the host-wide agent family
-tree; `tree` takes neither `--agent` nor `--system-id`, and
-`charter --inherited` prints the text an agent inherits from its species),
+`agent tree`, `agent tree publish`, `agent tree activate VERSION [--expect ID|none]`
+(the host-wide agent family tree takes neither `--agent` nor `--system-id`.
+Use the active ID from the download with `--expect` to detect intervening
+changes. `charter --inherited` prints the shared sections),
 `agent tools`, `agent servers`, `agent gateway on|off`, `agent key set|remove`,
 `agent tool list|call` (delegated to `runSystemAgentCli` in `src/hosted-agent.mjs`,
 see [TimDS Cloud](docs/timds-cloud.md) for the user workflow),

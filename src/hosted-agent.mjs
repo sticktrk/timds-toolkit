@@ -106,9 +106,11 @@ ${AGENT_USAGE}
   wakes with. Without NAME, VALUE or --clear they print the agent's own
   choice and what is in effect. --clear removes the agent's own choice. A
   change applies from the agent's next wake without scheduling one.
-  It can lift a hold. An agent without
-  its own model or effort uses the host-wide settings that timds agent
-  settings shows; with no effort anywhere, the model CLI's default applies.
+  It can lift a hold. Run status to see what applies after a change.
+  Without a species, each cleared choice falls back to the host setting.
+  With a species, the model comes from the agent, its species or the host,
+  in that order. An explicit agent effort wins. Otherwise the effort comes
+  from the same source as the model, or defaults to the model CLI's choice.
 
   An agent can also inherit from a species in the host's agent family tree:
   a soul, charter sections, and a model with its effort. Its own charter is
@@ -117,24 +119,25 @@ ${AGENT_USAGE}
   ancestors from the root and the tree version. species KEY assigns a species
   from the active tree; --clear removes it. Either applies from the agent's
   next wake without scheduling one, and a species gives no access. charter
-  prints only the agent's own charter, and says on standard error when it
-  also inherits sections; --inherited prints the inherited text instead.
+  prints only the agent's own charter for an agent with a species. If it
+  is missing or redacted, standard output stays empty. Standard error
+  describes the inheritance. --inherited prints the inherited text instead.
   status says whether the model and effort are the agent's own, from its
   species or the host default.
 
   tree prints the active version, its species as an outline and the
   published versions, newest first; --version ID shows one version. With
-  --file PATH it writes the tree document as JSON to edit instead, and never
-  replaces an existing file. tree publish stores a version from a JSON file
+  --file PATH it creates a new JSON file for editing with owner-only
+  permissions on POSIX. tree publish stores a version from a JSON file
   or standard input and lists the species that differ from the active
   version. No agent changes until a version is activated. tree activate makes
   a version active for every agent with a species on every design system,
   from each one's next wake. It reads the active version, says what it
   replaces and asks on a terminal; otherwise pass --yes. --expect ID (none
   when no version is active) sends the version you expect to replace instead
-  of reading it. If another version became active meanwhile, the host
-  refuses. To roll back, activate the earlier version. The tree is host-wide;
-  only a host administrator can read or change it.
+  of reading it. Pass the active ID from your download to catch changes
+  made while editing. To roll back, activate the earlier version. Only a
+  host administrator can read or change the host-wide tree.
 
   note, task, withdraw, standing, lift, answer, sent, charter, model and effort
   writes, pause and resume print the event id before sending it, along with the agent key when
@@ -165,12 +168,12 @@ ${AGENT_USAGE}
   call tools resume answers a call the gateway holds for approval. A host
   without the gateway accepts only off.
 
-  settings shows the soul (the text each system agent starts from), model,
+  settings shows the default soul (the text an agent starts from), model,
   reasoning effort and wake bounds in seconds for the whole host. Where
   available it also shows the default client manager charter. The model
   and effort also apply to designer Requests, toolkit repairs and follower
-  updates. Website authoring uses the model. An agent's own model or
-  effort takes precedence over these.
+  updates. Website authoring uses the model. An agent's own choices and
+  inherited species settings take precedence over the host defaults.
   Only a host administrator can read or change these settings. Pass
   --soul-file, --soul-stdin, --model, --effort, --wake-min or --wake-max to
   change the corresponding values; --clear-effort returns the effort to the
@@ -198,8 +201,7 @@ async function confirm(question, refusal) {
 
 const when = value => value ? terminalText(value) : "—";
 
-// An agent's model or effort in effect: its own, else the host-wide setting,
-// else `unset`. A host that could not read its settings cannot say which.
+// The host resolves model and effort together for agents with a species.
 const choices = { model: ["Model", "not set"], effort: ["Effort", "CLI default"] };
 function choiceInEffect(status, name, { event = true } = {}) {
   const choice = status[name];
@@ -305,11 +307,11 @@ function describeSpecies(species) {
 }
 
 // What the agent inherits besides its own charter, or why that is unknown.
-function inheritedSummary(species, agentKey) {
-  if (!Array.isArray(species.sections)) return `It has species ${terminalText(species.key)}, but the host could not read the agent tree, so what it inherits is unknown.`;
+function inheritedSummary(species, agentKey, subject = "It") {
+  if (!Array.isArray(species.sections)) return `${subject} has species ${terminalText(species.key)}, but the host could not read the agent tree, so what it inherits is unknown.`;
   const count = species.sections.length;
   const command = `timds agent charter --inherited${agentKey ? ` --agent ${terminalText(agentKey)}` : ""}`;
-  return `It inherits ${count} charter ${count === 1 ? "section" : "sections"} from species ${terminalText(species.name)} (${terminalText(species.key)}); run ${command} to read ${count === 1 ? "it" : "them"}.`;
+  return `${subject} inherits ${count} charter ${count === 1 ? "section" : "sections"} from species ${terminalText(species.name)} (${terminalText(species.key)}); run ${command} to read ${count === 1 ? "it" : "them"}.`;
 }
 
 function describeAgentCounts(agent) {
@@ -502,7 +504,7 @@ async function runTreeCli([operation, version, ...extra], values, output) {
     if (values.file !== undefined) {
       if (!answer.tree) throw new Error("No agent tree is active, so there is nothing to download. Pass --version ID to download a published version.");
       const target = path.resolve(values.file);
-      try { await fs.writeFile(target, `${JSON.stringify(answer.tree, null, 2)}\n`, { flag: "wx" }); }
+      try { await fs.writeFile(target, `${JSON.stringify(answer.tree, null, 2)}\n`, { flag: "wx", mode: 0o600 }); }
       catch (error) { if (error.code === "EEXIST") throw new Error(`${terminalText(target)} already exists; choose another --file or move it away first.`); throw error; }
       if (values.json) return print(answer);
       output(`Wrote agent tree version ${terminalText(answer.version?.id ?? answer.current?.id)} to ${terminalText(target)}.`);
@@ -521,7 +523,8 @@ async function runTreeCli([operation, version, ...extra], values, output) {
     output(result.created ? `Published agent tree version ${id}.` : `This tree was already published as version ${id}; it keeps its first note.`);
     const changed = Array.isArray(result.changed) ? result.changed : [];
     output(changed.length ? `Species that differ from the active version: ${speciesKeys(changed)}` : "No species differ from the active version.");
-    output(`No agent changes until it is activated: timds agent tree activate ${id}`);
+    output(`To activate, run timds agent tree activate ${id} --expect BASE_ID`);
+    output("Use the active version ID from your download for BASE_ID, or none for the first activation.");
     return result;
   }
   let replaced = null;
@@ -538,7 +541,7 @@ async function runTreeCli([operation, version, ...extra], values, output) {
   else output(`Activated agent tree version ${terminalText(active)}${replaced ? `, replacing ${terminalText(replaced.id)}` : ""}.`);
   const changed = Array.isArray(result.changed) ? result.changed : [];
   output(changed.length ? `Species that changed: ${speciesKeys(changed)}. Their agents use the new version from their next wake.` : "No species changed.");
-  if (replaced && replaced.id !== result.current?.id) output(`To roll back: timds agent tree activate ${terminalText(replaced.id)}`);
+  if (replaced && replaced.id !== active) output(`To roll back: timds agent tree activate ${terminalText(replaced.id)} --expect ${terminalText(active)}`);
   return result;
 }
 
@@ -565,11 +568,11 @@ async function runSpeciesCli(rest, values, run, output, print) {
   if (species === "") throw new Error("The species is empty.");
   const result = await run("agent-species", { species, onAgentSelected: selectedKey => {
     if (values.agent !== undefined) return;
-    if (values.json) process.stderr.write(`Agent: ${selectedKey}\n`); else output(`Agent: ${terminalText(selectedKey)}`);
+    if (values.json) process.stderr.write(`Agent: ${terminalText(selectedKey)}\n`); else output(`Agent: ${terminalText(selectedKey)}`);
   } });
   if (values.json) return print(result);
   const key = terminalText(result.agent?.key ?? values.agent);
-  output(species === null ? `Cleared the species of agent ${key}. From its next wake it inherits nothing.` : `Agent ${key} now has species ${terminalText(result.agent?.species ?? species)}. It applies from the agent's next wake and gives no access.`);
+  output(species === null ? `Cleared the species of agent ${key}. The change applies at its next wake.` : `Agent ${key} now has species ${terminalText(result.agent?.species ?? species)}. It applies from the agent's next wake and gives no access.`);
   return result;
 }
 
@@ -723,15 +726,22 @@ async function runAgentAction(positionals, values, output) {
       if (typeof status.species.text !== "string") throw new Error(`This agent has species ${terminalText(status.species.key)}, but the host could not read the agent tree, so what it inherits is unknown.`);
       output(terminalText(status.species.text.replace(/\n$/, "")));
     }
-    // Standard output stays the agent's own charter, to edit and write back; the species is noted beside it on
-    // standard error, so a saved copy never holds the notice.
-    else if (!status.charter && status.species) process.stderr.write(`This agent has no charter of its own. ${inheritedSummary(status.species, status.agent?.key)}\n`);
+    // Keep diagnostics out of the editable charter, including after redaction.
+    else if (status.species) {
+      const { charter, species, agent } = status;
+      if (typeof charter?.text === "string") {
+        output(terminalText(charter.text.replace(/\n$/, "")));
+        process.stderr.write(`${inheritedSummary(species, agent?.key, "This agent also")}\n`);
+      } else {
+        const reason = charter ? "The charter was redacted." : "This agent has no charter of its own.";
+        process.stderr.write(`${reason} ${inheritedSummary(species, agent?.key)}\n`);
+      }
+    }
     else if (!status.charter) output("No charter is set.");
     else if (status.charter.source === "default" && status.charter.text == null) output("The host could not read the default client manager charter.");
     else if (typeof status.charter.text !== "string") output("The charter was redacted.");
     // One trailing newline is the line end output adds, so a saved copy written back is unchanged.
     else output(terminalText(status.charter.text.replace(/\n$/, "")));
-    if (action === "charter" && !values.inherited && status.charter && status.species) process.stderr.write(`${inheritedSummary(status.species, status.agent?.key).replace(/^It inherits/, "This agent also inherits").replace(/^It has/, "This agent also has")}\n`);
     return status;
   }
   if (action === "snapshot") {
@@ -786,7 +796,7 @@ async function runAgentAction(positionals, values, output) {
   if (values.json) return print(result);
   const seq = result.event?.seq ?? "?";
   if (choice) {
-    output(values.clear ? `${choices[action][0]} cleared as agent event #${seq}. From the agent's next wake the host-wide setting applies.` : `${choices[action][0]} recorded as agent event #${seq}. It applies from the agent's next wake.`);
+    output(`${choices[action][0]} ${values.clear ? "cleared" : "recorded"} as agent event #${seq}. It applies from the agent's next wake.`);
     return result;
   }
   const posted = { note: "Note", task: "Task", closed: "Withdrawal", standing: "Standing instruction", lifted: "Lift", answer: "Answer", sent: "Delivery", charter: "Charter", paused: "Pause", resumed: "Resume" }[kind];

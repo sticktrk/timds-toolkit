@@ -1454,7 +1454,7 @@ administrator can manage up to 25 agents per Design System. Each starts
 paused and has a private log. Use `timds agent list --system-id ID` and
 `timds agent status --system-id ID --agent KEY --json` to check existing
 work before requesting a wake. `timds agent list|create|delete|rename` manages them, and
-`timds agent status|snapshot|log|note|task|withdraw|standing|lift|answer|sent|charter|model|effort|pause|resume|redact` reads
+`timds agent status|snapshot|log|note|task|withdraw|standing|lift|answer|sent|charter|model|effort|species|pause|resume|redact` reads
 one agent's state and manages its log. `timds agent model NAME` and `timds agent effort VALUE` give one agent
 its own model and reasoning effort from its next wake, without waking it;
 `--clear` restores inheritance. Open tasks stay in `status` until closed
@@ -1477,13 +1477,18 @@ effort also apply to designer Requests, toolkit repairs and follower updates.
 On hosts with the [agent family tree](docs/timds-cloud.md#agent-family-tree),
 an agent can inherit charter sections, a soul, a model and an effort from a
 species in one versioned, host-wide tree. `timds agent species [KEY|--clear]`
-shows or sets one agent's species from its next wake; a species gives no
-access. `timds agent charter` still prints only the agent's own charter and
-notes on standard error what it inherits; `--inherited` prints that text.
-`timds agent tree` shows the tree and its versions, `--file PATH` downloads
-it, `timds agent tree publish --file PATH [--note TEXT]` stores a version
-without changing any agent, and `timds agent tree activate VERSION` switches
-every agent to it, or back to an earlier version.
+shows or sets one agent's species. Changes apply at the next wake and grant
+no access. For agents with a species, `timds agent charter` prints only the
+agent's own charter and describes inheritance on standard error. A missing
+or redacted charter leaves standard output empty. Use `--inherited` to
+read the shared text.
+
+`timds agent tree` shows the tree and its versions. Download it with
+`--file PATH` and keep the active version ID. After editing,
+`timds agent tree publish --file PATH [--note TEXT]` stores a version
+without changing any agent. Use `timds agent tree activate VERSION --expect ID`
+with the saved ID to catch changes made during editing. Activate an
+earlier version the same way to roll back.
 
 On hosts with [client managers](docs/timds-cloud.md#client-managers),
 `timds agent create --role client --name NAME` adds a read-only agent to

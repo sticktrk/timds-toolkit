@@ -82,6 +82,26 @@ export function dispatch<C extends string>(command: C, options: HostedCommandOpt
   return runHostedCommand(command, options);
 }
 
+export async function publishTree(portalUrl: string, systemId: string, key: string, token: string) {
+  const host = createHostProvider({ url: portalUrl, token });
+  const { tree, current } = await runHostedCommand("agent-tree", { portalUrl });
+  if (!tree || !current) return;
+  const receipt = await runHostedCommand("agent-tree-publish", { portalUrl, agent: { tree, note: "Reviewed" } });
+  const version = receipt.version.id;
+  const saved = await runHostedCommand("agent-tree-version", { portalUrl, agent: { version } });
+  const activated = await runHostedCommand("agent-tree-activate", { portalUrl, agent: { version, expectedCurrent: current.id } });
+  const species = saved.tree.species[0].key;
+  const assigned = await runHostedCommand("agent-species", { portalUrl, systemId, agent: { key, species } });
+  const status = await host.agentStatus(systemId, key);
+  const inherited: string | null | undefined = status.species?.text;
+  await host.setAgentSpecies(systemId, key, null);
+  // @ts-expect-error An activation must identify a published version.
+  await runHostedCommand("agent-tree-activate", { portalUrl, agent: { expectedCurrent: current.id } });
+  // @ts-expect-error Clearing a species requires explicit null.
+  await runHostedCommand("agent-species", { portalUrl, systemId, agent: { key } });
+  return { inherited, species: assigned.agent.species, changed: activated.changed, genome: status.lastWake?.genome };
+}
+
 export async function writeToAgent(command: "agent-create" | "agent-rename", portalUrl: string, systemId: string, eventId: string) {
   const result = await runHostedCommand(command, { portalUrl, systemId, agent: { key: "writer", name: "Writer" } });
   await runHostedCommand("agent-append", { portalUrl, systemId, agent: { event: { eventId, kind: "note", body: "Review the colors." } } });

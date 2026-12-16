@@ -82,12 +82,12 @@ species above it and the tree version.
 
 **Read the inherited text before you change an agent.** An agent with a
 species often has a short charter of its own, or none, because the shared
-rules come from the tree. That is not a gap. `timds agent charter` prints
-only its own charter, and nothing when it has none, and says on standard
-error how many sections it also inherits; `timds agent charter --inherited`
-prints them. Never copy
-inherited text into its charter or a standing instruction because it looks
-missing: the agent would read it twice, and the copy would stay behind when
+rules come from the tree. For an agent with a species, `timds agent charter`
+prints its own charter and describes inheritance on standard error. A
+missing or redacted charter leaves standard output empty. Check the notice
+before editing. Read the shared sections with `timds agent charter --inherited`.
+Never copy inherited text into its charter or a standing instruction.
+The agent would read it twice, and the copy would stay behind when
 the tree changes. When `status` says the species could not be read, the
 inherited text is unknown, not empty. Read again later instead of writing.
 Before you write, decide where the text belongs:
@@ -106,8 +106,8 @@ the species' soul, model and effort, so show the person what
 `charter --inherited` prints first. A species gives no access: roles,
 grants, publishing, servers, keys and the gateway stay as they were. A
 client manager with a species gets its inherited sections in place of the
-host's default client charter. An older host has no agent tree; `species`
-and `tree` say so, and there the agent's own charter is all of its charter.
+host's default client charter. On an older host, `species` and `tree`
+report that the host has no agent tree.
 
 ## Operate a client manager
 
@@ -186,8 +186,8 @@ above). Read the host default with
    start a change from the current text.
 7. If the owner wants this agent on its own model or reasoning effort, set
    them with `timds agent model NAME` and `timds agent effort VALUE`; see
-   "Choose its model and effort" below. Otherwise it uses the host-wide
-   settings.
+   "Choose its model and effort" below. Otherwise it uses its species'
+   settings when available, then the host defaults.
 8. If there is a specific first task, record it while paused. Run
    `timds agent resume` when authorized to start. Each wake can incur charges.
 9. `timds agent status` shows whether it runs and when it wakes next; then
@@ -341,13 +341,13 @@ suits design work. Change them only when the owner asks.
 
 - `timds agent model NAME` and `timds agent effort VALUE` set them.
   `timds agent model` and `timds agent effort` alone print the agent's own
-  choice and what is in effect. `--clear` removes the agent's own choice, so
-  its species' model and effort apply again, or else the host-wide setting
-  from `timds agent settings`; with no effort set anywhere, the model CLI's
-  own default applies.
-- A species supplies its model and effort together. An agent with its own
-  model and no own effort runs at the model CLI's default effort, not the
-  species' effort.
+  choice and what is in effect. `--clear` removes only that choice. Check
+  `status` for the resulting model and effort.
+- Without a species, each cleared choice falls back to the host setting.
+  With a species, the agent's model takes priority, followed by its species'
+  model and then the host model. The agent's own effort always wins.
+  Otherwise the effort follows the source of the model. An agent with a
+  species and its own model but no effort uses the model CLI's default.
 - Effort is `minimal`, `low`, `medium`, `high` or `xhigh`. The host validates
   a model's name. Check the first wake to confirm the provider accepts it.
 - A change applies from the agent's next wake. It does not wake the agent
@@ -371,25 +371,28 @@ own charter. Publishing and activating need an active host administrator.
 1. `timds agent tree` shows the active version, the species as an outline
    (key, model and effort, section names, `fixed` sections) and the versions
    with their notes, newest first. `--version ID` shows another version.
-2. `timds agent tree --file PATH` writes the document as JSON. It never
-   overwrites a file, so use a fresh path.
+2. `timds agent tree --file PATH` writes the active document as JSON.
+   Use a fresh path and save the version ID printed by this download as
+   `BASE_ID`. If creating the first tree, use `none` for `BASE_ID`.
 3. Edit only what the person asked to change. Every wake reads the
    sections, so keep them short.
 4. `timds agent tree publish --file PATH --note TEXT` stores a new version
    and changes no agent. Check that the species it lists as changed are the
    ones the person meant. The same content again returns the stored version.
-5. `timds agent tree activate VERSION` makes it active for every agent. It
-   says which version it replaces and asks on a terminal; without one it
-   needs `--yes`, which you pass only when the person asked for this
-   activation. A 409 saying the active tree changed means someone else
-   activated a version: read `timds agent tree` again and tell the person.
+5. `timds agent tree activate VERSION --expect BASE_ID` activates the
+   published version only if the original version is still active. Use the
+   ID saved in step 2 to cover the entire edit. Confirm on a terminal or
+   pass `--yes` only when the person asked for this activation.
+   If the active version changed, stop on the 409, read the new tree and
+   tell the person. Review the changes together before retrying.
    A 409 naming a species means an agent still has a species the new
    version lacks; assign another or clear it first, when asked.
 6. After an affected agent's next wake, check that the
    `Last wake ran with` line in `timds agent status` names the new tree
    version.
 
-To roll back, activate the earlier version from `timds agent tree`.
+To roll back, activate the earlier version with `--expect` set to the
+version you intend to replace.
 Versions are never removed.
 
 ## Call its outside tools yourself

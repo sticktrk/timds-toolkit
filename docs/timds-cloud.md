@@ -306,7 +306,8 @@ timds agent settings --clear-effort
 timds agent tree
 timds agent tree --file tree.json
 timds agent tree publish --file tree.json --note 'Ask for phone widths.'
-timds agent tree activate t_0123456789abcdef0123456789abcdef --yes
+# Use the ID from publish and the active ID from the download.
+timds agent tree activate PUBLISHED_ID --expect DOWNLOADED_ID --yes
 
 # System event stream (host administrators today)
 timds stream senders --system-id example/core
@@ -492,10 +493,13 @@ read)`. An older host sends neither and the lines are left out.
 `model NAME` and `effort VALUE` choose the model and reasoning effort one
 agent wakes with, as an owner `model` or `effort` entry in its log. Without
 a value they print the agent's own choice and what is in effect; against an
-older host that reports neither, they say so. `--clear` writes an empty
-entry, so the species' model and effort apply again, or else the host-wide
-setting. A species supplies both together; an agent with its own model and
-no own effort runs at the model CLI's default. The host checks the model
+older host that reports neither, they say so. `--clear` removes that one
+override. Run `status` to see what applies. Without a species each cleared
+choice falls back to the host setting independently. With a species, the
+agent's own model takes precedence, followed by its species' model and
+then the host model. An explicit agent effort always wins. Otherwise the
+effort follows the source of the model, with the model CLI's default when
+that source has no effort. The host checks the model
 name and the effort (one of `minimal`, `low`, `medium`, `high` and `xhigh`)
 and answers with its own message; the CLI keeps no list. The latest entry
 of each kind wins. A change applies from the agent's next wake and does not
@@ -547,12 +551,13 @@ agent key with the same event ID and content. Each agent keeps its own
 event IDs. Changing the kind, voice, delivery, references or unredacted
 body for an existing ID returns HTTP 409. After redaction, a matching retry
 returns the redacted event. `charter` without a file or standard input
-prints the agent's own charter, the text `charter --file` replaces. When the
-agent has a species, a line on standard error says how many sections it
-also inherits, and `charter --inherited` prints only that inherited text.
-An agent with a species and no charter of its own prints nothing on
-standard output, only that note, so a saved copy never holds it. `redact` blanks one entry’s body after confirmation
-or with `--yes`.
+prints the agent's own charter. For a client manager without a species or
+an override, it prints the default client charter. When the agent has a
+species, a line on standard error describes the inherited sections, and
+`charter --inherited` prints only those sections. If that agent's own
+charter is missing or redacted, standard output stays empty so the
+explanation cannot become part of a saved charter. `redact` blanks one
+entry’s body after confirmation or with `--yes`.
 
 `settings` shows host administrators the model, the reasoning effort, the
 soonest and latest wake in seconds, the soul's size and text, and the
@@ -609,10 +614,11 @@ active.
 `tree` is host-wide, so it never takes `--agent` or `--system-id`. Without
 options it prints the active version, or that none is active, then the
 species as an indented outline (name, key, model with its effort, section
-names, `fixed` for conserved sections) and the versions newest first with
-their notes. `--version ID` shows that version. `--file PATH` writes only the
-tree document as indented JSON, ready to edit, and refuses to overwrite an
-existing file.
+names, `fixed` for conserved sections) and up to 100 versions newest first
+with their notes. `--version ID` shows that version. `--file PATH` creates a
+new file containing only the tree document as indented JSON, with owner-only
+permissions on POSIX. Save the active version ID printed by
+`tree --file PATH` before editing.
 
 `tree publish --file PATH` (or `--stdin`), with an optional one-line
 `--note TEXT`, sends the document. It prints the version id, whether the
@@ -621,14 +627,15 @@ the command to activate it. Publishing changes no agent. The host validates
 the document and its refusal is shown as written. The same content always
 gets the same id.
 
-`tree activate VERSION` makes a version active for every agent of every
-system from their next wakes. It reads the active version, says what it
-replaces and asks on a terminal; without one it needs `--yes`. It sends the
-version it read as the expected current one, or `--expect ID` (`none` when
-no version should be active). When another administrator activated a
-version in between, or an agent still has a species the new version lacks,
-the host answers 409 and the command shows its message. Activating an
-earlier version is how to roll back; versions are never removed.
+`tree activate VERSION --expect ID` switches every agent with a species to
+the published version on its next wake. Use the active ID from the download
+to detect changes made during editing, or `--expect none` for the first
+activation. Omitting `--expect` reads the active version at activation time.
+The command asks for confirmation on a terminal and requires `--yes`
+otherwise. If the expected version has changed or an agent still uses a
+species the new version lacks, the host answers 409. Review the conflict
+before retrying. To roll back, activate an earlier version with `--expect`
+set to the ID you intend to replace.
 
 Only host administrators can read or change the tree. On an older host,
 `tree` and `species` say the host has no agent tree. With system agents

@@ -2,26 +2,28 @@
 
 ## Unreleased
 
-- Agents can inherit charter sections, a soul, a model and an effort from a
-  species in the host's agent family tree. `timds agent tree` shows the
-  active tree and its versions, `--file PATH` downloads it, `tree publish`
-  stores a version without changing any agent, and `tree activate VERSION`
-  switches every agent to it; activating an earlier version rolls back.
-  `timds agent species [KEY|--clear]` shows or sets one agent's species from
-  its next wake and gives no access. `agent charter` still prints only the
-  agent's own charter (nothing when it has none of its own), adds a line on
-  standard error about what it inherits, and `--inherited` prints that text.
-  `agent charter` no longer adds a blank line after a charter that ends with
-  a line end, so its saved output written back with `--file` is unchanged.
-  `status` adds a `Species:` line, says when model and effort come from the
-  species, and shows the last wake's tree version and genome. `list` and
-  `fleet` show the species key. An older host says it has no agent tree. The
-  `operate-timds-agents` skill says where an agent's instructions come from
-  and never to copy inherited text into a charter or a standing instruction.
 - The agent documentation and the `operate-timds-agents` skill say that an
   agent opted in to the host's tool gateway keeps its direct servers, each
   with its own key. The name `tools` is the gateway's. An older host still
   offers the gateway in place of the direct servers.
+- Agents can inherit charter sections, a soul, a model and an effort from a
+  species in the host's agent family tree. `timds agent tree` shows the
+  active tree and its versions. `--file PATH` downloads a new file with
+  owner-only permissions on POSIX. `tree publish` stores a version without
+  changing any agent. `tree activate VERSION --expect ID` activates it only
+  if the expected version is still active. An earlier version rolls back.
+  `timds agent species [KEY|--clear]` shows or sets one agent's species.
+  For an agent with a species, `agent charter` prints only its own text,
+  leaving standard output empty if it is missing or redacted. Standard
+  error describes the inheritance. `--inherited` prints the shared text.
+  `agent charter` no longer adds a blank line after a charter that ends with
+  a line end, so its saved output written back with `--file` is unchanged.
+  `status` adds a `Species:` line, says when model and effort come from the
+  species, and shows the last wake's tree version and genome. Clearing
+  a model or effort no longer promises the host default. `list` and
+  `fleet` show the species key. An older host says it has no agent tree. The
+  `operate-timds-agents` skill says where an agent's instructions come from
+  and never to copy inherited text into a charter or a standing instruction.
 - `timds agent create --role client --name NAME` adds a read-only client
   manager. The host defaults its key to `client`. Leave it paused until the
   client joins. Commands without `--agent` still select a sole ordinary agent.
