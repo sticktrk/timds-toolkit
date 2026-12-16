@@ -1492,7 +1492,7 @@ outside connections with `timds agent tools`, `servers` and `key set|remove`.
 Use `timds agent tool list|call` to work through its configured servers.
 `timds agent gateway on [--paths APP,...]|off` opts an agent into the host's
 tool gateway, set up by an administrator in Studio's Host settings; its wakes
-then get one server named `tools`, which the owner reaches with
+then also get a server named `tools`, which the owner reaches with
 `timds agent tool list|call tools`.
 `timds site content` lists collections and entries, reads, drafts, previews
 and publishes entries with your TimDS content permissions.

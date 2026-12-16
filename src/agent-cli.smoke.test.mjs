@@ -831,8 +831,8 @@ test("an owner opts an agent into the tool gateway, calls through it as server t
       view.gateway = { execute: false, ...entry.body.gateway };
       return view;
     }
-    // While the agent is opted in its direct servers answer 404 and tools is the gateway.
-    if (entry.path === path + "/servers/library/tools") return { status: 404, error: "Server not found" };
+    // The agent keeps its direct servers while it is opted in, and tools is the gateway.
+    if (entry.path === path + "/servers/library/tools") return { sourceId, server: "library", tools: [{ name: "search" }] };
     if (entry.path === path + "/servers/tools/tools" && entry.method === "GET") return { sourceId, server: "tools", tools: ["search", "describe", "call", "skills", "resume"].map(name => ({ name })) };
     if (entry.path === path + "/servers/tools/call" && entry.method === "POST") return { sourceId, server: "tools", tool: entry.body.tool, result: held };
   } });
@@ -845,7 +845,7 @@ test("an owner opts an agent into the tool gateway, calls through it as server t
   const call = { calls: [{ path: "tools.sample.notes.read", input: {} }] };
   assert.deepEqual((await json(["tool", "call", "tools", "call", "--stdin", "--agent", "main"], { input: JSON.stringify(call) })).result, held);
   assert.deepEqual(requests.at(-1).body, { apiVersion: 1, tool: "call", arguments: call });
-  assert.match((await run(["tool", "list", "library", "--agent", "main"], { code: 1 })).stderr, /Server not found/);
+  assert.deepEqual((await json(["tool", "list", "library", "--agent", "main"])).tools.map(tool => tool.name), ["search"]);
   // Refused before any request, as the host refuses it.
   const sent = requests.length;
   assert.match((await run(["gateway", "on", "--execute", "--paths", "sample", "--agent", "main"], { code: 1 })).stderr, /--execute cannot be combined with --paths/);
