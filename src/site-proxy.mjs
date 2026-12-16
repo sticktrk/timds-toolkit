@@ -13,7 +13,7 @@
 //
 // Astro's `base` covers the pages only. In development the site's server
 // also answers at its root: EmDash's routes (`/_emdash/...`: its API, media
-// files, the seed route and the admin's calls; EmDash 1.4 fails under a base)
+// files, the seed route and the admin's calls; these routes stay at the root)
 // and Vite's (`/@vite/client`, `/node_modules/...`, component modules under
 // `/src/...` or the site folder's absolute path, and the HMR websocket at
 // `/`). So the dev server routes, in this order:
@@ -39,7 +39,7 @@
 // exception: a request to `/_emdash/**` whose `Accept` names `text/html` (a
 // browser opening the EmDash admin or the dev sign-in link) is forwarded
 // with the `text/html` ranges taken out of `Accept` (`navigationAccept`).
-// EmDash 1.4 answers at the root only, and Astro's dev server answers any
+// The proxy serves EmDash at the root, and Astro's dev server answers any
 // HTML navigation outside its `base` with its own 404; it decides that on
 // `Accept` alone, while EmDash's `/_emdash` handlers never read `Accept`, so
 // the response is the HTML the site gives at its own root. Readiness is
@@ -94,7 +94,7 @@ export function systemHoldsMount(systemHas = () => false, mount = WORKSPACE_SITE
  * EmDash's routes and Vite's open-in-editor endpoint.
  */
 export const SITE_ROOT_ROUTES = Object.freeze([
-  Object.freeze({ path: "/_emdash", match: "tree", why: "EmDash: its API, media files, seed route and the admin's calls (EmDash 1.4 answers at the root only)" }),
+  Object.freeze({ path: "/_emdash", match: "tree", why: "EmDash: its API, media files, seed route and the admin's calls" }),
   Object.freeze({ path: "/@vite", match: "tree", why: "Vite's client and its lazy modules" }),
   Object.freeze({ path: "/@id", match: "tree", why: "Vite's virtual and bare-import modules" }),
   Object.freeze({ path: "/@fs", match: "tree", why: "Vite's modules from outside the site folder" }),

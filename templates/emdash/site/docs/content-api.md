@@ -2,8 +2,8 @@
 
 This site accepts articles from external writers through EmDash's REST API
 and its MCP server. This page is the contract those writers target. It was
-written against EmDash 1.4.0; statements marked **unconfirmed** could not be
-checked against a running site and should be verified on the first one.
+originally written against EmDash 1.4.0. The scaffold now uses 1.8.0. Verify
+statements marked **unconfirmed** against a running site before relying on them.
 
 Renaming the collection, the taxonomy or any field below, or changing a
 field's type, is a breaking change for every writer. Hosted deployment
@@ -194,7 +194,7 @@ Scopes the writer's token needs:
 | Scope | For |
 | --- | --- |
 | `content:read` | Reading articles, terms and revision tokens (`_rev`). |
-| `schema:read` | Reading the per-collection field inventory through `/_emdash/api/schema`. |
+| `schema:read` | Reading the per-collection field inventory through `/_emdash/api/schema`. Requires Editor or higher. |
 | `content:write` | Creating, updating, publishing and unpublishing articles; MCP byline tools. It also grants `taxonomies:manage`. |
 | `media:write` | Uploading cover and body images. |
 | `taxonomies:manage` | Creating topic terms through REST. Implied by `content:write`; list it anyway so the grant survives a later change to that rule. |
@@ -294,7 +294,13 @@ site. Scheduling is `POST /_emdash/api/content/articles/<id>/schedule` with
 
 ### Redirect, retire and restore
 
-Use the native `/_emdash/api/redirects` routes to create and manage rules.
+Use `/_emdash/api/redirects` to create and manage rules. For personal access
+tokens, native EmDash 1.8.0 checks both the token scope and the user's role.
+Listing rules requires `content:read` and at least the Editor role. Changing
+rules requires `settings:manage` and the Admin role. Hosted sites may allow
+writers to manage only their own rules. Keep the issued writer token's scopes
+and the writer's role unchanged.
+
 For a permanent move send `{"source":"/old/","destination":"/new/","type":301}`
 to `POST /_emdash/api/redirects`. For permanent removal send
 `{"source":"/old/","type":410}`. Use same-site paths for source and

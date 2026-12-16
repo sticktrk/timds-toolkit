@@ -173,11 +173,10 @@ checkout: it loads the sample articles into the local database and signs you
 in as a development administrator. The route answers only under `npm run dev`.
 `.env.example` lists the variables; local values go in `.dev.vars`.
 
-EmDash 1.4.0 does not support a base path: its admin, API and media URLs stay
-at `/_emdash/` even when the site is served under `/site`. Under the
-workspace's dev server, open the admin at `/_emdash/admin`, not under `/site`
-(the server prints the address and the local sign-in link). The admin's View
-Site, Live View and Preview links also point at the root there: add `/site`
-at the start of the path, or run the site alone as above.
+The workspace dev server routes EmDash admin, API and media requests
+through `/_emdash/` while site pages live under `/site`. Open the admin at
+`/_emdash/admin`. The server prints the address and the local sign-in link.
+If a preview link opens a Design System page, add `/site` to the path or
+run the site alone as above.
 
 Deploying is in `docs/emdash-handover.md`.

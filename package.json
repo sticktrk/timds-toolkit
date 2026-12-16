@@ -9,7 +9,7 @@
   },
   "appWorkspaceContract": 1,
   "emdashTemplate": {
-    "version": 13,
+    "version": 14,
     "history": [
       {
         "version": 1,
@@ -97,6 +97,12 @@
         "version": 13,
         "changes": [
           "Signed EmDash previews render field references for the title, summary, cover and displayed body, with separate body segments around a site-owned insertion. Entry cards identify their own fields."
+        ]
+      },
+      {
+        "version": 14,
+        "changes": [
+          "Pins EmDash and its Cloudflare adapter to 1.8.0. Existing sites need a separate dependency and lockfile update."
         ]
       }
     ]

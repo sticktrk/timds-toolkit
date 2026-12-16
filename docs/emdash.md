@@ -208,6 +208,31 @@ Everything written is product source. `upgrade` never touches it, and neither
 pairs are then added back by hand. Template fixes reach an existing site by
 hand, and the recorded template version says how far behind it is.
 
+## Upgrading EmDash
+
+Template 14 pins `emdash` and `@emdash-cms/cloudflare` to 1.8.0.
+A toolkit upgrade leaves an existing workspace site's dependencies alone.
+For a Cloudflare workspace on 1.4.0, start with a clean branch and run
+these commands inside `site/`. Removing both old lock entries together
+lets npm resolve the adapter's exact peer dependency without forcing it.
+
+```sh
+npm uninstall --package-lock-only --ignore-scripts emdash @emdash-cms/cloudflare
+npm install --package-lock-only --ignore-scripts --save-exact emdash@1.8.0 @emdash-cms/cloudflare@1.8.0
+npm ci --ignore-scripts
+npm run build
+```
+
+Review the manifest and lockfile together before committing. Keep local
+customizations, the recorded template version and the content schema.
+Back up the database and rehearse migration and content reads on a disposable
+copy. Before switching traffic to the new Worker, follow the
+[migration steps in the site handover](../templates/emdash/site-workspace/docs/emdash-handover.md#migrations)
+with the new build's manifest. Check the target database, apply any pending
+core migrations and verify that `npx emdash migrate --d1 <database> --check`
+passes. The workspace sets `migrations.runtime` to `"check"`, so the Worker
+returns 503 while core migrations are pending.
+
 ## A site in its Design System's workspace
 
 ```bash
@@ -593,7 +618,7 @@ must be captured from the original configuration. A hosted discovery integration
 must acknowledge the installed template, workspace, sections, composition and
 tracking capabilities, through
 `api.acknowledgeHostedSections({ template: 7, workspace: 3, sections: 2, composition: 1, tracking: 2 })`
-before configuration resolves. Templates 8 through 13 use template 7's
+before configuration resolves. Templates 8 through 14 use template 7's
 capabilities, so their integration accepts `template: 7` while the site's
 record keeps its own version. A hosted build without that acknowledgement
 fails; standalone builds do not need it.
@@ -611,8 +636,10 @@ collection is missing; an absent collection cannot appear as an empty page.
 To verify dev route changes and recovery against the pinned runtime, run
 `node scripts/check-emdash-dev.mjs --dependencies /absolute/path/to/node_modules`
 from the toolkit repository. The supplied dependency tree must contain
-EmDash 1.4.0 and Astro 7.4.10; omitting `--dependencies` installs the scaffold's
-pinned dependencies. The disposable local check exercises nested section
+EmDash and its Cloudflare adapter at 1.8.0 and Astro 7.4.10. Omit
+`--dependencies` to install the scaffold's pinned dependencies. If local
+file events are missed during rapid edits, run the check with
+`CHOKIDAR_USEPOLLING=1`. The disposable local check exercises nested section
 addition and removal, ordinary parent and sibling pages, shared schema changes,
 nonroutable seed refusal and sync recovery, duplicate form correction,
 foreign injected-route refusal, feeds, invalid JSON, native/public/symlink
@@ -743,7 +770,7 @@ The generated canonical link and discovery entry assume division pages
 are public and indexable. Sites can use the template without adding a
 divisions declaration.
 
-The scaffold writes the current template, 11, for a new workspace site. For an existing
+The scaffold writes the current template, 14, for a new workspace site. For an existing
 site, generate a comparison scaffold in a disposable workspace and port
 the composition integration, virtual module types, catch-all page, article
 routes and layout wrappers into the existing site while preserving local
@@ -891,8 +918,8 @@ Requests under `/site` answer 503 while it starts and 502 with the reason if
 it stops; the system's pages are served whatever the site does. Closing the
 dev server, or `Ctrl-C`, stops the site's whole process group.
 
-EmDash 1.4 does not work under a base path, and Vite answers at its root, so
-the dev server routes, in order:
+The workspace dev server keeps EmDash and Vite endpoints available at
+the root. It routes requests in this order.
 
 1. `/site` and `/site/**`: the site. A `GET` or `HEAD` under
    `/site/_emdash/**` is redirected (307) to the same path at the root.
@@ -936,8 +963,7 @@ The dev server changes one kind of request: one to `/_emdash/**` whose
 `Accept` contains `text/html` (a browser opening the admin or the sign-in
 link) is forwarded with `text/html` taken out of `Accept`, because Astro's
 dev server answers an HTML page load outside its base path with its own 404
-and EmDash 1.4 answers only at the root; EmDash's handlers do not read
-`Accept`. Every other request is forwarded unchanged. The module comment of
+and the workspace serves the EmDash admin at the root. Every other request is forwarded unchanged. The module comment of
 `src/site-proxy.mjs` holds the full routing table.
 
 ### Two builds in one repository
@@ -1033,6 +1059,5 @@ reports them. No `.claude/launch.json` entry is added.
 
 ### Not verified
 
-No real deploy, resource provisioning or `npx emdash migrate` against a D1
-database was run for this mode; the handover's statements about them are
-read from EmDash 1.4 and Wrangler, not exercised.
+Local scaffold checks do not cover a real deployment, resource provisioning
+or `npx emdash migrate` against a remote D1 database.

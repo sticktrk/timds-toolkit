@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- EmDash template 14 pins EmDash and its Cloudflare adapter to 1.8.0.
+  Existing sites keep their own lockfiles. See the [site upgrade steps](docs/emdash.md#upgrading-emdash).
+
 - The agent documentation and the `operate-timds-agents` skill say that an
   agent opted in to the host's tool gateway keeps its direct servers, each
   with its own key. The name `tools` is the gateway's. An older host still
