@@ -127,9 +127,8 @@ ${AGENT_USAGE}
 
   gateway on gives the agent the host's tool gateway, which an administrator
   sets up in Studio's Host settings, as one server named tools from its next
-  wake; its own servers are kept but not used until gateway off. --paths
-  limits its calls to apps under those dotted names (an empty value allows
-  none). --execute also lets it run code with everything the gateway's key
+  wake; its own servers stay beside it. --paths limits its calls to apps under
+  those dotted names (an empty value allows none). --execute also lets it run code with everything the gateway's key
   reaches, so it cannot be combined with --paths. Read what it can use with
   tool list tools; as the owner, tool call tools resume answers a call the
   gateway holds for approval. A host without the gateway accepts only off.
