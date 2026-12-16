@@ -209,6 +209,11 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     redactAgentEvent: (id, key, seq) => request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/events/${encodeURIComponent(seq)}/redaction`, {}, 'design-systems'),
     renameAgent: (id, key, input) => request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/name`, input, 'design-systems'),
     agentSnapshot: (id, key) => request("GET", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/snapshot`, undefined, 'design-systems'),
+    setAgentSpecies: (id, key, species) => request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/species`, { species }, 'design-systems'),
+    agentTree: () => request("GET", "", undefined, "agent-tree"),
+    agentTreeVersion: version => request("GET", `/${encodeURIComponent(checkTreeVersion(version))}`, undefined, "agent-tree"),
+    publishAgentTree: input => request("POST", "", input, "agent-tree"),
+    activateAgentTree: (version, expectedCurrent) => request("POST", `/${encodeURIComponent(checkTreeVersion(version))}/activate`, { expectedCurrent }, "agent-tree"),
     agentSettings: () => agentSettingsRequest(request),
     updateAgentSettings: (changes) => agentSettingsRequest(request, changes ?? {}),
     streamEvents: (id, { after = 0, limit } = {}) => request("GET", `/${encodeURIComponent(id)}/stream?after=${encodeURIComponent(after)}${limit === undefined ? "" : `&limit=${encodeURIComponent(limit)}`}`, undefined, 'design-systems'),
@@ -472,12 +477,14 @@ async function applySnapshot(root, snapshot, previous, provider, replace = false
   return { ...snapshot, conflicts: [], applied: true };
 }
 
-const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "stream-senders", "stream-add", "stream-remove", "stream-events"];
+const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "agent-species", "stream-senders", "stream-add", "stream-remove", "stream-events"];
 // The host-wide settings for system agents. The host's settings
 // answer also holds other settings and a secret's state; only these leave it.
 // Each is optional: a host older than agentEffort answers without it.
 const AGENT_SETTINGS = ["agentSoul", "clientCharter", "agentModel", "agentEffort", "agentWakeMinSeconds", "agentWakeMaxSeconds"];
 const AGENT_SETTINGS_COMMANDS = ["agent-settings", "agent-settings-update"];
+// The agent family tree is host-wide, like the agent settings.
+const AGENT_TREE_COMMANDS = ["agent-tree", "agent-tree-version", "agent-tree-publish", "agent-tree-activate"];
 
 function agentSettingsView(answer) {
   if (!Number.isSafeInteger(answer.revision) || answer.revision < 0) throw new Error("The host returned no settings revision.");
@@ -515,6 +522,41 @@ async function agentSettingsRequest(request, changes) {
   }
 }
 
+function checkTreeVersion(version) {
+  if (typeof version !== "string" || ["", ".", ".."].includes(version)) throw new Error("Invalid agent tree version.");
+  return version;
+}
+
+/** The agent family tree: read it or one version, publish a version, or
+ * activate one. Activation sends the active version the caller saw as
+ * expectedCurrent: given, or else read first and passed to onCurrent, which
+ * may throw to stop before anything changes. */
+async function agentTreeRequest(command, host, { version, tree, note, expectedCurrent, onCurrent } = {}) {
+  try {
+    if (command === "agent-tree") return await host.agentTree();
+    if (command === "agent-tree-version") return await host.agentTreeVersion(version);
+    if (command === "agent-tree-publish") {
+      if (!tree || typeof tree !== "object" || Array.isArray(tree)) throw new Error("Provide the agent tree as a JSON object.");
+      return await host.publishAgentTree({ tree, ...(note === undefined ? {} : { note }) });
+    }
+    checkTreeVersion(version);
+    if (expectedCurrent !== null && expectedCurrent !== undefined) checkTreeVersion(expectedCurrent);
+    let current = expectedCurrent === undefined ? undefined : expectedCurrent === null ? null : { id: expectedCurrent };
+    if (current === undefined) {
+      const overview = await host.agentTree();
+      current = overview.current ?? null;
+      if (current !== null && typeof current.id !== "string") throw new Error("The host returned no active agent tree version.");
+    }
+    await onCurrent?.(current);
+    return await host.activateAgentTree(version, current?.id ?? null);
+  } catch (error) {
+    // An unknown version is the host's own 404; any other means no tree routes.
+    if (error.status !== 404 || error.details?.error === "Agent tree version not found") throw error;
+    const off = error.details?.error === "System agents are not enabled on this host";
+    throw Object.assign(new Error(off ? "This host has no agent tree: its system agents are not enabled." : "This host has no agent tree; it may need an update."), { status: 404 });
+  }
+}
+
 function checkAgentKey(key) {
   if (typeof key !== "string" || ["", ".", ".."].includes(key)) throw new Error("Invalid agent key.");
 }
@@ -535,7 +577,7 @@ function soleAgent({ agents }) {
 /** The system agent routes. A system has several agents, each found by its
  * key, and one event stream with its senders. The log follows hasMore unless
  * onePage is requested. The stream always reads one page. */
-async function systemAgentRequest(command, host, system, { key, name, role, servers, gateway, server, tool, arguments: args, value, kind, after = 0, limit, onePage = false, event, seq, onAgentSelected } = {}) {
+async function systemAgentRequest(command, host, system, { key, name, role, servers, gateway, server, tool, arguments: args, value, kind, after = 0, limit, onePage = false, event, seq, species, onAgentSelected } = {}) {
   try {
     if (command === "stream-senders") return await host.streamSenders(system);
     if (command === "stream-add") return await host.createStreamSender(system, { key, kind });
@@ -568,6 +610,10 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
     if (command === "agent-tool-list") return await host.listAgentTools(system, key, server);
     if (command === "agent-tool-call") return await host.callAgentTool(system, key, server, tool, args);
     if (command === "agent-status") return await host.agentStatus(system, key);
+    if (command === "agent-species") {
+      if (species !== null && typeof species !== "string") throw new Error("Provide agent.species as a species key, or null to clear it.");
+      return await host.setAgentSpecies(system, key, species);
+    }
     if (command === "agent-snapshot") {
       const snapshot = await host.agentSnapshot(system, key);
       if (!snapshot.files || typeof snapshot.files !== "object" || Array.isArray(snapshot.files) || Object.values(snapshot.files).some(text => typeof text !== "string")) throw new Error("The host returned no snapshot files.");
@@ -602,6 +648,7 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
     }[command] ?? (command.startsWith("stream-") ? "the system event stream" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents");
     const message = missing === "Agent not found" ? `This design system has no agent "${key}"; run timds agent list to see its agents.`
       : missing === "System agents are not enabled on this host" ? "The system agent is not enabled on this host."
+      : command === "agent-species" && missing === "Route not found" ? "This host has no agent tree; it may need an update."
       : missing === "Route not found" ? `This host does not offer ${feature}; it may need an update.` : null;
     if (!message) throw error;
     const mapped = new Error(message);
@@ -645,7 +692,7 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   const manifest = await readJson(path.join(selected, "timds.json"));
   // Empty start/join destinations and identity lookups have no selected
   // workspace. Every operation on an existing workspace shares the CLI guard.
-  if (manifest && !["whoami", "systems", "principals", "agent-inbox", "agent-fleet", ...AGENT_SETTINGS_COMMANDS].includes(command)) await assertBinaryInstallation(selected);
+  if (manifest && !["whoami", "systems", "principals", "agent-inbox", "agent-fleet", ...AGENT_SETTINGS_COMMANDS, ...AGENT_TREE_COMMANDS].includes(command)) await assertBinaryInstallation(selected);
   const state = await readJson(path.join(selected, SESSION_FILE));
   const configured = destination
     ? normalizeProvider(state?.provider || manifest?.provider)
@@ -653,7 +700,7 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   const pending = command === "start" ? await readJson(path.join(selected, PENDING_START_FILE)) : null;
   // whoami and systems read an identity and its catalog, not a workspace: they answer for any signed-in host.
   // The agent settings are the host's own, so they need no design system either.
-  const identityOnly = ["whoami", "systems", "agent-inbox", "agent-fleet", ...AGENT_SETTINGS_COMMANDS].includes(command);
+  const identityOnly = ["whoami", "systems", "agent-inbox", "agent-fleet", ...AGENT_SETTINGS_COMMANDS, ...AGENT_TREE_COMMANDS].includes(command);
   // A command that acts on a design system named by --system-id (or by the
   // enclosing hosted workspace) is run from anywhere, the way the hosted
   // skill does before a workspace exists, so it falls back to the saved
@@ -695,6 +742,7 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   if (command === "agent-inbox" || command === "agent-fleet") return systemAgentRequest(command, host, undefined, agent);
   if (command === "agent-settings") return host.agentSettings();
   if (command === "agent-settings-update") return host.updateAgentSettings(agent?.settings);
+  if (AGENT_TREE_COMMANDS.includes(command)) return agentTreeRequest(command, host, agent);
   if (SYSTEM_AGENT_COMMANDS.includes(command)) {
     if (!selectedSystem) throw new Error("Provide --system-id or run inside a hosted design system");
     return systemAgentRequest(command, host, selectedSystem, agent);

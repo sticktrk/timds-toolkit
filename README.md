@@ -1471,8 +1471,19 @@ immediate wake. Use `--later` to leave it for the next wake. With
 `--as coordinator`, delivery defaults to `--later` unless you add `--now`. Host
 administrators can use `timds agent settings` to read or change the soul,
 model, reasoning effort and wake bounds for every system agent; an agent's
-own model or effort takes precedence. The model and effort also apply to
-designer Requests, toolkit repairs and follower updates.
+own model or effort, and then its species', take precedence. The model and
+effort also apply to designer Requests, toolkit repairs and follower updates.
+
+On hosts with the [agent family tree](docs/timds-cloud.md#agent-family-tree),
+an agent can inherit charter sections, a soul, a model and an effort from a
+species in one versioned, host-wide tree. `timds agent species [KEY|--clear]`
+shows or sets one agent's species from its next wake; a species gives no
+access. `timds agent charter` still prints only the agent's own charter and
+notes on standard error what it inherits; `--inherited` prints that text.
+`timds agent tree` shows the tree and its versions, `--file PATH` downloads
+it, `timds agent tree publish --file PATH [--note TEXT]` stores a version
+without changing any agent, and `timds agent tree activate VERSION` switches
+every agent to it, or back to an earlier version.
 
 On hosts with [client managers](docs/timds-cloud.md#client-managers),
 `timds agent create --role client --name NAME` adds a read-only agent to
