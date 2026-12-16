@@ -226,8 +226,12 @@ npm run build
 Review the manifest and lockfile together before committing. Keep local
 customizations, the recorded template version and the content schema.
 Back up the database and rehearse migration and content reads on a disposable
-copy before deploying. Rebuilding from the updated source is what moves a
-running site to the new version.
+copy. Before switching traffic to the new Worker, follow the
+[migration steps in the site handover](../templates/emdash/site-workspace/docs/emdash-handover.md#migrations)
+with the new build's manifest. Check the target database, apply any pending
+core migrations and verify that `npx emdash migrate --d1 <database> --check`
+passes. The workspace sets `migrations.runtime` to `"check"`, so the Worker
+returns 503 while core migrations are pending.
 
 ## A site in its Design System's workspace
 
