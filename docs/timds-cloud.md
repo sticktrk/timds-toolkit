@@ -217,8 +217,10 @@ A system agent works in runs called wakes. Each agent has a private log.
 Ordinary agents can act on their own Design System, including publishing.
 A [client manager](#client-managers) has read-only access. Host
 administrators operate agents. A charter describes the work and leaves
-the agent's permissions intact. Use `timds:read` on every request and add
-`timds:write` for writes.
+the agent's permissions intact. An agent can also inherit shared
+instructions, a soul, a model and an effort from a species in the host's
+[agent family tree](#agent-family-tree). Use `timds:read` on every request
+and add `timds:write` for writes.
 
 ### Follow one task
 
@@ -289,6 +291,10 @@ timds agent model gpt-example --agent tokens --system-id example/core
 timds agent effort low --agent tokens --system-id example/core
 timds agent effort --agent tokens --system-id example/core
 timds agent model --clear --agent tokens --system-id example/core
+timds agent charter --inherited --agent tokens --system-id example/core
+timds agent species --agent tokens --system-id example/core
+timds agent species maker --agent tokens --system-id example/core
+timds agent species --clear --agent tokens --system-id example/core
 timds agent resume --agent tokens --system-id example/core
 timds agent pause --reason 'Holiday freeze' --agent tokens --system-id example/core
 timds agent redact 9 --yes --agent tokens --system-id example/core
@@ -297,6 +303,11 @@ timds agent settings
 timds agent settings --soul-file soul.md --wake-min 1800
 timds agent settings --effort medium
 timds agent settings --clear-effort
+timds agent tree
+timds agent tree --file tree.json
+timds agent tree publish --file tree.json --note 'Ask for phone widths.'
+# Use the ID from publish and the active ID from the download.
+timds agent tree activate PUBLISHED_ID --expect DOWNLOADED_ID --yes
 
 # System event stream (host administrators today)
 timds stream senders --system-id example/core
@@ -369,7 +380,9 @@ resumes it on connection. The manager can read the Design System and
 communicate with other agents. It cannot edit or publish, or use outside,
 gateway or app tools. Read the default charter with `timds agent settings`
 or `settings.clientCharter.effective` in its JSON output. A charter
-written on the manager takes precedence. Check `charter.source` in
+written on the manager takes precedence. A manager with a
+[species](#agent-family-tree) gets its inherited sections instead of the
+default. Check `charter.source` in
 `status --json` for `default` or `own`. If `hostSettingsUnavailable` is
 true and the inherited text is missing, retry the read before editing.
 
@@ -468,15 +481,25 @@ add `Model:` and `Effort:` lines after `Charter:`: what the next wake uses
 and where it comes from, for example `Model: gpt-example (this agent's own,
 #12 2026-12-01T12:00:00.000Z)`, `Model: gpt-example (host default)` or
 `Effort: CLI default`, which means no effort is passed and the model CLI's
-own default applies. When the host could not read its host-wide settings, a
+own default applies. On a host with the agent family tree the source can
+also be the agent's species, and a `Species:` line gives the line of
+species from the root and the tree version, or says the species could not
+be read. A `Last wake ran with` line then gives the tree version that wake
+used, when it had one, and its genome, a digest of the soul, charter, standing instructions, model and
+effort it read. When the host could not read its host-wide settings, a
 value it cannot name shows as `unknown (the host default could not be
 read)`. An older host sends neither and the lines are left out.
 
 `model NAME` and `effort VALUE` choose the model and reasoning effort one
 agent wakes with, as an owner `model` or `effort` entry in its log. Without
 a value they print the agent's own choice and what is in effect; against an
-older host that reports neither, they say so. `--clear` writes an empty
-entry, so the host-wide setting applies again. The host checks the model
+older host that reports neither, they say so. `--clear` removes that one
+override. Run `status` to see what applies. Without a species each cleared
+choice falls back to the host setting independently. With a species, the
+agent's own model takes precedence, followed by its species' model and
+then the host model. An explicit agent effort always wins. Otherwise the
+effort follows the source of the model, with the model CLI's default when
+that source has no effort. The host checks the model
 name and the effort (one of `minimal`, `low`, `medium`, `high` and `xhigh`)
 and answers with its own message; the CLI keeps no list. The latest entry
 of each kind wins. A change applies from the agent's next wake and does not
@@ -528,15 +551,21 @@ agent key with the same event ID and content. Each agent keeps its own
 event IDs. Changing the kind, voice, delivery, references or unredacted
 body for an existing ID returns HTTP 409. After redaction, a matching retry
 returns the redacted event. `charter` without a file or standard input
-prints the current text. `redact` blanks one entry’s body after confirmation
-or with `--yes`.
+prints the agent's own charter. For a client manager without a species or
+an override, it prints the default client charter. When the agent has a
+species, a line on standard error describes the inherited sections, and
+`charter --inherited` prints only those sections. If that agent's own
+charter is missing or redacted, standard output stays empty so the
+explanation cannot become part of a saved charter. `redact` blanks one
+entry’s body after confirmation or with `--yes`.
 
 `settings` shows host administrators the model, the reasoning effort, the
 soonest and latest wake in seconds, the soul's size and text, and the
 default client manager charter on hosts that offer it. Each value
-is marked as set on the host or inherited from its default. The soul and wake
-bounds apply to every system agent on the host; the model and effort apply to
-every agent without its own. The model and effort also apply to designer
+is marked as set on the host or inherited from its default. The wake bounds
+apply to every system agent on the host, and the soul to every agent whose
+species supplies none; the model and effort apply to every agent that has
+neither its own nor one from its species. The model and effort also apply to designer
 Requests, toolkit repairs and follower updates. Website authoring uses the
 host model and chooses its own effort. The effort has no default: unset, it
 shows as `Effort: CLI default`, and a host that does not offer it gets no
@@ -555,6 +584,63 @@ page. For `settings`, it includes the agent settings, revision, update time
 and API version. If the host has disabled system agents or lacks a requested
 route, the CLI reports that when you try to use it. The host checks the
 caller's administrator access.
+
+### Agent family tree
+
+On hosts that offer it, one versioned document for the whole host describes
+species of agents. Each species has a key, a name and a parent, and can
+carry a soul, a model with an effort, and named charter sections. An
+agent with a species inherits the sections of every species from the root
+down to its own: a section with the same name replaces the inherited one,
+unless that one is conserved (shown as `fixed`), and a new name adds one.
+The nearest soul, and the nearest model with its effort, win. The wake's
+charter holds the inherited sections first and the agent's own charter
+after them; the agent's own part wins where they disagree, except in fixed
+sections. An agent without a species reads what it did before.
+
+A species gives no access. Roles, grants, publishing, outside servers,
+keys and the gateway never read it. Text shared by every agent of a species
+belongs in the tree. Text about one agent, its system or its client belongs
+in that agent's own charter, and is never copied from the inherited
+sections.
+
+`species` without a value prints the agent's species, its line of
+ancestors and the tree version. `species KEY` assigns a species of the
+active tree and `species --clear` removes it. Either applies from the
+agent's next wake, does not wake it and gives no access. The host refuses a
+species that the active tree lacks, and any assignment while no tree is
+active.
+
+`tree` is host-wide, so it never takes `--agent` or `--system-id`. Without
+options it prints the active version, or that none is active, then the
+species as an indented outline (name, key, model with its effort, section
+names, `fixed` for conserved sections) and up to 100 versions newest first
+with their notes. `--version ID` shows that version. `--file PATH` creates a
+new file containing only the tree document as indented JSON, with owner-only
+permissions on POSIX. Save the active version ID printed by
+`tree --file PATH` before editing.
+
+`tree publish --file PATH` (or `--stdin`), with an optional one-line
+`--note TEXT`, sends the document. It prints the version id, whether the
+version is new, and the species that differ from the active version, then
+the command to activate it. Publishing changes no agent. The host validates
+the document and its refusal is shown as written. The same content always
+gets the same id.
+
+`tree activate VERSION --expect ID` switches every agent with a species to
+the published version on its next wake. Use the active ID from the download
+to detect changes made during editing, or `--expect none` for the first
+activation. Omitting `--expect` reads the active version at activation time.
+The command asks for confirmation on a terminal and requires `--yes`
+otherwise. If the expected version has changed or an agent still uses a
+species the new version lacks, the host answers 409. Review the conflict
+before retrying. To roll back, activate an earlier version with `--expect`
+set to the ID you intend to replace.
+
+Only host administrators can read or change the tree. On an older host,
+`tree` and `species` say the host has no agent tree. With system agents
+switched off, `tree` says the same and `species`, like every agent command,
+says the system agent is not enabled. `--json` prints the host's answer.
 
 ### Shared system stream
 

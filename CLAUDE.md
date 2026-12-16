@@ -94,11 +94,15 @@ branch: `version`, `run`, `init`, the hosted session set (`start`, `pull`,
 `site show|retry`, `site content list|read|preview|draft|publish`,
 `site secrets status|set|unset`, `site webhook status|set|unset`,
 `site contact status|redrive` (`src/hosted-site.mjs` and `src/site-secrets.mjs`),
-`agent list|fleet|inbox|create|delete|rename|status|snapshot|log|note|task|withdraw|standing|lift|answer|sent|charter|model|effort|pause|resume|redact|settings`
+`agent list|fleet|inbox|create|delete|rename|status|snapshot|log|note|task|withdraw|standing|lift|answer|sent|charter|model|effort|species|pause|resume|redact|settings`
 (`create --role client` adds a client manager, selected only by explicit key.
 Use `note|answer --as client` for client words, `note --as client --ask SEQ`
 for a late reply and `sent SEQ` for a delivery receipt. Each requires
 `--agent KEY` and leaves failure holds in place),
+`agent tree`, `agent tree publish`, `agent tree activate VERSION [--expect ID|none]`
+(the host-wide agent family tree takes neither `--agent` nor `--system-id`.
+Use the active ID from the download with `--expect` to detect intervening
+changes. `charter --inherited` prints the shared sections),
 `agent tools`, `agent servers`, `agent gateway on|off`, `agent key set|remove`,
 `agent tool list|call` (delegated to `runSystemAgentCli` in `src/hosted-agent.mjs`,
 see [TimDS Cloud](docs/timds-cloud.md) for the user workflow),

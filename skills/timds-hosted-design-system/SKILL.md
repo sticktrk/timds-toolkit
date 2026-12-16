@@ -326,7 +326,10 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
 ```
 
 - Keep these selectors on commands for one agent. A new agent starts
-  paused. Read the charter before replacing it. `resume` can start a
+  paused. Read the charter before replacing it. An agent with a species
+  also inherits shared sections that `agent charter` does not print; never
+  copy them into its charter or a standing instruction (see
+  `operate-timds-agents`). `resume` can start a
   billable wake. Use `pause` to stop runs.
 - Leave a new client manager (`agent.role: "client"` in status) paused
   until the client joins through the relay. It has read-only access and
@@ -347,9 +350,10 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   These writes alone do not schedule a run. `tools` shows outside
   servers and the gateway policy. Owner tool calls can change outside
   systems even while paused.
-- Use `timds agent inbox`, `fleet` or `settings` with
+- Use `timds agent inbox`, `fleet`, `settings` or `tree` with
   `--portal-url "__HOST_ORIGIN__"` alone for host-wide reads. A settings
-  change affects other agents and can affect designer Requests.
+  change affects other agents and can affect designer Requests; a tree
+  change reaches every agent of a species on every system.
 - For `timds stream log` and `timds stream senders` pass the same host
   and system without `--agent`. The stream carries mail, web posts, peer
   messages and host facts. `timds stream add KEY` shows a web sender's

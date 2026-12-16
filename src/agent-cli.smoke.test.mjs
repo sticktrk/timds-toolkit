@@ -169,8 +169,8 @@ async function fixture(t, { refusal, command = "agent", agentStatus = status, sn
   t.after(() => new Promise(resolve => server.close(resolve)));
   const portal = `http://127.0.0.1:${server.address().port}`;
   const run = async (args, { input = "", code: expected = 0, useWorkspace = false } = {}) => {
-    // Agent settings and the owner inbox are host-wide.
-    const system = useWorkspace || (command === "agent" && ["settings", "inbox", "fleet"].includes(args[0])) ? [] : ["--system-id", systemId];
+    // Agent settings, the owner inbox and the agent tree are host-wide.
+    const system = useWorkspace || (command === "agent" && ["settings", "inbox", "fleet", "tree"].includes(args[0])) ? [] : ["--system-id", systemId];
     const child = spawn(process.execPath, [cli, command, ...args, ...system, "--portal-url", portal], {
       cwd: directory, env: { ...process.env, TIMDS_ACCESS_TOKEN: "synthetic-cli-token", TIMDS_SKILLS_REFRESH: "off" }, signal: AbortSignal.timeout(10_000),
     });
@@ -693,8 +693,8 @@ test("an owner chooses an agent's model and effort, sees what applies, and sets 
   assert.match(plain, /^Model: gpt-example \(this agent's own, #12 2026-12-01T12:00:00\.000Z\)\nEffort: high \(this agent's own, #12 2026-12-01T12:00:00\.000Z\)$/m);
   assert.deepEqual(JSON.parse((await run(["effort", "--json"])).stdout).effort, agentStatus.effort);
 
-  // Clearing writes an empty body; the host-wide setting applies again.
-  assert.match((await run(["model", "--clear"])).stdout, /^Model cleared as agent event #\d+\. From the agent's next wake the host-wide setting applies\.$/m);
+  // The write receipt cannot tell which setting the agent will inherit.
+  assert.match((await run(["model", "--clear"])).stdout, /^Model cleared as agent event #\d+\. It applies from the agent's next wake\.$/m);
   assert.deepEqual([requests.at(-1).body.kind, requests.at(-1).body.body], ["model", ""]);
   record("model", "");
   await run(["effort", "--clear"]);
@@ -879,4 +879,173 @@ test("older hosts identify the unavailable fleet and outside tool operations", a
     [["tool", "list", "library", "--agent", "main"], /listing an outside server's tools/],
     [["tool", "call", "library", "search", "--agent", "main"], /calling an outside server's tools/],
   ]) assert.match((await run(args, { code: 1 })).stderr, message);
+});
+
+test("an owner publishes and activates the agent tree, assigns a species and reads what the agent inherits", async t => {
+  const first = { species: [
+    { key: "agent", name: "Agent", parent: null, sections: [{ name: "Pictures", text: "Every image has alt text.", conserved: true }] },
+    { key: "maker", name: "Maker", parent: "agent", model: "example-model-3", effort: "high", sections: [] },
+    { key: "site-designer", name: "Site designer", parent: "maker", soul: "You design pages.", sections: [{ name: "Pages", text: "Check phone widths." }] },
+  ] };
+  // The host's tree routes: versions named by content, one active, activation guarded by expectedCurrent.
+  const stored = [];
+  let current = null;
+  const changedFrom = (before, after) => after.species.filter(node => JSON.stringify(node) !== JSON.stringify(before?.species.find(item => item.key === node.key))).map(node => node.key);
+  const inherited = "## Pictures (fixed)\n\nEvery image has alt text.\n\n## Pages\n\nCheck phone widths.";
+  const agentStatus = structuredClone({ ...richStatus, species: null,
+    model: { value: null, seq: null, at: null, effective: "example-model-2", source: "host" }, effort: { value: null, seq: null, at: null, effective: null, source: null } });
+  const tree = "/api/timds/agent-tree";
+  const { directory, requests, run } = await fixture(t, { agentStatus, initialAgents: [{ ...main, species: "site-designer" }], outside(entry) {
+    const version = stored.find(item => entry.path.startsWith(`${tree}/${item.version.id}`));
+    if (entry.path === tree && entry.method === "GET") {
+      return { current, tree: current ? stored.find(item => item.version.id === current.id).tree : null, versions: stored.map(item => ({ ...item.version, current: item.version.id === current?.id })).reverse() };
+    }
+    if (entry.path === tree && entry.method === "POST") {
+      const found = stored.find(item => JSON.stringify(item.tree) === JSON.stringify(entry.body.tree));
+      const saved = found ?? { version: { id: `t_${String(stored.length + 1).repeat(32)}`, note: entry.body.note ?? "", createdAt: `2026-12-16T10:0${stored.length}:00.000Z`, createdBy: main.createdBy }, tree: entry.body.tree };
+      if (!found) stored.push(saved);
+      const active = stored.find(item => item.version.id === current?.id);
+      return { status: found ? 200 : 201, version: saved.version, created: !found, changed: changedFrom(active?.tree, saved.tree) };
+    }
+    if (entry.path.startsWith(`${tree}/`) && !version) return { status: 404, error: "Agent tree version not found" };
+    if (version && entry.path.endsWith("/activate")) {
+      if (entry.body.expectedCurrent !== (current?.id ?? null)) return { status: 409, error: "The active agent tree changed. Read it again" };
+      const active = stored.find(item => item.version.id === current?.id);
+      current = { id: version.version.id, activatedAt: "2026-12-16T11:00:00.000Z" };
+      return { current, changed: changedFrom(active?.tree, version.tree) };
+    }
+    if (version) return { version: version.version, tree: version.tree };
+    if (entry.path === `${base}/agents/main/species`) {
+      if (!current) return { status: 409, error: "No agent tree is active" };
+      const key = entry.body.species;
+      agentStatus.species = key && { key, name: "Site designer", treeVersion: current.id, lineage: [{ key: "agent", name: "Agent" }, { key: "maker", name: "Maker" }, { key, name: "Site designer" }],
+        sections: [{ name: "Pictures", from: "agent", conserved: true }, { name: "Pages", from: key, conserved: false }], text: inherited };
+      agentStatus.model = key ? { ...agentStatus.model, effective: "example-model-3", source: "species" } : { ...agentStatus.model, effective: "example-model-2", source: "host" };
+      agentStatus.effort = key ? { ...agentStatus.effort, effective: "high", source: "species" } : { ...agentStatus.effort, effective: null, source: null };
+      return { sourceId, agent: { ...main, species: key } };
+    }
+  } });
+  const treeRequests = () => requests.filter(item => item.path.startsWith(tree)).map(item => `${item.method} ${item.path.slice(tree.length) || "/"}`);
+
+  assert.match((await run(["tree"])).stdout, /^No agent tree is active\.\n\nNo agent tree has been published\./);
+  assert.match((await run(["tree", "--file", path.join(directory, "none.json")], { code: 1 })).stderr, /nothing to download/);
+  await run(["tree", "--system-id", systemId], { code: 1 });
+  await run(["tree", "publish", "--agent", "main", "--stdin"], { code: 1, input: "{}" });
+
+  const document = path.join(directory, "tree.json");
+  await writeFile(document, JSON.stringify(first));
+  const published = (await run(["tree", "publish", "--file", document, "--note", "First tree"])).stdout;
+  const v1 = stored[0].version.id;
+  assert.equal(published, `Published agent tree version ${v1}.\nSpecies that differ from the active version: agent, maker, site-designer\nTo activate, run timds agent tree activate ${v1} --expect BASE_ID\nUse the active version ID from your download for BASE_ID, or none for the first activation.\n`);
+  assert.deepEqual(requests.at(-1).body, { tree: first, note: "First tree", apiVersion: 1 });
+  assert.match((await run(["tree", "publish", "--stdin"], { input: JSON.stringify(first) })).stdout, /already published as version t_1+; it keeps its first note/);
+
+  // Without a terminal, activation needs --yes, and nothing is activated before it.
+  const before = treeRequests().length;
+  assert.match((await run(["tree", "activate", v1], { code: 1 })).stderr, /changes what every agent with a species inherits.*No version is active now\. Pass --yes/);
+  assert.deepEqual(treeRequests().slice(before), ["GET /"]);
+  const activated = (await run(["tree", "activate", v1, "--yes"])).stdout;
+  assert.equal(activated, `Activated agent tree version ${v1}.\nSpecies that changed: agent, maker, site-designer. Their agents use the new version from their next wake.\n`);
+  assert.deepEqual(requests.at(-1).body, { expectedCurrent: null, apiVersion: 1 });
+
+  const shown = (await run(["tree"])).stdout;
+  assert.match(shown, new RegExp(`^Active agent tree: ${v1}, activated 2026-12-16T11:00:00\\.000Z\n\nSpecies:\n  Agent \\(agent\\)  sections: Pictures \\(fixed\\)\n    Maker \\(maker\\)  model example-model-3 \\(effort high\\)\n      Site designer \\(site-designer\\)  own soul; sections: Pages\n\nVersions, newest first:\n  ${v1}  2026-12-16T10:00:00\\.000Z  active  First tree\n$`));
+  assert.deepEqual(JSON.parse((await run(["tree", "--version", v1, "--json"])).stdout).tree, first);
+  assert.match((await run(["tree", "--version", "t_unknown"], { code: 1 })).stderr, /404: Agent tree version not found/);
+
+  // Download, edit, publish and activate; a moved version is refused as the host wrote it.
+  const downloaded = path.join(directory, "download.json");
+  assert.match((await run(["tree", "--file", downloaded])).stdout, new RegExp(`^Wrote agent tree version ${v1} to `));
+  assert.deepEqual(JSON.parse(await readFile(downloaded, "utf8")), first);
+  if (process.platform !== "win32") assert.equal((await stat(downloaded)).mode & 0o077, 0);
+  assert.match((await run(["tree", "--file", downloaded], { code: 1 })).stderr, /already exists/);
+  const edited = structuredClone(first);
+  edited.species[2].sections[0].text = "Check phone and tablet widths.";
+  await writeFile(downloaded, JSON.stringify(edited), { flag: "w" });
+  assert.match((await run(["tree", "publish", "--file", downloaded])).stdout, /^Species that differ from the active version: site-designer$/m);
+  const v2 = stored[1].version.id;
+  const moved = treeRequests().length;
+  assert.equal((await run(["tree", "activate", v2, "--expect", "none", "--yes"], { code: 1 })).stderr, "TimDS: TimDS host returned 409: The active agent tree changed. Read it again\n");
+  assert.deepEqual(treeRequests().slice(moved), [`POST /${v2}/activate`]);
+  const rolled = (await run(["tree", "activate", v2, "--expect", v1, "--yes"])).stdout;
+  assert.equal(rolled, `Activated agent tree version ${v2}, replacing ${v1}.\nSpecies that changed: site-designer. Their agents use the new version from their next wake.\nTo roll back: timds agent tree activate ${v1} --expect ${v2}\n`);
+  // An edit based on the first download cannot replace the intervening activation.
+  await run(["tree", "activate", v1, "--expect", v1, "--yes"], { code: 1 });
+  assert.equal(current.id, v2);
+
+  // A species: assigned, read, shown in status and charter, then cleared.
+  assert.equal((await run(["species"])).stdout, "This agent has no species. Assign one from the active tree with timds agent species KEY.\n");
+  assert.equal((await run(["charter"])).stderr, "");
+  assert.equal((await run(["species", "site-designer"])).stdout, "Agent: main\nAgent main now has species site-designer. It applies from the agent's next wake and gives no access.\n");
+  assert.deepEqual([requests.at(-1).path, requests.at(-1).body], [`${base}/agents/main/species`, { species: "site-designer", apiVersion: 1 }]);
+  assert.equal((await run(["species", "--agent", "main"])).stdout,
+    `Species: Site designer (site-designer)\nLine: Agent (agent) > Maker (maker) > Site designer (site-designer)\nTree version: ${v2}\nIt inherits 2 charter sections from species Site designer (site-designer); run timds agent charter --inherited --agent main to read them.\n`);
+  agentStatus.lastWake = { ...agentStatus.lastWake, treeVersion: v2, genome: "g_0123456789abcdef0123456789abcdef" };
+  const { stdout: plain, stderr: statusNotes } = await run(["status"]);
+  assert.equal(statusNotes, "");
+  assert.match(plain, new RegExp(`^Species: Agent > Maker > Site designer \\(site-designer\\), tree version ${v2}\nModel: example-model-3 \\(from species site-designer\\)\nEffort: high \\(from species site-designer\\)$`, "m"));
+  assert.match(plain, new RegExp(`^Last wake ran with tree version ${v2} and genome g_0123456789abcdef0123456789abcdef$`, "m"));
+  assert.match((await run(["list"])).stdout, /^main {2}Main {2}\S+ {2}species site-designer$/m);
+
+  // charter's standard output stays the agent's own text; the inheritance is noted on standard error.
+  const charter = await run(["charter"]);
+  assert.equal(charter.stdout, "Keep the system small.\n");
+  assert.equal(charter.stderr, "This agent also inherits 2 charter sections from species Site designer (site-designer); run timds agent charter --inherited --agent main to read them.\n");
+  assert.equal((await run(["charter", "--inherited"])).stdout, `${inherited}\n`);
+  const sent = requests.length;
+  for (const args of [["charter", "--inherited", "--file", document], ["charter", "--inherited", "--stdin"], ["status", "--inherited"], ["species", "maker", "--clear"], ["species", "a", "b"], ["species", "--event-id", randomUUID()]]) await run(args, { code: 1 });
+  assert.equal(requests.length, sent);
+  const own = agentStatus.charter;
+  // Saved and written back, the output must never become the charter: with none of its own, standard output stays empty.
+  agentStatus.charter = null;
+  const none = await run(["charter"]);
+  assert.deepEqual([none.stdout, none.stderr], ["", "This agent has no charter of its own. It inherits 2 charter sections from species Site designer (site-designer); run timds agent charter --inherited --agent main to read them.\n"]);
+  agentStatus.charter = { ...own, source: "own", text: null };
+  const redacted = await run(["charter"]);
+  assert.equal(redacted.stdout, "");
+  assert.match(redacted.stderr, /^The charter was redacted\. It inherits 2 charter sections/);
+  assert.equal((await run(["charter", "--inherited"])).stdout, `${inherited}\n`);
+  // A charter that ends with a line end prints byte for byte.
+  agentStatus.charter = { ...own, text: "Keep the system small.\n" };
+  const saved = (await run(["charter"])).stdout;
+  assert.equal(saved, agentStatus.charter.text);
+  await run(["charter", "--stdin"], { input: saved });
+  assert.equal(requests.at(-1).body.body, agentStatus.charter.text);
+  agentStatus.charter = own;
+  // An assigned species whose tree the host could not read.
+  const assigned = agentStatus.species;
+  agentStatus.species = { key: "site-designer", name: null, treeVersion: null, lineage: null, sections: null, text: null };
+  agentStatus.hostSettingsUnavailable = true;
+  agentStatus.model = { value: null, seq: null, at: null, effective: null, source: null };
+  const unread = (await run(["status"])).stdout;
+  assert.match(unread, /^Species: site-designer \(the host could not read the agent tree\)\nModel: unknown \(the inherited value could not be read\)$/m);
+  assert.match((await run(["charter", "--inherited"], { code: 1 })).stderr, /could not read the agent tree/);
+  agentStatus.species = assigned;
+  delete agentStatus.hostSettingsUnavailable;
+
+  assert.equal((await run(["species", "--clear", "--agent", "main"])).stdout, "Cleared the species of agent main. The change applies at its next wake.\n");
+  assert.deepEqual(requests.at(-1).body, { species: null, apiVersion: 1 });
+  assert.match((await run(["status"])).stdout, /^Species: none\nModel: example-model-2 \(host default\)\nEffort: CLI default$/m);
+});
+
+test("older hosts and hosts with agents off say they have no agent tree, and keep today's output", async t => {
+  const document = path.join(os.tmpdir(), `timds-tree-${randomUUID()}.json`);
+  await writeFile(document, JSON.stringify({ species: [{ key: "agent", name: "Agent", parent: null }] }));
+  t.after(() => rm(document, { force: true }));
+  const old = await fixture(t, { refusal: "Route not found" });
+  for (const args of [["tree"], ["tree", "--version", "t_example"], ["tree", "publish", "--file", document], ["tree", "activate", "t_example", "--yes"], ["species", "agent", "--agent", "main"]]) {
+    assert.equal((await old.run(args, { code: 1 })).stderr, "TimDS: This host has no agent tree; it may need an update.\n");
+  }
+  const off = await fixture(t, { refusal: "System agents are not enabled on this host" });
+  assert.equal((await off.run(["tree"], { code: 1 })).stderr, "TimDS: This host has no agent tree: its system agents are not enabled.\n");
+
+  // A status without species, sources or wake provenance reads as before.
+  const older = await fixture(t, { agentStatus: { ...richStatus, model: { value: null, seq: null, at: null, effective: "example-model-2" } } });
+  const plain = (await older.run(["status"])).stdout;
+  assert.doesNotMatch(plain, /^(Species|Last wake ran with)/m);
+  assert.match(plain, /^Model: example-model-2 \(host default\)$/m);
+  assert.equal((await older.run(["species"])).stdout, "This host does not report an agent's species; it has no agent tree.\n");
+  const charter = await older.run(["charter"]);
+  assert.deepEqual([charter.stdout, charter.stderr], ["Keep the system small.\n", ""]);
+  assert.match((await older.run(["charter", "--inherited"], { code: 1 })).stderr, /does not report an agent's species/);
 });

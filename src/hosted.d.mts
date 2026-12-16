@@ -112,7 +112,7 @@ type SessionDiagnostics = HostResponse & {
   wakeStartedAt?: string | null;
   wakePhases?: Record<string, number> | null;
 };
-type HostAgent = { id: string; key: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null };
+type HostAgent = { id: string; key: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
 type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
 type AgentTaskCost = {
   wakeCount: number;
@@ -121,8 +121,28 @@ type AgentTaskCost = {
   cachedInputTokens: number | null;
   outputTokens: number | null;
 };
-/** An agent's own model or effort (value), the owner event that last set or cleared it, and what applies: value, else the host-wide setting, else null. */
-type AgentChoice = { value: string | null; seq: number | null; at: string | null; effective: string | null };
+/** An agent's own model or effort (value), the owner event that last set or cleared it, and what applies: value, else its species', else the host-wide setting, else null. source names which; an older host omits it. */
+type AgentChoice = { value: string | null; seq: number | null; at: string | null; effective: string | null; source?: "agent" | "species" | "host" | null };
+/** An agent's species: the active tree version, the line from the root, the inherited sections and their text. When the tree cannot be read, every field but key is null. */
+type AgentSpecies = {
+  key: string;
+  name: string | null;
+  treeVersion: string | null;
+  lineage: Array<{ key: string; name: string }> | null;
+  sections: Array<{ name: string; from: string; conserved: boolean }> | null;
+  text: string | null;
+};
+type AgentTreeSection = { name: string; text: string; conserved?: boolean };
+type AgentTreeSpecies = { key: string; name: string; parent: string | null; about?: string; soul?: string; model?: string; effort?: string; sections?: AgentTreeSection[] };
+/** The agent family tree document, as published and downloaded. */
+export type AgentTree = { species: AgentTreeSpecies[] };
+type AgentTreeVersion = { id: string; note: string; createdAt: string; createdBy: string };
+type AgentTreeCurrent = { id: string; activatedAt: string };
+type AgentTreeOverview = HostResponse & { current: AgentTreeCurrent | null; tree: AgentTree | null; versions: Array<AgentTreeVersion & { current: boolean }> };
+type AgentTreeVersionRead = HostResponse & { version: AgentTreeVersion; tree: AgentTree };
+/** changed lists the species whose resolved soul, model, effort or sections differ from the active version. */
+type AgentTreePublishReceipt = HostResponse & { version: AgentTreeVersion; created: boolean; changed: string[] };
+type AgentTreeActivation = HostResponse & { current: AgentTreeCurrent; changed: string[] };
 type AgentStatus = HostResponse & {
   agent?: HostAgent;
   paused: boolean;
@@ -133,7 +153,11 @@ type AgentStatus = HostResponse & {
   openAsks?: Array<{ seq: number; at: string; body: string | null; to?: "owner" | "client" }>;
   model?: AgentChoice;
   effort?: AgentChoice;
-  /** Present when the host could not read its host-wide settings; a null effective then means unknown. */
+  /** null for an agent without a species; an older host omits it. */
+  species?: AgentSpecies | null;
+  /** treeVersion and genome are null when the wake did not record them; an older host omits them. */
+  lastWake?: (HostObject & { treeVersion?: string | null; genome?: string | null }) | null;
+  /** Present when the host could not read its host-wide settings or the agent's species; a null effective then means unknown. */
   hostSettingsUnavailable?: true;
   openTasks?: Array<{ seq: number; at: string; writer: "owner" | "agent"; body: string | null; refs: { noteSeq?: number; streamSeq?: number }; cost: AgentTaskCost }>;
   tasksWithoutNextWake?: boolean;
@@ -147,7 +171,7 @@ type AgentAppendInput<E extends AgentEventInput> = { event: E } &
   (E extends { voice: "client" } | { kind: "sent" } ? { key: string } : { key?: string });
 // Keep generic command dispatchers callable. Literal writes must match their
 // specific overloads instead of falling through to the optional options below.
-type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never };
+type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
 type EventPage = HostResponse & { events: Array<HostObject & { seq: number }>; latestSeq: number; hasMore: boolean };
 type AgentSnapshot = HostResponse & { sourceId: string; seq: number | null; at?: string | null; redactedAt?: string | null; files: Record<string, string> };
 type AgentSettings = Partial<Record<"agentSoul" | "clientCharter" | "agentModel" | "agentEffort" | "agentWakeMinSeconds" | "agentWakeMaxSeconds", string | null>>;
@@ -202,6 +226,13 @@ export interface HostProvider {
   agentSnapshot(id: string, key: string): Promise<AgentSnapshot>;
   agentSettings(): Promise<SettingsResponse>;
   updateAgentSettings(changes: AgentSettings): Promise<SettingsResponse>;
+  /** Set the agent's species, or clear it with null. It applies from the next wake and gives no access. */
+  setAgentSpecies(id: string, key: string, species: string | null): Promise<AgentResponse>;
+  agentTree(): Promise<AgentTreeOverview>;
+  agentTreeVersion(version: string): Promise<AgentTreeVersionRead>;
+  publishAgentTree(input: { tree: AgentTree; note?: string }): Promise<AgentTreePublishReceipt>;
+  /** expectedCurrent is the active version id the caller saw, or null when none is active. */
+  activateAgentTree(version: string, expectedCurrent: string | null): Promise<AgentTreeActivation>;
   streamEvents(id: string, options?: EventPageOptions): Promise<EventPage>;
   streamSenders(id: string): Promise<HostResponse>;
   createStreamSender(id: string, input: { key: string; kind: "http" | "email" }): Promise<HostResponse>;
@@ -301,6 +332,17 @@ export interface HostedCommandOptions {
     seq?: number;
     event?: AgentEventInput;
     settings?: AgentSettings;
+    /** agent-species: a species key, or null to clear it. */
+    species?: string | null;
+    /** agent-tree-version and agent-tree-activate: a tree version id. */
+    version?: string;
+    /** agent-tree-publish: the document and an optional one-line note. */
+    tree?: AgentTree;
+    note?: string;
+    /** agent-tree-activate: the active version id the caller saw, or null. Omitted, the active version is read first. */
+    expectedCurrent?: string | null;
+    /** agent-tree-activate: called with the version being replaced (or null) before activating; throw to stop. */
+    onCurrent?: (current: { id: string; activatedAt?: string } | null) => void | Promise<void>;
     onAgentSelected?: (key: string) => void | Promise<void>;
   };
 }
@@ -323,4 +365,9 @@ export function runHostedCommand<const E extends AgentEventInput>(command: "agen
 export function runHostedCommand(command: "agent-settings" | "agent-settings-update", options?: HostedCommandOptions): Promise<SettingsResponse>;
 export function runHostedCommand(command: "stream-events" | "agent-events", options?: HostedCommandOptions): Promise<EventPage>;
 export function runHostedCommand(command: "agent-snapshot", options?: HostedCommandOptions): Promise<AgentSnapshot>;
+export function runHostedCommand(command: "agent-species", options: HostedCommandOptions & { agent: { species: string | null } }): Promise<AgentResponse>;
+export function runHostedCommand(command: "agent-tree", options?: HostedCommandOptions): Promise<AgentTreeOverview>;
+export function runHostedCommand(command: "agent-tree-version", options: HostedCommandOptions & { agent: { version: string } }): Promise<AgentTreeVersionRead>;
+export function runHostedCommand(command: "agent-tree-publish", options: HostedCommandOptions & { agent: { tree: AgentTree } }): Promise<AgentTreePublishReceipt>;
+export function runHostedCommand(command: "agent-tree-activate", options: HostedCommandOptions & { agent: { version: string } }): Promise<AgentTreeActivation>;
 export function runHostedCommand<C extends string>(command: C & FallbackCommand[C], options?: HostedCommandOptions): Promise<HostResponse>;
