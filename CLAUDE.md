@@ -494,8 +494,11 @@ leave the full suite to PR CI and do not write unit tests.
   answers with its token), and the session's hosted copy. `check`, the stock
   dev server, `preview`, the hosted commands and `submit` print its lines:
   local first, deep links to the changed pages, never only the front page.
-- `timds submissions` lists current candidates and reports the caller's
-  rolling publication preference when available. A hosted `submit` with
+- `timds submissions` lists current candidates and reports the system's
+  Rolling publish setting when available. By default ordinary submissions
+  to main queue a release for all editors with system write access,
+  including the cloud agent. A publisher can turn this off in Studio.
+  A hosted `submit` with
   `submission.publicationId` prints the ID and a host-specific
   `publication show` command. It makes no extra request to check or publish.
 - `timds publish` selects hosted publication in `src/hosted.mjs` with

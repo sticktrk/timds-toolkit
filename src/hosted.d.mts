@@ -100,7 +100,9 @@ type AgentGatewayPolicy = { enabled: boolean; execute?: boolean; pathPrefixes?: 
 type AgentToolsResponse = HostResponse & { sourceId: string; servers: AgentServer[]; keys: { name: string; updatedAt: string }[]; gateway?: AgentGatewayPolicy };
 type SignalOptions = { signal?: AbortSignal };
 type CurrentSubmissions = HostResponse & {
+  /** Whether this principal may publish manually. */
   canPublish: boolean;
+  /** System-wide publish on submit. Older hosts may omit this setting. */
   rollingPublish?: boolean;
   submissions: Array<{ id: string; sessionId: string; status: string; publicationId?: string; publication?: { id: string } | null }>;
 };

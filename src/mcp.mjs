@@ -7,7 +7,7 @@
 // the authored-surface guard, and the check; the host owns transport,
 // identity, draft lifecycle, and what happens after a write.
 // `registerHostedSessionTools` is the second surface: the `timds_*` session
-// tools (start, join, pull, update, submit, claim, active-work, drafts,
+// tools (start, join, pull, update, submit, submissions, claim, active-work, drafts,
 // status, history, publish) over the hosted CLI in hosted.mjs, for an agent
 // that works through MCP rather than a shell.
 
@@ -254,10 +254,16 @@ Neither is a publication. Work only in the Design System the user gave you.
 ## Submit only when asked
 
 Changes stay a draft until the designer asks to hand them off. Hand off only
-when asked and only with a passing or warnings-only check. Do not merge,
-publish, deploy, upgrade tooling, or roll back without separate authorization.
-Before timds_submit, check timds_submissions. With rollingPublish enabled,
-submit can queue a release. For review only, share a preview without submitting.
+when asked and only with a passing or warnings-only check. By default,
+timds_submit queues a release for ordinary submissions to main by any
+editor with system write access, including the cloud agent. A session
+invitation alone is insufficient. The same setting applies to submitting
+a whole draft. Submitting into a draft only integrates changes there.
+Use timds_submissions to check the system's rollingPublish setting. For
+review only, use timds_update and share the preview. Follow the returned
+publication ID and skip timds_publish when a release is already queued.
+Do not merge, manually publish, deploy, upgrade tooling, or roll back
+without authorization.
 
 ## Report the result
 
@@ -872,11 +878,12 @@ export function registerHostedSessionTools(server, { root = process.cwd() } = {}
       title: `TimDS session ${command}`,
       description: command === "whoami" ? "Report the signed-in TimDS principal (id, name, type) on this host; a session owner invites that id with timds_join."
         : command === "systems" ? "List every hosted TimDS design system the signed-in principal can see, with its id, name and lifecycle stage when the host supplies it."
-        : command === "submissions" ? "List current submissions and check this account’s rollingPublish setting before timds_submit."
-        : command === "submit" ? "Submit hosted changes. Check timds_submissions first. With rolling publication enabled, submit can queue a release. For review only, share a preview without submitting. If submission.publicationId is present, follow checkCommand and skip timds_publish."
+        : command === "submissions" ? "List current submissions and the system's rollingPublish setting. Rolling publish is on by default for editors with system write access. canPublish describes your manual publish rights."
+        : command === "submit" ? "By default, ordinary submissions to main queue a release for every editor with system write access, including the cloud agent. Submitting into a draft only integrates changes. Check the system setting with timds_submissions. For review only, use timds_update. If submission.publicationId is present, follow checkCommand and skip timds_publish."
         : command === "principals" ? "List the people and agents who can be invited into this hosted TimDS design system's sessions."
         : command === "join" ? "Attach this empty workspace to an existing hosted TimDS session by sessionId (from timds_active_work or the human), or pass principalId to invite that principal. Use it instead of timds_start when the human names an open session."
-        : `${command} a hosted TimDS design session. Publication requires a per-system publisher grant on the authenticated principal.`,
+        : command === "publish" ? "Manually publish a reviewed hosted submission. Requires a publisher grant. If timds_submit returned a publication ID, check it instead."
+        : `${command} a hosted TimDS design session.`,
       inputSchema: {
         ...(command === "start" ? { systemId: z.string().min(1), note: z.string().max(2000).optional(), on: z.array(z.string().min(1)).optional(), draft: z.string().min(1).optional(), idempotencyKey: z.string().min(1).max(200).optional(), portalUrl: z.string().url().optional() } : {}),
         ...(command === "update" ? { resolve: z.array(z.string().min(1)).optional().describe("PATH keeps local content; PATH#KEY=mine|theirs resolves exactly one key") } : {}),

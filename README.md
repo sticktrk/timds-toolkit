@@ -1446,8 +1446,9 @@ npm ci
 npx --yes @dtconcepts/timds@latest dev
 # After editing:
 npx --yes @dtconcepts/timds@latest check
+# Optional. Check the system's Rolling publish setting.
 npx --yes @dtconcepts/timds@latest submissions
-# If rolling publication is on, submit only when ready to release.
+# Submit when ready to release. Use update to share work in progress.
 npx --yes @dtconcepts/timds@latest submit --note "Describe the change" --json
 ```
 
@@ -1560,12 +1561,16 @@ Hosted creation through `systems create` is not an implemented command.
 The `live` block in `timds.json` opts a system into native
 hot module replacement in hosted live previews.
 
-**Rolling publication.** A publisher can opt in for their account on a
-single hosted system. Check `timds submissions` before `timds submit`. When
-enabled, submitting your own session against main can queue a release.
-For review only, share a preview without submitting. If the receipt shows
-a publication ID (`submission.publicationId` in JSON), follow the printed
-`timds publication show` command and skip the manual publish step.
+**Rolling publish** is on by default for the whole hosted system.
+Ordinary submissions to main queue a release for every editor with write
+access to the system, including the cloud agent. The same applies when
+submitting a shared draft as a whole. A publisher can turn off Rolling
+publish in Studio for manual review. Check the setting with
+`timds submissions`. For preview only, share work with `timds update`.
+If the receipt shows a publication ID (`submission.publicationId` in JSON),
+follow the printed `timds publication show` command and skip manual
+publication. See [hosted publication](docs/timds-cloud.md#hosted-publication-and-session-recovery)
+for permissions and exceptions.
 
 **Manual publication.** In a hosted workspace, `timds publish` publishes the latest
 submission (or `--submission`) after rechecking current main and the

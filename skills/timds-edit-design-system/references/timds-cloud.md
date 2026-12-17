@@ -46,9 +46,16 @@ session to join or the human asks for a new one. If the host refuses the join
 session: report the id from `timds whoami` so the owner can invite it, and do
 not start a separate session as a workaround.
 
-Check `timds submissions --json` before submitting. When `rollingPublish`
-is on, submitting your own session against main can queue a release.
-For review only, if the setting is on or unknown, share the preview without
+Rolling publish is on by default for the whole system. Ordinary submissions
+to main queue a release for editors with current write access to the system,
+including the cloud agent. A session invitation alone is insufficient.
+Editors can trigger this even without manual publish rights. Submitting into a draft
+integrates changes there. Submitting the draft itself sends the combined
+work to main. Managed workflows and customer approvals keep their own rules.
+
+Check `rollingPublish` in `timds submissions --json`. A publisher can turn
+off Rolling publish in Studio for manual review. For review only, if the
+setting is on or unknown, use `timds update` and share the preview without
 submitting. If submit returns a publication ID, keep both IDs, follow the
 printed `timds publication show` command and skip manual publication.
 

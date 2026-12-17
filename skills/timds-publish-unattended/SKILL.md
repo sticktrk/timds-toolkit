@@ -24,10 +24,15 @@ trigger if you need one.
 
 ## Before you start
 
-- Before submitting, check `timds submissions --json`. With
-  `rollingPublish` enabled, submitting your own session against main can
-  queue a release. For review only, leave the work in preview if the
-  preference is on or unknown.
+- Rolling publish is on by default for the whole system. Ordinary
+  submissions to main, including the whole shared draft, queue a release
+  for editors with current write access to the system, including the
+  cloud agent. A session invitation alone is insufficient. Submitting into
+  a draft only integrates the changes there. Managed workflows and customer
+  approvals keep their own rules.
+- Check `rollingPublish` in `timds submissions --json`. A publisher can turn
+  off Rolling publish in Studio for manual review. For review only, use
+  `timds update` and share the preview if the setting is on or unknown.
 - If submit returned a publication ID (`submission.publicationId` in JSON),
   save both IDs and skip to [Check a publication](#check-a-publication).
   If the reply was lost, [find the publication](#when-the-publication-id-is-lost)
@@ -41,7 +46,7 @@ trigger if you need one.
   or changed submission, stop and review the new work.
 - To publish a finished kit tied to a customer approval, supply the same
   `--kit-approval-id UUID` for review and publication.
-- Publishing needs the publisher's right on the system. A 403 that says so
+- Manual publication needs the publisher's right on the system. A 403 that says so
   is final: report it, do not retry.
 
 ## Start the publication

@@ -22,8 +22,9 @@ npx --yes @dtconcepts/timds@latest doctor --json
 npx --yes @dtconcepts/timds@latest dev
 # After editing:
 npx --yes @dtconcepts/timds@latest check
+# Optional. Check the system's Rolling publish setting.
 npx --yes @dtconcepts/timds@latest submissions
-# If rolling publication is on, submit only when ready to release.
+# Submit when ready to release. Use update to share work in progress.
 npx --yes @dtconcepts/timds@latest submit --note "Describe the change" --json
 ```
 
@@ -135,9 +136,10 @@ sign-in command and `--portal-url` remedy; they never fall back to git.
 
 Humans direct work and use `login`, `status` and `history`. Agents write with
 the CLI commands below, which the hosted skill (`timds skills install`)
-teaches them. `publish` and `rollback` belong to whoever holds the publisher's
-right on the system, a person or an agent; the hosted skill tells an agent
-to publish when taking the change live is part of its work. The MCP tools `timds_start`,
+teaches them. By default, ordinary submissions to main can
+[queue a release](#hosted-publication-and-session-recovery) for any editor
+with system write access. Manual `publish` and `rollback` require the
+publisher's right on the system. The MCP tools `timds_start`,
 `timds_pull`, `timds_submissions`, `timds_submit`, `timds_update`, `timds_sessions_close`,
 `timds_claim`, `timds_active_work`, `timds_join`, `timds_whoami`,
 `timds_systems`, `timds_principals`, and `timds_draft_create|list|close` expose the same
@@ -155,7 +157,7 @@ A host advertising
 and a temporary `127.0.0.1` callback. The CLI registers a public client when the
 host permits it; otherwise supply its registered `--client-id`. It requests the
 host's advertised `timds:read`, `timds:write` and `offline_access` scopes for
-`<host-origin>/api/timds`; publication still requires a publisher grant.
+`<host-origin>/api/timds`. Manual publication requires a publisher grant.
 
 Interactive login opens the browser and always prints the authorization URL.
 Use `--no-browser` to open that URL yourself on the same machine; a remote shell
@@ -187,7 +189,7 @@ timds login --portal-url https://YOUR-HOST
 timds status
 timds history
 
-# Before submitting, check the preference for this account and system.
+# Check Rolling publish for this system.
 timds submissions --system-id example/core
 
 # Manual publication and rollback (publisher required)
@@ -689,24 +691,31 @@ does not offer the system event stream; it may need an update."
 
 For hosted submissions with a `CHANGELOG.md`, describe the change under
 `## Unreleased`, including a change confined to the workspace site. The
-site-only exception applies to Git submissions. Submitting into a draft
-integrates the change there. To publish the combined work, join and submit
-the draft session itself.
+site-only exception applies to Git submissions.
 
-**Before submitting**, run `timds submissions` in the session folder or
-add `--system-id ID --portal-url URL` outside it. This read lists current
-candidates and reports rolling publication for the signed-in account on
-that system. The MCP tool `timds_submissions` and CLI `--json` output expose
-`rollingPublish`. An older host may omit it, shown as `unavailable`.
-Older CLI versions can still trigger a release. If the preference is
-unknown, check it in Studio before submitting review-only work.
+**Rolling publish is on by default for the whole system.** Ordinary
+submissions to main queue a release for every editor with current write
+access to that system, including other contributors and the cloud agent.
+A session invitation alone is insufficient. Editors can trigger a release
+even without the right to publish manually. The host applies this policy
+to submissions from older CLI versions too.
 
-Rolling publication is off by default. A publisher can enable it in Studio
-for future submissions on one system. With it on, submitting a session you own
-against main can queue a release, including changes from other members.
-Drafts, submissions by invited members and customer approval flows keep
-their usual process. For review only, share a preview without submitting
-while rolling publication is enabled.
+Review the combined changes in a shared session before submitting.
+Submitting a child session into a draft integrates the changes there.
+To release the combined work, join and submit the draft session itself.
+The same system setting applies to that submission. Managed workflows,
+product submissions and changes requiring customer approval keep their
+own release rules.
+
+**For manual review**, a publisher can turn off Rolling publish in Studio
+for future submissions on the system. To check the setting and list current
+submissions, run `timds submissions` in the session folder or add
+`--system-id ID --portal-url URL` outside it. The MCP tool
+`timds_submissions` and CLI `--json` output expose `rollingPublish` for the
+system and `canPublish` for the caller's manual publish rights. An older
+host may omit `rollingPublish`, shown as `unavailable`. For review only,
+use `timds update` and share the preview without submitting when the setting
+is on or unknown.
 
 **When submit queues a release**, save both IDs and skip `timds publish`.
 The CLI prints the publication ID and a host-specific `publication show`
@@ -834,7 +843,8 @@ the link's origin selects the host unless `--portal-url`
 does, the CLI signs in to that host first when this machine has no credential
 for it, and without `--root` the session lands in a new `./session-<first 8
 characters of the id>` folder instead of the current one. A member sends work
-to the shared session with `update` and freezes it for review with `submit`. Agent principals must supply the human
+to the shared session with `update`. A `submit` targeting main may queue
+the whole session for release. Agent principals must supply the human
 intent as `note` on every update and submission; history retains it and the
 acting principal. No session expires: only an explicit close or a publication
 ends one. A draft is a named session, and a session started with `--draft`
@@ -1298,7 +1308,7 @@ and `X-TimDS-API-Version: 1`:
 | GET/POST | `/api/timds/design-systems/:id/stream/senders` | List the stream's senders, or create `{key,kind}` with kind `http` or `email` |
 | POST | `/api/timds/design-systems/:id/stream/senders/:key/deletion` | `{apiVersion:1}`; remove the sender and close its address |
 | POST | `/api/timds/sessions/:id/close` | `{apiVersion:1}` |
-| GET | `/api/timds/design-systems/:id/submissions?current=true` | Current candidates and optional `rollingPublish` preference |
+| GET | `/api/timds/design-systems/:id/submissions?current=true` | Current candidates, manual publish rights and optional system-wide `rollingPublish` setting |
 | POST | `/api/timds/submissions/:id/publish` | `{apiVersion:1, preflight?, dryRun?, kitApprovalId?}` |
 | GET | `/api/timds/publications/:id` | Publication progress and result |
 | GET/POST | `/api/timds/sources/:sourceId/consumers` | List followers or register one |

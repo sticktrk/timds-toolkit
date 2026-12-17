@@ -2451,10 +2451,14 @@ ${STREAM_USAGE}
   login aliases auth login. Authentication uses TIMDS_ACCESS_TOKEN or the saved
   external login; --portal-url explicitly selects a host. systems lists
   accessible systems; start and join materialize a session. update shares
-  edits. Before submit, use submissions to check current submissions and
-  rolling publication for your account. If enabled, submit can queue a release.
-  Follow the returned publication ID with publication show. For review only,
-  share the preview. Resolve edited file conflicts with --resolve PATH. Keyed
+  edits. By default, ordinary submissions to main queue a release for every
+  editor with system write access, including the cloud agent. A publisher
+  can turn off Rolling publish in Studio for the whole system. Use submissions
+  to check the setting and current submissions. For review only, use update
+  and share the preview.
+  Follow a returned publication ID with publication show. Manual publication
+  and rollback require a publisher grant.
+  Resolve edited file conflicts with --resolve PATH. Keyed
   conflicts use --resolve 'PATH#KEY=mine' or 'PATH#KEY=theirs', repeated per
   conflict. publish and rollback require --yes outside an interactive terminal;
   review their --dry-run first. --skip-build/--skip-push apply to Git publication.
@@ -2869,7 +2873,7 @@ export async function runCli(argv) {
       if (!result.systems?.length) output(`No design systems are shared with you on ${result.portal}. Ask the host administrator for access.`);
     }
     else if (operation === "submissions") {
-      output(`Rolling publication: ${result.rollingPublish === true ? "on" : result.rollingPublish === false ? "off" : "unavailable"}`);
+      output(`Rolling publish for this system: ${result.rollingPublish === true ? "on" : result.rollingPublish === false ? "off" : "unavailable"}`);
       for (const row of result.submissions) output(terminalText(`Submission ${row.id}: ${row.status} (session ${row.sessionId})${row.publicationId ? `  Publication ${row.publicationId}` : ""}`));
     }
     else if (operation === "principals") { for (const principal of result.principals || []) output(`${principal.id}  ${principal.type}  ${principal.name}`); if (!result.principals?.length) output("No principals can be invited into this design system."); }
@@ -2879,7 +2883,7 @@ export async function runCli(argv) {
     if (!options.json && command === "start") {
       output(`Workspace: ${path.resolve(options.root || String(positional[0]).split("/").at(-1))}`);
       output(isBinaryRuntime() ? "Next: cd into the workspace, run timds-cli installation adopt --binary (then --apply), and timds-cli dev." : "Next: cd into the workspace, run npm ci (or npm install if there is no lockfile), then timds dev.");
-      output('Run timds check and inspect timds submissions before timds submit --note "Describe the change".');
+      output('Run timds check. When ready to release, run timds submit --note "Describe the change". Check Rolling publish with timds submissions.');
     }
     if (!options.json && command === "join" && !result.conflicts?.length) {
       if (options.principalId) output(`Invited ${options.principalId}. They attach with: timds join ${invitation.sessionId} --root ./NEW-FOLDER`);
@@ -3309,7 +3313,7 @@ export async function runCli(argv) {
   if (command === "extract") {
     // A hosted session's host builds and publishes the derived layer itself.
     if (options.publish && (await workspaceProvider(root))?.kind === "hosted") {
-      throw new Error("The session host publishes the machine index for this hosted session. Check `timds submissions` before submitting. Run `timds publish` only for manual publication.");
+      throw new Error("The session host publishes the machine index for this hosted session. Hosted submissions to main can queue a release by default. Use `timds submissions` to check the system setting and `timds publish` only for manual publication.");
     }
     const workspace = await loadWorkspace(root);
     if (!options.skipBuild) await runWorkspaceCommand(workspace, "build");

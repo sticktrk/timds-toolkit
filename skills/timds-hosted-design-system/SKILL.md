@@ -8,9 +8,10 @@ description: >-
 
 This design system lives on a TimDS host, not in a repository you have checked
 out. You fetch it into a local workspace with the TimDS CLI, edit the files
-there, check them, and submit the result. When the designer asks to take it
-live, check rolling publication before submitting. Publish manually only
-if you hold the publisher's right and submit did not already queue it.
+there, check them, and submit the result when ready to release. Ordinary
+submissions to main queue a release by default for every editor. Publish
+manually only if you hold the publisher's right and submit did not already
+queue a release.
 The designer directs the work; you run every command. Never hand the designer
 a command to run, except the one browser sign-in that only they can complete.
 
@@ -99,7 +100,7 @@ already said. Then pick one:
   `timds draft list --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"`
   shows the open drafts.
 
-Outside a session folder, `active-work`, `principals`, `draft` and `rollback`
+Outside a session folder, `active-work`, `submissions`, `principals`, `draft` and `rollback`
 need `--system-id __SYSTEM_ID__`. They reuse the selected saved sign-in when
 no host is supplied, as `start`, `join`, `whoami` and `systems` do. Keep
 `--portal-url "__HOST_ORIGIN__"` in this system's commands to select its host
@@ -220,23 +221,28 @@ note under `## Unreleased`, including for changes confined to `site/`.
 Write what changed and where in the designer's words, leading with the
 area. The command's `--note` records intent separately.
 
-Before submitting, run `timds submissions --json` in this folder. Check
-`rollingPublish` for this account and system. When enabled, submitting
-your own session against main can queue a release immediately, including
-other members' edits. Review the combined change before release. For
-review-only work, if rolling publication is on or you cannot verify the
-setting, share the preview without submitting. Never change the setting
-on the designer's behalf without permission.
+Rolling publish is on by default for the whole system. Any editor with
+current write access to the system, including an invited member or the
+cloud agent, can queue a release by submitting ordinary changes to main.
+A session invitation alone is insufficient. Manual publish rights are
+optional for this step. Review the combined changes, including other
+members' edits. Managed workflows and customer approvals keep their own
+rules.
 
-Once `timds check` passes and the designer has authorized the handoff
-(including release if automatic publication is on), run
+Check `rollingPublish` in `timds submissions --json` for the system setting.
+`canPublish` describes your manual publish rights. A publisher can turn
+off Rolling publish in Studio for manual review. For review only, if
+the setting is on or unknown, use `timds update` and share the preview
+without submitting.
+
+Once `timds check` passes and the handoff is authorized, run
 
 ```bash
 timds submit --note "<the change, in the designer's words>"
 ```
 
-For a session targeting main, this freezes a submission with a preview for
-review in Studio. Report the submission id and every `Preview:` address.
+For a session targeting main, this freezes a submission and can start
+publication immediately. Report the submission id and every `Preview:` address.
 When the CLI can identify changed pages it links up to five and reports
 the remaining count. Otherwise it can link to the Preview root.
 
@@ -249,15 +255,15 @@ can still fail. If the reply was lost, check `timds submissions` and
 If the session was started with `--draft`, submitting integrates the
 change into that draft. Report the integration. When asked to release the
 whole draft, join the draft session itself, review and check its combined
-changes, and submit from there to get its main-target submission id.
+changes, and submit from there. The same Rolling publish setting applies.
 
 For manual releases, publishing takes the submission live and deploys
 the workspace site when one exists. Anyone who
 holds the publisher's right on this system can publish, a person or an
 agent, in Studio or with `timds publish`. Publish when taking the change
-live is part of the work you were given and `timds check` passes; when you
-were asked only to prepare a change for review, stop after `timds submit`
-and report. Use the id from the submission you reviewed for both commands.
+live is part of the work you were given and `timds check` passes. With
+Rolling publish off, you can stop after `timds submit` for review. Use
+the id from the submission you reviewed for both commands.
 
 ```bash
 timds publish --submission SUBMISSION_ID --dry-run
@@ -276,9 +282,8 @@ site deployment, and `--timeout-seconds N` bounds that wait. Another member
 can change the session or supersede the submission between review and
 publication. If the host reports this, review the current changes before
 publishing a new submission.
-Successful publication closes the session. Without the publisher's right, the host
-refuses with a 403 saying publishing requires an active publisher grant;
-report that instead of retrying.
+Successful publication closes the session. Without the publisher's right,
+`timds publish` returns a 403. Report that instead of retrying.
 
 A publication takes several minutes on the host and runs on whether or not
 anyone waits; `timds publish` prints its id as soon as the host accepts it.

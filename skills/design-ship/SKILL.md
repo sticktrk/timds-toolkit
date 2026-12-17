@@ -137,15 +137,17 @@ unless the person asking is authorized to and says so.
   `.timds/session.json` exists) there is no Git: `timds status` and the
   `Preview:` lines it prints say what this workspace changed. For a
   workspace site, run `consumer check --root SITE_PATH` without the Git
-  `--base` option. Check `timds submissions --json` first. With `rollingPublish`
-  enabled, submitting your own session against main can queue a release.
-  For review only, share the preview without submitting when the setting
-  is on or unknown. When authorized to proceed, publish staged media, then run
+  `--base` option. By default, ordinary submissions to main queue a release
+  for every editor with write access to the system, including the cloud
+  agent. Check `rollingPublish` in `timds submissions --json`. For review only, use
+  `timds update` and share the preview if the setting is on or unknown.
+  When authorized to proceed, publish staged media, then run
   `timds submit --note "Describe the change"` (`--message` is accepted too).
   Inspect the receipt even on a nonzero exit. Report any conflicts or
   stale base. A child session submits into its named draft. Submit the
-  draft itself for review against main. For a frozen submission, give the
-  designer its ID and the changed-page links once its Preview is ready.
+  draft itself to send all its changes to main under the same setting.
+  For a frozen submission, give the designer its ID and the changed-page
+  links once its Preview is ready.
 - If submit returned a publication ID, report both IDs, check the release
   with the printed `timds publication show` command and skip manual publication.
   For manual releases a publisher can use Studio or `timds publish`.

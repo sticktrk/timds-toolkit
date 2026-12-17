@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- Check `timds submissions` or `timds_submissions` before submitting hosted
-  work. They show current submissions and whether rolling publication is on
-  for your account. If the host queues a release at submit time, the receipt
-  includes its publication ID and a command to check progress.
+- On TimDS Cloud, ordinary submissions to main queue a release by default
+  for all editors with system write access, including the cloud agent.
+  A publisher can turn off Rolling publish in Studio for manual review.
+  `timds submissions` and `timds_submissions` show the system setting and
+  current submissions. When submit queues a release, the receipt includes
+  its publication ID and a command to check progress.
 
 - EmDash template 14 pins EmDash and its Cloudflare adapter to 1.8.0.
   Existing sites keep their own lockfiles. See the [site upgrade steps](docs/emdash.md#upgrading-emdash).
