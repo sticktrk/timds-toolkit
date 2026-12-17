@@ -23,10 +23,10 @@ npm script, runs `npx --yes @dtconcepts/timds@latest <command>` (or a global
 install of `@dtconcepts/timds@latest`); always `@latest`, never a pinned
 version. Below, `timds` stands for whichever applies. The session commands
 are `timds start`, `join`, `pull`, `update`, `submit`, `claim`,
-`active-work`, `whoami`, `systems`, `principals`, `draft create|list|close`,
+`active-work`, `submissions`, `whoami`, `systems`, `principals`, `draft create|list|close`,
 and `sessions close`. When the human names a design system you have no id
 for, `timds systems` lists every system the signed-in person can see.
-Outside a session workspace, `active-work`, `principals`, `draft` and
+Outside a session workspace, `active-work`, `submissions`, `principals`, `draft` and
 `rollback` need `--system-id ID`. They fall back to the saved login host,
 like `start`, `join`, `whoami` and `systems`; `--portal-url URL`,
 `TIMDS_PORTAL_URL` and a workspace provider take precedence, in that order.
@@ -46,8 +46,26 @@ session to join or the human asks for a new one. If the host refuses the join
 session: report the id from `timds whoami` so the owner can invite it, and do
 not start a separate session as a workaround.
 
-A session you started alone needs no claim and no update: edit, check, and
-`timds submit --note INTENT` sends the work. In a shared session (one you
+### Choose the hosted handoff
+
+Read the system's `rollingPublish` in `timds submissions --json` before
+submitting to main. The default is on. Check the actual value even if
+older workspace notes say every submission waits for review.
+
+- **True** — ordinary submissions to main auto-publish for editors with
+  system write access, even with `canPublish: false`. Review the whole
+  session. Submit only for an authorized release. For feedback, save with
+  `timds update --note INTENT`, share the preview and stop.
+- **False** — submit for a frozen Preview. A publisher must explicitly
+  release the reviewed submission.
+- **Unavailable** — check Studio. Keep review-only work at `timds update`.
+
+Submitting into a draft integrates changes there. Submitting the draft
+itself sends the combined work to main under the same setting. Managed
+workflows and customer approvals keep their own rules.
+
+An authorized `timds submit --note INTENT --json` sends the work without
+a prior update. In a shared session (one you
 joined, a draft, or one whose `timds status` lists another member), read
 active work with `timds active-work` before editing, then claim the
 intended paths with the human's intent:
@@ -102,10 +120,12 @@ one. An owner or publisher invites a second principal with
 `timds join SESSION --principal-id ID`; that member runs `timds join SESSION`
 to attach. `timds whoami` gives the caller's own principal id and
 `timds principals` lists who can be invited. `timds sessions close` closes the
-workspace's session, only when the human asks. Return the `Preview:`
-addresses `timds submit` prints, which open the frozen submission on the
-pages the session changed, with the work receipt. When taking the change live
-is part of the assignment, use the submission ID from that receipt.
+workspace's session, only when the human asks. Return the submission ID
+and its Preview links. If the receipt includes `submission.publicationId`,
+save both IDs and skip manual publication. Use `checkCommand` or
+`timds publication show PUBLICATION_ID` to check the outcome. For a lost
+receipt, look up the submission with `timds submissions --json` and
+`timds active-work --json` before retrying.
 Never put access tokens in source or session metadata.
 
 ### Publish a frozen submission
@@ -114,7 +134,7 @@ In a system agent wake follow the supplied `TOOLS.md` and unattended
 publication procedure. Report the publication and submission IDs on
 acceptance. Follow the job only when the assignment calls for it.
 
-On a workstation, review `timds publish --submission ID --dry-run` and
+For manual publication on a workstation, review `timds publish --submission ID --dry-run` and
 confirm `timds publish --submission ID` with that same ID. An authorized
 noninteractive caller can add `--yes --no-wait`. The `Publication` line
 confirms acceptance. Keep both IDs. Use the printed `timds publication show

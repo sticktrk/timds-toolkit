@@ -34,6 +34,11 @@ the maps once the record exists, not the generated views. Checks may rebuild
 the generated artifact in `dist/`; that does not grant upgrade permission to
 rewrite authored pages, styles, documentation, components or `timds.json`.
 
+`init` writes a Design System's `README.md` and `AGENTS.md` only when missing.
+`upgrade` preserves both files. If you use TimDS Cloud, check
+older submission instructions against [Auto-publish on submit](timds-cloud.md#auto-publish-on-submit).
+The host applies the system's Rolling publish setting even to older clients.
+
 Consumer repositories have their own smaller boundary: the two consumer
 skills, the preview, designer-change and designer-run workflows, their helpers
 in `.github/timds/`, the TimDS launch and MCP entries, and the installation record. Upgrade retains the product manifest, Design System

@@ -8,6 +8,29 @@ documented in the host repository. The [standalone toolkit](../README.md) also w
 [session commands](#hosted-design-sessions), [operating system agents](#operating-system-agents)
 or [publication recovery](#hosted-publication-and-session-recovery).
 
+## Auto-publish on submit
+
+**Check `rollingPublish` with `timds submissions --json` before submitting
+to main.** Ordinary submissions auto-publish only when it is `true`. An
+editor with system write access can then queue a release even without
+manual publish rights. This includes the hosted designer and system agents.
+Review the whole session first. Everyone's saved edits go into the same
+release. When `false`, submissions wait for a publisher. If unavailable,
+check Studio and use `timds update` for feedback.
+
+| Goal | What to do |
+| --- | --- |
+| Share work for feedback | Run `timds update --note "Describe the change"` and share the session preview. Updates and checks never publish. |
+| Get a frozen Preview for manual review | Confirm Rolling publish is off before submitting to main. A publisher reviews the submission and decides when to release. |
+| Release the change | With Rolling publish on, run `timds submit --note "Describe the change"`. Follow the printed `timds publication show` command. |
+| Contribute to a shared draft | Submit from a child session started with `--draft NAME`. The work stays in the draft. Submitting the draft itself to main follows the system setting. |
+
+Rolling publish defaults to on. A human publisher or administrator
+with write scope can change it in Studio for **future submissions**. Turning
+it off leaves queued releases running. Turning it on leaves existing reviews
+waiting for a publisher. The host applies this policy even to older clients.
+See [permissions, exceptions and receipt recovery](#hosted-publication-and-session-recovery).
+
 ## Getting started with a hosted system
 
 Use the host URL supplied by your Studio installation. An agent signs in
@@ -22,8 +45,15 @@ npx --yes @dtconcepts/timds@latest doctor --json
 npx --yes @dtconcepts/timds@latest dev
 # After editing:
 npx --yes @dtconcepts/timds@latest check
-npx --yes @dtconcepts/timds@latest submit --note "Describe the change" --json
+# Check Rolling publish before deciding whether to submit.
+npx --yes @dtconcepts/timds@latest submissions
 ```
+
+Use the [workflow above](#auto-publish-on-submit) to share a preview or
+release the work. The reminders in `start`, `join` and `submit --dry-run`
+explain both modes. Run `timds submissions` to read the current setting and
+see the matching next step. A dry run prepares the local change set without
+sending it.
 
 If the workspace has no lockfile, use `npm install` instead of `npm ci`.
 Below, `timds` is shorthand for that hosted invocation. In a local/Git npm
@@ -63,7 +93,11 @@ the hosted skill (`timds-<system>`, rendered from
 filled in) into `.agents/skills/`, `.claude/skills/` and `.cursor/skills/`.
 Run once per system. Without the host and system flags a fresh install
 writes only the system-independent skills. A repeat install refreshes
-previously recorded systems too. The hosted folder name uses the normalized
+previously recorded systems too. If your agent assumes every submission
+needs a separate publish command, rerun the install in the original folder
+and have it reread the system's skill before submitting.
+
+The hosted folder name uses the normalized
 last segment of the system id. Two systems named `example/core` and
 `other/core` both use `timds-core`. The new selection takes that slot.
 Use separate installation folders or a source UUID for a distinct name.
@@ -133,10 +167,11 @@ sign-in command and `--portal-url` remedy; they never fall back to git.
 
 Humans direct work and use `login`, `status` and `history`. Agents write with
 the CLI commands below, which the hosted skill (`timds skills install`)
-teaches them. `publish` and `rollback` belong to whoever holds the publisher's
-right on the system, a person or an agent; the hosted skill tells an agent
-to publish when taking the change live is part of its work. The MCP tools `timds_start`,
-`timds_pull`, `timds_submit`, `timds_update`, `timds_sessions_close`,
+teaches them. With Rolling publish on, ordinary submissions to main can
+[queue a release](#hosted-publication-and-session-recovery) for any editor
+with system write access. Manual `publish` and `rollback` require the
+publisher's right on the system. The MCP tools `timds_start`,
+`timds_pull`, `timds_submissions`, `timds_submit`, `timds_update`, `timds_sessions_close`,
 `timds_claim`, `timds_active_work`, `timds_join`, `timds_whoami`,
 `timds_systems`, `timds_principals`, and `timds_draft_create|list|close` expose the same
 operations for hosts and MCP clients, beside `timds_status`,
@@ -153,7 +188,7 @@ A host advertising
 and a temporary `127.0.0.1` callback. The CLI registers a public client when the
 host permits it; otherwise supply its registered `--client-id`. It requests the
 host's advertised `timds:read`, `timds:write` and `offline_access` scopes for
-`<host-origin>/api/timds`; publication still requires a publisher grant.
+`<host-origin>/api/timds`. Manual publication requires a publisher grant.
 
 Interactive login opens the browser and always prints the authorization URL.
 Use `--no-browser` to open that URL yourself on the same machine; a remote shell
@@ -185,7 +220,10 @@ timds login --portal-url https://YOUR-HOST
 timds status
 timds history
 
-# Publisher's right (a person or an agent)
+# Check Rolling publish for this system.
+timds submissions --system-id example/core
+
+# Manual publication and rollback (publisher required)
 timds publish --submission SUBMISSION_ID --dry-run
 timds publish --submission SUBMISSION_ID --yes  # add --no-wait to return on acceptance
 timds publication show PUBLICATION_ID
@@ -281,7 +319,7 @@ timds agent status --agent tokens --system-id example/core
 timds agent snapshot --out ./token-snapshot --agent tokens --system-id example/core
 timds agent log --agent tokens --system-id example/core
 timds agent note 'Review the button tokens this week' --agent tokens --system-id example/core --event-id 3f1c2a9e-5b7d-4e8f-9a0b-1c2d3e4f5a6b
-timds agent task 'Review the button tokens and record the submission number.' --agent tokens --system-id example/core
+timds agent task 'Improve the button tokens. Save with timds update and share the preview. Stop before submitting.' --agent tokens --system-id example/core
 timds agent withdraw 14 --reason 'Superseded by the new palette.' --yes --agent tokens --system-id example/core
 timds agent standing 'Write alt text for every image.' --agent tokens --system-id example/core
 timds agent lift 21 --reason 'Covered by the charter now.' --yes --agent tokens --system-id example/core
@@ -684,16 +722,37 @@ does not offer the system event stream; it may need an update."
 
 For hosted submissions with a `CHANGELOG.md`, describe the change under
 `## Unreleased`, including a change confined to the workspace site. The
-site-only exception applies to Git submissions. Submitting into a draft
-integrates the change there. To publish the combined work, join and submit
-the draft session itself.
+site-only exception applies to Git submissions.
 
-Use the same reviewed `--submission ID` for dry run and publication.
+**Check the setting before submitting.** Run `timds submissions` in the session
+folder or add `--system-id ID --portal-url URL` outside it. CLI `--json` and
+the toolkit MCP tool `timds_submissions` report the system's `rollingPublish`
+and your manual publish rights (`canPublish`) separately. With
+`rollingPublish: true` and `canPublish: false`, your submission can still
+[auto-publish](#auto-publish-on-submit) if you have system write access.
+A session invitation alone is insufficient. Managed workflows, product
+submissions and customer approvals keep their own release rules.
+
+An older host may omit the setting, shown as `unavailable`. An older CLI
+may lack `submissions`. Check Studio in either case. For feedback only, use
+`timds update` or `timds_update` and share the preview.
+
+**When submit queues a release**, save both IDs and skip `timds publish`.
+The CLI prints the publication ID and a host-specific `publication show`
+command. JSON and the `timds_submit` tool return `submission.publicationId`
+and `checkCommand`. Submit returns on acceptance. A successful release
+closes the session. Check the status with `timds publication show PUBLICATION_ID`
+before reporting success. If the response was lost, check `timds submissions` for
+a current candidate, then `timds active-work --json` for publication
+events before retrying.
+
+**For manual publication**, use the same reviewed `--submission ID` for
+dry run and publication.
 Without it the CLI looks up the session's candidate again, which can
 change between commands. For rollback, replace `CURRENT_ID` with the
 reviewed dry run's `currentVersionId`. Stop if the release changed.
 
-Publication waits up to 30 minutes for the host's final result, including
+By default, `timds publish` waits up to 30 minutes for the host's final result, including
 automatic retries while session cleanup is `closing`. A cleanup error records
 the latest attempt. When the wait times out, the CLI prints the read-only
 `publication show` command for that publication and host. If cleanup is
@@ -805,7 +864,8 @@ the link's origin selects the host unless `--portal-url`
 does, the CLI signs in to that host first when this machine has no credential
 for it, and without `--root` the session lands in a new `./session-<first 8
 characters of the id>` folder instead of the current one. A member sends work
-to the shared session with `update` and freezes it for review with `submit`. Agent principals must supply the human
+to the shared session with `update`. A `submit` targeting main may queue
+the whole session for release. Agent principals must supply the human
 intent as `note` on every update and submission; history retains it and the
 acting principal. No session expires: only an explicit close or a publication
 ends one. A draft is a named session, and a session started with `--draft`
@@ -821,8 +881,9 @@ Further changes require another explicit call. Conflicts have
 `--resolve PATH#KEY=mine|theirs` resolves only that key. The host verifies
 `mainRevision` so a resolution cannot silently overwrite newer work.
 
-Hosted `submit` freezes a submission and preview; it does not open a pull
-request. `publish` selects the latest submission unless `--submission` is
+Hosted `submit` freezes a submission and preview and can [queue a
+release](#hosted-publication-and-session-recovery). For manual publication,
+`publish` selects the latest submission unless `--submission` is
 provided, rechecks current main and the publisher grant, and requires
 confirmation (`--yes` for automation). `--dry-run` reports conflicts and
 checks without publishing. `rollback VERSION` also requires a publisher
@@ -928,10 +989,9 @@ npm run timds -- assets pull founder-interview
 
 This section applies to the legacy portal only. A TimDS host has no
 `POST /api/timds/publish` route, no **Automatic updates** setting and no
-`awaiting-operator` result: it publishes submissions. A session's submitted
-change is published from Studio, or with `timds publish` against the host as
-[Hosted design sessions](#hosted-design-sessions) describes. The rest of this
-section is for systems still released through the portal.
+`awaiting-operator` result. See [hosted publication](#hosted-publication-and-session-recovery)
+for rolling and manual publication. The rest of this section is for systems
+still released through the portal.
 
 After the source commit reaches the connected repository's source branch, an
 operator can release its exact build:
@@ -1269,6 +1329,7 @@ and `X-TimDS-API-Version: 1`:
 | GET/POST | `/api/timds/design-systems/:id/stream/senders` | List the stream's senders, or create `{key,kind}` with kind `http` or `email` |
 | POST | `/api/timds/design-systems/:id/stream/senders/:key/deletion` | `{apiVersion:1}`; remove the sender and close its address |
 | POST | `/api/timds/sessions/:id/close` | `{apiVersion:1}` |
+| GET | `/api/timds/design-systems/:id/submissions?current=true` | Current candidates, manual publish rights and optional system-wide `rollingPublish` setting |
 | POST | `/api/timds/submissions/:id/publish` | `{apiVersion:1, preflight?, dryRun?, kitApprovalId?}` |
 | GET | `/api/timds/publications/:id` | Publication progress and result |
 | GET/POST | `/api/timds/sources/:sourceId/consumers` | List followers or register one |
@@ -1298,8 +1359,8 @@ expiresAt?}` and `files`; a TimDS host always answers `expiresAt: null`,
 since its sessions never expire. Update/submit conflicts carry
 `conflicts:[{path,key?,base,mine,theirs}]` and
 `mainRevision`; successful updates return the merged fork snapshot. Submit
-returns the updated session and a submission with its `previewUrl`, and can
-omit `files` when the submitted local snapshot is unchanged by the host.
+returns the updated session and a submission with its `previewUrl` and optional
+`publicationId`. It can omit `files` when the submitted local snapshot is unchanged by the host.
 Snapshots are capped at 4,000 files and 50 MiB of raw content, with at most
 10 MiB per file. A submitted change set remains capped at 10 MiB total. Nested
 `.gitignore` rules exclude new ignored files while already tracked snapshot

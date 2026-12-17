@@ -844,7 +844,20 @@ at the repository root has the detail.
   original into the ignored local workspace, and
   `__TIMDS_CLI__ assets backfill-metadata` to repair older records from stable
   public URLs without re-uploading them.
-- For an authorized hosted release, review `__TIMDS_CLI__ publish --submission ID --dry-run`
+- **Check `rollingPublish` with `__TIMDS_CLI__ submissions --json`.**
+  Ordinary submissions to main auto-publish only when it is on. Any editor
+  with system write access can then queue a release of the whole session,
+  including other members' saved edits. Review them first.
+  Submitting into a draft only integrates the changes there. Submitting the
+  draft itself to main follows the same system setting.
+- For review only, use `update --note INTENT` and share the preview if
+  Rolling publish is on or unknown. When off, submit for a frozen Preview
+  and stop for review. A human publisher can change the setting in Studio.
+- If `submit` returns `submission.publicationId`, save the submission and
+  publication IDs. Follow the printed `publication show` command to check
+  the result. The release can still fail. Skip manual publication for queued work.
+- Manual publication and rollback require publisher rights. For an authorized
+  manual release, review `__TIMDS_CLI__ publish --submission ID --dry-run`
   from the session and confirm the same submission with `__TIMDS_CLI__ publish --submission ID`.
   If using `--yes --no-wait`, keep the returned publication ID. Acceptance
   starts the job. `publication show PUBLICATION_ID` reports its outcome and
@@ -862,17 +875,17 @@ at the repository root has the detail.
   Feed and sever cannot run in a hosted session. Before publishing a severed
   hosted source, the host must also update its catalog lineage; local sever
   does not perform that operation.
-- Hosted sessions: humans direct work and inspect status/history; whoever
-  holds the publisher's right, a person or an agent, publishes and rolls
-  back. Follow the installed system-specific hosted skill and the Cloud
-  reference linked above. The agent runs the CLI to start or join a session,
-  edits, checks, and sends `submit --note INTENT`. If `CHANGELOG.md` exists,
-  hosted `submit` requires an Unreleased note even for site-only work.
-  In a shared session it
-  first reads `active-work`, claims paths with `claim --on GLOB,... --note
-  INTENT`, and shares work in progress with `update --note INTENT`. Claims
-  are advisory. A named draft has members and no expiry; `start --draft NAME`
-  targets it. Use `status --json` and `history --json` to inspect the session.
+- Follow the installed system-specific hosted skill and the Cloud reference
+  linked above. Start or join a session, edit and check the work. If Rolling
+  publish is unknown, check Studio before submitting. When it is on, use
+  `submit --note INTENT` to main only when authorized to release.
+  When `CHANGELOG.md` exists, hosted `submit`
+  requires an Unreleased note even for site-only work.
+  In a shared session, first read `active-work`, claim paths with
+  `claim --on GLOB,... --note INTENT`, and share work in progress with
+  `update --note INTENT`. Claims are advisory. A named draft has members
+  and no expiry. `start --draft NAME` targets it. Use `status --json` and
+  `history --json` to inspect the session.
   Resolve exactly the returned conflict with
   `update --resolve 'PATH#KEY=mine|theirs' --note INTENT`; never replace
   unrelated changes. Show the human the local preview (`dev`) at the

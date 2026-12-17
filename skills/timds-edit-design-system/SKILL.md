@@ -7,7 +7,9 @@ description: Edit repository-owned TimDS design systems in either a standalone d
 
 For Git work, edit the client repository supplied by the user. For a hosted
 session, use the [TimDS Cloud reference](references/timds-cloud.md) before
-starting. Skip workstation setup and Git submission in a system agent wake.
+starting. Check Rolling publish before submitting to main. When it is on,
+submission can release the whole session. Skip workstation setup and Git
+submission in a system agent wake.
 
 ## Installation mode
 
@@ -651,7 +653,7 @@ request or deploy the consumer without separate authorization. If
 to the declared consumer repository, report that setup requirement rather than
 copying a workstation credential into GitHub Actions.
 
-## Submit only when requested
+## Submit in Git only when requested
 
 When `CHANGELOG.md` exists, Git `submit` requires a note under `## Unreleased`
 unless the branch and working tree change only the workspace site.
@@ -695,6 +697,12 @@ covers:
 - Hosted sessions include `start`, `join`, `claim`, `update`, `submit`, drafts
   and conflicts. Use the TimDS CLI only. When `CHANGELOG.md` exists, hosted
   `submit` requires an Unreleased note even for site-only work.
+- Read `rollingPublish` with `timds submissions --json`. When true, ordinary
+  submissions to main queue a release for editors with write access. For
+  review only, use `timds update` and share the preview if the setting is on
+  or unknown. When false, submit for review and leave publication to a
+  publisher. If `submission.publicationId` is present, follow that release
+  and skip `timds publish`.
 
 When the hosted skill for the system (`timds-<system>`) is installed, follow it
 for the session flow.

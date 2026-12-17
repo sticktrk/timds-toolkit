@@ -1419,6 +1419,14 @@ calls the host's public API (`@dtconcepts/timds/hosted`, session API version
 without it. The full command reference is
 [docs/timds-cloud.md](docs/timds-cloud.md).
 
+**Check [Rolling publish](docs/timds-cloud.md#auto-publish-on-submit) before
+submitting to main.** Run `timds submissions` to see the current setting.
+Ordinary submissions auto-publish only when Rolling publish is on. This
+queues the whole session, including collaborators' saved edits, even
+for editors without manual publish rights. For review only, use
+`timds update` and share the preview when the setting is on or unknown.
+When off, submit for a frozen Preview and leave the release to a publisher.
+
 **Sign in.** `timds auth login` (also `timds login`) selects `--portal-url`
 first, then the nearest session's recorded host (or the workspace's hosted
 `provider.url` outside a session), then
@@ -1433,7 +1441,7 @@ select the same host.
 **Hosted sessions.** A `provider` of `{ "kind": "hosted", "url": "..." }` in
 `timds.json` selects the host API instead of Git. Humans direct the work and
 use `login`, `status` and `history`, or Studio; agents write with
-`start`, `join`, `pull`, `update`, `submit`, `claim`, `active-work`,
+`start`, `join`, `pull`, `update`, `submissions`, `submit`, `claim`, `active-work`,
 `whoami`, `systems`, `principals`, `draft create|list|close` and
 `sessions close`. `publish` and `rollback` are for whoever holds the
 publisher's right on the system, a person or an agent:
@@ -1446,8 +1454,14 @@ npm ci
 npx --yes @dtconcepts/timds@latest dev
 # After editing:
 npx --yes @dtconcepts/timds@latest check
-npx --yes @dtconcepts/timds@latest submit --note "Describe the change" --json
+# Check whether submitting to main will start a release.
+npx --yes @dtconcepts/timds@latest submissions
 ```
+
+When authorized to release, or to submit for review with Rolling publish off, run
+`npx --yes @dtconcepts/timds@latest submit --note "Describe the change" --json`.
+If the receipt includes `submission.publicationId`, run the returned
+`checkCommand` to follow that release and skip manual publication.
 
 **[System agents](docs/timds-cloud.md#operating-system-agents).** A host
 administrator can manage up to 25 agents per Design System. Each starts
@@ -1558,16 +1572,15 @@ Hosted creation through `systems create` is not an implemented command.
 The `live` block in `timds.json` opts a system into native
 hot module replacement in hosted live previews.
 
-**Publish.** In a hosted workspace, `timds publish` publishes the latest
+**Manual publication.** In a hosted workspace, `timds publish` publishes the latest
 submission (or `--submission`) after rechecking current main and the
 publisher grant, and requires confirmation (`--yes`; `--dry-run` reports
 conflicts and checks without publishing); `timds rollback VERSION` also
 requires a publisher and confirmation. Hosted `publish` prints the
 publication id once the host accepts it; `--no-wait` returns then instead
 of waiting, and `timds publication show PUBLICATION_ID` reads that
-publication's state later without changing anything. A TimDS host publishes submissions
-only: a session's submitted change, from Studio or with `timds publish`
-against the host. In a Git checkout, `timds publish` builds and checks,
+publication's state later without changing anything. In a Git checkout,
+`timds publish` builds and checks,
 pushes `artifact.publishRef`, and asks the legacy portal to promote that
 exact build with an operator token; that path applies to the legacy portal
 only, and a TimDS host has no such route. `extract --publish` uploads

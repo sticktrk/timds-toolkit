@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- TimDS Cloud skills and prompts now tell agents to check Rolling publish
+  before submitting to main. When on, submit queues the whole session for
+  release and `update` shares a preview for review. When off, submit waits
+  for a publisher. `timds submissions` and `timds_submissions` show the
+  setting. The CLI explains the two paths on start, join and dry run.
+  Agents use the publication ID on a queued submission to check progress
+  without starting a second release.
+
 - EmDash template 14 pins EmDash and its Cloudflare adapter to 1.8.0.
   Existing sites keep their own lockfiles. See the [site upgrade steps](docs/emdash.md#upgrading-emdash).
 

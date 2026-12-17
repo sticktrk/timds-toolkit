@@ -178,6 +178,7 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     principals: (id) => request("GET", `/${encodeURIComponent(id)}/principals`, undefined, 'design-systems'),
     rollback: (id, input) => request("POST", `/${encodeURIComponent(id)}/rollback`, input, 'design-systems'),
     activeWork: (id) => request("GET", `/${encodeURIComponent(id)}/active-work`, undefined, 'design-systems'),
+    submissions: (id) => request("GET", `/${encodeURIComponent(id)}/submissions?current=true`, undefined, 'design-systems'),
     claim: (id, input) => request("POST", `${sessionPath(id)}/claims`, input),
     join: (id, input = {}) => request("POST", `${sessionPath(id)}/join`, input),
     draftCreate: (id, input) => request("POST", `/${encodeURIComponent(id)}/drafts`, input, 'design-systems'),
@@ -705,7 +706,7 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   // enclosing hosted workspace) is run from anywhere, the way the hosted
   // skill does before a workspace exists, so it falls back to the saved
   // login the way start, join, whoami and systems do.
-  const systemScoped = ["active-work", "principals", "draft-create", "draft-list", "draft-close", "rollback", ...SYSTEM_AGENT_COMMANDS].includes(command);
+  const systemScoped = ["active-work", "submissions", "principals", "draft-create", "draft-list", "draft-close", "rollback", ...SYSTEM_AGENT_COMMANDS].includes(command);
   const siteCommand = ["site-show", "site-retry", "site-content"].includes(command);
   const explicitSite = siteCommand && sourceId !== undefined;
   const explicitTarget = explicitSite || command === "publish" && Boolean(submission);
@@ -747,9 +748,15 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
     if (!selectedSystem) throw new Error("Provide --system-id or run inside a hosted design system");
     return systemAgentRequest(command, host, selectedSystem, agent);
   }
-  if (["active-work", "principals", "draft-create", "draft-list", "draft-close"].includes(command)) {
+  if (["active-work", "submissions", "principals", "draft-create", "draft-list", "draft-close"].includes(command)) {
     if (!selectedSystem) throw new Error("Provide --system-id or run inside a hosted design system");
     if (command === "active-work") return host.activeWork(selectedSystem);
+    if (command === "submissions") {
+      const { apiVersion, canPublish, rollingPublish, submissions } = await host.submissions(selectedSystem);
+      // Keep diffs and publication logs out of the CLI and MCP status check.
+      return { apiVersion, canPublish, rollingPublish, submissions: submissions.map(({ id, sessionId, status, publication, publicationId }) =>
+        ({ id, sessionId, status, publicationId: publication?.id ?? publicationId })) };
+    }
     if (command === "principals") return host.principals(selectedSystem);
     if (command === "draft-list") return host.draftList(selectedSystem);
     if (command === "draft-close") return host.draftClose(selectedSystem, sessionId || name);
@@ -773,7 +780,7 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
       if (!state?.session?.id) throw new Error('No TimDS session here; provide --submission ID or run timds start first.');
       const status = await host.status(state.session.id);
       selectedSubmission = status.submissions?.find(item => ['submitted', 'publishing', 'published'].includes(item.status))?.id;
-      if (!selectedSubmission) throw new Error('This session has no submission to publish; run timds submit first.');
+      if (!selectedSubmission) throw new Error(`This session has no submission to publish. Check Rolling publish with ${hostedCliCommand()} submissions. If it is on, submitting to main can release the whole session.`);
     }
     const kit = kitApprovalId === undefined ? {} : { kitApprovalId };
     const checked = await host.publish(selectedSubmission, { preflight: !dryRun, dryRun, ...kit });
@@ -879,7 +886,8 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
     validateSession(result.session);
     if (result.files) decodeFiles(result.files);
     await writeState(selected, { apiVersion: HOST_API_VERSION, provider, session: result.session, files: result.files || encodeFiles(files) });
-    return result;
+    const id = result.submission?.publicationId;
+    return id ? { ...result, checkCommand: publicationCheckCommand(hostedCliCommand(), id, provider.url) } : result;
   }
   if (command === "update") {
     const resolvedPaths = typeof resolve === "string" ? [resolve] : resolve;

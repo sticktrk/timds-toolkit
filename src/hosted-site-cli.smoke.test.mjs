@@ -242,6 +242,45 @@ test("site show honors an explicit source and host from another host's session",
   assert.equal(local.requests.length, 0);
 });
 
+test("an editor without manual publish rights can follow a rolling publication without publishing twice", async t => {
+  let rollingPublish = true;
+  const list = `/api/timds/design-systems/${encodeURIComponent(systemId)}/submissions?current=true`;
+  const f = await fixture(t, ({ url, method }) => {
+    if (url === list && method === "GET") return { payload: { canPublish: false, rollingPublish, submissions: [] } };
+    if (url === sessionRoute + "/submit" && method === "POST") return { payload: {
+      session: { ...f.session, baseRevision: oldCommit },
+      submission: { id: submissionId, ...(rollingPublish ? { publicationId } : {}) },
+    } };
+    if (url === publicationRoute && method === "GET") return { payload: { publication: { id: publicationId, status: "queued" } } };
+  });
+  const settings = await f.run("submissions", "--json");
+  assert.equal(settings.code, 0, settings.stderr);
+  const { canPublish, rollingPublish: enabled } = JSON.parse(settings.stdout);
+  assert.equal(canPublish, false);
+  assert.equal(enabled, true);
+  const submitted = await f.run("submit", "--note", "Update palette");
+  assert.equal(submitted.code, 0, submitted.stderr);
+  assert.ok(submitted.stdout.includes(submissionId));
+  assert.ok(submitted.stdout.includes(`publication show ${publicationId} --portal-url '${f.portal}'`), submitted.stdout);
+  const receipt = await f.run("submit", "--note", "Update palette", "--json");
+  assert.equal(JSON.parse(receipt.stdout).submission.publicationId, publicationId);
+  const checked = await f.run("publication", "show", publicationId, "--portal-url", f.portal, "--json");
+  assert.equal(JSON.parse(checked.stdout).status, "queued");
+  assert.deepEqual(f.requests.map(row => row.url), [list, sessionRoute + "/submit", sessionRoute + "/submit", publicationRoute]);
+  for (const mode of [false, undefined]) {
+    rollingPublish = mode;
+    const current = await f.run("submissions", "--json");
+    assert.equal(current.code, 0, current.stderr);
+    assert.equal(JSON.parse(current.stdout).rollingPublish, mode);
+    const manual = await f.run("submit", "--note", "Manual review");
+    assert.equal(manual.code, 0, manual.stderr);
+    assert.ok(manual.stdout.includes(submissionId));
+    assert.doesNotMatch(manual.stdout, /publication show/);
+  }
+  assert.match((await f.run("submissions")).stdout, /unavailable/);
+  assert.ok(!f.requests.some(row => row.url === publishRoute));
+});
+
 test("publication show can read by ID independently of the enclosing workspace", async t => {
   let returnedId = publicationId;
   const f = await fixture(t, request => {

@@ -89,7 +89,7 @@ dispatcher over `command` + positional args. `helpText()` in the same file is
 the public inventory (`timds --help`) and every usage line there has a
 branch: `version`, `run`, `init`, the hosted session set (`start`, `pull`,
 `update`, `status`, `history`, `diagnostics`, `sessions close`, `join`, `whoami`,
-`systems`, `principals`, `claim`, `active-work`, `draft create|list|close`,
+`systems`, `principals`, `claim`, `active-work`, `submissions`, `draft create|list|close`,
 `rollback`, `publication show`),
 `site show|retry`, `site content list|read|preview|draft|publish`,
 `site secrets status|set|unset`, `site webhook status|set|unset`,
@@ -265,7 +265,7 @@ hooks })` and `registerDesignSystemReadTools(server, { resolveSystem,
 listSystems, hooks })` so a remote host can mount the same tools with its own
 transport and identity; `mcp.mjs` also exports `registerHostedSessionTools(server,
 { root })`, the `timds_*` session tools (start, join, pull, update, submit,
-claim, active-work, drafts, status, history, publish) over the hosted CLI.
+claim, active-work, submissions, drafts, status, history, publish) over the hosted CLI.
 The stdio runner is a thin wrapper around those. Tool definitions, the
 authored-surface write guard, and the check belong here; transport and draft
 lifecycle belong to the host. The read definitions themselves are in
@@ -494,6 +494,14 @@ leave the full suite to PR CI and do not write unit tests.
   answers with its token), and the session's hosted copy. `check`, the stock
   dev server, `preview`, the hosted commands and `submit` print its lines:
   local first, deep links to the changed pages, never only the front page.
+- Hosted `start`, `join` and `submit --dry-run` explain when submitting
+  to main starts a release. `timds submissions` lists current candidates,
+  reports the system's Rolling publish setting and suggests the matching
+  next step. Only when on do ordinary submissions to main queue a release
+  for all editors with system write access. When off, submit for review.
+  If unknown, check Studio and use `update` for feedback. A hosted `submit` with
+  `submission.publicationId` prints the ID and a host-specific
+  `publication show` command. It makes no extra request to check or publish.
 - `timds publish` selects hosted publication in `src/hosted.mjs` with
   `--submission` or a hosted workspace. `--no-wait` returns on acceptance.
   `timds publication show ID` reports publication status and `timds site show`

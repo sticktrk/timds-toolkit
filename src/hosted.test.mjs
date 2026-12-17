@@ -328,7 +328,7 @@ test("hosted scaffold has Wrangler/noindex, no workflows, and check works withou
 test("MCP exposes hosted commands and principal-authorized publication", () => {
   const names = [];
   registerHostedSessionTools({ registerTool(name) { names.push(name); } });
-  assert.deepEqual(names, ["timds_start", "timds_pull", "timds_submit", "timds_update", "timds_status", "timds_history", "timds_sessions_close", "timds_publish", "timds_claim", "timds_active_work", "timds_join", "timds_whoami", "timds_systems", "timds_principals", "timds_draft_create", "timds_draft_list", "timds_draft_close"]);
+  assert.deepEqual(names, ["timds_start", "timds_pull", "timds_submit", "timds_update", "timds_status", "timds_history", "timds_sessions_close", "timds_publish", "timds_claim", "timds_active_work", "timds_submissions", "timds_join", "timds_whoami", "timds_systems", "timds_principals", "timds_draft_create", "timds_draft_list", "timds_draft_close"]);
 });
 
 test("MCP submission shares the hosted changelog gate", async (t) => {
