@@ -473,10 +473,22 @@ TimDS host, or works in hosted sessions. Media upload and `extract --publish`
 use the hosted session's host, else `--portal-url`, `TIMDS_PORTAL_URL`, an
 optional `media.portalUrl` in `timds.json`, or the host you signed in to.
 
-### Hosted submission publication
+### Auto-publish in hosted sessions
 
-In a hosted workspace or with `--submission ID`, `publish` uses the frozen
-submission. With permission to publish, review `__TIMDS_CLI__ publish --submission ID --dry-run`
+**Check Rolling publish with `__TIMDS_CLI__ submissions`.** When on,
+an editor with system write access submitting ordinary work to main queues a
+release of all saved changes in the session. This includes collaborators'
+edits. Submitting into a draft keeps the changes there. Submitting the
+draft itself to main can release the combined work.
+
+For review only, ask your agent to use `update --note INTENT` and share
+the preview. When Rolling publish is off, a submission waits for a publisher.
+A human publisher can change the setting in Studio for future submissions.
+When `submit` returns a publication ID, follow the printed `publication show`
+command to check the result. Skip manual publication for that release.
+
+Manual publication and rollback require publisher rights. To publish a
+reviewed submission manually, run `__TIMDS_CLI__ publish --submission ID --dry-run`
 and confirm `__TIMDS_CLI__ publish --submission ID` for that same ID. For
 unattended publication add `--yes --no-wait`. Save the publication ID from
 the acceptance line and use the printed `publication show` command for its
@@ -549,11 +561,11 @@ Feed and sever run outside hosted sessions. A severed hosted system
 additionally needs its host catalog lineage updated before publication;
 `sever` does not change the host catalog.
 
-Humans direct work and inspect status/history; whoever holds the publisher's
-right, a person or an agent, publishes and rolls back. The agent
-follows the installed hosted skill through the CLI: start or join a session,
-edit, check, and submit with `--note INTENT`. When `CHANGELOG.md` exists,
-hosted `submit` requires an Unreleased note even for site-only work.
+Humans direct work and inspect status and history. The agent follows the
+installed hosted skill to start or join a session, edit and check the work.
+Before submitting with `--note INTENT`, check
+[Rolling publish](#auto-publish-in-hosted-sessions). When `CHANGELOG.md`
+exists, hosted `submit` requires an Unreleased note even for site-only work.
 In a shared session the agent first reads `active-work`, claims paths,
 and shares work in progress with `update`.
 Claims are advisory. A named draft has members and no expiry; `start --draft

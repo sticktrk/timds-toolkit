@@ -532,11 +532,14 @@ rendering checks covered. See `docs/brand-kit.md`.
 
 ## Designers design in the system, developers ship it in the product
 
-The scaffolded `AGENTS.md`, `README.md`, and skills all describe one
-division of labor, and every change here keeps it: designers do all of
-their work in the Design System repository and never run the toolkit
-themselves (the designer skills run it for them); an operator's merge is
-the release; a developer carries each release into the product by moving
+`init` writes `AGENTS.md` and `README.md` only when missing. They belong to
+the client from then on. Keep the templates and managed skills in step.
+Designers do all their work in the Design System and never run the toolkit
+themselves. The designer skills run it for them. An operator's merge
+releases a standalone Git system with managed releases. In the
+TimDS Cloud sections, explain that ordinary submissions to main queue a
+release only when Rolling publish is on and that `update` shares work for review.
+A developer carries each release into the product by moving
 its pin and porting the website designs onto the product's stack. A design
 is the reference a port must match, never the production page. When the
 toolkit gains a command a designer or a developer meets on that path, the

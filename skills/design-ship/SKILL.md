@@ -1,6 +1,6 @@
 ---
 name: design-ship
-description: Finish a design change in a TimDS Design System and send it for review without the designer touching git or the toolkit. Validates the build, reviews the changed pages at desktop and phone widths, writes the release note when needed, and submits through Git or TimDS Cloud. Use when the designer says the change is done, ready, or should be submitted, shipped, or sent for review.
+description: Finish a TimDS design change for review or release. Validate the build, review the pages at desktop and phone widths, write the release note and choose a Git or TimDS Cloud handoff. Check Rolling publish before hosted submission. Use when the designer says done, ready, submit, ship or send for review.
 ---
 
 # Ship a design change
@@ -9,6 +9,9 @@ The designer says "done". You make it reviewable with a clean check, a look
 at the result, a changelog note in their words, and a draft pull request in
 a Git checkout. An operator decides whether to merge or publish the Git
 change, and a developer moves the product's pin.
+
+For a hosted session, read **If you use TimDS Cloud** before choosing a
+handoff. A request for review alone never authorizes an automatic release.
 
 ## Installation mode
 
@@ -88,7 +91,7 @@ Unreleased note whenever `CHANGELOG.md` exists, even for site changes. Versioned
 into the release; systems without a declared version retain them under
 Unreleased. The gate checks only that the section is not empty.
 
-## Submit
+## Submit in a Git checkout
 
 Use a title the designer would recognize in a Git checkout.
 
@@ -105,10 +108,10 @@ submit at all; say so.
 
 ## Report, and say what happens next
 
-Give the designer the pull-request link (or the submission id and its
-`Preview:` addresses) and a two-sentence summary of what is in it. An
-address to look at is the page that changed, never only the system's front
-page. In Git, explain how that change reaches production.
+Give the designer a two-sentence summary and a preview of the page that
+changed. In a hosted session, share the session preview after `update` or
+the submission ID and frozen Preview after `submit`. In Git, share the
+pull-request link and explain how that change reaches production.
 
 1. An operator reviews and merges the pull request. In a standalone system
    with managed releases, merging is the release decision: every accepted
@@ -133,22 +136,32 @@ unless the person asking is authorized to and says so.
 - In a Git checkout, `submit` publishes staged media to the TimDS host first;
   an unauthenticated media publish needs the designer's one-time
   `npm run timds -- auth login`.
-- In a hosted workspace (`timds.json` has a hosted provider, or
-  `.timds/session.json` exists) there is no Git: `timds status` and the
-  `Preview:` lines it prints say what this workspace changed. For a
-  workspace site, run `consumer check --root SITE_PATH` without the Git
-  `--base` option. By default, ordinary submissions to main queue a release
-  for every editor with write access to the system, including the cloud
-  agent. Check `rollingPublish` in `timds submissions --json`. For review only, use
-  `timds update` and share the preview if the setting is on or unknown.
-  When authorized to proceed, publish staged media, then run
-  `timds submit --note "Describe the change"` (`--message` is accepted too).
+
+### Hosted workspaces only
+
+In a hosted workspace (`timds.json` has a hosted provider, or
+`.timds/session.json` exists), use `timds status` and its `Preview:` lines
+to see what changed. For a workspace site, run `consumer check --root SITE_PATH`
+without the Git `--base` option.
+
+- Check `rollingPublish` in `timds submissions --json` before submitting
+  to main. This applies even when `canPublish` is false.
+  - **On** — submit only for an authorized release. It queues the whole
+    session, including collaborators' saved edits. For review only, run
+    `timds update --note "Describe the change"`, share the preview and stop.
+  - **Off** — submit for a frozen Preview. Stop there for review.
+    A release requires a separate publisher action.
+  - **Unknown** — check Studio. Use `timds update` for feedback.
+- When ready to submit, publish staged media, then run
+  `timds submit --note "Describe the change" --json`.
   Inspect the receipt even on a nonzero exit. Report any conflicts or
   stale base. A child session submits into its named draft. Submit the
   draft itself to send all its changes to main under the same setting.
   For a frozen submission, give the designer its ID and the changed-page
   links once its Preview is ready.
-- If submit returned a publication ID, report both IDs, check the release
-  with the printed `timds publication show` command and skip manual publication.
-  For manual releases a publisher can use Studio or `timds publish`.
+- If `submission.publicationId` is present, report both IDs and skip manual
+  publication. Check the outcome with `timds publication show PUBLICATION_ID`.
+  Inside a system agent wake, follow `TOOLS.md` on when to stop. If the
+  expected receipt is missing, look up the submission before retrying.
+  For authorized manual releases a publisher can use Studio or `timds publish`.
   Follow the system's hosted skill for authority, review and verification.

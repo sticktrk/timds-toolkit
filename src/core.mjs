@@ -292,6 +292,7 @@ export function execute(command, options = {}) {
 
 /** The command name to suggest in output: the executable's, or the npm CLI's. */
 const cliName = () => (isBinaryRuntime() ? "timds-cli" : "timds");
+const hostedSubmitHint = () => `Check Rolling publish with ${cliName()} submissions before submitting to main. When on, submit queues the whole session for release. When off, submit sends it for review.`;
 
 async function git(args, repoRoot, options = {}) {
   return execute(["git", ...args], { capture: true, cwd: repoRoot, ...options });
@@ -2451,13 +2452,16 @@ ${STREAM_USAGE}
   login aliases auth login. Authentication uses TIMDS_ACCESS_TOKEN or the saved
   external login; --portal-url explicitly selects a host. systems lists
   accessible systems; start and join materialize a session. update shares
-  edits. By default, ordinary submissions to main queue a release for every
-  editor with system write access, including the cloud agent. A publisher
-  can turn off Rolling publish in Studio for the whole system. Use submissions
-  to check the setting and current submissions. For review only, use update
-  and share the preview.
-  Follow a returned publication ID with publication show. Manual publication
-  and rollback require a publisher grant.
+  edits without publishing. Check rollingPublish with submissions --json.
+  When on, ordinary submissions to main auto-publish the whole session for
+  any editor with write access. For review only, use update and share the preview.
+  When off, submit for review. A publisher releases the submission manually.
+  If unavailable, check Studio. Use update for feedback.
+  A human publisher can change Rolling publish for the whole system in Studio.
+  Submitting into a draft stays in the draft. submit --dry-run prepares the
+  change set locally. If submit returns submission.publicationId, follow it
+  with publication show and skip publish. Manual publication and rollback
+  require a publisher grant.
   Resolve edited file conflicts with --resolve PATH. Keyed
   conflicts use --resolve 'PATH#KEY=mine' or 'PATH#KEY=theirs', repeated per
   conflict. publish and rollback require --yes outside an interactive terminal;
@@ -2874,6 +2878,9 @@ export async function runCli(argv) {
     }
     else if (operation === "submissions") {
       output(`Rolling publish for this system: ${result.rollingPublish === true ? "on" : result.rollingPublish === false ? "off" : "unavailable"}`);
+      if (result.rollingPublish === true) output(`Submitting to main queues the whole session for release. For review only, use ${cliName()} update.`);
+      else if (result.rollingPublish === false) output("Submissions to main wait for a publisher to review and release them.");
+      else output(`Check the setting in Studio before submitting to main. For review only, use ${cliName()} update.`);
       for (const row of result.submissions) output(terminalText(`Submission ${row.id}: ${row.status} (session ${row.sessionId})${row.publicationId ? `  Publication ${row.publicationId}` : ""}`));
     }
     else if (operation === "principals") { for (const principal of result.principals || []) output(`${principal.id}  ${principal.type}  ${principal.name}`); if (!result.principals?.length) output("No principals can be invited into this design system."); }
@@ -2883,15 +2890,17 @@ export async function runCli(argv) {
     if (!options.json && command === "start") {
       output(`Workspace: ${path.resolve(options.root || String(positional[0]).split("/").at(-1))}`);
       output(isBinaryRuntime() ? "Next: cd into the workspace, run timds-cli installation adopt --binary (then --apply), and timds-cli dev." : "Next: cd into the workspace, run npm ci (or npm install if there is no lockfile), then timds dev.");
-      output('Run timds check. When ready to release, run timds submit --note "Describe the change". Check Rolling publish with timds submissions.');
     }
     if (!options.json && command === "join" && !result.conflicts?.length) {
       if (options.principalId) output(`Invited ${options.principalId}. They attach with: timds join ${invitation.sessionId} --root ./NEW-FOLDER`);
       else {
         output(`Workspace: ${path.resolve(joinRoot)}`);
         output(isBinaryRuntime() ? "Next: inspect timds-cli doctor; adopt binary execution explicitly if this source still selects npm." : "Next: run npm ci (or npm install if there is no lockfile) in the workspace, then timds dev.");
-        output('After editing: timds check, then timds update --note "Describe the change" to share it with the session.');
       }
+    }
+    if (!options.json && ["start", "join"].includes(operation) && !options.principalId && !result.conflicts?.length) {
+      output(`After editing, run ${cliName()} check. Use ${cliName()} update --note "Describe the change" to share work in progress.`);
+      output(hostedSubmitHint());
     }
     if (result.applied === false || (command === "rollback" && options.dryRun)) return result;
     return refreshSkillsAfterHostedCommand(result, root);
@@ -3313,7 +3322,7 @@ export async function runCli(argv) {
   if (command === "extract") {
     // A hosted session's host builds and publishes the derived layer itself.
     if (options.publish && (await workspaceProvider(root))?.kind === "hosted") {
-      throw new Error("The session host publishes the machine index for this hosted session. Hosted submissions to main can queue a release by default. Use `timds submissions` to check the system setting and `timds publish` only for manual publication.");
+      throw new Error(`The session host publishes the machine index for this hosted session. ${hostedSubmitHint()} Use ${cliName()} publish only for manual publication.`);
     }
     const workspace = await loadWorkspace(root);
     if (!options.skipBuild) await runWorkspaceCommand(workspace, "build");
@@ -3454,7 +3463,7 @@ export async function runCli(argv) {
       const changedPages = (work?.routes ?? []).map((entry) => previewAddress(frozen, entry.route)).filter(Boolean);
       const previews = changedPages.length ? changedPages : frozen ? [frozen] : [];
       if (options.json) output(JSON.stringify(changedPages.length ? { ...result, preview: { submission: changedPages } } : result, null, 2));
-      else if (result.dryRun) output("Dry run: hosted change set prepared.");
+      else if (result.dryRun) output(`Dry run: hosted change set prepared locally. ${hostedSubmitHint()}`);
       else {
         output(`Submitted ${result.submission?.id || result.session?.id}.${previews.length ? ` Preview: ${previews[0]}` : ""}`);
         if (result.submission?.publicationId) output(`Publication ${result.submission.publicationId}: accepted\nCheck: ${result.checkCommand}`);

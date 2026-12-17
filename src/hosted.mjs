@@ -780,7 +780,7 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
       if (!state?.session?.id) throw new Error('No TimDS session here; provide --submission ID or run timds start first.');
       const status = await host.status(state.session.id);
       selectedSubmission = status.submissions?.find(item => ['submitted', 'publishing', 'published'].includes(item.status))?.id;
-      if (!selectedSubmission) throw new Error('This session has no submission to publish; run timds submit first.');
+      if (!selectedSubmission) throw new Error(`This session has no submission to publish. Check Rolling publish with ${hostedCliCommand()} submissions. If it is on, submitting to main can release the whole session.`);
     }
     const kit = kitApprovalId === undefined ? {} : { kitApprovalId };
     const checked = await host.publish(selectedSubmission, { preflight: !dryRun, dryRun, ...kit });

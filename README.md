@@ -1419,6 +1419,14 @@ calls the host's public API (`@dtconcepts/timds/hosted`, session API version
 without it. The full command reference is
 [docs/timds-cloud.md](docs/timds-cloud.md).
 
+**Check [Rolling publish](docs/timds-cloud.md#auto-publish-on-submit) before
+submitting to main.** Run `timds submissions` to see the current setting.
+Ordinary submissions auto-publish only when Rolling publish is on. This
+queues the whole session, including collaborators' saved edits, even
+for editors without manual publish rights. For review only, use
+`timds update` and share the preview when the setting is on or unknown.
+When off, submit for a frozen Preview and leave the release to a publisher.
+
 **Sign in.** `timds auth login` (also `timds login`) selects `--portal-url`
 first, then the nearest session's recorded host (or the workspace's hosted
 `provider.url` outside a session), then
@@ -1446,11 +1454,14 @@ npm ci
 npx --yes @dtconcepts/timds@latest dev
 # After editing:
 npx --yes @dtconcepts/timds@latest check
-# Optional. Check the system's Rolling publish setting.
+# Check whether submitting to main will start a release.
 npx --yes @dtconcepts/timds@latest submissions
-# Submit when ready to release. Use update to share work in progress.
-npx --yes @dtconcepts/timds@latest submit --note "Describe the change" --json
 ```
+
+When authorized to release, or to submit for review with Rolling publish off, run
+`npx --yes @dtconcepts/timds@latest submit --note "Describe the change" --json`.
+If the receipt includes `submission.publicationId`, run the returned
+`checkCommand` to follow that release and skip manual publication.
 
 **[System agents](docs/timds-cloud.md#operating-system-agents).** A host
 administrator can manage up to 25 agents per Design System. Each starts
@@ -1560,17 +1571,6 @@ source configured for a host; it does not create or register a system there.
 Hosted creation through `systems create` is not an implemented command.
 The `live` block in `timds.json` opts a system into native
 hot module replacement in hosted live previews.
-
-**Rolling publish** is on by default for the whole hosted system.
-Ordinary submissions to main queue a release for every editor with write
-access to the system, including the cloud agent. The same applies when
-submitting a shared draft as a whole. A publisher can turn off Rolling
-publish in Studio for manual review. Check the setting with
-`timds submissions`. For preview only, share work with `timds update`.
-If the receipt shows a publication ID (`submission.publicationId` in JSON),
-follow the printed `timds publication show` command and skip manual
-publication. See [hosted publication](docs/timds-cloud.md#hosted-publication-and-session-recovery)
-for permissions and exceptions.
 
 **Manual publication.** In a hosted workspace, `timds publish` publishes the latest
 submission (or `--submission`) after rechecking current main and the

@@ -1,6 +1,6 @@
 ---
 name: timds-publish-unattended
-description: Publish or roll back a Design System hosted on TimDS when nobody is watching the terminal, such as an agent working on its own, a scheduled job, or a tool call that may be cut off. Start the publication without waiting, tell from what the command printed whether the host accepted it, check a publication or its site deployment later, and find a publication whose id was lost. Use when publishing with --no-wait, when a publish command timed out or ended without a result, or when asked whether a release went live.
+description: Publish or roll back a hosted TimDS Design System without waiting. Check whether Rolling publish already queued a release on submit, follow a publication or site deployment, or recover a missing publication ID. Use for unattended releases, --no-wait, interrupted submissions or publication commands, and questions about whether a release went live.
 ---
 
 # Publish with nobody at the terminal
@@ -22,23 +22,36 @@ only when assigned that work or when the accepting command was interrupted.
 Your own publication and site outcomes never wake you. Arrange another
 trigger if you need one.
 
-## Before you start
+## Check for an automatic release first
 
-- Rolling publish is on by default for the whole system. Ordinary
-  submissions to main, including the whole shared draft, queue a release
-  for editors with current write access to the system, including the
-  cloud agent. A session invitation alone is insufficient. Submitting into
-  a draft only integrates the changes there. Managed workflows and customer
-  approvals keep their own rules.
-- Check `rollingPublish` in `timds submissions --json`. A publisher can turn
-  off Rolling publish in Studio for manual review. For review only, use
-  `timds update` and share the preview if the setting is on or unknown.
-- If submit returned a publication ID (`submission.publicationId` in JSON),
-  save both IDs and skip to [Check a publication](#check-a-publication).
-  If the reply was lost, [find the publication](#when-the-publication-id-is-lost)
-  before trying again.
-- For manual publication, check, submit and publish in order. An intervening
-  `timds update` withdraws the submission until you submit again.
+If you already have a submission, check its receipt before doing anything
+else. **A `submission.publicationId` means the host accepted the release.**
+Record both IDs, skip `timds publish` and [check that publication](#check-a-publication)
+when assigned. This applies even if the setting has changed since submission.
+If the reply was lost, [find the publication](#when-the-publication-id-is-lost)
+before trying again.
+
+For new work, check `rollingPublish` in `timds submissions --json`.
+
+- **On** — an authorized `timds submit --note INTENT --json` to main
+  queues the whole session for editors with system write access. For review
+  only, save with `timds update` and stop before submitting.
+- **Off** — submit for review. Only start a manual publication when
+  authorized to release that exact submission.
+- **Unknown** — check Studio or the wake's `TOOLS.md`. Keep review-only
+  work at `timds update`.
+
+After submitting, check the receipt as above. If an expected publication ID
+is missing, look up the submission before starting any manual publication.
+
+Submitting into a draft keeps the work there. Submitting the draft itself
+to main follows the system setting. Managed workflows and customer approvals
+keep their own rules.
+
+## Before manual publication
+
+- Check that no publication is already queued for the reviewed submission.
+  An intervening edit can require a fresh check, submission and review.
 - Save the submission ID. Review `timds publish --submission SUBMISSION_ID
   --dry-run` for the version, preview and changes. Use that exact ID again
   when publishing, even in a session folder. Another member can replace the
@@ -49,7 +62,7 @@ trigger if you need one.
 - Manual publication needs the publisher's right on the system. A 403 that says so
   is final: report it, do not retry.
 
-## Start the publication
+## Start a manual publication
 
 After review, substitute the saved ID.
 
@@ -118,9 +131,14 @@ one, even after the host retried.
 - `failed`: read the stage and the error. The host may still retry it by
   itself, so read the state again before acting. Request it again only once
   you understand the failure. When the work needs a fix, join the session
-  again, update, submit, and publish the new submission.
+  again, update, recheck Rolling publish and follow the new submission's
+  receipt. A manual retry requires publisher rights.
 
 ## When the publication id is lost
+
+Check `timds submissions --system-id ID --json` for the matching submission
+and its `publicationId`. For an older CLI or a submission no longer listed,
+check recent events.
 
 ```bash
 timds active-work --system-id ID --json

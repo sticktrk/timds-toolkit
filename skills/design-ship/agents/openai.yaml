@@ -1,4 +1,4 @@
 interface:
   display_name: "Ship a design change"
-  short_description: "Validate, review, note, and submit the design change"
-  default_prompt: "Use $design-ship to validate this change, look at it, and submit it for review through this workspace's workflow."
+  short_description: "Validate a design change and share it for review"
+  default_prompt: "Use $design-ship to validate this change for review only. In Git, open a draft pull request. In a hosted session, check Rolling publish. If on or unknown, save with update and share the preview. If off, submit for review."

@@ -62,7 +62,10 @@ standalone system, `design-system/` in an embedded one.
    requested release.
    If you use TimDS Cloud: a hosted system has no Git history in the
    session; `timds history` and the published `changelog.json` are its
-   record.
+   record. When Rolling publish is on, a submission to main can queue a
+   release. When off, a publisher starts it manually. If you have a
+   publication ID, verify it with `timds publication show PUBLICATION_ID`
+   before handing off that version.
 
 If the product already pins the current release and nothing is unreleased,
 say so and stop.

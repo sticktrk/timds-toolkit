@@ -1,19 +1,23 @@
 ---
 name: __SKILL_NAME__
 description: >-
-  Contribute to the __SYSTEM_NAME__ design system (__SYSTEM_ID__) hosted on TimDS at __HOST_ORIGIN__ with the TimDS CLI. Use when asked to join a session, change or check this system, submit work for review, publish a submission, check its publication, or roll back a release.
+  Contribute to the __SYSTEM_NAME__ design system (__SYSTEM_ID__) hosted on TimDS at __HOST_ORIGIN__ with the TimDS CLI. Use to edit or review changes, check Rolling publish, submit work, follow an automatic release, publish manually or roll back.
 ---
 
 # __SYSTEM_NAME__ on TimDS
 
-This design system lives on a TimDS host, not in a repository you have checked
-out. You fetch it into a local workspace with the TimDS CLI, edit the files
-there, check them, and submit the result when ready to release. Ordinary
-submissions to main queue a release by default for every editor. Publish
-manually only if you hold the publisher's right and submit did not already
-queue a release.
-The designer directs the work; you run every command. Never hand the designer
-a command to run, except the one browser sign-in that only they can complete.
+The designer directs the work. You fetch a hosted session, edit and check
+it locally, and run every command except the designer's browser sign-in.
+
+**Before submitting to main, check Rolling publish.** Read `rollingPublish`
+with `timds submissions --json` in the session. Never infer it from
+`canPublish`, an older skill or the system default.
+
+| Setting | Designer wants review only | Designer wants a release |
+| --- | --- | --- |
+| `true` | Save with `timds update --note INTENT`, share the preview and stop. | Check the whole session and submit once. The host queues the release. |
+| `false` | Submit for a frozen Preview and stop for review. | Submit, then follow the manual publication steps with publisher rights. |
+| Missing or unavailable | Save with `timds update` and share the preview. | Check Rolling publish in Studio or follow the wake's `TOOLS.md` before choosing a path. |
 
 - Host: __HOST_ORIGIN__
 - Design System: `__SYSTEM_ID__`
@@ -115,8 +119,8 @@ When the designer asks you to bring someone else into your session,
 lists who can be invited and `timds join <session id> --principal-id <id>`
 invites them; the command prints the attach command they run.
 
-A session you started alone needs nothing more: edit, check and submit, as
-below. Only a shared session (one you joined, a draft, or one where
+In a solo session, edit, check and follow the review or release path above.
+Only a shared session (one you joined, a draft, or one where
 `timds status` lists another member) has other people's work to stay clear
 of. There, before editing anything, run `timds active-work` to see who else
 is working and on which files, then say which are yours with the designer's
@@ -203,9 +207,9 @@ and last wake. The submission Preview covers the Design System. Review the
 site in the live session before submitting because the submission Preview
 excludes it.
 
-After a publication, use the follow command printed by
-`timds publish` to track that exact commit. `timds publish --wait-site`
-can wait inline. For a publication made in Studio, run `timds site show`
+After an automatic release, check `timds publication show PUBLICATION_ID`
+for the release commit and site command. For a manual release,
+`timds publish --wait-site` can wait inline. For a publication made in Studio, run `timds site show`
 to check the requested commit, then `timds site show --wait --commit SHA`
 for that commit. From outside the workspace, add `--source-id UUID` and
 `--portal-url "__HOST_ORIGIN__"`; `timds systems --json` lists source UUIDs
@@ -221,49 +225,45 @@ note under `## Unreleased`, including for changes confined to `site/`.
 Write what changed and where in the designer's words, leading with the
 area. The command's `--note` records intent separately.
 
-Rolling publish is on by default for the whole system. Any editor with
-current write access to the system, including an invited member or the
-cloud agent, can queue a release by submitting ordinary changes to main.
-A session invitation alone is insufficient. Manual publish rights are
-optional for this step. Review the combined changes, including other
-members' edits. Managed workflows and customer approvals keep their own
-rules.
+Ordinary submissions to main auto-publish only when Rolling publish is
+**on**. This applies to every editor with system write access,
+including the hosted designer, even with `canPublish: false`. Membership
+alone is insufficient. Managed workflows and customer approvals keep their
+own rules. A human publisher can change the setting for the whole system.
 
-Check `rollingPublish` in `timds submissions --json` for the system setting.
-`canPublish` describes your manual publish rights. A publisher can turn
-off Rolling publish in Studio for manual review. For review only, if
-the setting is on or unknown, use `timds update` and share the preview
-without submitting.
-
+If the CLI lacks `submissions`, check Studio or the wake's `TOOLS.md`.
+For review of main-bound work while the setting is on or unknown, save
+with `timds update`, share the preview and stop. When on, submit to main
+only for an authorized release. Review all saved edits, including collaborators' changes.
 Once `timds check` passes and the handoff is authorized, run
 
 ```bash
-timds submit --note "<the change, in the designer's words>"
+timds submit --note "<the change, in the designer's words>" --json
 ```
 
-For a session targeting main, this freezes a submission and can start
-publication immediately. Report the submission id and every `Preview:` address.
-When the CLI can identify changed pages it links up to five and reports
-the remaining count. Otherwise it can link to the Preview root.
+Read the receipt even if the command fails. Resolve `stale` or `conflicts`
+before reporting a submission. Report `submission.id` and the changed-page
+links in `preview.submission` or the frozen `submission.previewUrl`.
 
-If submit prints a publication ID (`submission.publicationId` in JSON),
-save both IDs and skip `timds publish`. Follow the printed
-`timds publication show` command to check the outcome. A queued release
-can still fail. If the reply was lost, check `timds submissions` and
-`timds active-work --json` for a publication before retrying.
+- **If the receipt includes `submission.publicationId`**, report both IDs and skip
+  `timds publish`. The release is queued. Use `checkCommand` or
+  `timds publication show PUBLICATION_ID` to verify the outcome. Inside a
+  system agent wake, follow `TOOLS.md` on when to stop.
+- **If an expected ID or the reply is missing**, check `timds submissions --json` for this session
+  and submission, then `timds active-work --json` for publication events.
+  Resolve its status before retrying or starting a manual publish.
+- **If Rolling publish was off** and the submission is awaiting review,
+  stop there unless the designer requested a manual release.
 
 If the session was started with `--draft`, submitting integrates the
 change into that draft. Report the integration. When asked to release the
 whole draft, join the draft session itself, review and check its combined
 changes, and submit from there. The same Rolling publish setting applies.
 
-For manual releases, publishing takes the submission live and deploys
-the workspace site when one exists. Anyone who
-holds the publisher's right on this system can publish, a person or an
-agent, in Studio or with `timds publish`. Publish when taking the change
-live is part of the work you were given and `timds check` passes. With
-Rolling publish off, you can stop after `timds submit` for review. Use
-the id from the submission you reviewed for both commands.
+For an authorized manual release, a person or agent with publisher rights
+can use Studio or `timds publish`. Publication takes the submission live
+and deploys the workspace site when one exists. After `timds check` passes,
+use the ID of the reviewed submission for both commands.
 
 ```bash
 timds publish --submission SUBMISSION_ID --dry-run

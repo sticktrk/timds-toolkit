@@ -322,7 +322,10 @@ Design System. A site in its system's own repository has none of them
 session on this Design System follows the system's own guidance. In a
 hosted session skip Git, branching and pull-request steps throughout.
 Run `consumer check --root __SITE__` without `--base`, check the system,
-and follow the hosted submission procedure.
+and follow the hosted submission procedure. Check `rollingPublish` with
+`timds submissions --json`. When on, submitting to main can release the
+whole session. For review only, use `timds update` if on or unknown.
+When off, the submission waits for a publisher.
 
 ## Make the change
 

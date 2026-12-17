@@ -254,14 +254,16 @@ Neither is a publication. Work only in the Design System the user gave you.
 ## Submit only when asked
 
 Changes stay a draft until the designer asks to hand them off. Hand off only
-when asked and only with a passing or warnings-only check. By default,
-timds_submit queues a release for ordinary submissions to main by any
-editor with system write access, including the cloud agent. A session
-invitation alone is insufficient. The same setting applies to submitting
-a whole draft. Submitting into a draft only integrates changes there.
-Use timds_submissions to check the system's rollingPublish setting. For
-review only, use timds_update and share the preview. Follow the returned
-publication ID and skip timds_publish when a release is already queued.
+when asked and only with a passing or warnings-only check. Read rollingPublish
+with timds_submissions before submitting to main. When true, timds_submit
+can release the whole session for any editor with system write access,
+even with canPublish false. Submit only for an authorized release in that
+mode. When false, submit for review and leave publication to a publisher.
+If the setting is on or unknown and the designer wants only feedback,
+use timds_update and share the preview.
+Submitting into a draft only integrates changes there. Submitting the draft
+itself to main follows the same setting. If submission.publicationId is
+present, follow checkCommand and skip timds_publish.
 Do not merge, manually publish, deploy, upgrade tooling, or roll back
 without authorization.
 
@@ -878,8 +880,9 @@ export function registerHostedSessionTools(server, { root = process.cwd() } = {}
       title: `TimDS session ${command}`,
       description: command === "whoami" ? "Report the signed-in TimDS principal (id, name, type) on this host; a session owner invites that id with timds_join."
         : command === "systems" ? "List every hosted TimDS design system the signed-in principal can see, with its id, name and lifecycle stage when the host supplies it."
-        : command === "submissions" ? "List current submissions and the system's rollingPublish setting. Rolling publish is on by default for editors with system write access. canPublish describes your manual publish rights."
-        : command === "submit" ? "By default, ordinary submissions to main queue a release for every editor with system write access, including the cloud agent. Submitting into a draft only integrates changes. Check the system setting with timds_submissions. For review only, use timds_update. If submission.publicationId is present, follow checkCommand and skip timds_publish."
+        : command === "submissions" ? "Check rollingPublish before submitting to main. True queues a release on submit. False means manual review. If absent, check Studio. canPublish describes your manual publish rights. Lists current submissions and publication IDs."
+        : command === "update" ? "Save changes in the hosted session without publishing. For feedback, share the preview and stop here if rollingPublish is on or unknown."
+        : command === "submit" ? "Check rollingPublish with timds_submissions first. When true, submitting to main queues the whole session for release even without manual publish rights. Use timds_update for review only. When false, submit for manual review. Submitting into a draft stays in the draft. If submission.publicationId is present, follow checkCommand and skip timds_publish."
         : command === "principals" ? "List the people and agents who can be invited into this hosted TimDS design system's sessions."
         : command === "join" ? "Attach this empty workspace to an existing hosted TimDS session by sessionId (from timds_active_work or the human), or pass principalId to invite that principal. Use it instead of timds_start when the human names an open session."
         : command === "publish" ? "Manually publish a reviewed hosted submission. Requires a publisher grant. If timds_submit returned a publication ID, check it instead."
