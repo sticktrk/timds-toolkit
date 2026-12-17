@@ -694,7 +694,9 @@ covers:
   artifact, only when explicitly authorized to release.
 - Hosted sessions include `start`, `join`, `claim`, `update`, `submit`, drafts
   and conflicts. Use the TimDS CLI only. When `CHANGELOG.md` exists, hosted
-  `submit` requires an Unreleased note even for site-only work.
+  `submit` requires an Unreleased note even for site-only work. Check
+  `timds submissions` first. With rolling publication enabled, submit
+  can queue a release. For review only, share the preview without submitting.
 
 When the hosted skill for the system (`timds-<system>`) is installed, follow it
 for the session flow.

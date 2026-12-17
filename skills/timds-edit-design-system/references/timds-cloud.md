@@ -23,10 +23,10 @@ npm script, runs `npx --yes @dtconcepts/timds@latest <command>` (or a global
 install of `@dtconcepts/timds@latest`); always `@latest`, never a pinned
 version. Below, `timds` stands for whichever applies. The session commands
 are `timds start`, `join`, `pull`, `update`, `submit`, `claim`,
-`active-work`, `whoami`, `systems`, `principals`, `draft create|list|close`,
+`active-work`, `submissions`, `whoami`, `systems`, `principals`, `draft create|list|close`,
 and `sessions close`. When the human names a design system you have no id
 for, `timds systems` lists every system the signed-in person can see.
-Outside a session workspace, `active-work`, `principals`, `draft` and
+Outside a session workspace, `active-work`, `submissions`, `principals`, `draft` and
 `rollback` need `--system-id ID`. They fall back to the saved login host,
 like `start`, `join`, `whoami` and `systems`; `--portal-url URL`,
 `TIMDS_PORTAL_URL` and a workspace provider take precedence, in that order.
@@ -45,6 +45,12 @@ session to join or the human asks for a new one. If the host refuses the join
 (`Session not found` or a 403), the signed-in principal has no access to that
 session: report the id from `timds whoami` so the owner can invite it, and do
 not start a separate session as a workaround.
+
+Check `timds submissions --json` before submitting. When `rollingPublish`
+is on, submitting your own session against main can queue a release.
+For review only, if the setting is on or unknown, share the preview without
+submitting. If submit returns a publication ID, keep both IDs, follow the
+printed `timds publication show` command and skip manual publication.
 
 A session you started alone needs no claim and no update: edit, check, and
 `timds submit --note INTENT` sends the work. In a shared session (one you
@@ -114,7 +120,7 @@ In a system agent wake follow the supplied `TOOLS.md` and unattended
 publication procedure. Report the publication and submission IDs on
 acceptance. Follow the job only when the assignment calls for it.
 
-On a workstation, review `timds publish --submission ID --dry-run` and
+For manual publication on a workstation, review `timds publish --submission ID --dry-run` and
 confirm `timds publish --submission ID` with that same ID. An authorized
 noninteractive caller can add `--yes --no-wait`. The `Publication` line
 confirms acceptance. Keep both IDs. Use the printed `timds publication show

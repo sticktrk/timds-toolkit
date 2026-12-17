@@ -22,6 +22,8 @@ npx --yes @dtconcepts/timds@latest doctor --json
 npx --yes @dtconcepts/timds@latest dev
 # After editing:
 npx --yes @dtconcepts/timds@latest check
+npx --yes @dtconcepts/timds@latest submissions
+# If rolling publication is on, submit only when ready to release.
 npx --yes @dtconcepts/timds@latest submit --note "Describe the change" --json
 ```
 
@@ -136,7 +138,7 @@ the CLI commands below, which the hosted skill (`timds skills install`)
 teaches them. `publish` and `rollback` belong to whoever holds the publisher's
 right on the system, a person or an agent; the hosted skill tells an agent
 to publish when taking the change live is part of its work. The MCP tools `timds_start`,
-`timds_pull`, `timds_submit`, `timds_update`, `timds_sessions_close`,
+`timds_pull`, `timds_submissions`, `timds_submit`, `timds_update`, `timds_sessions_close`,
 `timds_claim`, `timds_active_work`, `timds_join`, `timds_whoami`,
 `timds_systems`, `timds_principals`, and `timds_draft_create|list|close` expose the same
 operations for hosts and MCP clients, beside `timds_status`,
@@ -185,7 +187,10 @@ timds login --portal-url https://YOUR-HOST
 timds status
 timds history
 
-# Publisher's right (a person or an agent)
+# Before submitting, check the preference for this account and system.
+timds submissions --system-id example/core
+
+# Manual publication and rollback (publisher required)
 timds publish --submission SUBMISSION_ID --dry-run
 timds publish --submission SUBMISSION_ID --yes  # add --no-wait to return on acceptance
 timds publication show PUBLICATION_ID
@@ -688,7 +693,31 @@ site-only exception applies to Git submissions. Submitting into a draft
 integrates the change there. To publish the combined work, join and submit
 the draft session itself.
 
-Use the same reviewed `--submission ID` for dry run and publication.
+**Before submitting**, run `timds submissions` in the session folder or
+add `--system-id ID --portal-url URL` outside it. This read lists current
+candidates and reports rolling publication for the signed-in account on
+that system. The MCP tool `timds_submissions` and CLI `--json` output expose
+`rollingPublish`. An older host may omit it, shown as `unavailable`.
+Older CLI versions can still trigger a release. If the preference is
+unknown, check it in Studio before submitting review-only work.
+
+Rolling publication is off by default. A publisher can enable it in Studio
+for future submissions on one system. With it on, submitting a session you own
+against main can queue a release, including changes from other members.
+Drafts, submissions by invited members and customer approval flows keep
+their usual process. For review only, share a preview without submitting
+while rolling publication is enabled.
+
+**When submit queues a release**, save both IDs and skip `timds publish`.
+The CLI prints the publication ID and a host-specific `publication show`
+command. JSON and the `timds_submit` tool return `submission.publicationId`
+and `checkCommand`. Submit returns on acceptance. Check the publication
+for the outcome. If the response was lost, check `timds submissions` for
+a current candidate, then `timds active-work --json` for publication
+events before retrying.
+
+**For manual publication**, use the same reviewed `--submission ID` for
+dry run and publication.
 Without it the CLI looks up the session's candidate again, which can
 change between commands. For rollback, replace `CURRENT_ID` with the
 reviewed dry run's `currentVersionId`. Stop if the release changed.
@@ -821,8 +850,9 @@ Further changes require another explicit call. Conflicts have
 `--resolve PATH#KEY=mine|theirs` resolves only that key. The host verifies
 `mainRevision` so a resolution cannot silently overwrite newer work.
 
-Hosted `submit` freezes a submission and preview; it does not open a pull
-request. `publish` selects the latest submission unless `--submission` is
+Hosted `submit` freezes a submission and preview and can [queue a
+release](#hosted-publication-and-session-recovery). For manual publication,
+`publish` selects the latest submission unless `--submission` is
 provided, rechecks current main and the publisher grant, and requires
 confirmation (`--yes` for automation). `--dry-run` reports conflicts and
 checks without publishing. `rollback VERSION` also requires a publisher
@@ -928,10 +958,9 @@ npm run timds -- assets pull founder-interview
 
 This section applies to the legacy portal only. A TimDS host has no
 `POST /api/timds/publish` route, no **Automatic updates** setting and no
-`awaiting-operator` result: it publishes submissions. A session's submitted
-change is published from Studio, or with `timds publish` against the host as
-[Hosted design sessions](#hosted-design-sessions) describes. The rest of this
-section is for systems still released through the portal.
+`awaiting-operator` result. See [hosted publication](#hosted-publication-and-session-recovery)
+for rolling and manual publication. The rest of this section is for systems
+still released through the portal.
 
 After the source commit reaches the connected repository's source branch, an
 operator can release its exact build:
@@ -1269,6 +1298,7 @@ and `X-TimDS-API-Version: 1`:
 | GET/POST | `/api/timds/design-systems/:id/stream/senders` | List the stream's senders, or create `{key,kind}` with kind `http` or `email` |
 | POST | `/api/timds/design-systems/:id/stream/senders/:key/deletion` | `{apiVersion:1}`; remove the sender and close its address |
 | POST | `/api/timds/sessions/:id/close` | `{apiVersion:1}` |
+| GET | `/api/timds/design-systems/:id/submissions?current=true` | Current candidates and optional `rollingPublish` preference |
 | POST | `/api/timds/submissions/:id/publish` | `{apiVersion:1, preflight?, dryRun?, kitApprovalId?}` |
 | GET | `/api/timds/publications/:id` | Publication progress and result |
 | GET/POST | `/api/timds/sources/:sourceId/consumers` | List followers or register one |
@@ -1298,8 +1328,8 @@ expiresAt?}` and `files`; a TimDS host always answers `expiresAt: null`,
 since its sessions never expire. Update/submit conflicts carry
 `conflicts:[{path,key?,base,mine,theirs}]` and
 `mainRevision`; successful updates return the merged fork snapshot. Submit
-returns the updated session and a submission with its `previewUrl`, and can
-omit `files` when the submitted local snapshot is unchanged by the host.
+returns the updated session and a submission with its `previewUrl` and optional
+`publicationId`. It can omit `files` when the submitted local snapshot is unchanged by the host.
 Snapshots are capped at 4,000 files and 50 MiB of raw content, with at most
 10 MiB per file. A submitted change set remains capped at 10 MiB total. Nested
 `.gitignore` rules exclude new ignored files while already tracked snapshot

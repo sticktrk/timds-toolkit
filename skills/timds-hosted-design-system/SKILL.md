@@ -9,7 +9,8 @@ description: >-
 This design system lives on a TimDS host, not in a repository you have checked
 out. You fetch it into a local workspace with the TimDS CLI, edit the files
 there, check them, and submit the result. When the designer asks to take it
-live, publish the reviewed submission if you hold the publisher's right.
+live, check rolling publication before submitting. Publish manually only
+if you hold the publisher's right and submit did not already queue it.
 The designer directs the work; you run every command. Never hand the designer
 a command to run, except the one browser sign-in that only they can complete.
 
@@ -217,8 +218,18 @@ is an active host administrator.
 When the workspace has `CHANGELOG.md`, hosted `timds submit` requires a
 note under `## Unreleased`, including for changes confined to `site/`.
 Write what changed and where in the designer's words, leading with the
-area. The command's `--note` records intent separately. After the designer
-says the change is done and `timds check` passes, run
+area. The command's `--note` records intent separately.
+
+Before submitting, run `timds submissions --json` in this folder. Check
+`rollingPublish` for this account and system. When enabled, submitting
+your own session against main can queue a release immediately, including
+other members' edits. Review the combined change before release. For
+review-only work, if rolling publication is on or you cannot verify the
+setting, share the preview without submitting. Never change the setting
+on the designer's behalf without permission.
+
+Once `timds check` passes and the designer has authorized the handoff
+(including release if automatic publication is on), run
 
 ```bash
 timds submit --note "<the change, in the designer's words>"
@@ -229,13 +240,19 @@ review in Studio. Report the submission id and every `Preview:` address.
 When the CLI can identify changed pages it links up to five and reports
 the remaining count. Otherwise it can link to the Preview root.
 
+If submit prints a publication ID (`submission.publicationId` in JSON),
+save both IDs and skip `timds publish`. Follow the printed
+`timds publication show` command to check the outcome. A queued release
+can still fail. If the reply was lost, check `timds submissions` and
+`timds active-work --json` for a publication before retrying.
+
 If the session was started with `--draft`, submitting integrates the
 change into that draft. Report the integration. When asked to release the
 whole draft, join the draft session itself, review and check its combined
 changes, and submit from there to get its main-target submission id.
 
-Publishing is the next step: it makes the submission the live release, and
-when the workspace has a site it is also what deploys the site. Anyone who
+For manual releases, publishing takes the submission live and deploys
+the workspace site when one exists. Anyone who
 holds the publisher's right on this system can publish, a person or an
 agent, in Studio or with `timds publish`. Publish when taking the change
 live is part of the work you were given and `timds check` passes; when you

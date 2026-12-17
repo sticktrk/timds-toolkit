@@ -2431,6 +2431,7 @@ ${SITE_USAGE}
   timds draft create NAME [--from main|VERSION] [--system-id ID] [--root PATH] [--portal-url URL] [--json]
   timds draft list [--system-id ID] [--root PATH] [--portal-url URL] [--json]
   timds draft close NAME [--system-id ID] [--root PATH] [--portal-url URL] [--json]
+  timds submissions [--system-id ID] [--root PATH] [--portal-url URL] [--json]
   timds submit --note INTENT [--root PATH] [--portal-url URL] [--dry-run] [--json]
   timds publish [--submission ID] [--kit-approval-id UUID] [--dry-run] [--yes] [--wait-site [--timeout-seconds N] | --no-wait] [--root PATH] [--skip-build] [--skip-push] [--portal-url URL] [--json]
 ${PUBLICATION_USAGE}
@@ -2450,7 +2451,10 @@ ${STREAM_USAGE}
   login aliases auth login. Authentication uses TIMDS_ACCESS_TOKEN or the saved
   external login; --portal-url explicitly selects a host. systems lists
   accessible systems; start and join materialize a session. update shares
-  edits; submit freezes a preview for operator review. Resolve edited file conflicts with --resolve PATH; keyed
+  edits. Before submit, use submissions to check current submissions and
+  rolling publication for your account. If enabled, submit can queue a release.
+  Follow the returned publication ID with publication show. For review only,
+  share the preview. Resolve edited file conflicts with --resolve PATH. Keyed
   conflicts use --resolve 'PATH#KEY=mine' or 'PATH#KEY=theirs', repeated per
   conflict. publish and rollback require --yes outside an interactive terminal;
   review their --dry-run first. --skip-build/--skip-push apply to Git publication.
@@ -2830,7 +2834,7 @@ export async function runCli(argv) {
   }
   if (command === "installation") return runInstallationCommand(root, positional, options);
   if (command === "artifact" && positional[0] === "publish") return publishArtifactRef(await loadWorkspace(root));
-  if (["start", "pull", "update", "status", "history", "diagnostics", "sessions", "join", "claim", "active-work", "whoami", "systems", "principals", "draft", "rollback"].includes(command)) {
+  if (["start", "pull", "update", "status", "history", "diagnostics", "sessions", "join", "claim", "active-work", "submissions", "whoami", "systems", "principals", "draft", "rollback"].includes(command)) {
     if (!["start", "join", "whoami", "systems", "principals"].includes(command)) {
       const candidate = resolveDesignSystemRoot(await findRepositoryRoot(root)).designSystemRoot;
       if (existsSync(path.join(candidate, "timds.json"))) await assertBinaryInstallation(candidate);
@@ -2864,6 +2868,10 @@ export async function runCli(argv) {
       }
       if (!result.systems?.length) output(`No design systems are shared with you on ${result.portal}. Ask the host administrator for access.`);
     }
+    else if (operation === "submissions") {
+      output(`Rolling publication: ${result.rollingPublish === true ? "on" : result.rollingPublish === false ? "off" : "unavailable"}`);
+      for (const row of result.submissions) output(terminalText(`Submission ${row.id}: ${row.status} (session ${row.sessionId})${row.publicationId ? `  Publication ${row.publicationId}` : ""}`));
+    }
     else if (operation === "principals") { for (const principal of result.principals || []) output(`${principal.id}  ${principal.type}  ${principal.name}`); if (!result.principals?.length) output("No principals can be invited into this design system."); }
     else if (operation === "diagnostics") { for (const line of describeSessionDiagnostics(result)) output(line); }
     else { output(`TimDS ${operation}: ${result.session?.status || "complete"}${result.session?.id ? ` (${result.session.id})` : ""}`); if (["history", "status", "active-work", "claim", "draft-list", "rollback"].includes(operation)) output(JSON.stringify(result, null, 2)); if (preview) { for (const line of previewLines(preview, { cli: cliName(), started: !["start", "join"].includes(operation) })) output(line); } else if (result.session?.liveUrl) output(`Live: ${result.session.liveUrl}`); }
@@ -2871,7 +2879,7 @@ export async function runCli(argv) {
     if (!options.json && command === "start") {
       output(`Workspace: ${path.resolve(options.root || String(positional[0]).split("/").at(-1))}`);
       output(isBinaryRuntime() ? "Next: cd into the workspace, run timds-cli installation adopt --binary (then --apply), and timds-cli dev." : "Next: cd into the workspace, run npm ci (or npm install if there is no lockfile), then timds dev.");
-      output('After editing: timds check, then timds submit --note "Describe the change".');
+      output('Run timds check and inspect timds submissions before timds submit --note "Describe the change".');
     }
     if (!options.json && command === "join" && !result.conflicts?.length) {
       if (options.principalId) output(`Invited ${options.principalId}. They attach with: timds join ${invitation.sessionId} --root ./NEW-FOLDER`);
@@ -3301,7 +3309,7 @@ export async function runCli(argv) {
   if (command === "extract") {
     // A hosted session's host builds and publishes the derived layer itself.
     if (options.publish && (await workspaceProvider(root))?.kind === "hosted") {
-      throw new Error("This is a hosted session: its TimDS host publishes the machine index. Submit the change and run `timds publish` instead of `extract --publish`.");
+      throw new Error("The session host publishes the machine index for this hosted session. Check `timds submissions` before submitting. Run `timds publish` only for manual publication.");
     }
     const workspace = await loadWorkspace(root);
     if (!options.skipBuild) await runWorkspaceCommand(workspace, "build");
@@ -3445,6 +3453,7 @@ export async function runCli(argv) {
       else if (result.dryRun) output("Dry run: hosted change set prepared.");
       else {
         output(`Submitted ${result.submission?.id || result.session?.id}.${previews.length ? ` Preview: ${previews[0]}` : ""}`);
+        if (result.submission?.publicationId) output(`Publication ${result.submission.publicationId}: accepted\nCheck: ${result.checkCommand}`);
         for (const url of previews.slice(1)) output(`Preview: ${url}`);
         if (work?.more) output(`Preview: ${work.more} more changed page${work.more === 1 ? "" : "s"} under ${frozen}`);
       }

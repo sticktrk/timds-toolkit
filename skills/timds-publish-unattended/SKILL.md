@@ -24,9 +24,16 @@ trigger if you need one.
 
 ## Before you start
 
-- The order is check, submit, publish. Publish right after you submit: a
-  `timds update` after a `timds submit` withdraws the submission until you
-  submit again.
+- Before submitting, check `timds submissions --json`. With
+  `rollingPublish` enabled, submitting your own session against main can
+  queue a release. For review only, leave the work in preview if the
+  preference is on or unknown.
+- If submit returned a publication ID (`submission.publicationId` in JSON),
+  save both IDs and skip to [Check a publication](#check-a-publication).
+  If the reply was lost, [find the publication](#when-the-publication-id-is-lost)
+  before trying again.
+- For manual publication, check, submit and publish in order. An intervening
+  `timds update` withdraws the submission until you submit again.
 - Save the submission ID. Review `timds publish --submission SUBMISSION_ID
   --dry-run` for the version, preview and changes. Use that exact ID again
   when publishing, even in a session folder. Another member can replace the

@@ -63,7 +63,8 @@ export interface HostedChanges {
 export interface HostedChangeResult extends HostResponse {
   session?: HostedSession;
   files?: HostedFile[];
-  submission?: { id: string; previewUrl?: string | null };
+  submission?: { id: string; previewUrl?: string | null; publicationId?: string };
+  checkCommand?: string;
   conflicts?: HostedConflict[];
   mainRevision?: string;
   stale?: boolean;
@@ -98,6 +99,11 @@ type AgentGatewayPolicy = { enabled: boolean; execute?: boolean; pathPrefixes?: 
 /** gateway is present while the host offers the tool gateway, or while this agent is still opted in. */
 type AgentToolsResponse = HostResponse & { sourceId: string; servers: AgentServer[]; keys: { name: string; updatedAt: string }[]; gateway?: AgentGatewayPolicy };
 type SignalOptions = { signal?: AbortSignal };
+type CurrentSubmissions = HostResponse & {
+  canPublish: boolean;
+  rollingPublish?: boolean;
+  submissions: Array<{ id: string; sessionId: string; status: string; publicationId?: string; publication?: { id: string } | null }>;
+};
 type SessionStatus = HostResponse & {
   session: Omit<HostedSession, "baseRevision"> & { baseRevision?: string };
   submissions?: Array<{ id: string; status: string; previewUrl?: string | null }>;
@@ -200,6 +206,7 @@ export interface HostProvider {
   principals(id: string): Promise<HostResponse & { principals: HostPrincipal[] }>;
   rollback(id: string, input: { version: string; dryRun?: boolean; expectedCurrentVersionId?: string }): Promise<HostResponse>;
   activeWork(id: string): Promise<HostResponse>;
+  submissions(id: string): Promise<CurrentSubmissions>;
   claim(id: string, input: { patterns: string[]; note?: string }): Promise<HostResponse>;
   join(id: string, input?: { principalId?: string }): Promise<HostResponse & { session?: HostedSession; files?: HostedFile[] }>;
   draftCreate(id: string, input: { name: string; from?: string; idempotencyKey?: string }): Promise<HostResponse>;
@@ -350,6 +357,7 @@ export interface HostedCommandOptions {
 export function runHostedCommand(command: "start" | "pull", options?: HostedCommandOptions): Promise<AppliedSnapshot>;
 export function runHostedCommand(command: "join", options?: HostedCommandOptions & { principalId?: undefined }): Promise<AppliedSnapshot>;
 export function runHostedCommand(command: "status", options?: HostedCommandOptions): Promise<SessionStatus & { sitePreviewUrl?: string }>;
+export function runHostedCommand(command: "submissions", options?: HostedCommandOptions): Promise<CurrentSubmissions>;
 export function runHostedCommand(command: "diagnostics", options?: HostedCommandOptions): ReturnType<HostProvider["diagnostics"]>;
 export function runHostedCommand(command: "principals", options?: HostedCommandOptions): ReturnType<HostProvider["principals"]>;
 export function runHostedCommand(command: "systems", options?: HostedCommandOptions): Promise<HostResponse & { portal: string; systems: HostedSystem[] }>;

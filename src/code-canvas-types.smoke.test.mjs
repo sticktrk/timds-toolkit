@@ -113,6 +113,9 @@ export async function preview(url: string, id: string, root: string) {
   const host = createHostProvider({ url: portal, resolveToken: options => resolveAccessToken(portal, options) });
   const snapshot = await host.pull(id);
   const draft = await host.draftSnapshot(snapshot.session.systemId, "draft");
+  const rolling: boolean | undefined = (await host.submissions(snapshot.session.systemId)).rollingPublish;
+  const current = await runHostedCommand("submissions", { root, portalUrl: portal });
+  const publication: string | undefined = current.submissions[0]?.publicationId;
   const draftSystem: string | undefined = draft.session.systemId;
   const diagnostics = await host.diagnostics(id);
   const apiVersion: 1 = diagnostics.apiVersion;

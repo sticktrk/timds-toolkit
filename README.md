@@ -1433,7 +1433,7 @@ select the same host.
 **Hosted sessions.** A `provider` of `{ "kind": "hosted", "url": "..." }` in
 `timds.json` selects the host API instead of Git. Humans direct the work and
 use `login`, `status` and `history`, or Studio; agents write with
-`start`, `join`, `pull`, `update`, `submit`, `claim`, `active-work`,
+`start`, `join`, `pull`, `update`, `submissions`, `submit`, `claim`, `active-work`,
 `whoami`, `systems`, `principals`, `draft create|list|close` and
 `sessions close`. `publish` and `rollback` are for whoever holds the
 publisher's right on the system, a person or an agent:
@@ -1446,6 +1446,8 @@ npm ci
 npx --yes @dtconcepts/timds@latest dev
 # After editing:
 npx --yes @dtconcepts/timds@latest check
+npx --yes @dtconcepts/timds@latest submissions
+# If rolling publication is on, submit only when ready to release.
 npx --yes @dtconcepts/timds@latest submit --note "Describe the change" --json
 ```
 
@@ -1558,16 +1560,22 @@ Hosted creation through `systems create` is not an implemented command.
 The `live` block in `timds.json` opts a system into native
 hot module replacement in hosted live previews.
 
-**Publish.** In a hosted workspace, `timds publish` publishes the latest
+**Rolling publication.** A publisher can opt in for their account on a
+single hosted system. Check `timds submissions` before `timds submit`. When
+enabled, submitting your own session against main can queue a release.
+For review only, share a preview without submitting. If the receipt shows
+a publication ID (`submission.publicationId` in JSON), follow the printed
+`timds publication show` command and skip the manual publish step.
+
+**Manual publication.** In a hosted workspace, `timds publish` publishes the latest
 submission (or `--submission`) after rechecking current main and the
 publisher grant, and requires confirmation (`--yes`; `--dry-run` reports
 conflicts and checks without publishing); `timds rollback VERSION` also
 requires a publisher and confirmation. Hosted `publish` prints the
 publication id once the host accepts it; `--no-wait` returns then instead
 of waiting, and `timds publication show PUBLICATION_ID` reads that
-publication's state later without changing anything. A TimDS host publishes submissions
-only: a session's submitted change, from Studio or with `timds publish`
-against the host. In a Git checkout, `timds publish` builds and checks,
+publication's state later without changing anything. In a Git checkout,
+`timds publish` builds and checks,
 pushes `artifact.publishRef`, and asks the legacy portal to promote that
 exact build with an operator token; that path applies to the legacy portal
 only, and a TimDS host has no such route. `extract --publish` uploads
