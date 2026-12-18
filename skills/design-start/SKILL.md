@@ -74,9 +74,10 @@ join a session; when no session exists yet, that skill's start or join
 step comes first. The local preview stays the one the designer looks at:
 the session's hosted copy shows only what the last `timds update` sent.
 Before a handoff, read `rollingPublish` with `timds submissions --json`.
-Submitting to main auto-publishes the whole session only when it is on.
-For review only, use `timds update` if it is on or unknown.
-When it is off, a submission waits for a publisher.
+This is the default for submitting the whole session to main. Verify that
+`timds --help` lists `--no-auto-publish` for a frozen review and
+`--auto-publish` for an authorized release. Use `timds update` to share
+work in progress or for feedback if these flags are unavailable.
 Skip step 2. Keep step 3 for an npm workspace. Follow the hosted skill's
 CLI selection, typically `npx --yes @dtconcepts/timds@latest <command>`
 in npm mode.

@@ -844,15 +844,18 @@ at the repository root has the detail.
   original into the ignored local workspace, and
   `__TIMDS_CLI__ assets backfill-metadata` to repair older records from stable
   public URLs without re-uploading them.
-- **Check `rollingPublish` with `__TIMDS_CLI__ submissions --json`.**
-  Ordinary submissions to main auto-publish only when it is on. Any editor
-  with system write access can then queue a release of the whole session,
-  including other members' saved edits. Review them first.
-  Submitting into a draft only integrates the changes there. Submitting the
-  draft itself to main follows the same system setting.
-- For review only, use `update --note INTENT` and share the preview if
-  Rolling publish is on or unknown. When off, submit for a frozen Preview
-  and stop for review. A human publisher can change the setting in Studio.
+- Check `rollingPublish` with `__TIMDS_CLI__ submissions --json`. A plain
+  submit to main follows this default, inherited from the host unless the
+  Design System overrides it. An editor with system write access can queue
+  an eligible release of all saved edits, including collaborators' changes.
+- Verify both flags appear in `__TIMDS_CLI__ --help`. For a frozen review,
+  use `submit --no-auto-publish --note INTENT` and stop. For an authorized
+  automatic release, review the entire session and use
+  `submit --auto-publish --note INTENT`. Each flag applies once. Keep the
+  same choice on retries. If unsupported, share a preview with
+  `update --note INTENT` for feedback.
+- A child submits into its draft. Choose review or release when submitting
+  the draft itself to main.
 - If `submit` returns `submission.publicationId`, save the submission and
   publication IDs. Follow the printed `publication show` command to check
   the result. The release can still fail. Skip manual publication for queued work.
@@ -876,9 +879,8 @@ at the repository root has the detail.
   hosted source, the host must also update its catalog lineage; local sever
   does not perform that operation.
 - Follow the installed system-specific hosted skill and the Cloud reference
-  linked above. Start or join a session, edit and check the work. If Rolling
-  publish is unknown, check Studio before submitting. When it is on, use
-  `submit --note INTENT` to main only when authorized to release.
+  linked above. Start or join a session, edit and check the work. Use
+  plain `submit --note INTENT` to main only when authorized to release.
   When `CHANGELOG.md` exists, hosted `submit`
   requires an Unreleased note even for site-only work.
   In a shared session, first read `active-work`, claim paths with

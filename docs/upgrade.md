@@ -37,7 +37,10 @@ rewrite authored pages, styles, documentation, components or `timds.json`.
 `init` writes a Design System's `README.md` and `AGENTS.md` only when missing.
 `upgrade` preserves both files. If you use TimDS Cloud, check
 older submission instructions against [Auto-publish on submit](timds-cloud.md#auto-publish-on-submit).
-The host applies the system's Rolling publish setting even to older clients.
+The host applies the system's Rolling publish default to older clients.
+Verify that `timds --help` lists `--no-auto-publish` and `--auto-publish`
+before using either. Use `update` to share work for feedback if the CLI
+or host lacks support.
 
 Consumer repositories have their own smaller boundary: the two consumer
 skills, the preview, designer-change and designer-run workflows, their helpers

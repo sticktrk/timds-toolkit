@@ -144,19 +144,22 @@ In a hosted workspace (`timds.json` has a hosted provider, or
 to see what changed. For a workspace site, run `consumer check --root SITE_PATH`
 without the Git `--base` option.
 
-- Check `rollingPublish` in `timds submissions --json` before submitting
-  to main. This applies even when `canPublish` is false.
-  - **On** — submit only for an authorized release. It queues the whole
-    session, including collaborators' saved edits. For review only, run
-    `timds update --note "Describe the change"`, share the preview and stop.
-  - **Off** — submit for a frozen Preview. Stop there for review.
-    A release requires a separate publisher action.
-  - **Unknown** — check Studio. Use `timds update` for feedback.
-- When ready to submit, publish staged media, then run
-  `timds submit --note "Describe the change" --json`.
-  Inspect the receipt even on a nonzero exit. Report any conflicts or
+- Check `rollingPublish` in `timds submissions --json` and confirm
+  `timds --help` lists both flags. For feedback without a submission or
+  if the flags are unavailable, use `timds update --note INTENT` and
+  share the session preview. Never drop a flag after an error.
+- When ready to submit, publish staged media and choose one path.
+  - For a frozen review, use `timds submit --no-auto-publish --note INTENT --json`
+    and stop for review, even if Rolling publish is on.
+  - For an authorized release, check all saved edits, including
+    collaborators' work. Use `timds submit --auto-publish --note INTENT --json`
+    to queue an eligible release even with `canPublish: false`.
+  - To follow the current default, omit both flags. The system inherits the
+    host default unless overridden. A plain submit can release the whole
+    session, so use it only when a release is authorized.
+- Inspect the receipt even on a nonzero exit. Report any conflicts or
   stale base. A child session submits into its named draft. Submit the
-  draft itself to send all its changes to main under the same setting.
+  draft itself to choose review or release for its combined changes.
   For a frozen submission, give the designer its ID and the changed-page
   links once its Preview is ready.
 - If `submission.publicationId` is present, report both IDs and skip manual

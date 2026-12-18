@@ -48,25 +48,29 @@ not start a separate session as a workaround.
 
 ### Choose the hosted handoff
 
-Read the system's `rollingPublish` in `timds submissions --json` before
-submitting to main. The default is on. Check the actual value even if
-older workspace notes say every submission waits for review.
+Read `rollingPublish` in `timds submissions --json` before submitting to
+main. It gives the default after any Design System override of the host
+setting. Editors with system write access can queue an eligible release
+even with `canPublish: false`. Check everyone's saved edits first.
 
-- **True** — ordinary submissions to main auto-publish for editors with
-  system write access, even with `canPublish: false`. Review the whole
-  session. Submit only for an authorized release. For feedback, save with
-  `timds update --note INTENT`, share the preview and stop.
-- **False** — submit for a frozen Preview. A publisher must explicitly
-  release the reviewed submission.
-- **Unavailable** — check Studio. Keep review-only work at `timds update`.
+- **Frozen review** — use `timds submit --no-auto-publish --note INTENT --json`.
+  Stop for review even if Rolling publish is on.
+- **Authorized automatic release** — use
+  `timds submit --auto-publish --note INTENT --json` even if the default is off.
+- **Inherit** — omit both flags. A plain submission can release the
+  whole session, so proceed only with approval to release.
 
-Submitting into a draft integrates changes there. Submitting the draft
-itself sends the combined work to main under the same setting. Managed
-workflows and customer approvals keep their own rules.
+Confirm `timds --help` lists the flags. If the CLI or host is too old,
+use `timds update --note INTENT` to share a preview. Keep the same
+publication choice on retries.
 
-An authorized `timds submit --note INTENT --json` sends the work without
-a prior update. In a shared session (one you
-joined, a draft, or one whose `timds status` lists another member), read
+Submitting into a draft integrates changes there. Choose review or release
+when submitting the combined draft to main. Managed workflows and customer
+approvals keep their own rules.
+
+Each form of `timds submit` sends the work without a prior update.
+In a shared session (one you joined, a draft, or one whose
+`timds status` lists another member), read
 active work with `timds active-work` before editing, then claim the
 intended paths with the human's intent:
 `timds claim --on "GLOB,GLOB" --note INTENT`. Overlap is advisory; do not

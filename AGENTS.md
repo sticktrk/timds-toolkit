@@ -537,8 +537,10 @@ the client from then on. Keep the templates and managed skills in step.
 Designers do all their work in the Design System and never run the toolkit
 themselves. The designer skills run it for them. An operator's merge
 releases a standalone Git system with managed releases. In the
-TimDS Cloud sections, explain that ordinary submissions to main queue a
-release only when Rolling publish is on and that `update` shares work for review.
+TimDS Cloud sections, explain that hosted `submit` inherits the system's
+Rolling publish setting (itself inherited from the host unless overridden).
+Use `--no-auto-publish` for a frozen review and `--auto-publish` for an
+authorized automatic release. Keep `update` for work in progress.
 A developer carries each release into the product by moving
 its pin and porting the website designs onto the product's stack. A design
 is the reference a port must match, never the production page. When the

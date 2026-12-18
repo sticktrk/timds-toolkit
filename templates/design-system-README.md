@@ -475,15 +475,21 @@ optional `media.portalUrl` in `timds.json`, or the host you signed in to.
 
 ### Auto-publish in hosted sessions
 
-**Check Rolling publish with `__TIMDS_CLI__ submissions`.** When on,
-an editor with system write access submitting ordinary work to main queues a
-release of all saved changes in the session. This includes collaborators'
-edits. Submitting into a draft keeps the changes there. Submitting the
-draft itself to main can release the combined work.
+**Check Rolling publish with `__TIMDS_CLI__ submissions`.** Submitting to
+main follows the host default unless the Design System has its own setting.
+An editor with system write access can queue an eligible release of the
+whole session, including collaborators' saved changes.
 
-For review only, ask your agent to use `update --note INTENT` and share
-the preview. When Rolling publish is off, a submission waits for a publisher.
-A human publisher can change the setting in Studio for future submissions.
+Your agent can choose for a single submission, even if the default differs.
+
+- For a frozen Preview and manual review, use `submit --no-auto-publish --note INTENT`.
+- For an authorized automatic release, use `submit --auto-publish --note INTENT`.
+- To inherit the current setting, omit both flags.
+
+Check that `__TIMDS_CLI__ --help` lists both flags first. If unsupported,
+share a preview with `update --note INTENT`. A child session submits into
+its draft. Choose review or release when submitting the draft itself to main.
+
 When `submit` returns a publication ID, follow the printed `publication show`
 command to check the result. Skip manual publication for that release.
 

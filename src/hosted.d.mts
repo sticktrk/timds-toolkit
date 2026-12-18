@@ -60,10 +60,15 @@ export interface HostedChanges {
   resolvedPaths?: string[];
 }
 
+export interface HostedSubmitInput extends HostedChanges {
+  /** Override Rolling publish for this submission to main. Omit to inherit. */
+  autoPublish?: boolean;
+}
+
 export interface HostedChangeResult extends HostResponse {
   session?: HostedSession;
   files?: HostedFile[];
-  submission?: { id: string; previewUrl?: string | null; publicationId?: string };
+  submission?: { id: string; previewUrl?: string | null; autoPublish?: boolean; publicationId?: string };
   checkCommand?: string;
   conflicts?: HostedConflict[];
   mainRevision?: string;
@@ -102,13 +107,17 @@ type SignalOptions = { signal?: AbortSignal };
 type CurrentSubmissions = HostResponse & {
   /** Whether this principal may publish manually. */
   canPublish: boolean;
-  /** System-wide publish on submit. Older hosts may omit this setting. */
+  /** Effective publish-on-submit default. Older hosts may omit these settings. */
   rollingPublish?: boolean;
-  submissions: Array<{ id: string; sessionId: string; status: string; publicationId?: string; publication?: { id: string } | null }>;
+  /** The host-wide default. */
+  rollingPublishDefault?: boolean;
+  /** This system's override, or null to inherit the host-wide default. */
+  rollingPublishOverride?: boolean | null;
+  submissions: Array<{ id: string; sessionId: string; status: string; autoPublish?: boolean; publicationId?: string; publication?: { id: string } | null }>;
 };
 type SessionStatus = HostResponse & {
   session: Omit<HostedSession, "baseRevision"> & { baseRevision?: string };
-  submissions?: Array<{ id: string; status: string; previewUrl?: string | null }>;
+  submissions?: Array<{ id: string; status: string; previewUrl?: string | null; autoPublish?: boolean; publicationId?: string }>;
 };
 type EventPageOptions = { after?: number; limit?: number };
 type SessionDiagnostics = HostResponse & {
@@ -248,7 +257,7 @@ export interface HostProvider {
   deleteStreamSender(id: string, key: string): Promise<HostResponse>;
   start(input: { systemId: string; idempotencyKey?: string; draft?: string; on?: string[]; note?: string }): Promise<HostedSnapshot>;
   pull(id: string): Promise<HostedSnapshot>;
-  submit(id: string, input: HostedChanges): Promise<HostedChangeResult>;
+  submit(id: string, input: HostedSubmitInput): Promise<HostedChangeResult>;
   update(id: string, input: HostedChanges): Promise<HostedChangeResult>;
   status(id: string): Promise<SessionStatus>;
   diagnostics(id: string): Promise<SessionDiagnostics>;
@@ -294,6 +303,8 @@ export interface HostedCommandOptions {
   credentialsPath?: string;
   fetchImpl?: typeof fetch;
   note?: string;
+  /** Submit only. False requests a frozen review, true requests automatic publication. */
+  autoPublish?: boolean;
   on?: string | string[];
   patterns?: string[];
   draft?: string;
@@ -364,7 +375,7 @@ export function runHostedCommand(command: "diagnostics", options?: HostedCommand
 export function runHostedCommand(command: "principals", options?: HostedCommandOptions): ReturnType<HostProvider["principals"]>;
 export function runHostedCommand(command: "systems", options?: HostedCommandOptions): Promise<HostResponse & { portal: string; systems: HostedSystem[] }>;
 export function runHostedCommand(command: "whoami", options?: HostedCommandOptions): Promise<HostResponse & { portal: string; principal: HostPrincipal }>;
-export function runHostedCommand(command: "submit", options: HostedCommandOptions & { dryRun: true }): Promise<HostResponse & { dryRun: true } & HostedChanges>;
+export function runHostedCommand(command: "submit", options: HostedCommandOptions & { dryRun: true }): Promise<HostResponse & { dryRun: true } & HostedSubmitInput>;
 export function runHostedCommand(command: "submit" | "update", options?: HostedCommandOptions): Promise<HostedChangeResult>;
 export function runHostedCommand(command: "agent-status", options?: HostedCommandOptions): Promise<AgentStatus>;
 export function runHostedCommand(command: "agent-inbox", options?: HostedCommandOptions): ReturnType<HostProvider["agentInbox"]>;

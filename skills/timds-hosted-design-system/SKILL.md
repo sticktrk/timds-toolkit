@@ -9,15 +9,17 @@ description: >-
 The designer directs the work. You fetch a hosted session, edit and check
 it locally, and run every command except the designer's browser sign-in.
 
-**Before submitting to main, check Rolling publish.** Read `rollingPublish`
-with `timds submissions --json` in the session. Never infer it from
-`canPublish`, an older skill or the system default.
+**For a frozen review, use `timds submit --no-auto-publish`.** First
+verify that `timds --help` lists the flag.
+Check `rollingPublish` with `timds submissions --json` in the session.
+That is the default for a plain submission to main.
 
-| Setting | Designer wants review only | Designer wants a release |
-| --- | --- | --- |
-| `true` | Save with `timds update --note INTENT`, share the preview and stop. | Check the whole session and submit once. The host queues the release. |
-| `false` | Submit for a frozen Preview and stop for review. | Submit, then follow the manual publication steps with publisher rights. |
-| Missing or unavailable | Save with `timds update` and share the preview. | Check Rolling publish in Studio or follow the wake's `TOOLS.md` before choosing a path. |
+| Designer's intent | Action |
+| --- | --- |
+| Feedback on work in progress | Save with `timds update --note INTENT` and share the preview. |
+| Submit for review only | Use `timds submit --no-auto-publish --note INTENT` and stop for review. |
+| Automatic release | Check the entire session and use `timds submit --auto-publish --note INTENT`. |
+| Follow the current default | Omit both flags. When on, the default can release the entire session. Proceed only with release approval. |
 
 - Host: __HOST_ORIGIN__
 - Design System: `__SYSTEM_ID__`
@@ -225,21 +227,25 @@ note under `## Unreleased`, including for changes confined to `site/`.
 Write what changed and where in the designer's words, leading with the
 area. The command's `--note` records intent separately.
 
-Ordinary submissions to main auto-publish only when Rolling publish is
-**on**. This applies to every editor with system write access,
-including the hosted designer, even with `canPublish: false`. Membership
-alone is insufficient. Managed workflows and customer approvals keep their
-own rules. A human publisher can change the setting for the whole system.
+The Design System inherits the host default (`rollingPublishDefault`,
+initially on) unless a publisher has set `rollingPublishOverride` to
+`true` or `false`. A `null` override means inherit. Either flag overrides
+the effective setting for one submission to main. Editors with system
+write access can queue an eligible release even with `canPublish: false`.
+Membership alone is insufficient. Managed workflows and customer approvals
+keep their own rules.
 
-If the CLI lacks `submissions`, check Studio or the wake's `TOOLS.md`.
-For review of main-bound work while the setting is on or unknown, save
-with `timds update`, share the preview and stop. When on, submit to main
-only for an authorized release. Review all saved edits, including collaborators' changes.
-Once `timds check` passes and the handoff is authorized, run
+Check all saved edits, including collaborators' changes. Once `timds check`
+passes, use the designer's choice above with `--note` and `--json`. For
+example, to freeze a submission for review even when Rolling publish is on,
 
 ```bash
-timds submit --note "<the change, in the designer's words>" --json
+timds submit --note "<the change, in the designer's words>" --no-auto-publish --json
 ```
+
+If the CLI or host lacks support, use `timds update` for feedback. Never
+drop the flag to get past an error. After a lost reply, check the receipt
+first and keep the original choice on any retry.
 
 Read the receipt even if the command fails. Resolve `stale` or `conflicts`
 before reporting a submission. Report `submission.id` and the changed-page
@@ -252,13 +258,13 @@ links in `preview.submission` or the frozen `submission.previewUrl`.
 - **If an expected ID or the reply is missing**, check `timds submissions --json` for this session
   and submission, then `timds active-work --json` for publication events.
   Resolve its status before retrying or starting a manual publish.
-- **If Rolling publish was off** and the submission is awaiting review,
-  stop there unless the designer requested a manual release.
+- **If the submission is awaiting review**, stop there unless the
+  designer requested a manual release.
 
 If the session was started with `--draft`, submitting integrates the
 change into that draft. Report the integration. When asked to release the
 whole draft, join the draft session itself, review and check its combined
-changes, and submit from there. The same Rolling publish setting applies.
+changes, and choose review or release when submitting from there.
 
 For an authorized manual release, a person or agent with publisher rights
 can use Studio or `timds publish`. Publication takes the submission live

@@ -115,6 +115,15 @@ export async function preview(url: string, id: string, root: string) {
   const draft = await host.draftSnapshot(snapshot.session.systemId, "draft");
   const rolling: boolean | undefined = (await host.submissions(snapshot.session.systemId)).rollingPublish;
   const current = await runHostedCommand("submissions", { root, portalUrl: portal });
+  const hostDefault: boolean | undefined = current.rollingPublishDefault;
+  const override: boolean | null | undefined = current.rollingPublishOverride;
+  const changes = await runHostedCommand("submit", { root, autoPublish: false, dryRun: true });
+  const review: boolean | undefined = changes.autoPublish;
+  const queued = await host.submit(id, { ...changes, autoPublish: true });
+  const choice: boolean | undefined = queued.submission?.autoPublish;
+  const selected: boolean | undefined = current.submissions[0]?.autoPublish;
+  // @ts-expect-error Only a boolean can override automatic publication.
+  await host.submit(id, { ...changes, autoPublish: "false" });
   const publication: string | undefined = current.submissions[0]?.publicationId;
   const draftSystem: string | undefined = draft.session.systemId;
   const diagnostics = await host.diagnostics(id);

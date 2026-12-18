@@ -3,4 +3,4 @@ interface:
     Contribute to __SYSTEM_NAME__ on TimDS
   short_description: "Edit, check Rolling publish and follow hosted releases"
   default_prompt: >-
-    Use $__SKILL_NAME__ to make this change to __SYSTEM_NAME__ for review only. Check Rolling publish first. If it is on or unknown, save with update and share the preview. If it is off, submit for review.
+    Use $__SKILL_NAME__ to make this change to __SYSTEM_NAME__ for review only. Check Rolling publish. Use submit --no-auto-publish if supported, otherwise save with update. Share the preview and stop.

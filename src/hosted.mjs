@@ -82,13 +82,17 @@ export async function workspaceProvider(root) {
   return normalizeProvider(state?.provider || manifest?.provider);
 }
 
+function validateAutoPublish(autoPublish) {
+  if (autoPublish !== undefined && typeof autoPublish !== "boolean") throw new Error("autoPublish must be true or false when supplied.");
+}
+
 export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch, retryClock: clock = retryClock }) {
   const origin = cleanPortalUrl(url);
   if (!token && !resolveToken) throw new Error("A TimDS token is required; run timds login or set TIMDS_ACCESS_TOKEN.");
   async function request(method, suffix, body, resource = 'sessions', { signal, versionInHeader = false, contentPrincipal, agentKeyName } = {}) {
-    // These two version-1 operations recover a completed request by its original
+    // Update and both submit routes recover a completed request by its original
     // change set. Serialize once: a retry must never reread or append local edits.
-    const recoverable = method === "POST" && resource === "sessions" && /\/(?:update|submit)$/.test(suffix);
+    const recoverable = method === "POST" && resource === "sessions" && /\/(?:update|submit|submit-with-options)$/.test(suffix);
     const deadline = clock.now() + HOST_RETRY_WINDOW_MS;
     let authRetried = false;
     const requestOptions = {
@@ -223,7 +227,19 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     deleteStreamSender: (id, key) => request("POST", `/${encodeURIComponent(id)}/stream/senders/${encodeURIComponent(key)}/deletion`, {}, 'design-systems'),
     start: (input) => request("POST", "", input),
     pull: (id) => request("GET", sessionPath(id)),
-    submit: (id, input) => request("POST", `${sessionPath(id)}/submit`, input),
+    async submit(id, input) {
+      validateAutoPublish(input.autoPublish);
+      // Older hosts ignore unknown fields on /submit. A review-only choice
+      // must never reach that route, including during retries.
+      if (input.autoPublish === undefined) return request("POST", `${sessionPath(id)}/submit`, input);
+      try { return await request("POST", `${sessionPath(id)}/submit-with-options`, input); }
+      catch (error) {
+        if (error.status === 404 && error.details?.error === "Route not found") {
+          error.message = "This host does not support a publication choice on submit. Keep the choice when retrying after a host update.";
+        }
+        throw error;
+      }
+    },
     update: (id, input) => request("POST", `${sessionPath(id)}/update`, input),
     status: (id) => request("GET", `${sessionPath(id)}/status`),
     diagnostics: (id) => request("GET", `${sessionPath(id)}/diagnostics`, undefined, "sessions", { versionInHeader: true }),
@@ -667,7 +683,9 @@ function authenticatedHost(url, { token, credentialsPath, fetchImpl }) {
 }
 
 /** The same implementation is called by the CLI and the editing MCP server. */
-export async function runHostedCommand(command, { root = process.cwd(), fixedRoot = false, systemId, sourceId, note, on, patterns, draft, name, from = "main", version, expectedCurrentVersionId, sessionId, principalId, portalUrl, token, fetchImpl, credentialsPath, dryRun = false, resolve = [], idempotencyKey, submission, kitApprovalId, yes = false, noWait = false, publicationId, confirm, onSummary, onAccepted, onPublished, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), pollIntervalMs = 2000, timeoutMs = 30 * 60_000, staleRetries = 1, reportSite = false, waitSite = false, siteTimeoutMs, siteCommit, siteContent, agent = {} } = {}) {
+export async function runHostedCommand(command, { root = process.cwd(), fixedRoot = false, systemId, sourceId, note, autoPublish, on, patterns, draft, name, from = "main", version, expectedCurrentVersionId, sessionId, principalId, portalUrl, token, fetchImpl, credentialsPath, dryRun = false, resolve = [], idempotencyKey, submission, kitApprovalId, yes = false, noWait = false, publicationId, confirm, onSummary, onAccepted, onPublished, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), pollIntervalMs = 2000, timeoutMs = 30 * 60_000, staleRetries = 1, reportSite = false, waitSite = false, siteTimeoutMs, siteCommit, siteContent, agent = {} } = {}) {
+  if (autoPublish !== undefined && command !== "submit") throw new Error("autoPublish applies only to submit.");
+  validateAutoPublish(autoPublish);
   if (command === "publication-show") {
     if (!isPublicationId(publicationId)) throw new Error("publication show requires a valid publication ID");
     const url = portalUrl || process.env.TIMDS_PORTAL_URL || (await workspaceProvider(root))?.url || await savedPortalUrl({ credentialsPath });
@@ -752,10 +770,10 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
     if (!selectedSystem) throw new Error("Provide --system-id or run inside a hosted design system");
     if (command === "active-work") return host.activeWork(selectedSystem);
     if (command === "submissions") {
-      const { apiVersion, canPublish, rollingPublish, submissions } = await host.submissions(selectedSystem);
+      const { apiVersion, canPublish, rollingPublish, rollingPublishDefault, rollingPublishOverride, submissions } = await host.submissions(selectedSystem);
       // Keep diffs and publication logs out of the CLI and MCP status check.
-      return { apiVersion, canPublish, rollingPublish, submissions: submissions.map(({ id, sessionId, status, publication, publicationId }) =>
-        ({ id, sessionId, status, publicationId: publication?.id ?? publicationId })) };
+      return { apiVersion, canPublish, rollingPublish, rollingPublishDefault, rollingPublishOverride, submissions: submissions.map(({ id, sessionId, status, autoPublish, publication, publicationId }) =>
+        ({ id, sessionId, status, autoPublish, publicationId: publication?.id ?? publicationId })) };
     }
     if (command === "principals") return host.principals(selectedSystem);
     if (command === "draft-list") return host.draftList(selectedSystem);
@@ -869,13 +887,14 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
     validateLinks(desired);
     await applySnapshot(selected, { ...result, conflicts: [], files: encodeFiles(desired) }, state, provider, true);
     await writeState(selected, { apiVersion: HOST_API_VERSION, provider, session: validateSession(result.session), files: result.files });
-    return runHostedCommand(command, { root: selected, note, portalUrl: provider.url, token, fetchImpl, credentialsPath, dryRun, resolve: [], staleRetries: staleRetries - 1 });
+    return runHostedCommand(command, { root: selected, note, autoPublish, portalUrl: provider.url, token, fetchImpl, credentialsPath, dryRun, resolve: [], staleRetries: staleRetries - 1 });
   }
   if (command === "submit") {
     const unreleased = await readUnreleasedNotes(selected);
     if (unreleased !== null && !unreleased.length) {
       throw new Error("CHANGELOG.md has no note under ## Unreleased. Add one line saying what changed and where, then submit again.");
     }
+    if (autoPublish !== undefined) changes.autoPublish = autoPublish;
     if (dryRun) return { apiVersion: HOST_API_VERSION, dryRun: true, ...changes };
     const result = await host.submit(state.session.id, changes);
     const retried = await retryRebased(result); if (retried) return retried;
