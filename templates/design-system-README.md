@@ -38,10 +38,10 @@ If an operator has removed `version` from `timds.json`, merging publishes the
 commit without advancing a system version or rolling up the Unreleased notes.
 An embedded system (`design-system/` inside a product repository) has no
 release automation: its CI only validates, and the merge lands the rebuilt
-`design-system/dist/` in the product itself. The production product
-pins a release and a developer carries it across there, with its own
-`timds-update-design-system` skill. `AGENTS.md` names the product under
-"Handing a release to production".
+`design-system/dist/` in the product itself. A separate product pins a
+release and a developer carries it across with the product's
+`timds-update-design-system` skill. A site in this workspace reads the
+system directly. See “A website in this workspace” below.
 
 ## First local run
 
@@ -81,9 +81,10 @@ tokens; the rest are declared as planned and built once someone writes them.
 | `src/site.json` | The views and their pages, authored or planned; drives the navigation and the overview |
 | `src/formats.json` | Every print sheet and screen canvas the system produces, each tied to its page; `{{formats:GROUP}}` tables and `{{canvas:ID}}` previews read it |
 | `src/posting/blog.json` | The blog posting template: an article's named blocks in page order and what a writer puts in each; `{{posting:preview}}` and `{{posting:blocks}}` show it, the stylesheet styles each block by id, and the consumer bundle publishes it |
-| `src/pages/` | One content fragment per authored page, such as `src/pages/brand/color.html` |
-| `src/designs/` | Website designs: whole pages in HTML with JavaScript on the system's stylesheets, one directory per design, built to `/designs/` |
-| `src/layout.html` | The shell every page shares |
+| `src/pages/` | One fragment per authored guidance page, such as `src/pages/brand/color.html` |
+| `src/designs/` | Optional design references for separate products, built to `/designs/` |
+| `site/` | Optional workspace site with its own HTML in `site/src/website/`, Astro routes and templates |
+| `src/layout.html` | The viewer shell for guidance pages |
 | `src/styles/system.css` | The system's own styles, the base styles and components a product adopts |
 | `src/assets/` | Small optimized assets such as logos, copied into the artifact |
 | `scripts/build.mjs`, `dev.mjs`, `check.mjs`, `src/scripts/compose.js`, `src/styles/canvas.css`, `src/styles/viewer.css` | The build, dev and check stubs that run the TimDS renderer from the package, composer plumbing, the format preview engine, and the documentation chrome, all managed by starter sync and replaced on upgrade (an extra build step goes in `timds.json` `workspace.after.build`) |
@@ -113,11 +114,8 @@ The overview is preserved at `/overview/` with the default home choice.
 The promoted “Start making” action opens Compose, whose presets include every
 kit format, including Print, Events and Decks. Landing cards select a format
 for the composer. Foundation and channel pages show previews before the Spec
-drawers with slot evidence and technical tables. The kit seeds a `website`
-design with default pages, article references and journeys on its own styles.
-Replace the samples with this system's content; a separate product ports them,
-and an optional workspace EmDash site renders their source directly. An upgrade keeps shared plumbing current and preserves these
-authored values and pages.
+drawers with slot evidence and technical tables. An upgrade keeps shared
+plumbing current and preserves authored values and pages.
 
 ## Brand concepts
 
@@ -127,18 +125,13 @@ Review the directions under `/concepts/`. Add a proposal with `__TIMDS_CLI__ con
 
 ## Website designs
 
-The system is designer-owned down to the pages. A whole website, or any set
-of screens, is designed under `src/designs/<design>/` in HTML with JavaScript on the
-system's own stylesheets, one file per route and state
-(`pages/contact.html`, `pages/contact.sent.html`), and an engineer ports it to
-whatever runs production. `check` builds the designs to `/designs/` and
-allows JavaScript interactions and refuses inline styles,
-undeclared classes, relative references. The ordinary starter ships one sample design
-whose copy is to replace: a home page, the default pages (About, Contact, Privacy,
-Terms, 404), and the article designs (list, article, topic) at fixed sample routes
-a site can seed and preview against. The brand kit seeds the same kinds of
-pages on its own classes. A system scaffolded before designs existed adopts them with
-`__TIMDS_CLI__ designs init`. `AGENTS.md` holds the rules.
+Designs under `src/designs/<design>/` use the system's own stylesheets and
+one HTML file per designed route and state (`pages/contact.html`,
+`pages/contact.sent.html`). A developer ports these references to a
+separate product. `check` builds the designs to `/designs/` and
+allows JavaScript interactions. It refuses inline styles, undeclared classes
+and relative references. Both starters omit these references by default.
+`__TIMDS_CLI__ designs init` adds an optional sample for a separate product.
 
 The scaffold itself stays current: `.timds/starter.json` records the starter kind and its
 scripts, viewer stylesheets, views, and asset formats TimDS wrote, and every
@@ -157,10 +150,20 @@ warn without migrating it.
 
 `__TIMDS_CLI__ consumer scaffold emdash --workspace` creates the system's own
 EmDash site under `site/`, with no pin. In an embedded repository the folder
-is `design-system/site/`. The selected website design's public default-state
-pages, tokens and linked stylesheets are read from source at build time;
-article routes use the site's templates and EmDash content. The site and
-system are reviewed together, and deployment remains a separate decision.
+is `design-system/site/`. Keep one source per route. Edit native Astro routes,
+division fragments and article templates in `site/src/`, and article content
+in EmDash. When `site/.timds/emdash.json` records template 15 or later or
+`website: "src/website"`, edit ordinary HTML pages and their shared layout
+in `site/src/website/`. To move an older site's pages from `src/designs/`,
+first review `__TIMDS_CLI__ consumer migrate-site`. Supply the public site
+origin with `--site-url HTTPS_ORIGIN` to update links from guidance pages.
+Only `--apply` changes files.
+
+The site reads tokens and linked stylesheets from the system. Keep reusable
+brand and component guidance in the system's `src/pages/` so agents working
+on the site, PDFs or other collateral can find it in the published guidance
+without access to the site. Review the site and system together. Deployment
+remains a separate decision.
 
 The site is its own npm package. Install with `npm ci` in that folder, then
 run the system's `dev` command to review it under `/site/`. Root `check`

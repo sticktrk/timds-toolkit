@@ -401,8 +401,8 @@ on either side carries the same field reference. The insertion sits outside
 that field. An entry card in a region
 has references to its own fields. To edit a field, read its value and
 revision through the content API. Each CMS-backed page in a declared
-section follows this contract. Pages compiled from Design System HTML
-are authored in the Design System.
+section follows this contract. In a workspace site, edit ordinary HTML
+pages in the site's `src/website/pages/`.
 
 ## What visitors see
 

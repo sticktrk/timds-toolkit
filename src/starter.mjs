@@ -161,10 +161,12 @@ export const legacyStarterFileHashes = new Map([
     "90989bf940c87529163b6ce0216de3fc02b3ef5e4396d7a5ae65b3625dfa7a99", // v0.1.497
   ]],
   ["src/pages/use/compose.html", [
+    "46a64eb22f77a22ef42e24e88d2676435069d9c4d2d53d927468ebe514557406", // v0.1.515
     "f0fd24b57e75e9179a0bd3450b5f99101acb72d0be9214017644495ed354917c", // v0.1.503
     "358f7f76a72ebc1e01ca439f55497bc42d9ebfa2e209048da7812201d0d495f9", // v0.1.497
   ]],
   ["src/pages/use/install.html", [
+    "2fd6c68b9b86b06f6d6890c81ddf931eb54a17a1a9062bc089c356277d99fdfc", // v0.1.511
     "348cb57f2160df9db77c9d1ba4626e616fc1114e82c143e12be213b7d0deb035", // v0.1.510
     "fa101103b57bd17354f209936b735cd2ad8a2b346c9c802d83058e4bb9d3e6f9", // v0.1.497
   ]],

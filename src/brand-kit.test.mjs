@@ -102,7 +102,7 @@ test('the built kit quotes every slot key and its exported guidance without a pr
   const site = await renderSite(directory);
   assert.equal(site.pages, brandKitPages.authored.length);
   assert.deepEqual(site.planned, brandKitPages.planned);
-  assert.deepEqual(site.designs.map(design => design.id), ['website']);
+  assert.deepEqual(site.designs, []);
   const html = [...site.files.values()].join('\n');
   for (const slot of brandKitSlots) {
     assert.ok(html.includes(escapeHtml(slot.key)), slot.key);
@@ -155,7 +155,7 @@ test('the built kit quotes every slot key and its exported guidance without a pr
   assert.match(await fs.readFile(path.join(directory, 'dist/llms.txt'), 'utf8'), /\/overview\/index\.md/);
   assert.equal(checked.machine.counts.untyped, 0);
   assert.deepEqual(checked.machine.warnings, ['no asset is annotated data-timds-role="logo"; the brand kit has no logo']);
-  assert.deepEqual(checked.designs, { enabled: true, designCount: 1, pageCount: 9, stateCount: 11, journeyCount: 2, warnings: [] });
+  assert.deepEqual(checked.designs, { enabled: true, designCount: 0, pageCount: 0, stateCount: 0, journeyCount: 0, warnings: [] });
   const copy = JSON.parse(await fs.readFile(path.join(directory, 'src/copy.json'), 'utf8'));
   copy.voice = 'Lead with one useful fact. Show an example before a claim.';
   await fs.writeFile(path.join(directory, 'src/copy.json'), JSON.stringify(copy));

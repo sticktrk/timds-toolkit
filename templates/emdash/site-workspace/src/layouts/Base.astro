@@ -1,11 +1,9 @@
 ---
 import SiteTracking from "../components/SiteTracking.astro";
 /**
- * The layout the article, topic and 404 routes render inside: the shell of
- * the Design System's website design (its layout.html, or for a design
- * without one its home page with the main content taken out), read from the
- * system when the site builds. Change the header, footer or head there, in
- * the design, not here.
+ * The article, topic and fallback 404 routes use src/website/layout.html.
+ * Without that layout the shell comes from the site's home page with its
+ * main content taken out. Edit the header, footer and head at that source.
  *
  * Props: `title` (the page title, without the site name) and `description`
  * (a plain sentence, possibly empty). The `head` slot goes at the end of

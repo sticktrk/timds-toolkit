@@ -3,13 +3,10 @@
 // in the Worker.
 //
 // The Design System is the nearest folder above the site that holds
-// timds.json. Nothing is copied out of it into the site's source and nothing
-// is pinned: every value below is read from the system's own files when the
-// site builds, so a change to the system is a change to the site on the next
-// build, and `astro dev` picks it up on the next request.
+// timds.json. The site owns its HTML in src/website/. It reads the system's
+// name, tokens, styles and assets at build time and in development.
 //
-//   virtual:timds/design-system   the system's name and the website design
-//                                 named in astro.config.mjs: each page of it
+//   virtual:timds/design-system   the system's name and each website page
 //                                 that is not an article, topic or list route,
 //                                 filled the way the system's own renderer
 //                                 fills it (layout.html around the page, the
@@ -620,16 +617,34 @@ function pageTitle(html, fallback) {
   return text || fallback;
 }
 
+// The integration always supplies siteRoot. The scaffold can also render
+// a seed or a legacy design before moving the files into the site.
+export function websiteFiles(systemRoot, design, siteRoot) {
+  if (!ID.test(String(design || ""))) throw new Error(`Invalid website design id ${JSON.stringify(design)} in astro.config.mjs.`);
+  const root = siteRoot ?? systemRoot;
+  const directory = siteRoot ? "src/website" : `src/designs/${design}`;
+  const manifest = compositionFile(root, `${directory}/design.json`, { optional: true });
+  if (!manifest) throw new Error(`Missing ${directory}/design.json. Restore the website files in ${directory}/ before building.`);
+  const declared = readJson(manifest);
+  if (!declared || typeof declared !== "object" || Array.isArray(declared)) throw new Error(`${directory}/design.json must contain an object.`);
+  const layout = compositionFile(root, `${directory}/layout.html`, { optional: true });
+  const pages = compositionFile(root, `${directory}/pages`, { optional: true, directory: true });
+  const defaults = pages ? defaultPageFiles(pages, { strict: true, literalRoutes: false }) : [];
+  const home = (defaults.find(([route]) => route === "/") ?? defaults[0])?.[1];
+  const shell = layout ?? (home && path.join(pages, home));
+  if (!shell) throw new Error(`${directory}/ needs a layout.html or a default page for the article shell.`);
+  return { manifest, declared, layout, pages, defaults, shell };
+}
+
 /**
- * The website design `designId` of the system at `systemRoot`, rendered for
- * the site: every default page not on an article route, and the shell the
+ * Render every public default page from the site's HTML and the shell the
  * article routes render inside. With a layout.html the shell is the layout;
  * without one (full-document pages) it is the home page, or the first page,
  * with the content of its <main> (else of its <body>) taken out. `forms` is
  * the set of addresses the site handles a POST to (`formHandlers`); every
  * other posting form is rendered disabled (`disableUnconnectedForms`).
  */
-export function renderWorkspaceDesign(systemRoot, { design: designId, base = "/", forms = new Set(), sections = DEFAULT_SECTIONS, sectionsContract = 2, pageFiles = [], publicFiles = [], symlinks = [], resolvedRoutes = [] }) {
+export function renderWorkspaceDesign(systemRoot, { design: designId, siteRoot, base = "/", forms = new Set(), sections = DEFAULT_SECTIONS, sectionsContract = 2, pageFiles = [], publicFiles = [], symlinks = [], resolvedRoutes = [] }) {
   const manifest = readJson(path.join(systemRoot, "timds.json"));
   const system = {
     id: String(manifest.systemId || ""),
@@ -638,30 +653,26 @@ export function renderWorkspaceDesign(systemRoot, { design: designId, base = "/"
     version: String(manifest.version || ""),
   };
   const values = { name: escapeHtml(system.name), description: escapeHtml(system.description), version: escapeHtml(system.version) };
-  if (!ID.test(String(designId || ""))) throw new Error(`The design system integration needs the id of a website design under src/designs/ (got ${JSON.stringify(designId)}); set it in astro.config.mjs.`);
-  const directory = path.join(systemRoot, "src", "designs", designId);
-  if (!existsSync(path.join(directory, "design.json"))) throw new Error(`The Design System at ${systemRoot} has no website design ${designId} (src/designs/${designId}/design.json); name one it has in astro.config.mjs.`);
-  const declared = readJson(path.join(directory, "design.json"));
+  const source = websiteFiles(systemRoot, designId, siteRoot);
+  const { declared, defaults } = source;
   const titles = new Map(Object.entries(declared.pages ?? {}).map(([route, page]) => [`/${route.replace(/^\/+|\/+$/g, "")}`, typeof page === "string" ? page : page?.title]));
-  const layoutFile = path.join(directory, "layout.html");
-  const layout = existsSync(layoutFile) ? readFileSync(layoutFile, "utf8") : null;
-  const files = [layoutFile, path.join(directory, "design.json")];
+  const layout = source.layout ? readFileSync(source.layout, "utf8") : null;
+  const files = [source.manifest, ...(source.layout ? [source.layout] : [])];
 
   const handled = new Set(forms);
-  const defaults = defaultPageFiles(path.join(directory, "pages"));
   const metadata = new Map(Object.entries(declared.pages ?? {}).map(([route, page]) => [`/${route.replace(/^\/+|\/+$/g, "")}`, page]));
   const inventory = sectionRouteInventory(sections, defaults.map(([route]) => ({ route, ...(metadata.get(route)?.site !== undefined ? { site: metadata.get(route).site } : {}) })), { version: sectionsContract, pageFiles, publicFiles, symlinks, resolvedRoutes });
   const publicRoutes = new Set(inventory.pages.map((page) => page.route));
   const pages = [];
   for (const [route, relative] of defaults) {
     if (!publicRoutes.has(route)) continue;
-    const file = path.join(directory, "pages", ...relative.split("/"));
+    const file = path.join(source.pages, relative);
     files.push(file);
     const authored = readFileSync(file, "utf8");
     const title = titles.get(route) || pageTitle(authored, route);
     const content = fill(authored, values);
     const document = layout === null ? content : fill(layout, { ...values, title: escapeHtml(title), content: content.trim() });
-    pages.push({ route, title, source: `src/designs/${designId}/pages/${relative}`, ...splitDocument(applyBase(disableUnconnectedForms(document, { route, handled }), base)) });
+    pages.push({ route, title, source: path.relative(systemRoot, file).split(path.sep).join("/"), ...splitDocument(applyBase(disableUnconnectedForms(document, { route, handled }), base)) });
   }
 
   pages.sort((left, right) => left.route.localeCompare(right.route));
@@ -670,11 +681,10 @@ export function renderWorkspaceDesign(systemRoot, { design: designId, base = "/"
   if (layout !== null) {
     shellDocument = fill(layout, { ...values, title: TITLE_MARKER, content: CONTENT_MARKER });
   } else {
-    const home = (defaults.find(([route]) => route === "/") ?? defaults[0])?.[1];
-    const source = home ? fill(readFileSync(path.join(directory, "pages", ...home.split("/")), "utf8"), values) : `<main>${CONTENT_MARKER}</main>`;
-    shellDocument = /<main\b[^>]*>[\s\S]*?<\/main\s*>/i.test(source)
-      ? source.replace(/(<main\b[^>]*>)[\s\S]*?(<\/main\s*>)/i, (_match, open, close) => `${open}${CONTENT_MARKER}${close}`)
-      : source.replace(/(<body\b[^>]*>)[\s\S]*?(<\/body\s*>)/i, (_match, open, close) => `${open}${CONTENT_MARKER}${close}`);
+    const html = fill(readFileSync(source.shell, "utf8"), values);
+    shellDocument = /<main\b[^>]*>[\s\S]*?<\/main\s*>/i.test(html)
+      ? html.replace(/(<main\b[^>]*>)[\s\S]*?(<\/main\s*>)/i, (_match, open, close) => `${open}${CONTENT_MARKER}${close}`)
+      : html.replace(/(<body\b[^>]*>)[\s\S]*?(<\/body\s*>)/i, (_match, open, close) => `${open}${CONTENT_MARKER}${close}`);
     if (!shellDocument.includes(CONTENT_MARKER)) shellDocument = `${shellDocument}${CONTENT_MARKER}`;
     shellDocument = /<title\b[^>]*>[\s\S]*?<\/title\s*>/i.test(shellDocument)
       ? shellDocument.replace(/(<title\b[^>]*>)[\s\S]*?(<\/title\s*>)/i, (_match, open, close) => `${open}${TITLE_MARKER} · ${values.name}${close}`)
@@ -694,7 +704,7 @@ export function renderWorkspaceDesign(systemRoot, { design: designId, base = "/"
 }
 
 /** Resolve the styles linked by the selected reference design without rendering its pages. */
-export function divisionStyles(systemRoot, { design }, input) {
+export function divisionStyles(systemRoot, { design }, input, { siteRoot, mainDesign } = {}) {
   if (input) {
     const designs = input.designs.filter((entry) => entry?.id === design);
     if (designs.length !== 1 || !Array.isArray(designs[0].pages)) throw new Error(`The pinned sibling release does not have a unique ${design} reference design.`);
@@ -713,14 +723,7 @@ export function divisionStyles(systemRoot, { design }, input) {
     });
   }
   const tokensCss = runsStarterBuild(readJson(path.join(systemRoot, "timds.json")));
-  const directory = `src/designs/${design}`;
-  compositionFile(systemRoot, `${directory}/design.json`);
-  const layout = compositionFile(systemRoot, `${directory}/layout.html`, { optional: true });
-  const pages = compositionFile(systemRoot, `${directory}/pages`, { optional: true, directory: true });
-  const defaults = pages ? defaultPageFiles(pages, { strict: true, literalRoutes: false }) : [];
-  const home = (defaults.find(([route]) => route === "/") ?? defaults[0])?.[1];
-  const shell = layout ?? (home && compositionFile(systemRoot, `${directory}/pages/${home}`));
-  if (!shell) throw new Error(`Division reference design ${design} requires a layout or default page.`);
+  const { shell } = websiteFiles(systemRoot, design, design === mainDesign ? siteRoot : undefined);
   return readStylesheetLinks(readFileSync(shell, "utf8"), (href) => {
     const pathname = href.split(/[?#]/, 1)[0];
     if (pathname === "/tokens.css" && tokensCss) return pathname;
@@ -819,7 +822,7 @@ function renderDivisions({ siteRoot, systemRoot, base, forms, composition, route
       }
     });
     const input = composition.inputs.get(division.system);
-    const styles = divisionStyles(systemRoot, division, input);
+    const styles = divisionStyles(systemRoot, division, input, { siteRoot, mainDesign: main.design.id });
     const hrefs = new Set(styles.map(({ href }) => href));
     for (const href of hrefs) {
       if (publicFiles.includes(`public${href}`)) throw new Error(`A public file shadows the division stylesheet ${href}.`);
@@ -966,8 +969,8 @@ export function virtualModuleSource(rendered, handlers, siteRoot, inventory = {}
 }
 
 /**
- * The integration. `design` is the id of the website design the site's pages
- * and article shell come from (a folder under the system's src/designs/).
+ * The integration. `design` identifies this site's pages and shell for
+ * divisions. The main website always lives under the site's src/website/.
  */
 export default function designSystem({ design }) {
   let systemRoot;
@@ -1015,7 +1018,7 @@ export default function designSystem({ design }) {
       const handlers = formHandlers(siteRoot, { parse, warn: (message) => logger.warn(message) });
       const routeFiles = { ...readSectionRouteFiles(siteRoot, routeFilesOptions), resolvedRoutes };
       const composition = readDivisionComposition(siteRoot, api.sections, { previousInputs: revalidateRoutes ? lastInputs : null });
-      const rendered = renderWorkspaceDesign(systemRoot, { design, base, forms: handlers.keys(), sections: api.sections, sectionsContract: api.sectionsContract, ...routeFiles });
+      const rendered = renderWorkspaceDesign(systemRoot, { design, siteRoot, base, forms: handlers.keys(), sections: api.sections, sectionsContract: api.sectionsContract, ...routeFiles });
       if (composition) {
         const sources = compositionSourceContexts(siteRoot, composition, api.sections, { htmlTags, parseImports, routeFiles });
         const routes = compositionRouteInventory(composition, rendered.inventory, handlers.keys(), routeFiles);
@@ -1082,7 +1085,7 @@ export default function designSystem({ design }) {
         addMiddleware({ entrypoint: new URL("./forms-middleware.mjs", import.meta.url), order: "pre" });
         updateConfig({
           vite: {
-            // The design's files live above the site's root, which Vite serves
+            // The system's shared files live above the site's root, which Vite serves
             // only from folders it is told about.
             server: { fs: { allow: [siteRoot, systemRoot] } },
             plugins: [{
@@ -1103,9 +1106,8 @@ export default function designSystem({ design }) {
               },
               configureServer(server) {
                 viteServer = server;
-                // The design lives above the site's root, where Vite does not
-                // watch: watch it, and rebuild the module on any change to it
-                // (a page added or removed changes the routes, not one file).
+                // Watch all site sources for added or removed pages, plus
+                // any reference designs a division uses for styles.
                 // A form handler added or removed changes which forms are
                 // enabled, so src/forms/ rebuilds it too.
                 const manifestFile = path.join(systemRoot, "timds.json");

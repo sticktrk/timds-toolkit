@@ -120,15 +120,14 @@ test("--workspace writes a complete site into site/ of a starter workspace", asy
   assert.deepEqual(result.noPort, [], "the starter's stylesheet styles every article route");
   assert.deepEqual(installs, [site], "npm ci runs in the site");
 
-  const preview = await fs.readFile(path.join(workspace, "dist/designs/website/contact/index.html"), "utf8");
-  assert.match(preview, /<p role="note">Preview only\. This form sends messages from the live website\.<\/p>/);
-  assert.match(preview, /type="submit" disabled/);
-  const catalog = JSON.parse(await fs.readFile(path.join(workspace, "dist/designs.json"), "utf8"));
-  const contactPage = catalog.designs[0].pages.find((page) => page.route === "/contact");
-  assert.doesNotMatch(contactPage.states[0].html, /data-timds-form="not-connected"|type="submit" disabled/);
-
+  assert.equal(existsSync(path.join(workspace, "src/designs/website")), false);
+  assert.equal(existsSync(path.join(workspace, "dist/designs/website")), false);
+  assert.match(await fs.readFile(path.join(site, "src/website/pages/contact.html"), "utf8"), /data-timds-contact/);
   const templatePaths = (await expectedTemplatePaths()).map((file) =>
     file === "src/forms/contact.ts.example" ? "src/forms/contact.ts" : file);
+  templatePaths.push("src/website/design.json", "src/website/layout.html",
+    ...["index", "404", "about", "contact", "privacy", "terms"].map((page) => `src/website/pages/${page}.html`));
+  templatePaths.sort();
   const onDisk = await walk(site);
   assert.deepEqual(onDisk, [...templatePaths, "package.json", "timds.consumer.json", EMDASH_RECORD_PATH].sort());
   assert.ok(onDisk.includes(".gitignore") && onDisk.includes(".env.example"), "the renamed templates land under their own names");
@@ -170,7 +169,7 @@ test("--workspace writes a complete site into site/ of a starter workspace", asy
   const rootPackage = JSON.parse(await fs.readFile(path.join(workspace, "package.json"), "utf8"));
   assert.ok(!rootPackage.workspaces, "the site is not an npm workspace of the root");
 
-  // The workspace form of the manifest, with the design pairs.
+  // The workspace form of the manifest, without implicit design pairs.
   const manifest = JSON.parse(await fs.readFile(path.join(site, "timds.consumer.json"), "utf8"));
   assert.deepEqual(manifest.designSystem, { workspace: true, systemId: "acme/core" });
   assert.deepEqual(validateConsumerManifest(manifest).designSystem, { workspace: true, systemId: "acme/core" });
@@ -183,10 +182,8 @@ test("--workspace writes a complete site into site/ of a starter workspace", asy
   assert.ok((await fs.readFile(path.join(site, "astro.config.mjs"), "utf8")).includes(`port: Number(process.env.TIMDS_SITE_PORT) || ${app.preview.port} }`));
   assert.deepEqual(app.preview.routes, ["/", "/about", "/contact", "/privacy", "/terms", ...set.preview.routes]);
   assert.deepEqual(app.preview.discover.exclude, ["/_emdash/**"]);
-  assert.equal(app.preview.designs["/"], "website:/");
-  assert.equal(app.preview.designs["/about"], "website:/about");
-  for (const [route, designRoute] of Object.entries(set.preview.designs)) assert.equal(app.preview.designs[route], `website:${designRoute}`);
-  assert.deepEqual(app.designSurface, ["src/layouts/**", "src/components/**", "src/styles/**", "src/pages/**", "src/routes/**", "src/divisions/**", "public/**"]);
+  assert.equal(app.preview.designs, undefined);
+  assert.deepEqual(app.designSurface, ["src/layouts/**", "src/components/**", "src/styles/**", "src/pages/**", "src/routes/**", "src/divisions/**", "src/website/**", "public/**"]);
 
   // The record includes the selected content profile and hashes of the template files as written.
   const record = JSON.parse(await fs.readFile(path.join(site, EMDASH_RECORD_PATH), "utf8"));
@@ -197,7 +194,7 @@ test("--workspace writes a complete site into site/ of a starter workspace", asy
   for (const [file, hash] of Object.entries(record.files)) assert.equal(hash, sha256(await fs.readFile(path.join(site, file))), `${file} is recorded as written`);
   assert.deepEqual(result.record, record);
 
-  assert.ok(lines.some((line) => line.includes("Pages built from src/designs/website/")));
+  assert.ok(lines.some((line) => line.includes("Sample pages in site/src/website/")));
   assert.ok(!lines.some((line) => line.includes("No port yet")));
 });
 
@@ -276,28 +273,19 @@ test("--workspace outside Git resolves a --root reached through a symlink before
   assert.ok(existsSync(path.join(repository, "design-system", "site", "timds.consumer.json")));
 });
 
-test("--workspace builds a system's own design and lists the article routes with no port yet", async (t) => {
+test("--workspace leaves custom DS designs independent and reports missing article styles", async (t) => {
   const root = await temporaryDirectory(t);
   const workspace = await ownDesignWorkspace(path.join(root, "ws"));
-  const lines = [];
-  const result = await scaffoldWorkspaceEmdashSite(workspace, { skipInstall: true, output: (line) => lines.push(line) });
-  assert.equal(result.design.id, "marketing");
-  assert.ok(existsSync(path.join(result.siteRoot, "src/forms/contact.ts.example")));
-  assert.equal(existsSync(path.join(result.siteRoot, "src/forms/contact.ts")), false);
-  assert.equal(result.design.layout, false);
-  assert.deepEqual(result.design.pages, ["/", "/company/team"]);
-  assert.deepEqual(result.stylesheets, ["/styles/brand.css"]);
+  const references = path.join(workspace, "src/designs");
+  const before = await treeHash(references);
+  await fs.rename(path.join(workspace, "src/styles/system.css"), path.join(workspace, "src/styles/custom.css"));
+  const result = await scaffoldWorkspaceEmdashSite(workspace, { skipInstall: true, output: quiet });
+  assert.deepEqual(await treeHash(references), before);
+  assert.equal(result.design.id, "website");
+  assert.ok(!result.design.pages.includes("/company/team"));
+  assert.ok(existsSync(path.join(result.siteRoot, "src/forms/contact.ts")));
   assert.deepEqual(result.noPort.map((entry) => entry.route), ["/articles", "/articles/[slug]", "/topics/[slug]"]);
-  const article = result.noPort.find((entry) => entry.route === "/articles/[slug]");
-  assert.ok(article.missing.includes("hero") && article.missing.includes("table-scroll"));
-  assert.ok(!article.missing.includes("prose"), "a class the system declares is not missing");
-  assert.ok(lines.some((line) => line.startsWith("No port yet")));
-  assert.ok(result.todos.some((todo) => todo.startsWith("/articles has no port to this system yet")));
-  // The routes are installed all the same.
-  for (const file of ["src/routes/articles/index.astro", "src/routes/articles/entry.astro", "src/pages/topics/[slug].astro"]) assert.ok(existsSync(path.join(workspace, "site", file)));
-  const manifest = JSON.parse(await fs.readFile(path.join(workspace, "site", "timds.consumer.json"), "utf8"));
-  assert.deepEqual(manifest.apps.site.preview.designs, { "/": "marketing:/", "/company/team": "marketing:/company/team" });
-  assert.match(await fs.readFile(path.join(workspace, "site", "astro.config.mjs"), "utf8"), /designSystem\(\{ design: "marketing" \}\)/);
+  assert.ok(result.noPort.every(({ missing }) => missing.length));
 });
 
 test("--workspace refuses before writing anything", async (t) => {
@@ -318,11 +306,6 @@ test("--workspace refuses before writing anything", async (t) => {
   await write(path.join(workspace, "site"), "a file\n");
   await assert.rejects(scaffoldWorkspaceEmdashSite(workspace, { skipInstall: true, output: quiet }), /already exists and is not a directory/);
   await fs.rm(path.join(workspace, "site"));
-
-  await fs.rm(path.join(workspace, "src", "designs"), { recursive: true });
-  const bare = await treeHash(workspace);
-  await assert.rejects(scaffoldWorkspaceEmdashSite(workspace, { skipInstall: true, output: quiet }), /has no website design under src\/designs\/ with a page to build/);
-  assert.deepEqual(await treeHash(workspace), bare);
 });
 
 test("--workspace writes into an empty site/ and keeps it on a refusal", async (t) => {
@@ -414,7 +397,8 @@ test("the integration renders the starter design under a base path", async (t) =
   const root = await temporaryDirectory(t);
   const workspace = await starterWorkspace(path.join(root, "ws"));
   const { renderWorkspaceDesign, applyBase, readTokens, compileTokenCss: siteTokenCss, runsStarterBuild, TITLE_MARKER } = await import(INTEGRATION);
-  const rendered = renderWorkspaceDesign(workspace, { design: "website", base: "/site" });
+  const { siteRoot } = await scaffoldWorkspaceEmdashSite(workspace, { skipInstall: true, output: quiet });
+  const rendered = renderWorkspaceDesign(workspace, { design: "website", siteRoot, base: "/site" });
   assert.deepEqual(rendered.pages.map((page) => page.route), ["/", "/404", "/about", "/contact", "/privacy", "/terms"]);
   const about = rendered.pages.find((page) => page.route === "/about");
   assert.equal(about.title, "About");
@@ -452,7 +436,7 @@ test("the integration lends a layout-less design its home page as the article sh
   assert.match(rendered.shell.before, /<header class="masthead">[\s\S]*<main class="page-body">$/);
   assert.equal(rendered.shell.after.trim(), "</main>");
   assert.match(rendered.shell.head, new RegExp(`<title>${TITLE_MARKER} · Acme</title>`));
-  assert.throws(() => renderWorkspaceDesign(workspace, { design: "website" }), /has no website design website/);
+  assert.throws(() => renderWorkspaceDesign(workspace, { design: "website" }), /src\/designs\/website\/design.json/);
 });
 
 const CONSUMER_SKILLS = ["timds-consume-design-system", "timds-update-design-system"];
@@ -501,7 +485,7 @@ test("--workspace adds the consumer skills and an AGENTS.md section at the repos
   const consume = await fs.readFile(path.join(workspace, ".agents/skills/timds-consume-design-system/SKILL.md"), "utf8");
   assert.match(consume, /npm run timds -- consumer check --root site\n/);
   assert.match(consume, /## Run the two-way check/);
-  assert.match(consume, /served from `src\/designs\/<id>\/pages\/`/);
+  assert.match(consume, /served from `site\/src\/website\/pages\/`/);
   assert.doesNotMatch(consume, /pinned at|\.claude\/launch\.json|consumer sync|git submodule/);
   const update = await fs.readFile(path.join(workspace, ".agents/skills/timds-update-design-system/SKILL.md"), "utf8");
   assert.match(update, /## Find the routes with no port/);
@@ -519,7 +503,7 @@ test("--workspace adds the consumer skills and an AGENTS.md section at the repos
   assert.ok(agents.endsWith(section));
   assert.match(section, /```bash\nnpm run timds -- consumer check --root site\n```/);
   assert.match(section, /\(`\.agents\/skills\/timds-consume-design-system\/`\)/);
-  assert.match(section, /`src\/designs\/website\/`/);
+  assert.match(section, /site\/src\/website\//);
   assert.doesNotMatch(section, /__[A-Z][A-Z0-9_]*__/);
 
   // The record names every file outside the site by hash and the section by marker.
@@ -560,7 +544,7 @@ test("--workspace in an embedded workspace puts the skills at the repository roo
   assert.ok(!existsSync(path.join(repository, "design-system", ".agents")));
   const consume = await fs.readFile(path.join(repository, ".agents/skills/timds-consume-design-system/SKILL.md"), "utf8");
   assert.match(consume, /npm run timds -- consumer check --root design-system\/site\n/);
-  assert.match(consume, /served from `design-system\/src\/designs\/<id>\/pages\/`/);
+  assert.match(consume, /served from `design-system\/site\/src\/website\/pages\/`/);
   assert.match(consume, /the Design System's own `design-system\/AGENTS\.md`/);
   assert.match(consume, /Folder: `design-system\/site\/`/);
   const section = sectionOf(await fs.readFile(path.join(repository, "design-system", "AGENTS.md"), "utf8"));
@@ -693,17 +677,16 @@ test("section declaration drives seed checks and preview routes without rewritin
   const afterSync = await checkConsumer(site, { fix: false });
   assert.equal(afterSync.status, "passed", afterSync.errors.join("\n"));
   const app = resolveConsumerApp(await loadConsumer(site));
-  const { readDesignCatalog } = await import("./designs.mjs");
+  const { selectWorkspaceDesign } = await import("./consumer-scaffold-workspace.mjs");
   const { normalizeSections } = await import("../templates/emdash/site/src/lib/articles/sections.mjs");
-  const design = (await readDesignCatalog(workspace)).designs.find((item) => item.id === "website");
+  const { entry: design } = await selectWorkspaceDesign({ siteRoot: site, designSystemRoot: workspace });
   const ports = await articleRoutePorts({ designSystemRoot: workspace, design, templatesRoot: TEMPLATES, sections: normalizeSections(declaration) });
   assert.deepEqual(ports.routes.map((item) => item.route), ["/articles", "/articles/[slug]", "/guides-for-owners", "/guides-for-owners/[slug]", "/recipes", "/recipes/[slug]", "/topics/[slug]"]);
   assert.ok(ports.routes.every((item) => item.classes.length && !item.missing.length));
   for (const prefix of ["/articles", "/guides-for-owners", "/recipes"]) {
     assert.ok(app.preview.routes.includes(prefix));
     assert.ok(app.preview.routes.includes(`${prefix}/example-article`));
-    assert.equal(app.preview.designs[prefix], "website:/articles");
-    assert.equal(app.preview.designs[`${prefix}/example-article`], "website:/articles/example-article");
+    assert.equal(app.preview.designs[prefix], undefined);
   }
   assert.equal(await fs.readFile(path.join(site, "timds.consumer.json"), "utf8"), originalManifest);
   const seed = JSON.parse(await fs.readFile(path.join(site, "seed/seed.json"), "utf8"));
@@ -768,7 +751,7 @@ test("nested section check and preview share public pages, template references a
   const root = await temporaryDirectory(t);
   const workspace = await starterWorkspace(path.join(root, "nested-sections"));
   await scaffoldWorkspaceEmdashSite(workspace, { skipInstall: true, output: quiet });
-  const site = path.join(workspace, "site"), directory = path.join(workspace, "src/designs/website");
+  const site = path.join(workspace, "site"), directory = path.join(workspace, "site/src/website");
   for (const route of ["commercial-division/index", "commercial-division/about"]) await write(path.join(directory, "pages", `${route}.html`), `<h1>${route}</h1>`);
   const declaration = JSON.parse(await fs.readFile(path.join(site, "sections.json"), "utf8"));
   assert.equal(declaration.schemaVersion, 2);
@@ -779,8 +762,7 @@ test("nested section check and preview share public pages, template references a
   assert.equal(checked.status, "passed", checked.errors.join("\n"));
   const app = resolveConsumerApp(await loadConsumer(site));
   for (const route of ["/commercial-division", "/commercial-division/about", "/commercial-division/lease-faq", "/commercial-division/lease-faq/example-article"]) assert.ok(app.preview.routes.includes(route), route);
-  assert.equal(app.preview.designs["/commercial-division/about"], "website:/commercial-division/about");
-  assert.equal(app.preview.designs["/commercial-division/lease-faq"], "website:/articles");
+  assert.deepEqual(app.preview.designs, {});
   const collision = "/commercial-division/lease-faq/how-to-lease-building";
   await write(path.join(directory, "pages", `${collision.slice(1)}.html`), "<h1>Lease information</h1>");
   checked = await checkConsumer(site, { fix: false });
@@ -794,12 +776,12 @@ test("nested section check and preview share public pages, template references a
   assert.ok(!resolveConsumerApp(await loadConsumer(site)).preview.routes.includes(collision));
   const manifestFile = path.join(site, "timds.consumer.json");
   const manifest = JSON.parse(await fs.readFile(manifestFile, "utf8"));
-  manifest.apps.site.preview.routes.push(`${collision}/`);
-  manifest.apps.site.preview.designs[`${collision}/`] = `website:${collision}/`;
+  manifest.apps.site.preview.designs = { "/about": "examples:/sample" };
+  await write(path.join(workspace, "src/designs/examples/design.json"), { title: "Examples" });
+  await write(path.join(workspace, "src/designs/examples/pages/sample.html"), "<h1>Reference</h1>");
   await write(manifestFile, manifest);
   const authoredPreview = resolveConsumerApp(await loadConsumer(site)).preview;
-  assert.ok(authoredPreview.routes.includes(collision));
-  assert.equal(authoredPreview.designs[collision], `website:${collision}`);
+  assert.equal(authoredPreview.designs["/about"], "examples:/sample");
   assert.deepEqual(JSON.parse(await fs.readFile(manifestFile, "utf8")), manifest);
   await write(path.join(site, "src/pages/commercial-division/[slug].astro"), "<h1>Dynamic page</h1>");
   checked = await checkConsumer(site, { fix: false });
@@ -819,12 +801,19 @@ test("nested section check and preview share public pages, template references a
   await fs.rm(link);
 });
 
-test("section checks and previews follow the configured design after selection changes", async (t) => {
+test("legacy section checks and previews follow the configured design after selection changes", async (t) => {
   const root = await temporaryDirectory(t);
   const workspace = await starterWorkspace(path.join(root, "selected-design"));
   await scaffoldWorkspaceEmdashSite(workspace, { skipInstall: true, output: quiet });
   const site = path.join(workspace, "site"), directory = path.join(workspace, "src/designs/learn");
-  await fs.cp(path.join(workspace, "src/designs/website"), directory, { recursive: true });
+  const sample = path.join(TEMPLATES, "../starter/src/designs/website");
+  await fs.cp(sample, directory, { recursive: true });
+  await fs.cp(sample, path.join(workspace, "src/designs/website"), { recursive: true });
+  await fs.rm(path.join(site, "src/website"), { recursive: true });
+  await write(path.join(site, EMDASH_RECORD_PATH), { template: 14, mode: "workspace" });
+  const manifest = JSON.parse(await fs.readFile(path.join(site, "timds.consumer.json"), "utf8"));
+  manifest.apps.site.preview.designs = { "/": "website:/" };
+  await write(path.join(site, "timds.consumer.json"), manifest);
   await write(path.join(directory, "pages/commercial-division/about.html"), "<h1>About the division</h1>");
   const declaration = JSON.parse(await fs.readFile(path.join(site, "sections.json"), "utf8"));
   declaration.sections.push({ collection: "lease_faq", prefix: "/commercial-division/lease-faq/", label: "Lease FAQs", singularLabel: "Lease FAQ", feed: true });
@@ -890,7 +879,7 @@ test("division routes and checks use the selected design without changing sectio
   assert.ok(app.preview.routes.includes("/our-studio/about"));
   assert.equal(app.preview.designs["/our-studio"], "studio:/");
   assert.equal(app.preview.designs["/articles"], "studio:/articles");
-  assert.equal(app.preview.designs["/about"], "website:/about");
+  assert.equal(app.preview.designs["/about"], undefined);
   assert.deepEqual((await checkWorkspaceSite({ siteRoot, designSystemRoot: workspace, designSurface: app.designSurface, files: [`${division.pages}/index.html`], fix: false })).findings, []);
   assert.equal(await fs.readFile(path.join(siteRoot, "sections.json"), "utf8"), before);
 

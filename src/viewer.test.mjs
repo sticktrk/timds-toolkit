@@ -5,7 +5,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { initializeRepository } from './core.mjs';
+import { initializeDesigns, initializeRepository } from './core.mjs';
 import { dev } from './viewer.mjs';
 
 // The stock dev server with and without a workspace site in site/. The fake
@@ -123,6 +123,7 @@ test('dev with a site that is not installed serves the system alone with the ins
 
 test('dev starts the workspace site behind /site and stops it on close', async (t) => {
   const workspace = await system(t, { site: true });
+  await initializeDesigns(workspace.root);
   const { server, port, lines } = await start(t, workspace);
   assert.ok(lines.includes(`Site: http://127.0.0.1:${port}/site/`), lines.join('\n'));
   assert.ok(!lines.some((line) => line.startsWith('EmDash admin')), 'no admin line for a site that is not EmDash');

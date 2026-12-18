@@ -235,6 +235,22 @@ names design pages by the catalog's default-state rule in `src/designs.mjs`;
 together. A posting form in a design renders disabled until the site has a
 handler under `src/forms/`; template 10 activates the contact handler when
 the selected design includes a marked form that posts to `/contact`.
+Keep [page ownership](docs/emdash.md#where-to-edit-a-page) consistent in
+the scaffold notes, skills and MCP guides. Template 15 owns its sampled
+layout, page metadata and public pages under `site/src/website/`. Neither
+system starter installs website HTML. Keep the packaged samples available
+for this scaffold and the optional `designs init` command. Publish reusable
+guidance independently of website routes.
+
+`consumer migrate-site [--root PATH] [--site-url HTTPS_ORIGIN] [--apply]`
+is a separate, explicit move from templates 3–14. Never run it from
+`upgrade`. Preserve the template number, custom source, other designs,
+dependencies, schema, database and consumers. Only change recognized
+file lookups, affected links, preview pairs and the site surface, plus
+stock guidance identified by the recorded hashes. A migrated site records
+`website: "src/website"` in its scaffold record. Exercise the CLI with
+`node --test src/consumer-migrate-site.smoke.test.mjs`.
+
 Two builds share one repository. Any command that walks the Design System
 root (build, check, extract, doctor, upgrade, the bundle walk, offshoots, the
 MCP guard) must skip the workspace site (`src/workspace-site.mjs` locates it).
@@ -306,7 +322,8 @@ Templates 10 and 11 connect contact forms in the chosen design and preserve
 consent settings. Template 12 adds site-rendered HTML article blocks and
 approved photographs from the system media catalog. Template 13 adds field
 references in signed previews. Template 14 pins EmDash and its Cloudflare
-adapter to 1.8.0. All still use template 7’s host capabilities.
+adapter to 1.8.0. Template 15 moves website HTML into the site's own
+source. All still use template 7’s host capabilities.
 Keep package `emdashWorkspaceContract: 3`, `emdashSectionsContract: 2`,
 `emdashCompositionContract: 1` and `emdashTrackingContract: 2` in step
 with these exports. See
@@ -541,9 +558,9 @@ TimDS Cloud sections, explain that hosted `submit` inherits the system's
 Rolling publish setting (itself inherited from the host unless overridden).
 Use `--no-auto-publish` for a frozen review and `--auto-publish` for an
 authorized automatic release. Keep `update` for work in progress.
-A developer carries each release into the product by moving
-its pin and porting the website designs onto the product's stack. A design
-is the reference a port must match, never the production page. When the
+A developer carries a release into a separate product by moving
+its pin and porting the website designs onto the product's stack. A
+workspace site reads its system directly. When the
 toolkit gains a command a designer or a developer meets on that path, the
 matching skill and template section change in the same release.
 

@@ -1,24 +1,29 @@
 # EmDash site
 
 This folder is an EmDash site inside the workspace of the TimDS Design
-System `__SYSTEM_ID__`. Read `DESIGN_SYSTEM.md` before changing anything here:
-the site's pages, layout and styles come from the system's website design
-`src/designs/__DESIGN_ID__/` and its stylesheets and tokens, read from their
-source paths, so a change to how the site looks is a change to the system.
+System `__SYSTEM_ID__`. Read `DESIGN_SYSTEM.md` before editing. The site owns
+its HTML and reads the system's stylesheets and tokens directly.
+
+- Edit ordinary pages in `src/website/pages/`, the shared shell in
+  `src/website/layout.html` and page titles in `src/website/design.json`.
+  Native Astro pages, division fragments and article templates also live
+  here in the site. Keep a single implementation of each route. Document
+  reusable rules on the system's guidance pages so agents creating PDFs
+  or other collateral can use them without reading the site.
 
 - Content (articles, topics, media) goes through EmDash: the admin, the REST
   API or the MCP server, never a commit. The writer's contract is
-  `docs/content-api.md`. Valid `body_html` renders with its original bytes.
-  Missing, blank or rejected HTML uses the Portable Text body.
-  Read `docs/article-presentation.md` for literal site-owned article regions,
-  structured metadata, related-guide and video fields. Content profile selection
-  happens only when scaffolding, before database setup.
+  `docs/content-api.md`. Where the site supports `body_html`, valid HTML
+  renders with its original bytes. Missing, blank or rejected HTML uses
+  the Portable Text body. Read `docs/article-presentation.md` when present
+  for article regions, structured metadata, related guides and video.
+  Moving pages leaves the site's original content profile and fields intact.
 - `sections.json` declares the collections and their address prefixes;
-  version 2 permits nested prefixes within this one selected design, while
-  ordinary parent and sibling pages stay public. Public design pages or
+  version 2 permits nested prefixes while ordinary parent and sibling
+  pages stay public. Public HTML pages or
   native Astro routes cannot occupy collection namespaces. Mark additional
   design samples with `{ "title": "Sample title", "site": "reference" }`
-  in `design.json`'s `pages` entry; see `DESIGN_SYSTEM.md`.
+  in `src/website/design.json` under `pages`. See `DESIGN_SYSTEM.md`.
   Public-file collisions and route/public symlinks are also refused. Only
   declaration version 2 is supported. Invalid section JSON keeps the last
   validated dev inventory; a route conflict returns 503 until corrected.
@@ -26,13 +31,11 @@ source paths, so a change to how the site looks is a change to the system.
   editing either, run `npm run sections:sync` here and the consumer check.
   A live database also needs new collections created; a seed is applied only
   during setup. Hosted deployment never changes an existing collection's schema.
-- A page's look and copy are edited in the design file in the system, never
-  copied into `src/pages/`.
 - A style the site needs that the system lacks is added to the system in the
   same change: `__SITE_CHECK__`, run from the repository root, finds
   it and says what to add. Never change an existing token's value or an
   existing class's rules.
-- A form in the design that posts (`<form method="post">`) is rendered
+- A form in `src/website/` that posts (`<form method="post">`) is rendered
   disabled, with a line saying it is not connected yet, until the site has a
   handler for the address it posts to: a module in `src/forms/` named for
   that address (`src/forms/contact.ts` for `/contact`) that exports a `POST`

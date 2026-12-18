@@ -1,6 +1,6 @@
 ---
 name: timds-edit-design-system
-description: Edit repository-owned TimDS design systems in either a standalone design-system repository or an embedded root design-system/ directory. Use for getting a client design system running locally; turning a freshly scaffolded starter or brand kit into the client's system; changing tokens, documentation, components, navigation, imagery, fonts, or viewer source; designing whole website pages and journeys in the system; adding externally stored full-resolution media; previewing the generated artifact; creating or feeding an offshoot of a parent system; upgrading the toolkit; working in a hosted session; or preparing a guarded pull request for designer approval.
+description: Edit repository-owned TimDS design systems in either a standalone design-system repository or an embedded root design-system/ directory. Use for getting a client design system running locally; turning a freshly scaffolded starter or brand kit into the client's system; changing tokens, documentation, components, navigation, imagery, fonts, or viewer source; editing a workspace site's pages or creating portable design references and journeys; adding externally stored full-resolution media; previewing the generated artifact; creating or feeding an offshoot of a parent system; upgrading the toolkit; working in a hosted session; or preparing a guarded pull request for designer approval.
 ---
 
 # Edit a TimDS Design System
@@ -106,7 +106,7 @@ system is ordinary design work:
    the accent is nearly the text color or under 3:1 on the background, or
    when the type scale is out of order; resolve those warnings rather than
    reporting them as the system's choices.
-3. Read `src/site.json`. It declares every view and page; a page marked
+3. Read `src/site.json`. It declares the viewer's guidance pages. A page marked
    `"planned": true` has no source yet and is not built. Rewrite the authored
    fragments under `src/pages/` for the client, then author the planned ones:
    create `src/pages/<view>/<slug>.html` and remove the flag in the same
@@ -182,10 +182,9 @@ use the sample wordmark or the Bold treatment, while an invalid explicit
 path fails. Run check and review the reported fallback keys, assumed
 voice diagnostic, missing-logo gap, and all four treatments on the actual
 palette. The Voice page already carries guidance; do not mark it planned to
-recreate the ordinary starter's warning. The kit seeds a `website` design
-with default pages, article references and journeys on its own stylesheets;
-replace those samples with the client's content and preserve useful states. Run the toolkit for the designer, then prepare
-the released reference for the developer's port into the product.
+recreate the ordinary starter's warning. Both starters keep reusable Web
+guidance in the system. Creating the workspace site adds sample pages
+there, styled with the system's own classes.
 
 ## Shape pages for the derived layer
 
@@ -230,13 +229,11 @@ A concept is a proposal stored in `src/concepts/<id>/concept.json` beside its pi
 
 Review the directions under `/concepts/`. Add a proposal with `npm run timds -- concepts add PATH [--id ID]` or seed the sample in an existing system with `npm run timds -- concepts init`. Mark at most one concept approved. Put a card into a page with `{{concept:ID}}`, list the approved direction with `{{concepts:approved}}`, and run `npm run timds -- check`. A revision keeps its id. A new direction gets a new id. Hiding archives a concept. Everyone who can read a release can still see its archived concepts. Use `npm run timds -- concepts list` to inspect all directions and `npm run timds -- concepts hide ID` to archive a proposal. Put published raster pieces in the media catalog under `media/concepts.json` and reference each by its key.
 
-## Design whole pages in the system
+## Optional design references
 
-The system is designer-owned down to the pages. A website, or any set of
-screens, is designed under `src/designs/<design>/` in HTML with JavaScript on the
-system's own stylesheets; an engineer ports it to production. The design is
-the reference a separate product's port must match. An optional EmDash site
-inside this workspace renders the design source directly, as described below.
+For a workspace site follow **A website inside this workspace** below.
+Use `src/designs/<design>/` for a prototype or a design a separate product
+will port. Neither starter requires these references.
 
 - `design.json` names the design (`title`, `summary`, optional `pages` titles
   by route). An optional `layout.html` with `{{content}}` is the shell;
@@ -273,15 +270,14 @@ inside this workspace renders the design source directly, as described below.
   and link them by site-absolute path. Build script dependencies into the
   artifact; TimDS does not bundle imports or execute JavaScript during checks.
   Preview scripts run under the hosting sandbox and content policy.
-- Design the pages, not the content: an archive page and one sample post,
-  not forty posts.
+- Use a short sample to illustrate a pattern. Keep actual posts in the CMS.
 - The built pages sit under `/designs/<design>/` with a directory at
   `/designs/`; review them in `preview` at desktop and phone widths like any
   page, and each journey's storyboard at `/designs/<design>/journeys/<id>/`.
   Consumers read them through `list_designs` and `read_design`, journeys
   included.
-- A system without `src/designs/` gets it back with
-  `npm run timds -- designs init`, which writes the sample and appends the starter's layout pieces to the system
+- For an optional reference sample, `npm run timds -- designs init`
+  writes the pages and appends the starter's layout pieces to the system
   stylesheet when the system still uses the starter's token names; otherwise
   it names the classes the sample needs.
 
@@ -305,19 +301,41 @@ Never expose either as an agent tool or put personal data into events.
 
 When `site/timds.consumer.json` under the Design System root declares
 `designSystem.workspace: true`, the system has its own EmDash site with no
-pin. Its selected website design, token source and linked stylesheets are
-read directly; ordinary design pages become site pages, while non-default
-states, stock article samples and pages marked `site: "reference"` remain
-references. Read the site's `AGENTS.md`, `DESIGN_SYSTEM.md` and the two
-consumer skills the scaffold installed before changing it.
+pin. Read the site's `AGENTS.md`, `DESIGN_SYSTEM.md` and the two installed
+consumer skills. Trace the route and edit its source once.
+
+- Edit native Astro routes, article templates and form handlers in `site/`.
+  Follow `site/divisions.json` for division fragments and layouts. Edit
+  entries and topics in EmDash. Do not recreate these pages under
+  `src/designs/` or `src/pages/`, even for a preview or journey.
+- When `site/.timds/emdash.json` records `template` 15 or later or
+  `website: "src/website"`, edit ordinary pages in `site/src/website/pages/`,
+  the shared shell in `site/src/website/layout.html` and page titles in
+  `site/src/website/design.json`. Named states and pages marked
+  `site: "reference"` remain local references.
+- Older sites can still serve the design selected in `site/astro.config.mjs`
+  from `src/designs/<id>/`. Edit that source until migration. Review
+  `npm run timds -- consumer migrate-site` from the repository root.
+  Supply `--site-url HTTPS_ORIGIN` to update guidance links to public
+  routes. Only `--apply` moves pages.
+- Before removing a suspected copy, check routing, shared layouts, links,
+  journeys, preview pairs and separate consumers. Retain any guidance that
+  exists only in the page by documenting the rule with a small example.
+
+Keep reusable component, layout, voice and compliance guidance in the
+system's pages with stable section IDs (starter `src/pages/`, listed in
+`src/site.json`). Reference shared styles, tokens, media and formats.
+Site editors and agents creating PDFs or other collateral can read the
+published rules via `search_guidance` and `read_page`, or `index.json` and
+`llms-full.txt`. They do not need a full-page HTML copy.
 
 The site is a separate npm package (`site/` in a standalone system,
 `design-system/site/` in an embedded one). Run `npm ci` in that folder;
 root `dev` serves it under `/site/`, while root `check` checks only the
 Design System. Run `consumer check --root SITE_PATH --no-fix --json` for
 findings without writes, or omit `--no-fix` for the documented exact-token
-rewrites. Run that check and the site's build after changing shared design
-source; never put the site's dependencies into the root package.
+rewrites. Run that check and the site's build after changing the site or
+shared design source. Keep site dependencies in the site package.
 
 When the user asks to add this site, run
 `npm run timds -- consumer scaffold emdash --workspace` from repository

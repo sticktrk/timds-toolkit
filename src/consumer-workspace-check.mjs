@@ -10,13 +10,13 @@
 // token, a new class). It never proposes changing an existing token's value
 // or an existing class's rules.
 //
-// What the system has, read from source as the site loads it now. The site
-// renders inside one website design of the system (its integration's
-// `design`): the design its astro.config passes as `designSystem({ design:
-// "<id>" })`, else the one the scaffold picks (`selectWebsiteDesign`); the
-// result's `system.design` names it and how it was chosen. A config naming a
-// design the system lacks, or a system with no design, is an error: the site
-// cannot render then either, and no stylesheet can be shown to load.
+// What the system has, read from source as the site loads it now. The
+// result's `system.design` names the main shell and how it was chosen.
+// New and migrated sites keep their HTML under src/website/. Without a
+// layout, each HTML page is a full document with its own stylesheet links.
+// Only those links and their imports count for that page. The home page
+// (or first page) still supplies the shell for native article routes.
+// Older sites can still select a reference design in the system.
 //   - Its stylesheets: those the design's shell (its layout.html, else its
 //     home page; `designShellStylesheets`, the rule the scaffold's article
 //     route report uses) links, as the integration serves them
@@ -105,7 +105,7 @@ import { applyWritesWithRollback, compileTokenCss } from "./consumer-scaffold.mj
 import { readDivisionComposition } from "../templates/emdash/site-workspace/src/integrations/composition.mjs";
 import { divisionStyles, htmlTags } from "../templates/emdash/site-workspace/src/integrations/design-system.mjs";
 import { compositionSourceContexts } from "../templates/emdash/site-workspace/src/integrations/source-contexts.mjs";
-import { designShellStylesheets, readWorkspaceSections, runsStarterBuild, selectWorkspaceDesign } from "./consumer-scaffold-workspace.mjs";
+import { designShellStylesheets, designStylesheetLinks, readWorkspaceSections, runsStarterBuild, selectWorkspaceDesign } from "./consumer-scaffold-workspace.mjs";
 import { hasContractGroups, readContractGroups } from "./contract-groups.mjs";
 import { declaredClasses } from "./designs.mjs";
 import { classifyToken, importReferences, parseCssTokens, resolveTokens } from "./tokens.mjs";
@@ -448,17 +448,20 @@ function tokenGroupOf(tokens, kind, fallback) {
   return fallback;
 }
 
+function stylesheetEntries(links) {
+  return links.map((link) => ({ path: link.tokens ? COMPILED_TOKENS : link.path, condition: link.media ? `media ${link.media}` : null }));
+}
+
 /**
  * What the Design System offers a site: its stylesheets, the classes they
  * declare, and the document-scope tokens indexed by color and font value.
  */
-async function readSystem({ designSystemRoot, siteRoot, siteImports, stylesheets, staged }) {
-  let starterBuild = false;
-  if (!staged) {
+async function readSystem({ designSystemRoot, siteRoot, siteImports, stylesheets, staged, cache = { sheets: new Map() } }) {
+  if (!staged && cache.starterBuild === undefined) {
     const manifestText = await readText(path.join(designSystemRoot, "timds.json"));
     if (manifestText === null) throw new Error(`${designSystemRoot} has no timds.json, so it is not a TimDS Design System workspace`);
     try {
-      starterBuild = runsStarterBuild(JSON.parse(manifestText));
+      cache.starterBuild = runsStarterBuild(JSON.parse(manifestText));
     } catch (caught) {
       throw new Error(`timds.json could not be read as JSON: ${caught.message}`);
     }
@@ -476,7 +479,7 @@ async function readSystem({ designSystemRoot, siteRoot, siteImports, stylesheets
     const shell = await designShellStylesheets(designSystemRoot, design.entry);
     design.shell = shell.shell;
     design.inline = shell.inline;
-    entries = [...shell.links.map((link) => ({ path: link.tokens ? COMPILED_TOKENS : link.path, condition: link.media ? `media ${link.media}` : null })), ...siteImports];
+    entries = [...stylesheetEntries(shell.links), ...siteImports];
   }
 
   // A starter-build system compiles its tokens to tokens.css at build time,
@@ -514,7 +517,8 @@ async function readSystem({ designSystemRoot, siteRoot, siteImports, stylesheets
   // import, an `@import`) passes here, so nothing under the built output is
   // ever read, not even through a symbolic link. A root-relative `@import`
   // resolves the way the site serves it: /styles/x.css is src/styles/x.css.
-  const builtRoot = staged ? null : path.join(await fs.realpath(designSystemRoot).catch(() => designSystemRoot), BUILT_OUTPUT);
+  if (!staged) cache.realRoot ??= await fs.realpath(designSystemRoot).catch(() => designSystemRoot);
+  const builtRoot = staged ? null : path.join(cache.realRoot, BUILT_OUTPUT);
   //
   // A sheet the shell links with a `media` other than `all`, or an `@import`
   // with a media query, `supports()` or `layer()`, loads only under that
@@ -531,25 +535,36 @@ async function readSystem({ designSystemRoot, siteRoot, siteImports, stylesheets
       if (earlier !== -1) sources.splice(earlier, 1); // reached unconditionally after all
     }
     seen.set(relative, condition);
-    let css;
-    if (staged) {
-      css = staged.files.get(`files/${relative}`)?.toString("utf8") ?? null;
-    } else {
-      if (relative === COMPILED_TOKENS) {
-        if (!starterBuild) return;
+    if (!staged && relative === COMPILED_TOKENS) {
+      if (!cache.starterBuild) return;
+      if (!cache.compiled) {
         await readTokenSource();
-        if (tokensJson) sources.push({ path: COMPILED_TOKENS, css: compileTokenCss(tokensJson), compiled: true, condition });
-        return;
+        const records = tokensJson && parseCssTokens(compileTokenCss(tokensJson), { source: tokenGroups ? "tokens/" : "tokens.json" });
+        cache.compiled = { tokensJson, tokenGroups, records };
       }
-      if (relative.startsWith("../") || relative.startsWith("/") || isBuiltOutput(relative)) return;
-      const absolute = path.join(designSystemRoot, ...relative.split("/"));
-      if (isInside(siteRoot, absolute)) return;
-      const real = await fs.realpath(absolute).catch(() => null);
-      if (real && isInside(builtRoot, real)) return;
-      css = await readText(absolute);
+      ({ tokensJson, tokenGroups } = cache.compiled);
+      if (tokensJson) sources.push({ path: COMPILED_TOKENS, records: cache.compiled.records, compiled: true, condition });
+      return;
     }
-    if (css === null) return;
-    for (const { reference, condition: imported } of conditionalImports(css)) {
+    if (!cache.sheets.has(relative)) {
+      let css;
+      if (staged) {
+        css = staged.files.get(`files/${relative}`)?.toString("utf8") ?? null;
+      } else {
+        if (relative.startsWith("../") || relative.startsWith("/") || isBuiltOutput(relative)) return;
+        const absolute = path.join(designSystemRoot, ...relative.split("/"));
+        if (isInside(siteRoot, absolute)) return;
+        const real = await fs.realpath(absolute).catch(() => null);
+        if (real && (!isInside(cache.realRoot, real) || isInside(builtRoot, real) || isInside(siteRoot, real))) return;
+        css = await readText(absolute);
+      }
+      cache.sheets.set(relative, css === null ? null : {
+        classes: declaredClasses(css), records: parseCssTokens(css, { source: relative }), imports: conditionalImports(css),
+      });
+    }
+    const sheet = cache.sheets.get(relative);
+    if (!sheet) return;
+    for (const { reference, condition: imported } of sheet.imports) {
       const target = reference.split(/[?#]/, 1)[0];
       const under = condition ?? imported;
       if (target.startsWith("/")) {
@@ -562,16 +577,19 @@ async function readSystem({ designSystemRoot, siteRoot, siteImports, stylesheets
       }
       await load(path.posix.normalize(path.posix.join(path.posix.dirname(relative), target)), depth + 1, under);
     }
-    sources.push({ path: relative, css, linked: depth === 0, condition });
+    sources.push({ path: relative, ...sheet, linked: depth === 0, condition });
   };
   for (const entry of entries) await load(typeof entry === "string" ? entry : entry.path, 0, typeof entry === "string" ? null : entry.condition);
-  for (const [index, css] of (design?.inline ?? []).entries()) sources.push({ path: `${design.shell} <style> ${index + 1}`, css, inline: true });
+  for (const [index, css] of (design?.inline ?? []).entries()) {
+    const source = `${design.shell} <style> ${index + 1}`;
+    sources.push({ path: source, classes: declaredClasses(css), records: parseCssTokens(css, { source }), inline: true });
+  }
   const sheets = sources.filter((source) => !source.compiled && !source.inline);
   const tokenFile = (group) => (tokenGroups ? `tokens/${String(group).replaceAll(".", "/")}.json` : "tokens.json");
 
   const records = [];
   for (const source of sources) {
-    const parsed = parseCssTokens(source.css, { source: source.compiled ? (tokenGroups ? "tokens/" : "tokens.json") : source.path });
+    const parsed = source.records;
     records.push(...(source.condition ? parsed.map((record) => ({ ...record, base: false, condition: [source.condition, ...record.condition] })) : parsed));
   }
   const resolved = resolveTokens(records);
@@ -596,13 +614,13 @@ async function readSystem({ designSystemRoot, siteRoot, siteImports, stylesheets
   }
 
   const classes = new Set();
-  for (const source of sources) if (!source.compiled) for (const name of declaredClasses(source.css)) classes.add(name);
+  for (const source of sources) if (!source.compiled) for (const name of source.classes) classes.add(name);
 
-  const tokenSheet = sheets.find((sheet) => !sheet.condition && parseCssTokens(sheet.css).some((record) => record.base));
+  const tokenSheet = sheets.find((sheet) => !sheet.condition && sheet.records.some((record) => record.base));
   // A new class goes in the sheet the design links itself, the starter's first.
   const classSheet = sheets.find((sheet) => sheet.path === STARTER_STYLESHEET)
-    ?? sheets.find((sheet) => sheet.linked && declaredClasses(sheet.css).size)
-    ?? sheets.find((sheet) => declaredClasses(sheet.css).size) ?? sheets[0];
+    ?? sheets.find((sheet) => sheet.linked && sheet.classes.size)
+    ?? sheets.find((sheet) => sheet.classes.size) ?? sheets[0];
   const where = {
     color: tokensJson
       ? { file: tokenFile(tokenGroupOf(tokensJson, "color", "color")), group: tokenGroupOf(tokensJson, "color", "color"), grouped: tokenGroups }
@@ -617,6 +635,7 @@ async function readSystem({ designSystemRoot, siteRoot, siteImports, stylesheets
     stylesheets: sheets.map((sheet) => sheet.path),
     tokensJson: Boolean(tokensJson),
     design: design ? { id: design.id, selectedBy: design.selectedBy, shell: design.shell } : null,
+    fullDocuments: design?.entry.local && !design.entry.layout,
     resolved,
     tokenNames,
     colors,
@@ -1284,9 +1303,10 @@ export async function checkWorkspaceSite({
   const sourceGraph = composition && compositionSourceContexts(siteRoot, composition, sections, { htmlTags, parseImports: await compositionImportParser() });
   for (const [file, text] of sourceGraph?.texts ?? []) if (isScannable(file)) texts.set(file, text);
   const selectedDivisions = new Map();
+  const main = composition && (await selectWorkspaceDesign({ siteRoot, designSystemRoot, sections })).entry;
   for (const division of composition?.divisions ?? []) {
     const staged = composition.inputs.get(division.system);
-    const linked = divisionStyles(designSystemRoot, division, staged);
+    const linked = divisionStyles(designSystemRoot, division, staged, main.local ? { siteRoot, mainDesign: main.id } : undefined);
     const entries = linked.map(({ href, media }) => ({
       path: staged ? href.slice(staged.assetPrefix.length + 1) : href === COMPILED_TOKENS ? href : `src${href}`,
       condition: media ? `media ${media}` : null,
@@ -1300,7 +1320,18 @@ export async function checkWorkspaceSite({
       for (const imported of imports) mainImports.add(imported);
     } else if (imports.length) throw new Error(`Division source ${relative} imports a Design System stylesheet. Select the design in divisions.json to load its styles.`);
   }
-  const mainSystem = await readSystem({ designSystemRoot, siteRoot, siteImports: [...mainImports].sort(), stylesheets });
+  // A full document can link different sheets from its neighbours. Reuse
+  // indices for identical link sequences, and source reads across indices.
+  // Neither cache survives this check or crosses a division boundary.
+  const cache = { sheets: new Map() };
+  const mainSystem = await readSystem({ designSystemRoot, siteRoot, siteImports: [...mainImports].sort(), stylesheets, cache });
+  const documents = new Map();
+  const documentSystem = async (html) => {
+    const entries = stylesheetEntries(await designStylesheetLinks(designSystemRoot, html));
+    const key = JSON.stringify(entries);
+    if (!documents.has(key)) documents.set(key, await readSystem({ designSystemRoot, siteRoot, stylesheets: entries, cache }));
+    return documents.get(key);
+  };
 
   const only = files ? new Set(files.map((file) => path.posix.normalize(toPosix(file)).replace(/^\.\//, ""))) : null;
   const scanned = [...texts.keys()].filter((relative) => !only || only.has(relative));
@@ -1312,10 +1343,12 @@ export async function checkWorkspaceSite({
   for (const relative of scanned) {
     const text = texts.get(relative);
     const contextIds = sourceGraph?.contexts.get(relative);
-    const systems = contextIds ? [...contextIds].map((division) => division === null ? mainSystem : selectedDivisions.get(division)) : [mainSystem];
+    const extension = path.posix.extname(relative).toLowerCase();
+    const fullDocument = mainSystem.fullDocuments && relative.startsWith("src/website/pages/") && extension === ".html";
+    const primary = fullDocument ? await documentSystem(text) : mainSystem;
+    const systems = contextIds ? [...contextIds].map((division) => division === null ? primary : selectedDivisions.get(division)) : [primary];
     const system = systems[0];
     const editable = systems.length === 1 && surfaceFiles.has(relative) && !protectedGlobs.some((glob) => matchesGlob(relative, glob));
-    const extension = path.posix.extname(relative).toLowerCase();
     const markup = extension === ".css" ? null : scanMarkup(text, extension);
     const scoped = contextIds ? markup?.blocks.filter((block) => block.scoped && !block.skipped) ?? [] : [];
     const localClasses = new Set(contextIds && [...contextIds].some((context) => context !== null) ? scoped.flatMap((block) => [...declaredClasses(block.css)]) : []);

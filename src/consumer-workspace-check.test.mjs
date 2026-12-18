@@ -4,7 +4,9 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
+import { runConsumerCli } from "./consumer.mjs";
 import {
   WORKSPACE_CHECK_SCHEMA_VERSION,
   checkWorkspaceSite,
@@ -687,4 +689,36 @@ test("a stylesheet the shell loads only under a condition never supplies a rewri
     ["literal", "#333333", []],
     ["literal", "#444444", []],
   ]);
+});
+
+test("consumer check uses each full HTML page's linked stylesheets and keeps --no-fix read-only", async (t) => {
+  const root = await temporaryDirectory(t);
+  const site = path.join(root, "site");
+  const cli = fileURLToPath(new URL("../bin/timds.mjs", import.meta.url));
+  execFileSync(process.execPath, [cli, "init", "--standalone", "--name", "Example"], { cwd: root });
+  execFileSync(process.execPath, [cli, "consumer", "scaffold", "emdash", "--workspace", "--skip-install"], { cwd: root });
+
+  await fs.rm(path.join(site, "src/website/layout.html"));
+  await fs.rm(path.join(site, "src/website/pages"), { recursive: true });
+  const page = (links, body) => `<!doctype html><html><head>${links}</head><body><main>${body}</main></body></html>`;
+  const about = "src/website/pages/about.html";
+  const linked = '<link rel="stylesheet" href="/styles/about.css?v=1">';
+  const invalid = page(linked, '<p class="about feature home-only" style="color:#123457">About</p>');
+  await write(root, {
+    "src/styles/home.css": ".home-only { display: block; }",
+    "src/styles/about.css": '@import "./feature.css"; :root { --about-ink: #123457; } .about { color: var(--about-ink); }',
+    "src/styles/feature.css": ".feature { display: grid; }",
+    "site/src/website/pages/index.html": page('<link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/styles/system.css"><link rel="stylesheet" href="/styles/home.css">', '<h1 class="home-only">Home</h1>'),
+    [`site/${about}`]: invalid,
+  });
+
+  const check = () => runConsumerCli(["check", "--root", site, "--no-fix", "--json"], { output: () => {} });
+  await assert.rejects(check, ({ result }) => {
+    assert.deepEqual(result.workspaceCheck.findings.map((item) => [item.file, item.class]), [[about, "home-only"]]);
+    assert.deepEqual(result.workspaceCheck.rewrites.map((item) => [item.file, item.token, item.applied]), [[about, "--about-ink", false]]);
+    return true;
+  });
+  assert.equal(await read(site, about), invalid);
+  await write(site, { [about]: page(linked, '<p class="about feature">About</p>') });
+  assert.equal((await check()).status, "passed");
 });

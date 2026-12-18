@@ -51,8 +51,9 @@ retain their declared prerequisites. The agent runs these steps for the designer
    changes and run `consumer check --root SITE_PATH` separately, where
    `SITE_PATH` is `site` or `design-system/site` from repository root.
 6. Start the authoring server with `npm run timds -- dev` in the background
-   (the starter serves `http://127.0.0.1:4321`, with website designs under
-   `/designs/`; a system with no `workspace.dev` command falls back to
+   (the starter serves `http://127.0.0.1:4321`, with the workspace website
+   under `/site/` and optional design references under `/designs/`.
+   A system with no `workspace.dev` command falls back to
    `preview` on 4400). Give the designer the address of what they are about
    to work on, not only the front page: when the URL is known, look for up to five changed pages in the
    `Preview:` lines and a count of additional pages. A design's own

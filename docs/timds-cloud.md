@@ -1198,6 +1198,11 @@ snapshot API continues to transfer full file contents.
 
 ## Hosted site previews and deployments
 
+Follow [workspace page ownership](emdash.md#where-to-edit-a-page) when
+editing a site. The live site can include routes and CMS entries with no
+corresponding Design System page. Keep shared rules in the system's
+published guidance so agents can use them independently of the preview.
+
 In a session with a workspace site, `timds status` prints the live
 `/site/` preview address and includes `sitePreviewUrl` in JSON. Review site
 changes on the local dev server's `/site/` first; that hosted address shows
@@ -1205,6 +1210,14 @@ them after `timds update`. The submission Preview
 excludes the site. If the live site returns 503, run `timds diagnostics`
 from the workspace to read its site state, dev output, dependency cache
 outcome and last wake timings. Add `--json` for the host's diagnostic report.
+
+New workspace sites keep their sample pages and layout under
+`site/src/website/`. To [move an existing site](emdash.md#moving-existing-site-pages),
+first check that the workspace toolkit supports template 15. Rehearse in
+an isolated copy, review any custom instructions and verify the separate
+site build. Keep the source move, reader changes and link updates in the
+same submission. Use `--no-auto-publish` for frozen review. Site content
+in EmDash remains separate.
 
 ### Site entries
 

@@ -67,7 +67,7 @@ const PROTECTED_BASENAMES = new Set([".gitignore"]);
 const SITE_PROTECTED_DIRECTORIES = [".timds", ".astro", ".wrangler", ".emdash", "dist"];
 const SITE_PROTECTED_FILES = ["package.json", "package-lock.json", "timds.consumer.json"];
 const SITE_SECRET_FILE = /^(?:\.dev\.vars|\.env)(?:\..*)?$/i;
-const SITE_DIRECTORY_PURPOSE = "The workspace's website: its own package (package.json, lockfile, astro.config) reading this system's styles from source";
+const SITE_DIRECTORY_PURPOSE = "The workspace website owns its HTML under src/website/ in new or migrated sites and reads this system's styles from source";
 
 const DIRECTORY_PURPOSES = {
   assets: "Lightweight tracked assets: optimized logos, icons, fonts",
@@ -155,6 +155,17 @@ Neither is a publication. Work only in the Design System the user gave you.
   These editing tools do not run those site checks. Report that verification
   need in the hand-off; \`consumer check --no-fix --json\` inspects the site's
   styles without the ordinary check's automatic token replacements.
+- Keep one source per workspace route. In new or migrated sites, edit HTML
+  in \`site/src/website/pages/\`, the shell in \`site/src/website/layout.html\`
+  and titles in \`site/src/website/design.json\`. Native Astro routes, division
+  fragments and article templates live in \`site/\`. Entries live in EmDash.
+  Check \`site/AGENTS.md\` and \`site/src/integrations/design-system.mjs\` first.
+  Older sites may still serve the design selected in \`site/astro.config.mjs\`
+  from \`src/designs/<id>/\`. Edit that source until migration. Never mirror
+  pages between the two trees. Preserve intentional references.
+- Put reusable component, voice and compliance rules on system guidance
+  pages (starter \`src/pages/\`, listed in \`src/site.json\`). Small examples and
+  stable section IDs let other agents use them without a website copy.
 - Edit authored tokens, source, documentation, components, navigation, and
   lightweight assets. Preserve the framework and visual language unless the
   user asks for a migration or redesign.
@@ -163,10 +174,10 @@ Neither is a publication. Work only in the Design System the user gave you.
   compatibility views and are protected. Keep token references and media
   keys valid; \`run_check\` validates the groups and regenerates the views.
 - Brand proposals are authored under \`src/concepts/<id>/\`, with a concept.json and its self-contained pieces. Take colors, fonts and media from the system. Read a concept to learn the direction and its reasons, or because the task is about that concept. A revision keeps its id. A new direction gets a new id. Hiding archives a concept. A published concept is public.
-- Website designs live under \`src/designs/<design>/\`: whole pages in HTML
+- Optional website references live under \`src/designs/<design>/\` as HTML
   with system stylesheets and optional JavaScript, one file per route and state
   (\`pages/contact.html\`, \`pages/contact.sent.html\`), with an optional
-  \`layout.html\` shell. Pages a visitor moves through in order (a funnel, a
+  \`layout.html\` shell. Pages in a design that form a sequence (a funnel, a
   checkout, a form with its states, an onboarding) are declared as a journey
   in \`design.json\` when they are added: \`journeys: [{ id, title, summary,
   steps: [{ title, summary, screens: [{ page, state, label, note }], branches: [...] }] }]\`,

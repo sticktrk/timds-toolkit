@@ -410,13 +410,11 @@ function appSection(name, app, invocation = "npm run timds --", designSystemPath
 /**
  * An app of a site inside its Design System's workspace: its folder from the
  * repository root, the one dev server that serves the system and the site
- * (viewer.mjs `dev`, mounting the site under /site), and the designs it is
- * built from, which live in the system rather than in a pin.
+ * (viewer.mjs `dev`, mounting the site under /site), and any optional
+ * design references paired with its review routes.
  */
 function workspaceAppSection(name, app, site, invocation = "npm run timds --") {
   const folder = app.cwd === "." ? site : path.posix.join(site, app.cwd);
-  const systemFolder = path.posix.dirname(site);
-  const systemPrefix = systemFolder === "." ? "" : `${systemFolder}/`;
   const preview = app.preview;
   const lines = [`### ${code(name)}`, ""];
   lines.push(`- Folder: ${code(`${folder}/`)}. Paths below are relative to it; run its npm commands there.`);
@@ -428,7 +426,7 @@ function workspaceAppSection(name, app, site, invocation = "npm run timds --") {
   }
   if (preview.routes?.length) lines.push(`- Review routes: ${list(preview.routes)}${preview.serve ? `, under ${code(WORKSPACE_SITE_MOUNT)} on the workspace's dev server` : ""}.`);
   const designs = Object.entries(preview.designs || {});
-  if (designs.length) lines.push(`- Designs to match: ${designs.map(([route, reference]) => `${code(route)} matches ${code(reference)}`).join(", ")}. A design is ${code("<design>:<route>")}, a page under ${code(`${systemPrefix}src/designs/<design>/pages/`)}: the site serves each design page that is not an article, topic, or list route from that file, and an article route's design is a sample of it.`);
+  if (designs.length) lines.push(`- Designs to match: ${designs.map(([route, reference]) => `${code(route)} matches ${code(reference)}`).join(", ")}. Each ${code("<design>:<route>")} identifies a preview reference. Check the page source separately before editing.`);
   lines.push(`- Review at: ${list(preview.viewports)} widths; ${list(preview.schemes)} schemes.`);
   lines.push(`- Design surface (may change): ${list(app.designSurface)}.`);
   lines.push(app.protected.length
@@ -506,7 +504,7 @@ function descriptionSections(workspace) {
   return workspace
     ? {
       __CONSUMER_SUBJECT__: "the EmDash site in `__SITE__/` of its own TimDS Design System's repository (no pin: a style the site needs is added to the system in the same change)",
-      __UPDATE_DESCRIPTION__: "Keep the EmDash site in `__SITE__/` in step with its own TimDS Design System as a developer: port the article routes that have no port to the system yet (author the missing classes in the system, or move the route's markup onto classes it has) and bring the site's TimDS templates forward. Use when a developer asks to port an article route, to style the articles in the system's design, or to update the site's templates.",
+      __UPDATE_DESCRIPTION__: "Keep the EmDash site in `__SITE__/` in step with its own TimDS Design System as a developer: port the article routes that have no port to the system yet (author the missing classes in the system, or move the route's markup onto classes it has) and bring the site's TimDS templates forward. Use when a developer asks to port an article route, to style the articles in the system's design, to move its pages into the site, or to update the site's templates.",
     }
     : {
       __CONSUMER_SUBJECT__: "a product that consumes a TimDS Design System pinned at __DESIGN_SYSTEM_PATH__/ (a published bundle fetched by npm install, or a git submodule)",

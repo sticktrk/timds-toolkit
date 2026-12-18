@@ -73,6 +73,7 @@ test("hosted session commands link the changed design, on the local preview firs
   const run = async (...args) => (await exec(process.execPath, [cli, ...args], { cwd: root, env, timeout: 60_000 })).stdout;
 
   await exec(process.execPath, [cli, "init", "--standalone", "--provider", "hosted", "--portal-url", portal, "--root", root, "--name", "Preview links", "--system-id", "example/preview-links"], { env, timeout: 60_000 });
+  await run("designs", "init");
   const provider = { kind: "hosted", url: portal, apiVersion: 1 };
   snapshot = { session: { id: "session-1", systemId: "example/preview-links", status: "open", baseRevision: "base", liveUrl }, files: await snapshotFiles(root) };
   await writeFile(path.join(root, ".timds", "session.json"), JSON.stringify({ apiVersion: 1, provider, session: snapshot.session, files: snapshot.files }));

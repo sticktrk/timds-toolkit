@@ -463,16 +463,19 @@ Store proposals under `src/concepts/<id>/` and review them in the system's Conce
 
 ### Website designs
 
-A Design System is designer-owned down to the pages. Under
-`src/designs/<design>/` a designer authors a whole website, or any set of
-screens, in HTML with JavaScript on the system's own stylesheets: `design.json` names
-it, an optional `layout.html` is the shell, and `pages/` holds one file per
-route and state (`index.html` is `/`, `contact.html` is `/contact`,
-`contact.sent.html` is `/contact` after the form is sent). A backend engineer
-ports the design to whatever runs production; the design is the reference the
-port must match, never the production site itself.
+For a [workspace site](docs/emdash.md#where-to-edit-a-page), keep one
+authored source per page in `site/`, with articles in EmDash. Shared
+components, styles, tokens and guidance stay in the system. Optional
+designs can document states or serve as a reference for another product.
+Older sites can still render directly from a design until migration.
 
-Pages a visitor moves through in order (a funnel, a checkout, a form with its
+Designers author those screens under `src/designs/<design>/` in HTML with
+JavaScript on the system's own stylesheets. `design.json` names the design,
+an optional `layout.html` is the shell, and `pages/` holds one file per
+route and state (`index.html` is `/`, `contact.html` is `/contact`,
+`contact.sent.html` is `/contact` after the form is sent).
+
+Design pages a visitor moves through in order (a funnel, a checkout, a form with its
 states, an onboarding) are declared as journeys in `design.json` when they are
 added, so the order is data every consumer can read rather than something a
 reader infers from alphabetical route lists:
@@ -537,8 +540,8 @@ and urls in visitor order; `list_designs` and `read_design` serve it to
 consumers, who port a journey's screens in that order, and
 `extract --publish` uploads it with the stylesheets, scripts, and media it references.
 `@dtconcepts/timds/designs` exports the renderer (`buildDesigns`), the check
-(`checkDesigns`), and the catalog reader. A system scaffolded before designs
-existed adopts them with `timds designs init`.
+(`checkDesigns`), and the catalog reader. For an optional sample reference,
+use `timds designs init`. A workspace site needs no such setup.
 
 ### The starter stays current through upgrade
 
@@ -1142,7 +1145,7 @@ article regions; profile selection never migrates an installed database.
 Run at the root of a Design System workspace, it writes a complete EmDash
 site for Cloudflare Workers into `site/` (`design-system/site/` when
 embedded): its own package with exact versions and a lockfile, the Astro and
-Worker configuration, and pages built from the system's website design, with
+Worker configuration, and sample pages and layout in `site/src/website/`, with
 its stylesheets and tokens read from source, so a change to the system is a
 change to the site at its next build. It asks nothing and runs no generator.
 `npm run timds -- consumer check --root site` checks the site both ways and
@@ -1151,6 +1154,13 @@ serves the system at `/` and the site at `/site/` on one port; `npm run
 worker` in `site/` bundles an uploadable Worker with no credentials. The
 system's `build`, `check` and `upgrade` give the same results with and
 without the site.
+
+For an existing site, run `npm run timds -- consumer migrate-site` at
+the workspace root to preview the move. Supply `--site-url https://www.example.com`
+with the site's actual public origin for links to the old design. Review
+the plan and any consumers of that design before adding `--apply`.
+The [migration guide](docs/emdash.md#moving-existing-site-pages) covers
+validation and rollback. No ordinary upgrade moves the site.
 
 What each mode writes, the hosting platforms, the deploy workflow, and the
 workspace mode's dev server, check and upload output are described in

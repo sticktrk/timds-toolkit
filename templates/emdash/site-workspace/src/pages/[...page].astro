@@ -1,12 +1,10 @@
 ---
 /**
- * Every page of the Design System's website design that is not an article,
- * topic or list route (home, about, contact, privacy, terms, ...), built from
- * the design file itself: there is one copy, in the system, and editing the
- * design is editing the page. Any other address gets the 404 page.
+ * Serve the site's ordinary pages from src/website/pages/ and its division
+ * fragments from src/divisions/. Any other address gets the 404 page.
  *
- * The pages are rendered on request from what the build read out of the
- * design, not prerendered: EmDash's middleware runs for prerendered routes
+ * The pages are rendered on request from the HTML read at build time.
+ * EmDash's middleware runs for prerendered routes
  * too, and with `migrations.runtime: "check"` it answers 503 on a build
  * machine whose local database has no migrations, which would become the
  * page. They change only with a deploy, so shared caches may keep them.

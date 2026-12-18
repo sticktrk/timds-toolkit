@@ -27,10 +27,15 @@ retain their declared prerequisites. The agent runs these steps for the designer
 
 A site inside this Design System's workspace (`site/timds.consumer.json`
 with `designSystem.workspace: true`) has no release pin or bundle to adopt.
-For that site, report the changed source routes, article templates, section
-schema or form handlers that need developer work, and the checks and deployment
-still needed. Follow its installed `timds-update-design-system` skill for
-that work; the pinned-product comparison below applies to separate consumers.
+Name each changed route's source in `site/src/website/`, the site's
+Astro routes or division fragments, or EmDash. For older sites still
+serving pages from `src/designs/`, identify that source until migration.
+Link to reusable guidance by page and section.
+Report outstanding work on routes, article templates, section schema or
+form handlers, plus checks and deployment still needed. Skip the port
+checklist and never request a second HTML copy for handoff. Follow the
+installed `timds-update-design-system` skill for site work. The comparison
+below applies to separate consumers.
 
 ## Find the two ends
 

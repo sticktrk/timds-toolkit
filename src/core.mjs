@@ -872,11 +872,11 @@ async function checkStarterLevel(workspace) {
   const siteSource = parseJsonSource(siteText, STARTER_SITE_FILE);
   const site = siteSource.value;
   const warningFindings = [];
-  // The viewer adds its Concepts tab only while src/concepts/ exists or the
-  // system is a brand kit (src/viewer.mjs hasConcepts); without it no label clashes.
+  // Warn only about tabs the viewer actually shows. Brand kits reserve both
+  // directories even when a structure offshoot omits the source pages.
   const starterRecord = await fs.readFile(path.join(workspace.designSystemRoot, ".timds/starter.json"), "utf8").then(JSON.parse).catch(() => null);
-  const showsConcepts = starterRecord?.starter === "brand-kit" || existsSync(path.join(workspace.designSystemRoot, "src", "concepts"));
-  const appBar = viewerAppBarEntries.filter(({ href }) => href !== "/concepts/" || showsConcepts);
+  const appBar = viewerAppBarEntries.filter(({ href }) => starterRecord?.starter === "brand-kit"
+    || existsSync(path.join(workspace.designSystemRoot, "src", href)));
   for (const [index, view] of (Array.isArray(site?.views) ? site.views : []).entries()) {
     const entry = appBar.find(({ label }) => typeof view?.label === "string" && view.label.trim().toLowerCase() === label.toLowerCase());
     if (view?.id === "concepts") {
@@ -1892,9 +1892,8 @@ async function addConcept(repoRoot, source, id) {
 }
 
 /**
- * `timds designs init`: give an existing Design System the website-designs
- * contract a fresh scaffold ships with. Writes the sample design under
- * src/designs/ (the stock build stub builds them) and reports the classes
+ * `timds designs init`: opt in to the starter's portable website reference.
+ * Writes the sample under src/designs/ and reports the classes
  * the sample uses that this system's stylesheets do not declare. It only
  * appends the starter's layout block to a stylesheet that still uses the
  * starter's token names; otherwise stylesheets stay the designer's.
@@ -1903,14 +1902,14 @@ export async function initializeDesigns(repoRootInput, { force = false } = {}) {
   const workspace = await loadWorkspace(repoRootInput);
   const designSystemRoot = workspace.designSystemRoot;
   const catalog = await readDesignCatalog(designSystemRoot);
-  // A directory that holds no design (empty, or only a placeholder such as
-  // .gitkeep, as brand kits made before the starter seeded a design hold) is not set up yet. The copy
-  // below never replaces an existing file without --force.
+  // Empty directories and placeholders like .gitkeep do not count as designs.
+  // The copy below never replaces an existing file without --force.
   if (catalog.designs.length && !force) {
     throw new Error(`${DESIGNS_SOURCE_DIRECTORY}/ already holds a design (${catalog.designs.map((design) => design.id).join(", ")}) in ${designSystemRoot}; add designs there, or rerun with --force to rewrite the sample`);
   }
   const created = [];
-  const source = path.join(packageRoot, "templates", "starter", "src", "designs");
+  const kind = starterKind((await readStarterRecord(designSystemRoot))?.starter);
+  const source = path.join(packageRoot, "templates", kind, "src", "designs");
   const destination = path.join(designSystemRoot, ...DESIGNS_SOURCE_DIRECTORY.split("/"));
   await copyDirectory(source, destination, { created, overwrite: force });
   // The sample uses the starter's classes; a system that renamed them learns
@@ -1950,7 +1949,7 @@ export async function initializeDesigns(repoRootInput, { force = false } = {}) {
   let stylesheet = "untouched";
   const systemStylesheet = path.join(stylesDirectory, "system.css");
   if (missingClasses.length && existsSync(systemStylesheet)) {
-    const starterStylesheet = await template("starter/src/styles/system.css");
+    const starterStylesheet = await template(`${kind}/src/styles/system.css`);
     const block = starterLayoutBlock(starterStylesheet);
     // The block composes with the starter's components (.button, .field); only
     // the classes it defines itself must be absent from the system.
@@ -2324,6 +2323,7 @@ Usage:
   timds consumer scaffold emdash --root PATH --design-system GIT_URL [--platform cloudflare|node] [--stylesheet PATH]... [--site-url URL] [--portal-url URL] [--skip-install]
   timds consumer scaffold app --workspace [--root PATH] [--skip-install]
   timds consumer scaffold emdash --workspace [--root PATH] [--content-profile portable-text|html] [--skip-install]
+  timds consumer migrate-site [--root PATH] [--site-url HTTPS_ORIGIN] [--apply]
 
 Invocation and output:
   In npm repositories use npm run timds -- COMMAND; binary repositories use
@@ -2399,7 +2399,9 @@ Authoring and maintenance:
 
   scaffold emdash --workspace instead creates site/ inside the Design System,
   with no pin or generator and its own package/lockfile. It reads the system's
-  source and selected website design. Run consumer check --root site --no-fix
+  styles and seeds site/src/website/ with sample pages. For existing sites,
+  consumer migrate-site plans the move. Use --apply to perform it.
+  Run consumer check --root site --no-fix
   --json for inspection: without --no-fix, workspace checks rewrite color or
   font literals that match exactly one system token and report other gaps.
   Run check separately for the system. The stock dev server serves the site
@@ -2582,7 +2584,7 @@ async function runUpgradeCommand(root, options) {
     }
     output(`Brand concepts: ${concepts.exists ? concepts.concepts.length : "not set up (timds concepts init)"}`);
     if (!designs.exists) {
-      output(`Website designs: not set up. Run timds designs init to add ${DESIGNS_SOURCE_DIRECTORY}/ and its sample; see the Website designs section of AGENTS.md.`);
+      output("Website designs: none. Optional page references for separate products can be added with timds designs init.");
     }
   }
   return { result, report: await upgradeReport(result, { defaults, designs, concepts }) };
@@ -2641,7 +2643,7 @@ async function runDoctorCommand(root, options) {
     output(`Toolkit running: ${runtimeIdentity.version} (${isBinaryRuntime() ? "binary" : "npm"})`);
     output(`Media assets: ${workspace.mediaCatalog.assets.length}`);
     output(`Concepts: ${conceptCatalog.exists ? conceptCatalog.concepts.length : "not set up (timds concepts init)"}`);
-    output(`Designs: ${designCatalog.exists ? `${designCatalog.designs.length} design${designCatalog.designs.length === 1 ? "" : "s"}, ${designPages} pages` : "not set up (timds designs init)"}`);
+    output(`Designs: ${designCatalog.exists ? `${designCatalog.designs.length} design${designCatalog.designs.length === 1 ? "" : "s"}, ${designPages} pages` : "none (optional references for separate products)"}`);
     output(`Starter: ${!starterSystem ? "not a starter system" : report.starter.belowFloor ? `below the floor: it predates starter levels and must be regenerated from the current starter (upgrade, starter sync, starter migrate and feed refuse it)` : `synced with ${starterRecord.version}; plumbing ${starterRecord.plumbing === "toolkit" ? "is the toolkit's (every upgrade brings it to stock)" : "is recorded (a customized file is kept until starter sync --force names it)"}; level ${report.starter.level} of ${report.starter.current}${report.starter.behind ? ` (${report.starter.behind} behind: timds starter status)` : ""}`}`);
     output(`Video: ${workspace.manifest.video ? "enabled" : "disabled"}`);
     if (workspace.manifest.consumer) {
