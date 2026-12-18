@@ -1419,13 +1419,17 @@ calls the host's public API (`@dtconcepts/timds/hosted`, session API version
 without it. The full command reference is
 [docs/timds-cloud.md](docs/timds-cloud.md).
 
-**Check [Rolling publish](docs/timds-cloud.md#auto-publish-on-submit) before
-submitting to main.** Run `timds submissions` to see the current setting.
-Ordinary submissions auto-publish only when Rolling publish is on. This
-queues the whole session, including collaborators' saved edits, even
-for editors without manual publish rights. For review only, use
-`timds update` and share the preview when the setting is on or unknown.
-When off, submit for a frozen Preview and leave the release to a publisher.
+**Choose review or release for each submission to main.** Use
+`timds submit --no-auto-publish` for a frozen Preview and manual review.
+With release approval, `timds submit --auto-publish` queues eligible work
+for editors with system write access. Check the whole session first,
+including collaborators' saved edits.
+
+Omit both flags to follow the Design System's [Rolling publish](docs/timds-cloud.md#auto-publish-on-submit)
+setting. It inherits the host default (initially on) until overridden.
+`timds submissions --json` reports the effective setting, host default and
+system override. Use a current CLI that lists the flags in `timds --help`.
+For feedback on older setups, use `timds update` and share the preview.
 
 **Sign in.** `timds auth login` (also `timds login`) selects `--portal-url`
 first, then the nearest session's recorded host (or the workspace's hosted
@@ -1454,12 +1458,13 @@ npm ci
 npx --yes @dtconcepts/timds@latest dev
 # After editing:
 npx --yes @dtconcepts/timds@latest check
-# Check whether submitting to main will start a release.
+# Check what submitting to main without a flag would do.
 npx --yes @dtconcepts/timds@latest submissions
 ```
 
-When authorized to release, or to submit for review with Rolling publish off, run
-`npx --yes @dtconcepts/timds@latest submit --note "Describe the change" --json`.
+For review, run
+`npx --yes @dtconcepts/timds@latest submit --no-auto-publish --note "Describe the change" --json`.
+For an authorized automatic release, replace `--no-auto-publish` with `--auto-publish`.
 If the receipt includes `submission.publicationId`, run the returned
 `checkCommand` to follow that release and skip manual publication.
 

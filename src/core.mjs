@@ -292,7 +292,7 @@ export function execute(command, options = {}) {
 
 /** The command name to suggest in output: the executable's, or the npm CLI's. */
 const cliName = () => (isBinaryRuntime() ? "timds-cli" : "timds");
-const hostedSubmitHint = () => `Check Rolling publish with ${cliName()} submissions before submitting to main. When on, submit queues the whole session for release. When off, submit sends it for review.`;
+const hostedSubmitHint = () => `Check the Rolling publish default with ${cliName()} submissions. Use submit --no-auto-publish for frozen review or submit --auto-publish to request release of the whole session to main.`;
 
 async function git(args, repoRoot, options = {}) {
   return execute(["git", ...args], { capture: true, cwd: repoRoot, ...options });
@@ -2038,6 +2038,13 @@ function parseArguments(argv) {
     const rawName = separator < 0 ? argument : argument.slice(0, separator);
     const inlineValue = separator < 0 ? undefined : argument.slice(separator + 1);
     const name = ({ h: "help", m: "message", p: "port" })[rawName] || rawName.replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase());
+    if (name === "autoPublish" || name === "noAutoPublish") {
+      if (options.autoPublish !== undefined || !["--auto-publish", "--no-auto-publish"].includes(value) || (argv[index + 1] !== undefined && !argv[index + 1].startsWith("-"))) {
+        throw new Error("Choose --auto-publish or --no-auto-publish once, without a value. Use --note for the change summary.");
+      }
+      options.autoPublish = name === "autoPublish";
+      continue;
+    }
     if (["json", "apply", "binary", "autoRelease", "dryRun", "force", "global", "help", "install", "list", "ownRuntime", "dependencyPrs", "noBuild", "noOpen", "noBrowser", "oauth", "device", "noPr", "noPush", "noWait", "plan", "prepare", "publish", "render", "requireCleanDist", "serve", "silent", "skipBuild", "skipPush", "sourceMap", "standalone", "waitSite", "yes"].includes(name)) {
       options[name] = true;
       continue;
@@ -2113,6 +2120,7 @@ async function checkAppSubmission(workspace) {
 export async function submitWorkspace(repoRootInput, message, options = {}) {
   const provider = await workspaceProvider(repoRootInput);
   if (provider?.kind === "hosted") return runHostedCommand("submit", { root: repoRootInput, note: message, ...options });
+  if (options.autoPublish !== undefined) throw new Error("--auto-publish and --no-auto-publish require a hosted session.");
   if (provider?.kind === "local") throw new Error("Local mode does not submit; select git mode for pull requests or hosted mode for sessions.");
   const workspace = await loadWorkspace(repoRootInput);
   await checkAppSubmission(workspace);
@@ -2433,7 +2441,7 @@ ${SITE_USAGE}
   timds draft list [--system-id ID] [--root PATH] [--portal-url URL] [--json]
   timds draft close NAME [--system-id ID] [--root PATH] [--portal-url URL] [--json]
   timds submissions [--system-id ID] [--root PATH] [--portal-url URL] [--json]
-  timds submit --note INTENT [--root PATH] [--portal-url URL] [--dry-run] [--json]
+  timds submit --note INTENT [--auto-publish | --no-auto-publish] [--root PATH] [--portal-url URL] [--dry-run] [--json]
   timds publish [--submission ID] [--kit-approval-id UUID] [--dry-run] [--yes] [--wait-site [--timeout-seconds N] | --no-wait] [--root PATH] [--skip-build] [--skip-push] [--portal-url URL] [--json]
 ${PUBLICATION_USAGE}
   timds rollback VERSION [--system-id ID] [--expected-current-version-id UUID] [--root PATH] [--portal-url URL] [--dry-run] [--yes] [--json]
@@ -2453,11 +2461,14 @@ ${STREAM_USAGE}
   external login; --portal-url explicitly selects a host. systems lists
   accessible systems; start and join materialize a session. update shares
   edits without publishing. Check rollingPublish with submissions --json.
-  When on, ordinary submissions to main auto-publish the whole session for
-  any editor with write access. For review only, use update and share the preview.
-  When off, submit for review. A publisher releases the submission manually.
-  If unavailable, check Studio. Use update for feedback.
-  A human publisher can change Rolling publish for the whole system in Studio.
+  Hosted submit inherits the system setting, which defaults to the host
+  setting. On queues an eligible editor's whole session for release to main.
+  Off leaves a frozen submission for a publisher to review and release.
+  Override this submission only with --no-auto-publish for review or
+  --auto-publish for an authorized release. Older hosts refuse both flags.
+  Hosted submit rejects unknown options. Never retry a review request
+  without --no-auto-publish. Use update for live feedback. A human
+  publisher can change the system setting in Studio.
   Submitting into a draft stays in the draft. submit --dry-run prepares the
   change set locally. If submit returns submission.publicationId, follow it
   with publication show and skip publish. Manual publication and rollback
@@ -2752,6 +2763,7 @@ export async function runCli(argv) {
     return runConsumerCli(rest, { output });
   }
   const { options, positional } = parseArguments(rest);
+  if (options.autoPublish !== undefined && command !== "submit") throw new Error("--auto-publish and --no-auto-publish apply only to hosted submit.");
   // `video --help` belongs to the video command, which prints its own help.
   if ((options.help && command !== "video") || ["help", "--help", "-h"].includes(command)) {
     output(helpText());
@@ -2878,9 +2890,12 @@ export async function runCli(argv) {
     }
     else if (operation === "submissions") {
       output(`Rolling publish for this system: ${result.rollingPublish === true ? "on" : result.rollingPublish === false ? "off" : "unavailable"}`);
-      if (result.rollingPublish === true) output(`Submitting to main queues the whole session for release. For review only, use ${cliName()} update.`);
-      else if (result.rollingPublish === false) output("Submissions to main wait for a publisher to review and release them.");
-      else output(`Check the setting in Studio before submitting to main. For review only, use ${cliName()} update.`);
+      if (typeof result.rollingPublishDefault === "boolean") {
+        output(`Host default: ${result.rollingPublishDefault ? "on" : "off"}. System override: ${result.rollingPublishOverride == null ? "none" : result.rollingPublishOverride ? "on" : "off"}.`);
+      }
+      if (result.rollingPublish === true) output("By default, submitting to main queues the whole session for release. Use submit --no-auto-publish for review.");
+      else if (result.rollingPublish === false) output("By default, submissions to main wait for manual review. Use submit --auto-publish to request an authorized release.");
+      else output(`Check the setting in Studio before submitting to main. For live feedback, use ${cliName()} update.`);
       for (const row of result.submissions) output(terminalText(`Submission ${row.id}: ${row.status} (session ${row.sessionId})${row.publicationId ? `  Publication ${row.publicationId}` : ""}`));
     }
     else if (operation === "principals") { for (const principal of result.principals || []) output(`${principal.id}  ${principal.type}  ${principal.name}`); if (!result.principals?.length) output("No principals can be invited into this design system."); }
@@ -3453,7 +3468,13 @@ export async function runCli(argv) {
   }
   if (command === "submit") {
     const message = String(options.message || positional.join(" ")).trim();
-    if (!message && (await workspaceProvider(root))?.kind !== "hosted") throw new Error("submit requires --message \"Change summary\"");
+    // A misspelled review flag must never turn into a plain hosted submit.
+    const unsupported = Object.keys(options).find(key => !["note", "message", "autoPublish", "root", "portalUrl", "credentialsPath", "token", "resolve", "dryRun", "json"].includes(key));
+    if (!message || unsupported) {
+      const hosted = (await workspaceProvider(root))?.kind === "hosted";
+      if (hosted && unsupported) throw new Error(`Unknown hosted submit option "${unsupported}". Check ${cliName()} submit --help.`);
+      if (!hosted && !message) throw new Error("submit requires --message \"Change summary\"");
+    }
     const result = await submitWorkspace(root, message, options);
     if (result.apiVersion === 1) {
       if (result.conflicts?.length || result.stale) { output(JSON.stringify(result, null, 2)); process.exitCode = 1; return result; }
@@ -3463,7 +3484,10 @@ export async function runCli(argv) {
       const changedPages = (work?.routes ?? []).map((entry) => previewAddress(frozen, entry.route)).filter(Boolean);
       const previews = changedPages.length ? changedPages : frozen ? [frozen] : [];
       if (options.json) output(JSON.stringify(changedPages.length ? { ...result, preview: { submission: changedPages } } : result, null, 2));
-      else if (result.dryRun) output(`Dry run: hosted change set prepared locally. ${hostedSubmitHint()}`);
+      else if (result.dryRun) {
+        const hint = result.autoPublish === undefined ? hostedSubmitHint() : result.autoPublish ? "Automatic publication requested for this submission to main." : "Manual review requested for this submission to main.";
+        output(`Dry run: hosted change set prepared locally. ${hint}`);
+      }
       else {
         output(`Submitted ${result.submission?.id || result.session?.id}.${previews.length ? ` Preview: ${previews[0]}` : ""}`);
         if (result.submission?.publicationId) output(`Publication ${result.submission.publicationId}: accepted\nCheck: ${result.checkCommand}`);

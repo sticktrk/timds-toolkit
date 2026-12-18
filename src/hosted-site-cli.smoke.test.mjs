@@ -246,7 +246,11 @@ test("an editor without manual publish rights can follow a rolling publication w
   let rollingPublish = true;
   const list = `/api/timds/design-systems/${encodeURIComponent(systemId)}/submissions?current=true`;
   const f = await fixture(t, ({ url, method }) => {
-    if (url === list && method === "GET") return { payload: { canPublish: false, rollingPublish, submissions: [] } };
+    if (url === list && method === "GET") return { payload: {
+      canPublish: false, rollingPublish,
+      ...(rollingPublish === undefined ? {} : { rollingPublishDefault: false, rollingPublishOverride: rollingPublish || null }),
+      submissions: [{ id: submissionId, sessionId, status: "submitted", autoPublish: false }],
+    } };
     if (url === sessionRoute + "/submit" && method === "POST") return { payload: {
       session: { ...f.session, baseRevision: oldCommit },
       submission: { id: submissionId, ...(rollingPublish ? { publicationId } : {}) },
@@ -255,9 +259,12 @@ test("an editor without manual publish rights can follow a rolling publication w
   });
   const settings = await f.run("submissions", "--json");
   assert.equal(settings.code, 0, settings.stderr);
-  const { canPublish, rollingPublish: enabled } = JSON.parse(settings.stdout);
+  const { canPublish, rollingPublish: enabled, rollingPublishDefault, rollingPublishOverride, submissions } = JSON.parse(settings.stdout);
   assert.equal(canPublish, false);
   assert.equal(enabled, true);
+  assert.equal(rollingPublishDefault, false);
+  assert.equal(rollingPublishOverride, true);
+  assert.equal(submissions[0].autoPublish, false);
   const submitted = await f.run("submit", "--note", "Update palette");
   assert.equal(submitted.code, 0, submitted.stderr);
   assert.ok(submitted.stdout.includes(submissionId));
@@ -272,6 +279,7 @@ test("an editor without manual publish rights can follow a rolling publication w
     const current = await f.run("submissions", "--json");
     assert.equal(current.code, 0, current.stderr);
     assert.equal(JSON.parse(current.stdout).rollingPublish, mode);
+    assert.equal(JSON.parse(current.stdout).rollingPublishOverride, mode === false ? null : undefined);
     const manual = await f.run("submit", "--note", "Manual review");
     assert.equal(manual.code, 0, manual.stderr);
     assert.ok(manual.stdout.includes(submissionId));
@@ -279,6 +287,35 @@ test("an editor without manual publish rights can follow a rolling publication w
   }
   assert.match((await f.run("submissions")).stdout, /unavailable/);
   assert.ok(!f.requests.some(row => row.url === publishRoute));
+  assert.ok(f.requests.filter(row => row.url === sessionRoute + "/submit").every(row => !Object.hasOwn(row.body, "autoPublish")));
+});
+
+test("hosted submit keeps the explicit publication choice through rebase and refuses unsafe fallback", async t => {
+  const route = sessionRoute + "/submit-with-options";
+  const f = await fixture(t, ({ url, method, body }) => {
+    if (url !== route || method !== "POST" || body.note === "Older host") return;
+    const session = { ...f.session, baseRevision: newCommit };
+    if (f.requests.length === 1) return { status: 409, payload: {
+      session, stale: true, conflicts: [], files: [], rebasedChanges: { changedFiles: body.changedFiles, deletedPaths: [] },
+    } };
+    return { payload: { session, submission: { id: submissionId, autoPublish: body.autoPublish, ...(body.autoPublish ? { publicationId } : {}) } } };
+  });
+  for (const args of [["--auto-publish", "--no-auto-publish"], ["--auto-publish=false"], ["--auto-publish", "false"], ["--no-auto-publsh=true"]]) {
+    assert.equal((await f.run("submit", "--note", "Review", ...args)).code, 1);
+  }
+  const preview = await f.run("submit", "--note", "Review", "--no-auto-publish", "--resolve", "notes.txt", "--dry-run", "--json");
+  assert.equal(JSON.parse(preview.stdout).autoPublish, false);
+  assert.equal(f.requests.length, 0);
+  const review = await f.run("submit", "--note", "Review", "--no-auto-publish", "--json");
+  assert.equal(review.code, 0, review.stderr);
+  assert.deepEqual(JSON.parse(review.stdout).submission, { id: submissionId, autoPublish: false });
+  assert.equal(f.requests[1].body.baseRevision, newCommit);
+  const automatic = await f.run("submit", "--auto-publish", "--note", "Release", "--json");
+  assert.equal(automatic.code, 0, automatic.stderr);
+  assert.equal(JSON.parse(automatic.stdout).submission.publicationId, publicationId);
+  assert.equal((await f.run("submit", "--no-auto-publish", "--note", "Older host")).code, 1);
+  assert.deepEqual(f.requests.map(row => row.body.autoPublish), [false, false, true, false]);
+  assert.ok(f.requests.every(row => row.url === route));
 });
 
 test("publication show can read by ID independently of the enclosing workspace", async t => {

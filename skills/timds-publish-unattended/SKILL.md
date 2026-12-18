@@ -31,21 +31,22 @@ when assigned. This applies even if the setting has changed since submission.
 If the reply was lost, [find the publication](#when-the-publication-id-is-lost)
 before trying again.
 
-For new work, check `rollingPublish` in `timds submissions --json`.
+For new work, check `rollingPublish` in `timds submissions --json`. A plain
+submit follows this default, which can come from the host or the system.
+Confirm `timds --help` lists the flags before choosing one for this submit.
 
-- **On** — an authorized `timds submit --note INTENT --json` to main
-  queues the whole session for editors with system write access. For review
-  only, save with `timds update` and stop before submitting.
-- **Off** — submit for review. Only start a manual publication when
-  authorized to release that exact submission.
-- **Unknown** — check Studio or the wake's `TOOLS.md`. Keep review-only
-  work at `timds update`.
+- For a frozen review, use `timds submit --no-auto-publish --note INTENT --json`
+  and stop. If unsupported, share a preview with `timds update`.
+- For an authorized automatic release, check the whole session and use
+  `timds submit --auto-publish --note INTENT --json`. Eligible work to
+  main can queue even when the default is off.
 
+Keep the same choice for every retry. Never remove a flag after an error.
 After submitting, check the receipt as above. If an expected publication ID
 is missing, look up the submission before starting any manual publication.
 
-Submitting into a draft keeps the work there. Submitting the draft itself
-to main follows the system setting. Managed workflows and customer approvals
+Submitting into a draft keeps the work there. Choose review or release
+when submitting the draft itself to main. Managed workflows and customer approvals
 keep their own rules.
 
 ## Before manual publication

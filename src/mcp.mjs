@@ -255,12 +255,11 @@ Neither is a publication. Work only in the Design System the user gave you.
 
 Changes stay a draft until the designer asks to hand them off. Hand off only
 when asked and only with a passing or warnings-only check. Read rollingPublish
-with timds_submissions before submitting to main. When true, timds_submit
-can release the whole session for any editor with system write access,
-even with canPublish false. Submit only for an authorized release in that
-mode. When false, submit for review and leave publication to a publisher.
-If the setting is on or unknown and the designer wants only feedback,
-use timds_update and share the preview.
+with timds_submissions before submitting to main. By default, true queues
+the whole session for release for eligible editors even with canPublish
+false. Use timds_submit with autoPublish false for a frozen review or true
+only for an authorized release. If the host refuses the choice, stop.
+For live feedback use timds_update and share the preview.
 Submitting into a draft only integrates changes there. Submitting the draft
 itself to main follows the same setting. If submission.publicationId is
 present, follow checkCommand and skip timds_publish.
@@ -880,16 +879,20 @@ export function registerHostedSessionTools(server, { root = process.cwd() } = {}
       title: `TimDS session ${command}`,
       description: command === "whoami" ? "Report the signed-in TimDS principal (id, name, type) on this host; a session owner invites that id with timds_join."
         : command === "systems" ? "List every hosted TimDS design system the signed-in principal can see, with its id, name and lifecycle stage when the host supplies it."
-        : command === "submissions" ? "Check rollingPublish before submitting to main. True queues a release on submit. False means manual review. If absent, check Studio. canPublish describes your manual publish rights. Lists current submissions and publication IDs."
-        : command === "update" ? "Save changes in the hosted session without publishing. For feedback, share the preview and stop here if rollingPublish is on or unknown."
-        : command === "submit" ? "Check rollingPublish with timds_submissions first. When true, submitting to main queues the whole session for release even without manual publish rights. Use timds_update for review only. When false, submit for manual review. Submitting into a draft stays in the draft. If submission.publicationId is present, follow checkCommand and skip timds_publish."
+        : command === "submissions" ? "Read rollingPublish, the effective default for submissions to main, plus the host default and system override when available. canPublish describes manual publish rights. Lists current submissions and publication IDs."
+        : command === "update" ? "Save changes in the hosted session without publishing. Share the live preview for feedback."
+        : command === "submit" ? "Check rollingPublish with timds_submissions first. Set autoPublish false for frozen review or true to request release of the whole eligible session to main. Omit to inherit. Never drop the choice on retry. Submitting into a draft stays in the draft. If submission.publicationId is present, follow checkCommand and skip timds_publish."
         : command === "principals" ? "List the people and agents who can be invited into this hosted TimDS design system's sessions."
         : command === "join" ? "Attach this empty workspace to an existing hosted TimDS session by sessionId (from timds_active_work or the human), or pass principalId to invite that principal. Use it instead of timds_start when the human names an open session."
         : command === "publish" ? "Manually publish a reviewed hosted submission. Requires a publisher grant. If timds_submit returned a publication ID, check it instead."
         : `${command} a hosted TimDS design session.`,
-      inputSchema: {
+      // Stripping a misspelled publication choice could release review-only work.
+      inputSchema: command === "submit" ? z.strictObject({
+        note: z.string().max(2000).optional(),
+        autoPublish: z.boolean().optional().describe("Override Rolling publish for this submission to main. False leaves it for review."),
+      }) : {
         ...(command === "start" ? { systemId: z.string().min(1), note: z.string().max(2000).optional(), on: z.array(z.string().min(1)).optional(), draft: z.string().min(1).optional(), idempotencyKey: z.string().min(1).max(200).optional(), portalUrl: z.string().url().optional() } : {}),
-        ...(command === "update" ? { resolve: z.array(z.string().min(1)).optional().describe("PATH keeps local content; PATH#KEY=mine|theirs resolves exactly one key") } : {}),
+        ...(command === "update" ? { note: z.string().max(2000).optional(), resolve: z.array(z.string().min(1)).optional().describe("PATH keeps local content; PATH#KEY=mine|theirs resolves exactly one key") } : {}),
         ...(["active-work", "submissions", "principals", "draft-create", "draft-list", "draft-close"].includes(command) ? { systemId: z.string().min(1).optional(), portalUrl: z.string().url().optional() } : {}),
         ...(["whoami", "systems"].includes(command) ? { portalUrl: z.string().url().optional() } : {}),
         ...(command === "claim" ? { patterns: z.array(z.string().min(1)).min(1), note: z.string().max(2000).optional() } : {}),
@@ -897,7 +900,6 @@ export function registerHostedSessionTools(server, { root = process.cwd() } = {}
         ...(command === "draft-create" ? { name: z.string().min(1), from: z.string().default("main"), idempotencyKey: z.string().optional() } : {}),
         ...(command === "draft-close" ? { name: z.string().min(1) } : {}),
         ...(command === "publish" ? { submission: z.string().min(1).optional(), kitApprovalId: z.string().uuid().optional().describe("Published customer approval for the finished kit"), dryRun: z.boolean().optional(), yes: z.boolean().optional().describe('Explicitly confirm publication after reviewing the dry run') } : {}),
-        ...(["submit", "update"].includes(command) ? { note: z.string().max(2000).optional() } : {}),
       },
       annotations: { readOnlyHint: ["status", "history", "active-work", "submissions", "whoami", "systems", "principals", "draft-list"].includes(command), destructiveHint: ["close", "submit", "publish"].includes(command), openWorldHint: true, idempotentHint: command !== "start" },
     }, async (args) => {

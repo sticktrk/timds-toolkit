@@ -10,25 +10,40 @@ or [publication recovery](#hosted-publication-and-session-recovery).
 
 ## Auto-publish on submit
 
-**Check `rollingPublish` with `timds submissions --json` before submitting
-to main.** Ordinary submissions auto-publish only when it is `true`. An
-editor with system write access can then queue a release even without
-manual publish rights. This includes the hosted designer and system agents.
-Review the whole session first. Everyone's saved edits go into the same
-release. When `false`, submissions wait for a publisher. If unavailable,
-check Studio and use `timds update` for feedback.
+Use **`timds submit --no-auto-publish`** to leave a frozen Preview for
+review. Use **`timds submit --auto-publish`** for an authorized release
+of the whole session. The choice applies only to this submission to main.
 
-| Goal | What to do |
+| Goal | Command |
 | --- | --- |
-| Share work for feedback | Run `timds update --note "Describe the change"` and share the session preview. Updates and checks never publish. |
-| Get a frozen Preview for manual review | Confirm Rolling publish is off before submitting to main. A publisher reviews the submission and decides when to release. |
-| Release the change | With Rolling publish on, run `timds submit --note "Describe the change"`. Follow the printed `timds publication show` command. |
-| Contribute to a shared draft | Submit from a child session started with `--draft NAME`. The work stays in the draft. Submitting the draft itself to main follows the system setting. |
+| Share work in progress without submitting | `timds update --note "Warm the brand palette"` |
+| Submit for review even when Rolling publish is on | `timds submit --no-auto-publish --note "Warm the brand palette"` |
+| Queue an eligible release even when Rolling publish is off | `timds submit --auto-publish --note "Warm the brand palette"` |
+| Follow the current default | `timds submit --note "Warm the brand palette"` |
 
-Rolling publish defaults to on. A human publisher or administrator
-with write scope can change it in Studio for **future submissions**. Turning
-it off leaves queued releases running. Turning it on leaves existing reviews
-waiting for a publisher. The host applies this policy even to older clients.
+Run `timds submissions --json` before submitting. The host default
+(`rollingPublishDefault`) starts on. A Design System can set
+`rollingPublishOverride` to `true` or `false`, or inherit with `null`.
+Without either flag, `rollingPublish` tells you the effective default.
+An administrator can change the host default. A human publisher or
+administrator with write scope can change or clear the system override.
+These changes leave queued releases running and existing reviews waiting.
+Ordinary hosted designer Requests inherit the effective default.
+
+An editor with system write access can queue an eligible release even
+without manual publish rights. Review everyone's saved edits first.
+A child session started with `--draft NAME` always submits into that
+draft. Make the publication choice when submitting the draft itself to
+main. Checks and updates never publish.
+
+The flags are mutually exclusive and require a hosted session. Hosted
+`submit` and `timds_submit` reject unknown options so a typo cannot
+silently select the default. Verify that `timds --help` lists both
+flags before relying on them. For MCP,
+check the tool schema for `autoPublish` before requesting a frozen
+review. The client sends an explicit choice to a dedicated endpoint.
+If the host lacks it, the submission fails without a fallback. For
+feedback on an older setup, use `timds update` and share the session preview.
 See [permissions, exceptions and receipt recovery](#hosted-publication-and-session-recovery).
 
 ## Getting started with a hosted system
@@ -167,10 +182,12 @@ sign-in command and `--portal-url` remedy; they never fall back to git.
 
 Humans direct work and use `login`, `status` and `history`. Agents write with
 the CLI commands below, which the hosted skill (`timds skills install`)
-teaches them. With Rolling publish on, ordinary submissions to main can
-[queue a release](#hosted-publication-and-session-recovery) for any editor
-with system write access. Manual `publish` and `rollback` require the
-publisher's right on the system. The MCP tools `timds_start`,
+teaches them. An editor with system write access can
+[queue a release](#hosted-publication-and-session-recovery) of ordinary work
+on submit. Choose [review, release or the default](#auto-publish-on-submit)
+with the CLI or the optional `autoPublish` boolean on `timds_submit`.
+Manual `publish` and `rollback` require the publisher's right on the system.
+The MCP tools `timds_start`,
 `timds_pull`, `timds_submissions`, `timds_submit`, `timds_update`, `timds_sessions_close`,
 `timds_claim`, `timds_active_work`, `timds_join`, `timds_whoami`,
 `timds_systems`, `timds_principals`, and `timds_draft_create|list|close` expose the same
@@ -726,16 +743,21 @@ site-only exception applies to Git submissions.
 
 **Check the setting before submitting.** Run `timds submissions` in the session
 folder or add `--system-id ID --portal-url URL` outside it. CLI `--json` and
-the toolkit MCP tool `timds_submissions` report the system's `rollingPublish`
-and your manual publish rights (`canPublish`) separately. With
-`rollingPublish: true` and `canPublish: false`, your submission can still
+the toolkit MCP tool `timds_submissions` report `rollingPublish`,
+`rollingPublishDefault` and `rollingPublishOverride` when available.
+Even with `canPublish: false`, your submission can
 [auto-publish](#auto-publish-on-submit) if you have system write access.
+`canPublish` describes your manual publish rights.
 A session invitation alone is insufficient. Managed workflows, product
 submissions and customer approvals keep their own release rules.
 
 An older host may omit the setting, shown as `unavailable`. An older CLI
 may lack `submissions`. Check Studio in either case. For feedback only, use
 `timds update` or `timds_update` and share the preview.
+
+When you choose a flag, `submission.autoPublish` on the receipt and
+`submissions[].autoPublish` in the list record your choice. Look for
+`submission.publicationId` to tell whether a release actually queued.
 
 **When submit queues a release**, save both IDs and skip `timds publish`.
 The CLI prints the publication ID and a host-specific `publication show`
@@ -744,7 +766,9 @@ and `checkCommand`. Submit returns on acceptance. A successful release
 closes the session. Check the status with `timds publication show PUBLICATION_ID`
 before reporting success. If the response was lost, check `timds submissions` for
 a current candidate, then `timds active-work --json` for publication
-events before retrying.
+events before retrying. Repeat the original change set with the same
+publication choice, including omission. Changing the flag makes a new
+submission request. A frozen review can be released later by a publisher.
 
 **For manual publication**, use the same reviewed `--submission ID` for
 dry run and publication.
@@ -1290,7 +1314,8 @@ and `X-TimDS-API-Version: 1`:
 | --- | --- | --- |
 | POST | `/api/timds/sessions` | `{apiVersion:1, systemId}` |
 | GET | `/api/timds/sessions/:id` | Snapshot of the session fork |
-| POST | `/api/timds/sessions/:id/submit` | Change set |
+| POST | `/api/timds/sessions/:id/submit` | Change set, inherit the effective default |
+| POST | `/api/timds/sessions/:id/submit-with-options` | Change set plus required boolean `autoPublish` |
 | POST | `/api/timds/sessions/:id/update` | Change set, optional `resolvedPaths` and `mainRevision` |
 | GET | `/api/timds/sessions/:id/status` | Session and latest submission |
 | GET | `/api/timds/sessions/:id/history` | Commits and publication events |
@@ -1329,7 +1354,7 @@ and `X-TimDS-API-Version: 1`:
 | GET/POST | `/api/timds/design-systems/:id/stream/senders` | List the stream's senders, or create `{key,kind}` with kind `http` or `email` |
 | POST | `/api/timds/design-systems/:id/stream/senders/:key/deletion` | `{apiVersion:1}`; remove the sender and close its address |
 | POST | `/api/timds/sessions/:id/close` | `{apiVersion:1}` |
-| GET | `/api/timds/design-systems/:id/submissions?current=true` | Current candidates, manual publish rights and optional system-wide `rollingPublish` setting |
+| GET | `/api/timds/design-systems/:id/submissions?current=true` | Current candidates, manual publish rights and optional `rollingPublish`, `rollingPublishDefault`, `rollingPublishOverride` |
 | POST | `/api/timds/submissions/:id/publish` | `{apiVersion:1, preflight?, dryRun?, kitApprovalId?}` |
 | GET | `/api/timds/publications/:id` | Publication progress and result |
 | GET/POST | `/api/timds/sources/:sourceId/consumers` | List followers or register one |
@@ -1350,6 +1375,11 @@ GET `/:siteId/collections` under the content path lists collections.
 Append `/:collection/entries` to list entries with GET or draft a new one
 with POST. Append `/:entryId` for GET or PATCH, then `/preview` for GET
 or `/publish` for POST.
+
+Use `provider.submit(id, { ...changes, autoPublish: false })` for review
+or `autoPublish: true` for an eligible automatic release. The provider
+selects `submit-with-options` for both. Omit the field to use `submit`.
+Never downgrade an explicit choice to a plain submit after an error.
 
 A change set is `{apiVersion:1, baseRevision, lastUpdateHash, changedFiles, deletedPaths,
 note?}`. Files are `{path, encoding:"base64", content, mode?}`; modes are

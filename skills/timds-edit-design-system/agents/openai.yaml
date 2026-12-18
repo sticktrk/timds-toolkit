@@ -1,4 +1,4 @@
 interface:
   display_name: "Edit a TimDS Design System"
   short_description: "Edit, manage media, validate, and submit TimDS changes"
-  default_prompt: "Use $timds-edit-design-system to make this change for review only. In a hosted session, check Rolling publish and use update if it is on or unknown."
+  default_prompt: "Use $timds-edit-design-system to make this change for review only. In a hosted session, check Rolling publish. Use submit --no-auto-publish if supported, otherwise save with update. Share the preview and stop."

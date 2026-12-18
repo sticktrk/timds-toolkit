@@ -323,9 +323,10 @@ session on this Design System follows the system's own guidance. In a
 hosted session skip Git, branching and pull-request steps throughout.
 Run `consumer check --root __SITE__` without `--base`, check the system,
 and follow the hosted submission procedure. Check `rollingPublish` with
-`timds submissions --json`. When on, submitting to main can release the
-whole session. For review only, use `timds update` if on or unknown.
-When off, the submission waits for a publisher.
+`timds submissions --json`. Plain submit follows that default and can
+release the whole session. Check `timds --help` before using
+`submit --no-auto-publish` for a frozen review or `submit --auto-publish`
+for an authorized release. Use `timds update` for feedback if unsupported.
 
 ## Make the change
 

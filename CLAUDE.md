@@ -496,10 +496,13 @@ leave the full suite to PR CI and do not write unit tests.
   local first, deep links to the changed pages, never only the front page.
 - Hosted `start`, `join` and `submit --dry-run` explain when submitting
   to main starts a release. `timds submissions` lists current candidates,
-  reports the system's Rolling publish setting and suggests the matching
-  next step. Only when on do ordinary submissions to main queue a release
-  for all editors with system write access. When off, submit for review.
-  If unknown, check Studio and use `update` for feedback. A hosted `submit` with
+  reports the effective Rolling publish default and suggests the matching
+  next step. Its JSON includes the host default and system override when
+  available. Hosted `submit [--auto-publish | --no-auto-publish]` and
+  `timds_submit` take an optional `autoPublish` choice. With either boolean,
+  the provider uses `submit-with-options` and never falls back to `submit`.
+  Omit the choice to inherit. An eligible automatic release includes the
+  whole session and needs system write access. A hosted `submit` with
   `submission.publicationId` prints the ID and a host-specific
   `publication show` command. It makes no extra request to check or publish.
 - `timds publish` selects hosted publication in `src/hosted.mjs` with
