@@ -30,7 +30,7 @@ import {
 } from "./consumer-preview.mjs";
 import { loadConsumer, resolveConsumerApp } from "./consumer.mjs";
 import { syncConsumerBundle } from "./consumer-sync.mjs";
-import { initializeRepository } from "./core.mjs";
+import { initializeDesigns, initializeRepository } from "./core.mjs";
 
 const DESIGN_SYSTEM_COMMIT = "df31440aa1b2c3d4e5f60718293a4b5c6d7e8f90";
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -271,6 +271,7 @@ test("preview.designs shows the pinned system's design beside each paired route,
   await fs.mkdir(pin);
   git(pin, "init", "-q", "-b", "main");
   await initializeRepository(pin, { standalone: true, name: "Acme" });
+  await initializeDesigns(pin);
   await fs.rm(path.join(pin, "dist"), { recursive: true });
   const consumer = await loadConsumer(repoRoot);
   const app = resolveConsumerApp(consumer, "web");
@@ -1148,6 +1149,7 @@ test("preview.designs rebuilds a workspace site's reference from source every ti
   git(repoRoot, "init", "-q", "-b", "main");
   // A scaffolded system, built once with its stock accent.
   await initializeRepository(repoRoot, { standalone: true, name: "Sample" });
+  await initializeDesigns(repoRoot);
   assert.match(await fs.readFile(path.join(repoRoot, "dist", "tokens.css"), "utf8"), /--color-accent: #2457d6;/);
   const port = await freePort();
   await fs.mkdir(path.join(repoRoot, "site"));

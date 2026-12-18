@@ -192,6 +192,14 @@ workspace root. The site has no toolkit of its own. Follow the
 [EmDash upgrade steps](emdash.md#upgrading-emdash) separately to update
 the site's dependencies and lockfile.
 
+New systems keep reusable components and guidance in the system. Template
+15 starts with sample pages inside `site/src/website/`. Existing sites keep
+their current reader and HTML until a separate
+[`consumer migrate-site` move](emdash.md#moving-existing-site-pages).
+Review the plan without `--apply` first. The explicit migration preserves
+the site's template number, handles its own recorded guidance and never
+installs dependencies or changes EmDash data.
+
 The managed editing skill can bring updated
 [page ownership guidance](emdash.md#where-to-edit-a-page) to existing
 workspaces. Older scaffold notes may describe every page as a design.

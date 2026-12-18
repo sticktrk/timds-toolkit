@@ -67,7 +67,7 @@ __PIN_RULES__
 ## Add to the system; never change what it has
 
 - The Design System is __SYSTEM_AT__, and the site reads it directly: a
-  change to a token, a stylesheet, or a design is a change to the site at
+  change to a token, a linked stylesheet or an asset reaches the site at
   its next build. There is no pin to move and nothing to sync; never add
   `designSystem.version` or `designSystem.path` to
   `__SITE__/timds.consumer.json`.
@@ -80,11 +80,12 @@ __PIN_RULES__
   existing class: every page of the system and of the site uses them. The
   additions are in the diff and are reviewed with the rest of the change.
 
-Article presentation is site-owned source. Read `__SITE__/docs/article-presentation.md`
-and the writer contract before changing the literal region components, HTML
-policy, related-guide card or video player. Keep stored HTML and Portable Text
-bodies intact during field-only updates. The fresh `html` content profile adds
-optional fields at creation; an ordinary upgrade never changes a site's schema.
+Article presentation is site-owned source. Check the site's writer contract
+and, when available, `__SITE__/docs/article-presentation.md` before changing
+article regions, HTML policy, related guides or video. Keep stored HTML and
+Portable Text bodies intact during field-only updates. Older sites may lack
+fields included by the `html` profile at creation. An ordinary upgrade
+never changes a site's schema.
 
 ## Find the source of the page
 
@@ -92,26 +93,31 @@ optional fields at creation; an ordinary upgrade never changes a site's schema.
   pages and article templates live in `__SITE__/`. For a division, follow
   the pages and layout paths in `__SITE__/divisions.json`. Never recreate
   a site-owned route or an EmDash entry as a Design System page.
-- For the design selected in `__SITE__/astro.config.mjs`
-  (`designSystem({ design: "<id>" })`), ordinary pages are
-  served from `__SYSTEM_PREFIX__src/designs/<id>/pages/`. Edit them there.
-  Only the default state is served. Pages marked `site: "reference"`,
-  article samples and other states remain design references.
+- Check `__SITE__/.timds/emdash.json`. With `template` 15 or later or
+  `website: "src/website"`, ordinary pages are served from `__SITE__/src/website/pages/`.
+  Edit them there. The shared shell is `__SITE__/src/website/layout.html`
+  and titles are in `__SITE__/src/website/design.json`. Only the default
+  state is served. Named states and pages marked `site: "reference"`
+  remain local examples.
+- Older sites can serve the design selected in `__SITE__/astro.config.mjs`
+  from `__SYSTEM_PREFIX__src/designs/<id>/`. Edit that source until a
+  developer migrates the site. A preview pairing alone does not tell
+  you which file the site serves.
 - `__SITE__/sections.json` declaration version 2 names the article
   collections and literal address prefixes, including nested prefixes;
-  `section-schema.json` owns their shared fields and features. Public design
+  `section-schema.json` owns their shared fields and features. Public HTML
   pages, Astro routes and public files cannot occupy collection namespaces.
   Mark additional sample pages with `site: "reference"` in `design.json`.
   Changing sections is a developer change: run `npm run sections:sync` in
   the site, then the consumer check and build, and arrange schema creation
   for an existing database. Those checks never silently sync source.
-- The article, topic, and 404 routes render inside the design's
-  `layout.html` (without one, its home page with the content of its `<main>`
-  taken out) through `__SITE__/src/layouts/Base.astro`.
-- Edit shared design markup in its source file. Never copy it into
-  `__SITE__/src/pages/` or remove a file the site renders.
-  After editing a design, `npm run timds -- check` checks that it stays
-  portable (no inline styles, no undeclared classes, no relative references).
+- The article, topic and fallback 404 routes use the shared shell through
+  `__SITE__/src/layouts/Base.astro`. When there is no layout file,
+  check the home page or first default page for the shell.
+- Keep reusable component, layout and voice guidance on system pages
+  (starter `__SYSTEM_PREFIX__src/pages/`, listed in
+  `__SYSTEM_PREFIX__src/site.json`). Agents creating PDFs and other
+  collateral can read it without access to the site.
 - The article routes (`__SITE__/src/routes/articles/`,
   `__SITE__/src/pages/topics/`) and their components are the site's own
   templates, written on the system's classes. A route whose classes the
@@ -339,8 +345,8 @@ for an authorized release. Use `timds update` for feedback if unsupported.
    Do not invent class names, write one-off inline colors or fonts, or add a
    site stylesheet for what the system should own.
 2. Change the site only inside the app's design surface, and the system only
-   with the additions **Run the two-way check** asks for and the design
-   files a page's content needs. Protected paths always win. Anything else
+   with the additions **Run the two-way check** asks for, their guidance,
+   and pages still served from a legacy design. Protected paths always win. Anything else
    (the site's `src/lib/`, `src/integrations/`, `src/worker.ts`, `seed/`,
    configuration, dependencies, and lockfile; the system's build and CI) is
    a developer change: stop and say what would need a developer.
@@ -364,12 +370,15 @@ It checks the site against its manifest and against the system, both ways:
 every site file in the design surface (stylesheets whole; in `.astro`,
 `.html`, `.jsx`, `.tsx`, `.vue`, and `.svelte` files the `<style>` blocks,
 static `style="..."` attributes, and static class names) is compared with
-the source styles the site actually loads: the selected design's linked
+the source styles the site actually loads, including the shell's linked
 stylesheets, their imports, compiled tokens when it links `/tokens.css`, and
-system sheets imported by site source. Unlinked sheets, `bundle.include` and
-`dist/` do not make a token or class available. Colors, font families, custom
-properties, and classes are checked; lengths and other values are not, so take those from
-the system's tokens yourself. With `--json` the results are
+system sheets imported by site source. When `__SITE__/src/website/` has no
+`layout.html`, each HTML page is checked against its own stylesheet links
+and their imports. A stylesheet loaded only by the home page cannot supply
+a class or token for another page. Unlinked sheets, `bundle.include` and
+`dist/` do not count. The check covers colors, font families, custom
+properties and classes. Take lengths and other values from the system's
+tokens yourself. With `--json` the results are
 `workspaceCheck.rewrites` and `workspaceCheck.findings`, each with `file`,
 `line`, and `column` relative to `__SITE__/`.
 
@@ -403,7 +412,8 @@ that file, `__SYSTEM_PREFIX__tokens.json` is the authored file. A token
 Every fix only adds: never change an existing token's value or an existing
 class's rules, even when that would be shorter. Then run
 `npm run timds -- check` (it regenerates `tokens.json`, rebuilds the
-system, and checks its designs) and the site check again, until both pass.
+system, and checks any design references) and the site check again.
+Run `npm run build` inside `__SITE__/` to verify the site itself.
 
 ## Look at it
 

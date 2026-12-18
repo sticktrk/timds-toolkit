@@ -3,13 +3,12 @@
 
 This system's own website is the EmDash site in `site/`. It reads the
 system's tokens and stylesheets directly, with no pin. Read `site/AGENTS.md`
-and check the design selected in `site/astro.config.mjs` before editing.
-Edit the source that renders the route. Never mirror a page between the
-site and the system.
+before editing. Keep a single source for each page under `site/`. Never
+mirror it under the system's `src/designs/` or `src/pages/`.
 
 | Change | Where |
 | --- | --- |
-| A page or shared shell rendered directly from the selected design | The design, initially `src/designs/__DESIGN_ID__/` |
+| Page HTML, titles, shared header and footer | `site/src/website/` holds `pages/`, `design.json` and `layout.html` |
 | Native Astro pages, division fragments and article templates | The site's own source in `site/src/` |
 | Reusable guidance for site, PDF and collateral work | System guidance pages under `src/pages/`, listed in `src/site.json` |
 | Colors, fonts, spacing, component styles | The system's tokens and `src/styles/` |

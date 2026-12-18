@@ -1,5 +1,5 @@
-// The site's Astro configuration: EmDash on Cloudflare Workers, with its
-// pages, layout and styles read from the Design System this site sits in.
+// EmDash on Cloudflare Workers, with HTML in src/website/ and shared
+// styles and assets from the surrounding Design System.
 import cloudflare from "@astrojs/cloudflare";
 import react from "@astrojs/react";
 import { d1, r2 } from "@emdash-cms/cloudflare";
@@ -47,8 +47,7 @@ export default defineConfig({
 			// The production origin comes from the EMDASH_SITE_URL variable at
 			// run time; it is never written into this file.
 		}),
-		// The website design the pages and the article shell come from, under
-		// the Design System's src/designs/.
+		// The id divisions use to select the main site's styles.
 		designSystem({ design: "__DESIGN_ID__" }),
 	],
 	devToolbar: { enabled: false },

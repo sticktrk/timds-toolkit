@@ -194,18 +194,21 @@ status to detect failure and preserve any conflict details before retrying.
 
 ## If the workspace has a hosted site
 
-When `site/timds.consumer.json` sets `designSystem.workspace` to true, trace
-each route before editing. Keep one authored source per page.
+When `site/timds.consumer.json` sets `designSystem.workspace` to true, keep
+one authored source per page. Read `site/.timds/emdash.json` first.
 
-- Edit native Astro routes, article templates and form handlers in `site/`.
+- With template 15 or `website: "src/website"`, edit HTML in
+  `site/src/website/pages/`, titles in `site/src/website/design.json`
+  and the shared shell in `site/src/website/layout.html` (or the home
+  page when there is no layout).
+- Older sites may still use `src/designs/<id>/` selected by
+  `site/astro.config.mjs`. Edit the existing source until an explicit
+  `consumer migrate-site` move has been reviewed. Never mirror a route
+  in the Design System or move files during an unrelated edit.
+- Edit native Astro pages, article templates and form handlers in `site/`.
   Follow `site/divisions.json` for division pages and layouts. EmDash owns
-  entries, topics and their media.
-- For the design selected in `site/astro.config.mjs`, the site renders
-  ordinary default pages directly from `src/designs/<id>/pages/`. Edit them
-  there. Named states and pages marked `site: "reference"` stay examples.
-- Never mirror site pages in the Design System or copy a design into a
-  second site route. Check routing, shared layouts, journeys and consumers
-  before removing an apparent duplicate.
+  entries, topics and their media. Keep intentional reference designs
+  separate and check their consumers before removing them.
 
 Keep reusable component, voice and compliance rules in Design System
 guidance pages (starter `src/pages/`, listed in `src/site.json`). Use stable

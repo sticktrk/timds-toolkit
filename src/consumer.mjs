@@ -64,6 +64,7 @@ const CONSUMER_HELP = `Usage:
   timds consumer scaffold emdash --root PATH --design-system GIT_URL [--platform cloudflare|node] [--stylesheet PATH]... [--site-url URL] [--portal-url URL] [--skip-install]
   timds consumer scaffold app --workspace [--root PATH] [--skip-install]
   timds consumer scaffold emdash --workspace [--root PATH] [--content-profile portable-text|html] [--skip-install]
+  timds consumer migrate-site [--root PATH] [--site-url HTTPS_ORIGIN] [--apply]
   timds consumer notes [--root PATH] [--app NAME] [--pull-request N] [--all] [--json] [--portal-url URL]
   timds consumer notes resolve ID [ID...] [--commit SHA] [--dismiss] [--root PATH] [--portal-url URL]
 
@@ -80,6 +81,8 @@ values. --draft-preview explicitly adds product-owned browser integration.
 
 An app scaffold creates an independent API Worker in app/.
 An EmDash --workspace scaffold lives in site/ of its Design System and has no pin.
+Use migrate-site at the system root to plan moving an older site's website
+into site/src/website/. Only --apply changes files.
 Run consumer commands with --root site (design-system/site when embedded),
 using the enclosing system's toolkit. check may rewrite matching color/font
 literals there by default, including with --json; --no-fix reports without
@@ -1161,6 +1164,10 @@ export async function runConsumerCli(args = [], { env = process.env, output = de
   if (subcommand === "sync" || subcommand === "update") {
     const { runConsumerSync, runConsumerUpdate } = await import("./consumer-sync.mjs");
     return subcommand === "sync" ? runConsumerSync(rest, { output }) : runConsumerUpdate(rest, { output });
+  }
+  if (subcommand === "migrate-site") {
+    const { runSiteMigration } = await import("./consumer-migrate-site.mjs");
+    return runSiteMigration(rest, { output });
   }
   if (subcommand === "migrate") {
     const { runConsumerMigrate } = await import("./consumer-migrate.mjs");

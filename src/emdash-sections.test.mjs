@@ -173,6 +173,9 @@ test("one nested route inventory keeps public parent pages and explicit referenc
   const { readDesignCatalog } = await import("./designs.mjs");
   const catalog = await readDesignCatalog(root);
   assert.equal(catalog.designs[0].pages.find((page) => page.route === "/commercial-division/lease-faq").site, "reference");
-  const rendered = renderWorkspaceDesign(root, { design: "website", sections, sectionsContract: 2 });
+  const siteRoot = path.join(root, "site");
+  await fs.mkdir(path.join(siteRoot, "src"), { recursive: true });
+  await fs.rename(directory, path.join(siteRoot, "src/website"));
+  const rendered = renderWorkspaceDesign(root, { siteRoot, design: "website", sections, sectionsContract: 2 });
   assert.deepEqual(rendered.pages.map((page) => page.route).sort(), inventory.pages.map((page) => page.route).sort());
 });

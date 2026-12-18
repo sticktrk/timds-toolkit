@@ -82,8 +82,8 @@ tokens; the rest are declared as planned and built once someone writes them.
 | `src/formats.json` | Every print sheet and screen canvas the system produces, each tied to its page; `{{formats:GROUP}}` tables and `{{canvas:ID}}` previews read it |
 | `src/posting/blog.json` | The blog posting template: an article's named blocks in page order and what a writer puts in each; `{{posting:preview}}` and `{{posting:blocks}}` show it, the stylesheet styles each block by id, and the consumer bundle publishes it |
 | `src/pages/` | One fragment per authored guidance page, such as `src/pages/brand/color.html` |
-| `src/designs/` | Website designs: whole pages in HTML with JavaScript on the system's stylesheets, one directory per design, built to `/designs/` |
-| `site/` | Optional workspace site with its own routes, templates and behavior |
+| `src/designs/` | Optional design references for separate products, built to `/designs/` |
+| `site/` | Optional workspace site with its own HTML in `site/src/website/`, Astro routes and templates |
 | `src/layout.html` | The viewer shell for guidance pages |
 | `src/styles/system.css` | The system's own styles, the base styles and components a product adopts |
 | `src/assets/` | Small optimized assets such as logos, copied into the artifact |
@@ -114,11 +114,8 @@ The overview is preserved at `/overview/` with the default home choice.
 The promoted “Start making” action opens Compose, whose presets include every
 kit format, including Print, Events and Decks. Landing cards select a format
 for the composer. Foundation and channel pages show previews before the Spec
-drawers with slot evidence and technical tables. The kit seeds a `website`
-design with default pages, article references and journeys on its own styles.
-Adapt the pages the workspace site renders directly or a separate product
-will port. Keep useful samples as references. An upgrade keeps shared
-plumbing current and preserves these authored values and pages.
+drawers with slot evidence and technical tables. An upgrade keeps shared
+plumbing current and preserves authored values and pages.
 
 ## Brand concepts
 
@@ -133,12 +130,8 @@ one HTML file per designed route and state (`pages/contact.html`,
 `pages/contact.sent.html`). A developer ports these references to a
 separate product. `check` builds the designs to `/designs/` and
 allows JavaScript interactions. It refuses inline styles, undeclared classes
-and relative references. The ordinary starter includes a sample home page,
-default pages (About, Contact, Privacy, Terms, 404) and article designs
-(list, article, topic) at fixed routes for preview. The brand kit seeds
-the same kinds of pages on its own classes. A system scaffolded before
-designs existed adopts them with `__TIMDS_CLI__ designs init`. `AGENTS.md`
-holds the rules.
+and relative references. Both starters omit these references by default.
+`__TIMDS_CLI__ designs init` adds an optional sample for a separate product.
 
 The scaffold itself stays current: `.timds/starter.json` records the starter kind and its
 scripts, viewer stylesheets, views, and asset formats TimDS wrote, and every
@@ -157,11 +150,14 @@ warn without migrating it.
 
 `__TIMDS_CLI__ consumer scaffold emdash --workspace` creates the system's own
 EmDash site under `site/`, with no pin. In an embedded repository the folder
-is `design-system/site/`. Keep one authored copy of each page. Edit native
-Astro routes, division fragments and article templates in `site/`, and
-article content in EmDash. For a page served directly from the design
-selected in `site/astro.config.mjs`, the design's default state is the
-source. No second HTML file is needed in either direction.
+is `design-system/site/`. Keep one source per route. Edit native Astro routes,
+division fragments and article templates in `site/src/`, and article content
+in EmDash. When `site/.timds/emdash.json` records template 15 or later or
+`website: "src/website"`, edit ordinary HTML pages and their shared layout
+in `site/src/website/`. To move an older site's pages from `src/designs/`,
+first review `__TIMDS_CLI__ consumer migrate-site`. Supply the public site
+origin with `--site-url HTTPS_ORIGIN` to update links from guidance pages.
+Only `--apply` changes files.
 
 The site reads tokens and linked stylesheets from the system. Keep reusable
 brand and component guidance in the system's `src/pages/` so agents working

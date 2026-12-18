@@ -157,11 +157,15 @@ feed is `rss.xml.ts`. `/topics/[slug]` uses
 components are under `__SITE__/src/components/articles/`. They use the starter's
 classes (`hero`, `section`, `article-list`, `article-card`, `article-meta`,
 `topic-list`, `prose`, `table-scroll`, `button`, `button--secondary`) and
-render inside the design's layout, so they are styled only by the
-stylesheets that layout links: the `<link>`s in
-`__SYSTEM_PREFIX__src/designs/<id>/layout.html` (or, in a design without
-one, its home page), where `/styles/name.css` is
-`__SYSTEM_PREFIX__src/styles/name.css`, with its `@import`s. A route that
+render inside the site's shared shell. When `__SITE__/.timds/emdash.json`
+records `template` 15 or later or `website: "src/website"`, read
+`__SITE__/src/website/layout.html`. Older sites may still use
+`__SYSTEM_PREFIX__src/designs/<id>/layout.html`. With no layout, check
+the home page or first default page for the article shell. Other HTML
+pages in `__SITE__/src/website/` then use their own linked stylesheets.
+Follow the shell's stylesheet links and their `@import`s. A link to
+`/styles/name.css` loads
+`__SYSTEM_PREFIX__src/styles/name.css`. A route that
 uses a class none of those stylesheets declares has no port to this system
 yet: it is installed and renders, unstyled where the class is missing.
 
@@ -169,8 +173,8 @@ The scaffold printed those routes and their missing classes under "No port
 yet"; no command lists them again. To find them, compare the classes in each
 route's file and its components with the rules in the linked stylesheets.
 `npm run timds -- consumer check --root __SITE__ --no-fix --json` reports
-missing classes and tokens against the source the site loads: the selected
-design's linked stylesheets and imports, compiled tokens when `/tokens.css`
+missing classes and tokens against the source the site loads, including the
+shell's linked stylesheets and imports, compiled tokens when `/tokens.css`
 is linked, and system stylesheets imported by site source. An unlinked sheet,
 `bundle.include` or `dist/` cannot satisfy that check. The check reports source
 findings, not the scaffold's route-by-route port inventory.
@@ -183,26 +187,23 @@ For every route with missing classes, choose per class:
    class for the job, change the route's markup to use it. The route files
    and components are the site's own templates; edit them in place.
 2. **Add the class to the system.** Otherwise add a rule for it to a
-   stylesheet the design links (the starter's is
+   stylesheet the shell links (the starter's is
    `__SYSTEM_PREFIX__src/styles/system.css`), written with the system's
-   tokens (`var(--…)`). When the design has article pages
-   at a section prefix (or the shared `articles/` samples), match them: they
-   are samples of the route. A value the system has no token for is a new
+   tokens (`var(--…)`). Check any intentional article references and
+   reusable guidance. A value the system has no token for is a new
    token, added the way **Run the two-way check** in the
    `timds-consume-design-system` skill describes.
 
 Only add to the system: never change the value of an existing token or the
-rules of an existing class, and never change the design's pages to suit a
-route. Keep site-owned templates and division fragments in `__SITE__/`
-without matching HTML copies in the system. A preview pairing can point
-to an example. Edit directly rendered design pages at their source.
-Never copy a design's HTML into `__SITE__/src/pages/` or write a color
-or font literal in the site.
+rules of an existing class. Keep HTML pages, templates and division
+fragments in `__SITE__/` without matching copies in the system.
+Document reusable rules on system guidance pages for other agents and
+collateral. Never write a color or font literal in the site.
 
 ## Change article sections only when requested
 
 `__SITE__/sections.json` uses declaration version 2 and names collections with
-literal prefixes, including nested prefixes within this selected design.
+literal prefixes, including nested prefixes within the site.
 `section-schema.json` owns shared fields and features. Keep actual public
 pages, Astro routes and public files out of collection namespaces; additional
 design samples use `site: "reference"` in `design.json`. After an authorized
@@ -212,11 +213,12 @@ Neither build nor check syncs source. For an existing database, follow the
 site's handover for explicit schema creation; changing seed JSON cannot update
 stored collections. Never rename a writer's collection as an implicit migration.
 
-Article presentation is site-owned source. Read `__SITE__/docs/article-presentation.md`
-and the writer contract before changing the literal region components, HTML
-policy, related-guide card or video player. Keep stored HTML and Portable Text
-bodies intact during field-only updates. The fresh `html` content profile adds
-optional fields at creation; an ordinary upgrade never changes a site's schema.
+Article presentation is site-owned source. Check the site's writer contract
+and, when available, `__SITE__/docs/article-presentation.md` before changing
+article regions, HTML policy, related guides or video. Keep stored HTML and
+Portable Text bodies intact during field-only updates. Older sites may lack
+fields included by the `html` profile at creation. An ordinary upgrade
+never changes a site's schema.
 
 ## Bring the templates forward
 
@@ -230,9 +232,16 @@ toolkit's template version and what each version changed are
 (`node_modules/@dtconcepts/timds/package.json` in an npm workspace;
 `npm view @dtconcepts/timds emdashTemplate` for the latest release).
 
-There is no template update command yet. When `emdashTemplate.version` is
-above the recorded `template`, carry each later version's `changes` into the
-site by hand. The templates are in the same package under
+To move pages from `__SYSTEM_PREFIX__src/designs/<id>/` into
+`__SITE__/src/website/` on a site using templates 3 through 14, review
+`npm run timds -- consumer migrate-site`. Use `--site-url HTTPS_ORIGIN`
+to retarget guidance links to the site's public routes. Check for
+unresolved links and separate consumers, preserve local changes and read
+the warnings before adding `--apply`. Until migration, edit the source
+the site still serves. The migration covers page ownership only.
+
+For other updates, when `emdashTemplate.version` is above the recorded
+`template`, carry each later version's `changes` into the site by hand. The templates are in the same package under
 `templates/emdash/` (`site/` and `site-cloudflare/`, with `site-workspace/`
 on top), with placeholders the scaffold filled in for this system. A file
 whose sha256 still equals its `files` entry is as the scaffold wrote it; one
@@ -250,8 +259,8 @@ and `workspaceSections` when updating the scaffolded guidance outside the site.
    touches the Worker, also `npm run worker`, which writes the uploadable
    Worker to `__SITE__/dist/worker`.
 2. Run `npm run timds -- dev` and visit every review route under `/site` at
-   each declared width and scheme, each ported route against the design's
-   article pages when it has them. Fix what you find.
+   each declared width and scheme. Compare each ported route with any
+   paired reference and the system's guidance. Fix what you find.
 <!-- timds:end -->
 __PIN_VERIFY__
 

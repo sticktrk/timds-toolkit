@@ -725,12 +725,12 @@ test("each form keeps its own branch of the skill text and none of the other's",
 test("the workspace form renders paths from the repository root and refuses a site folder outside it", async () => {
   const standalone = await renderConsumerSkillFile("timds-consume-design-system", skillManifests.workspace);
   assert.match(standalone, /it reads the Design System `example\/core` \(at the repository root\)/);
-  assert.match(standalone, /served from `src\/designs\/<id>\/pages\/`/);
+  assert.match(standalone, /served from `site\/src\/website\/pages\/`/);
   assert.match(standalone, /- Folder: `site\/`\./);
   assert.match(standalone, /`npm run timds -- dev` at the repository root serves the system at http:\/\/127\.0\.0\.1:4321\/ .* under `\/site`/);
   const embedded = await renderConsumerSkillFile("timds-consume-design-system", skillManifests.workspace, { siteFolder: "design-system/site" });
   assert.match(embedded, /\(in `design-system\/`\)/);
-  assert.match(embedded, /served from `design-system\/src\/designs\/<id>\/pages\/`/);
+  assert.match(embedded, /served from `design-system\/site\/src\/website\/pages\/`/);
   assert.match(embedded, /the Design System's own `design-system\/AGENTS\.md`/);
   assert.match(embedded, /`design-system\/CHANGELOG\.md`/);
   for (const siteFolder of ["../site", "/abs/site", "site/../x", "", "site/"]) {

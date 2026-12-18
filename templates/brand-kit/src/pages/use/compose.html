@@ -117,7 +117,7 @@
       <tr><td><strong>An agent with MCP</strong></td><td>The <code>timds-design-system-read</code> server</td><td><code>get_consumer_guide</code>, then <code>describe_system</code></td></tr>
       <tr><td><strong>A script or pipeline</strong></td><td>The machine-readable layer beside the pages</td><td><a href="/index.json"><code>/index.json</code></a>, <a href="/tokens.json"><code>/tokens.json</code></a>, <a href="/brand.json"><code>/brand.json</code></a></td></tr>
       <tr><td><strong>A separate website or app</strong></td><td>A pinned release and its consumer bundle</td><td><code>timds.consumer.json</code> at the product's root</td></tr>
-      <tr><td><strong>A developer building a page</strong></td><td>Shared components and any matching page design</td><td>The Web view and <code>/designs/</code></td></tr>
+      <tr><td><strong>A developer building a page</strong></td><td>Shared components and any matching page design</td><td>The Web view and, when published, <code>/designs/</code></td></tr>
       <tr><td><strong>A designer, or an agent changing the system</strong></td><td>The system's repository and its editing tools</td><td><code>AGENTS.md</code> in the repository</td></tr>
     </tbody>
   </table>
@@ -169,7 +169,7 @@
       <tr><td><a href="/tokens.json"><code>tokens.json</code></a></td><td>Every CSS custom property the pages load, resolved, with the scope and kind of each, and the brand roles they fill.</td></tr>
       <tr><td><a href="/brand.json"><code>brand.json</code></a></td><td>The brand kit: the role colors and fonts, each font with the files or service that provide it, every logo and image presented as brand material, and the guidance groups.</td></tr>
       <tr><td><code>formats.json</code></td><td>Every print sheet and screen canvas with its size, bleed, and safe area, when the system keeps a format catalog.</td></tr>
-      <tr><td><code>designs.json</code></td><td>Every website design page and state as HTML, with the files it loads.</td></tr>
+      <tr><td><code>designs.json</code></td><td>Optional page references and states as HTML, with the files they load.</td></tr>
       <tr><td><code>bundle.json</code></td><td>Every file in the consumer bundle with its size and digest, and the immutable copy of this version a website pins.</td></tr>
       <tr><td><code>index.md</code></td><td>Beside every page, its Markdown mirror.</td></tr>
     </tbody>
@@ -241,16 +241,16 @@
 <section class="block" id="designs">
   <div class="block__head">
     <h2 class="h2">Work with website designs</h2>
-    <p>The <code>/designs/</code> directory shows whole pages and their states. A workspace site can render a design directly. Keep one source per page to avoid duplicate HTML. Share component and brand guidance with site editors and agents making PDFs or other materials.</p>
+    <p>Keep each page in one place. Site editors and agents making PDFs or other materials share the system’s components, tokens, brand guidance and format catalog. The optional <code>/designs/</code> directory shows page references and states for other products.</p>
   </div>
   <table class="spec">
     <thead><tr><th>Rule</th><th>In practice</th></tr></thead>
     <tbody>
-      <tr><td><strong>Workspace site</strong></td><td>Edit the source that serves the page. Keep native routes and division pages in <code>site/</code> and entries in EmDash. For a page rendered directly from a design, edit its default state in that design.</td></tr>
+      <tr><td><strong>Workspace site</strong></td><td>Edit pages and layouts in <code>site/src/website/</code>, custom routes in <code>site/</code> and entries in EmDash. If an older site still reads pages from <code>src/designs/</code>, edit those originals until the site moves them. Never maintain a second copy.</td></tr>
       <tr><td><strong>Shared guidance</strong></td><td>Document reusable rules with small examples. Use <code>search_guidance</code> and <code>read_page</code> to find them, and <code>list_formats</code> for print and screen sizes.</td></tr>
-      <tr><td><strong>Separate product</strong></td><td>Port the design and its states onto the product's stack with the system's stylesheets. Never copy the design file or restyle it. Flag any state the product cannot express.</td></tr>
-      <tr><td><strong>Pair the route</strong></td><td>Pair routes in <code>preview.designs</code>. With a checkout or symlink, previews capture the design beside the route. With a published bundle, compare the product route against the system's own design pages.</td></tr>
-      <tr><td><strong>Read it as data</strong></td><td><code>designs.json</code>, and <code>list_designs</code> and <code>read_design</code> over MCP, carry every page state's HTML with the files it loads.</td></tr>
+      <tr><td><strong>Separate product</strong></td><td>When a reference exists, port its pages and states onto the product's stack with the system's stylesheets. Never copy the design file or restyle it. Flag any state the product cannot express.</td></tr>
+      <tr><td><strong>Pair the route</strong></td><td>Pair only routes with a reference in <code>preview.designs</code>. With a checkout or symlink, previews capture the design beside the route. With a published bundle, compare the product route against the system's own design pages.</td></tr>
+      <tr><td><strong>Read it as data</strong></td><td>Read published references in <code>designs.json</code> or through <code>list_designs</code> and <code>read_design</code> over MCP.</td></tr>
     </tbody>
   </table>
 </section>

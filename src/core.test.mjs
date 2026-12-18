@@ -724,7 +724,7 @@ test("doctor --json prints the facts the report shows", async (t) => {
   const lines = [];
   const text = [];
   await runWithOutputSink((line) => text.push(line), () => runCli(["doctor", "--root", repoRoot]));
-  assert.ok(text.includes("Contract: valid") && text.includes("Starter: not a starter system") && text.includes("Designs: not set up (timds designs init)"), text.join("\n"));
+  assert.ok(text.includes("Contract: valid") && text.includes("Starter: not a starter system") && text.includes("Designs: none (optional references for separate products)"), text.join("\n"));
   await runWithOutputSink((line) => lines.push(line), () => runCli(["doctor", "--root", repoRoot, "--json"]));
   const report = JSON.parse(lines.join("\n"));
   assert.deepEqual(report, {
@@ -1177,6 +1177,8 @@ test("the starter viewer resolves Use links with and without a home view and rej
 test("the starter viewer renders its site model, and its build guards pages, placeholders, and color literals", async (t) => {
   const repoRoot = await temporaryDirectory(t);
   await initializeRepository(repoRoot, { standalone: true, name: "Client & Co" });
+  await initializeDesigns(repoRoot);
+  await checkWorkspace(repoRoot);
   const run = (script) => execFileSync("node", [`scripts/${script}.mjs`], { cwd: repoRoot, encoding: "utf8", env: viewerEnv, stdio: ["ignore", "pipe", "pipe"] });
   const fails = (script, pattern) => assert.throws(() => run(script), (error) => pattern.test(String(error.stderr)));
   const read = (relative) => fs.readFile(path.join(repoRoot, relative), "utf8");
@@ -1267,7 +1269,7 @@ test("the starter viewer renders its site model, and its build guards pages, pla
   assert.deepEqual(machine.warnings.map((warning) => warning.split(":")[0]), ["guidance group voice is empty", 'no asset is annotated data-timds-role="logo"; the brand kit has no logo']);
   assert.equal(machine.formats.count, 48);
   assert.ok(machine.formats.groups.flatMap((group) => group.formats).every((format) => format.planned === true && !format.pageUrl));
-  assert.deepEqual(designs, { enabled: true, designCount: 1, pageCount: 9, stateCount: 11, journeyCount: 2, warnings: [] }, "the sample journeys cover the sample's pages with states, so a fresh scaffold has no journey warning");
+  assert.deepEqual(designs, { enabled: true, designCount: 1, pageCount: 9, stateCount: 11, journeyCount: 2, warnings: [] }, "the sample journeys cover the sample's pages with states, so the optional reference has no journey warning");
   assert.deepEqual(machine.index.designs, { url: "/designs.json", count: 1, pages: 9, states: 11, journeys: 2 });
   assert.match(await read("dist/designs/index.html"), /<a class="td-directory-journey" href="\/designs\/website\/journeys\/get-in-touch\/">/);
   assert.match(await read("dist/designs/index.html"), /<link rel="llms-txt" type="text\/plain" href="\/llms\.txt">[\s\S]*<p class="td-directory-agents">AI agents: start at <a href="\/llms\.txt">\/llms\.txt<\/a>\.<\/p>\n  <\/body>/, "the designs directory points at the entry point");
@@ -1351,10 +1353,15 @@ test("the starter viewer renders its site model, and its build guards pages, pla
 });
 
 
-test("the starter's sample website design ships the default pages and the article designs", async (t) => {
+test("designs init adds the optional reference pages and article designs to a fresh system", async (t) => {
   const repoRoot = await temporaryDirectory(t);
   await initializeRepository(repoRoot, { standalone: true, name: "Client & Co" });
   const read = (relative) => fs.readFile(path.join(repoRoot, relative), "utf8");
+  await assert.rejects(fs.access(path.join(repoRoot, "src/designs")), { code: "ENOENT" });
+  const index = JSON.parse(await read("dist/index.json"));
+  assert.equal(index.designs, undefined);
+  assert.ok(index.pages.some(page => page.id === "web/components"));
+  await initializeDesigns(repoRoot);
   const { designs, machine } = await checkWorkspace(repoRoot);
   const stateCount = STARTER_DESIGN_ROUTES.reduce((count, [, states]) => count + states.length, 0);
   assert.deepEqual([STARTER_DESIGN_ROUTES.length, stateCount], [9, 11]);
@@ -1432,8 +1439,7 @@ test("designs init adopts website designs in a system scaffolded without them", 
   const repoRoot = await temporaryDirectory(t);
   await initializeRepository(repoRoot, { standalone: true });
   const read = (relative) => fs.readFile(path.join(repoRoot, relative), "utf8");
-  // Simulate the earlier scaffold: no designs, and no layout block.
-  await fs.rm(path.join(repoRoot, "src/designs"), { recursive: true });
+  // Simulate an earlier scaffold without the shared layout block.
   const stylesheet = await read("src/styles/system.css");
   const stripped = stylesheet.replace(/\/\* ---- site layout ---- \*\/[\s\S]*?\/\* ---- end site layout ---- \*\/\n/, "");
   assert.notEqual(stripped, stylesheet);
@@ -1647,7 +1653,7 @@ test("starter sync and upgrade bring a system to a later scaffold, refuse dirty 
   assert.deepEqual([jsonReport.starter.level, jsonReport.starter.current, jsonReport.starter.floor, jsonReport.starter.belowFloor, jsonReport.starter.behind, jsonReport.starter.pending], [1, 1, 1, false, 0, []]);
   assert.deepEqual(jsonReport.starter.site, { addedPages: [], addedViews: [], advanced: [], kept: [] });
   assert.deepEqual([jsonReport.starter.check, jsonReport.check], [null, null]);
-  assert.deepEqual(jsonReport.designs, { setUp: true, designs: 1, pages: 9 });
+  assert.deepEqual(jsonReport.designs, { setUp: false, designs: 0, pages: 0 });
 
   // A sync that fails its check runs before the managed files are touched, so the upgrade aborts with the repository as it was and a plain rerun is not refused.
   const manifest = JSON.parse(await read("timds.json"));

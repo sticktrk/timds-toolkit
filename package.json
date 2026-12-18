@@ -9,7 +9,7 @@
   },
   "appWorkspaceContract": 1,
   "emdashTemplate": {
-    "version": 14,
+    "version": 15,
     "history": [
       {
         "version": 1,
@@ -104,6 +104,12 @@
         "changes": [
           "Pins EmDash and its Cloudflare adapter to 1.8.0. Existing sites need a separate dependency and lockfile update."
         ]
+      },
+      {
+        "version": 15,
+        "changes": [
+          "Workspace sites own their pages, layout and design.json in site/src/website/. They still read shared tokens, stylesheets, scripts and assets from the Design System. Existing sites need an explicit migration."
+        ]
       }
     ]
   },
@@ -188,6 +194,8 @@
     "src/consumer-notes.mjs",
     "src/consumer-sync.mjs",
     "src/consumer-migrate.mjs",
+    "src/consumer-migrate-site.mjs",
+    "src/consumer-migrate-guidance.mjs",
     "src/consumer-preview.mjs",
     "src/consumer-pipeline.mjs",
     "src/consumer-paths.mjs",

@@ -34,8 +34,7 @@
 // is refused; one that holds exactly the planned bytes is kept; a section
 // that is already there is left as it is.
 //
-// Nothing is pinned and nothing is copied out of the system: the pages are
-// built from the system's website design and its stylesheets and tokens are
+// The site owns its sample pages and layout. System stylesheets and tokens are
 // read from their source paths when the site builds. The mode asks nothing
 // and runs no generator, so one toolkit release writes the same bytes for the
 // same workspace: every name is derived from the system's id. Every refusal
@@ -53,11 +52,13 @@ import { existsSync, readFileSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { packageRoot } from "./executable.mjs";
+import { readStarterRecord, starterKind } from "./starter.mjs";
 import { CONSUMER_MANIFEST_FILE, CONSUMER_SKILL_NAMES, validateConsumerManifest } from "./consumer.mjs";
 import { normalizeSections, normalizeSectionSchema, createSectionSeed, validateSectionSeed, isSectionRoute, writerSectionTable } from "../templates/emdash/site/src/lib/articles/sections.mjs";
 import { sectionRouteInventory, readSectionRouteFiles } from "../templates/emdash/site-workspace/src/integrations/section-routes.mjs";
 import { compositionRouteInventory, readDivisionComposition } from "../templates/emdash/site-workspace/src/integrations/composition.mjs";
-import { contactFormTargets, divisionStyles, renderWorkspaceDesign } from "../templates/emdash/site-workspace/src/integrations/design-system.mjs";
+import { contactFormTargets, divisionStyles, websiteFiles } from "../templates/emdash/site-workspace/src/integrations/design-system.mjs";
 import { APP_DIRECTORY, APP_GUIDANCE, APP_MANIFEST, isLocalAppPath, WORKSPACE_SITE_AGENTS_MARKER, WORKSPACE_SITE_DIRECTORY, WORKSPACE_SITE_MOUNT } from "./workspace-site.mjs";
 
 /** The template directory the workspace mode lays over the shared set. */
@@ -207,7 +208,9 @@ async function literalWorkspaceDesign(text, file, required) {
 
 /** Read the scaffold's literal design selection without executing the site's configuration. */
 export async function selectWorkspaceDesign({ siteRoot, designSystemRoot, designs, sections = DEFAULT_SECTIONS }) {
-  designs ??= (await (await import("./designs.mjs")).readDesignCatalog(designSystemRoot)).designs;
+  const record = await readJsonFile(path.join(siteRoot, ".timds/emdash.json"), ".timds/emdash.json");
+  const local = record?.template >= 15 || record?.website === "src/website";
+  if (!local) designs ??= (await (await import("./designs.mjs")).readDesignCatalog(designSystemRoot)).designs;
   for (const file of ["astro.config.mjs", "astro.config.js", "astro.config.ts", "astro.config.mts", "astro.config.cjs", "astro.config.cts"]) {
     const text = await fs.readFile(path.join(siteRoot, file), "utf8").catch((caught) => {
       if (caught?.code === "ENOENT" || caught?.code === "EISDIR") return null;
@@ -216,6 +219,12 @@ export async function selectWorkspaceDesign({ siteRoot, designSystemRoot, design
     if (text === null) continue;
     const selection = await literalWorkspaceDesign(text, file, existsSync(path.join(siteRoot, "sections.json")) || existsSync(path.join(siteRoot, ".timds/emdash.json")));
     if (selection === null) break;
+    if (local) {
+      const { layout, declared, defaults, pages: folder } = websiteFiles(designSystemRoot, selection, siteRoot);
+      const roles = new Map(Object.entries(declared.pages ?? {}).map(([route, page]) => [`/${route.replace(/^\/+|\/+$/g, "")}`, page?.site]));
+      const pages = defaults.map(([route, relative]) => ({ route, site: roles.get(route), states: [{ path: path.join(folder, relative) }] }));
+      return { id: selection, entry: { id: selection, local: true, layout, pages }, selectedBy: file };
+    }
     const entry = designs.find((design) => design.id === selection);
     if (!entry) {
       const ids = designs.map((design) => design.id);
@@ -223,6 +232,7 @@ export async function selectWorkspaceDesign({ siteRoot, designSystemRoot, design
     }
     return { id: entry.id, entry, selectedBy: file };
   }
+  if (local) throw new Error("Restore the site's Astro configuration to read src/website/.");
   const entry = selectWebsiteDesign(designs, sections);
   if (!entry) throw new Error("The two-way check reads the styles the site loads from the website design it renders inside, and the Design System has none (src/designs/<id>/ with a layout.html or pages/index.html). Add one with timds designs init, then name it in the site's astro.config.mjs as designSystem({ design: \"<id>\" }).");
   return { id: entry.id, entry, selectedBy: "catalog" };
@@ -245,18 +255,25 @@ export async function designShellStylesheets(designSystemRoot, design) {
   const page = design.pages.find((entry) => entry.route === "/") ?? design.pages[0];
   const shell = design.layout ?? page?.states[0]?.path ?? null;
   const html = shell ? await fs.readFile(shell, "utf8") : "";
-  const references = stylesheetReferences(html);
-  // The `media` of each link, in the order stylesheetReferences lists them
-  // (same filter), so a conditional sheet can be told apart.
+  return {
+    shell: shell && path.relative(designSystemRoot, shell).split(path.sep).join("/"),
+    links: await designStylesheetLinks(designSystemRoot, html),
+    inline: stylesheetReferences(html).inline,
+    stylesheets: await linkedStylesheets(designSystemRoot, html),
+  };
+}
+
+/** The local stylesheets one HTML document links, in order and with their media conditions. */
+export async function designStylesheetLinks(designSystemRoot, html) {
   const { attr, byTag, parseHtml } = await import("./html.mjs");
-  const medias = byTag(parseHtml(html), "link")
-    .filter((node) => String(attr(node, "rel") ?? "").toLowerCase().split(/\s+/).includes("stylesheet"))
-    .map((node) => ({ href: String(attr(node, "href") ?? "").trim(), media: String(attr(node, "media") ?? "").trim() }))
-    .filter((link) => link.href && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(link.href))
-    .map((link) => (/^(?:all)?$/i.test(link.media) ? null : link.media));
   const links = [];
-  for (const [index, href] of references.links.map((entry) => path.posix.normalize(entry.split(/[?#]/, 1)[0])).entries()) {
-    const media = medias[index] ?? null;
+  for (const node of byTag(parseHtml(html), "link")) {
+    if (!String(attr(node, "rel") ?? "").toLowerCase().split(/\s+/).includes("stylesheet")) continue;
+    const reference = String(attr(node, "href") ?? "").trim();
+    if (!reference.startsWith("/") || reference.startsWith("//")) continue;
+    const href = path.posix.normalize(reference.split(/[?#]/, 1)[0]);
+    const condition = String(attr(node, "media") ?? "").trim();
+    const media = /^(?:all)?$/i.test(condition) ? null : condition;
     if (href === "/tokens.css") links.push({ href, tokens: true, media });
     else {
       // An href is a URL: decode each segment once, as the site's dev server
@@ -272,12 +289,7 @@ export async function designShellStylesheets(designSystemRoot, design) {
       if (STATIC_DIRECTORIES.includes(directory) && rest.length && existsSync(path.join(designSystemRoot, "src", directory, ...rest))) links.push({ href, path: ["src", directory, ...rest].join("/"), media });
     }
   }
-  return {
-    shell: shell && path.relative(designSystemRoot, shell).split(path.sep).join("/"),
-    links,
-    inline: references.inline,
-    stylesheets: await linkedStylesheets(designSystemRoot, html),
-  };
+  return links;
 }
 
 /** Stylesheet links in `html` that resolve to a file the site serves from the system's src/. */
@@ -404,30 +416,32 @@ export async function workspaceSectionApps(siteRoot, apps, systemRoot) {
   const { sections, schemaVersion: version } = declaration;
   const routeFiles = readSectionRouteFiles(siteRoot);
   const composition = readDivisionComposition(siteRoot, sections);
-  const catalog = systemRoot ? await (await import("./designs.mjs")).readDesignCatalog(systemRoot) : { designs: [] };
-  const design = systemRoot ? (await selectWorkspaceDesign({ siteRoot, designSystemRoot: systemRoot, designs: catalog.designs, sections })).entry : null;
+  const design = systemRoot ? (await selectWorkspaceDesign({ siteRoot, designSystemRoot: systemRoot, sections })).entry : null;
+  const catalog = composition && systemRoot ? await (await import("./designs.mjs")).readDesignCatalog(systemRoot) : null;
   const inventory = composition && sectionRouteInventory(sections, design?.pages ?? [], { version, ...routeFiles });
   const composedRoutes = composition && compositionRouteInventory(composition, inventory, [], routeFiles);
   if (composition) {
     if (!systemRoot) throw new Error("Site divisions require a workspace Design System.");
-    for (const division of composition.divisions) divisionStyles(systemRoot, division, composition.inputs.get(division.system));
+    for (const division of composition.divisions) divisionStyles(systemRoot, division, composition.inputs.get(division.system), design.local ? { siteRoot, mainDesign: design.id } : undefined);
   }
   const result = {};
   for (const [name, app] of Object.entries(apps)) {
     if (app.cwd !== ".") { result[name] = app; continue; }
     const selectedPair = (reference) => !design || reference.split(":")[0] === design.id;
-    const rawPreview = {
+    const rawPreview = design?.local ? { ...app.preview, designs: {} } : {
       ...app.preview,
       routes: (app.preview.routes || []).filter((route) => !app.preview.designs?.[route] || selectedPair(app.preview.designs[route])),
       designs: Object.fromEntries(Object.entries(app.preview.designs || {}).filter(([, reference]) => selectedPair(reference)).map(([route, reference]) => [route, reference.split(":").slice(1).join(":")])),
     };
     const preview = sectionPreview(rawPreview, sections, design, { version, ...routeFiles });
-    preview.designs = Object.fromEntries(Object.entries(preview.designs).map(([route, reference]) => [route, `${design?.id}:${reference}`]));
+    // Site-owned pages have no implicit DS counterpart. Keep only intentional pairs.
+    preview.designs = design?.local ? { ...app.preview.designs } : Object.fromEntries(Object.entries(preview.designs).map(([route, reference]) => [route, `${design?.id}:${reference}`]));
     if (composition) {
       const byId = new Map(composition.divisions.map((division) => [division.id, division]));
       const pair = (route, divisionId, candidates) => {
-        delete preview.designs[route];
         const division = byId.get(divisionId);
+        if (design.local && division.design === design.id) return;
+        delete preview.designs[route];
         if (division.system !== "main") return;
         const reference = catalog.designs.find(({ id }) => id === division.design);
         const paired = candidates.find((candidate) => reference?.pages.some(({ route }) => route === candidate));
@@ -461,7 +475,7 @@ export function workspaceConsumerManifest({ systemId, design, preview, sections 
   const pages = sectionRouteInventory(sections, design.pages, { version: sectionsContract }).pages.map((page) => page.route).filter((route) => route !== "/404");
   const routes = [...new Set(["/", ...pages, ...preview.routes])];
   const designs = {};
-  for (const route of routes) {
+  for (const route of design.local ? [] : routes) {
     const designRoute = Object.hasOwn(preview.designs, route) ? preview.designs[route] : route;
     if (designRoutes.has(designRoute)) designs[route] = `${design.id}:${designRoute}`;
   }
@@ -486,7 +500,7 @@ export function workspaceConsumerManifest({ systemId, design, preview, sections 
           schemes: ["light", "dark"],
           ...(Object.keys(designs).length ? { designs } : {}),
         },
-        designSurface: ["src/layouts/**", "src/components/**", "src/styles/**", "src/pages/**", "src/routes/**", "src/divisions/**", "public/**"],
+        designSurface: ["src/layouts/**", "src/components/**", "src/styles/**", "src/pages/**", "src/routes/**", "src/divisions/**", "src/website/**", "public/**"],
       },
     },
   };
@@ -494,11 +508,30 @@ export function workspaceConsumerManifest({ systemId, design, preview, sections 
   return manifest;
 }
 
-/**
- * Plan the site for the Design System at `designSystemRoot`: every file and
- * its bytes, decided without writing anything. Refuses a system with no
- * website design to build pages from.
- */
+/** Seed only public pages from the packaged starter. A workspace's own
+ * designs may be unrelated references consumed by another product. */
+async function sampleWebsite(designSystemRoot, sections, version) {
+  const kind = starterKind((await readStarterRecord(designSystemRoot))?.starter);
+  const sample = path.join(packageRoot, "templates", kind);
+  const { layout, declared, defaults, pages: folder } = websiteFiles(sample, "website");
+  const candidates = defaults.map(([route, file]) => ({ route, file, site: declared.pages?.[route]?.site }));
+  const { pages } = sectionRouteInventory(sections, candidates, { version });
+  pages.sort((left, right) => left.route.localeCompare(right.route));
+  const titles = Object.fromEntries(pages.filter(({ route }) => declared.pages?.[route]).map(({ route }) => [route, declared.pages[route]]));
+  const files = [
+    { path: "src/website/design.json", content: toJson({ title: declared.title, pages: titles }) },
+    { path: "src/website/layout.html", content: await fs.readFile(layout, "utf8") },
+  ];
+  let usesContact = false;
+  for (const { route, file } of pages) {
+    const content = await fs.readFile(path.join(folder, file), "utf8");
+    files.push({ path: `src/website/pages/${file}`, content });
+    if (contactFormTargets(content, route).has("/contact")) usesContact = true;
+  }
+  return { files, usesContact, design: { id: "website", local: true, layout, pages } };
+}
+
+/** Plan every file without writing to the workspace. */
 export async function planWorkspaceSite(designSystemRoot, { templatesRoot, repoRoot = designSystemRoot, defaultBranch = "main", contentProfile = "portable-text" }) {
   if (!CONTENT_PROFILES.has(contentProfile)) throw new Error("--content-profile must be portable-text or html.");
   const { planEmdashTemplates, readEmdashTemplateSet } = await import("./consumer-scaffold.mjs");
@@ -507,15 +540,10 @@ export async function planWorkspaceSite(designSystemRoot, { templatesRoot, repoR
   if (!systemId) throw new Error(`${path.join(designSystemRoot, "timds.json")} has no systemId, so it is not a TimDS Design System. Run the workspace mode in a Design System workspace.`);
   const systemName = String(manifest.name || systemId);
 
-  const { readDesignCatalog } = await import("./designs.mjs");
-  const catalog = await readDesignCatalog(designSystemRoot);
   const declaration = await readJsonFile(path.join(templatesRoot, "site", "sections.json"), "sections.json");
   const sections = normalizeSections(declaration);
   const sectionsContract = declaration.schemaVersion;
-  const design = selectWebsiteDesign(catalog.designs, sections);
-  if (!design) {
-    throw new Error(`The Design System ${systemId} has no website design under src/designs/ with a page to build, so the site would have no pages and no layout for its articles. Add one (timds designs init writes the starter's sample design), then rerun. Nothing was written.`);
-  }
+  const { design, files: website, usesContact } = await sampleWebsite(designSystemRoot, sections, sectionsContract);
   const set = await readEmdashTemplateSet(templatesRoot);
   const name = `${slug(systemId).slice(0, 58).replace(/-+$/, "")}-site`;
   const siteRoot = path.join(designSystemRoot, WORKSPACE_SITE_DIRECTORY);
@@ -524,11 +552,6 @@ export async function planWorkspaceSite(designSystemRoot, { templatesRoot, repoR
   const installation = await readJsonFile(path.join(designSystemRoot, ".timds", "installation.json"), ".timds/installation.json").catch(() => null);
   const binary = installation?.mode === "binary";
   const siteCheck = `${binary ? "timds-cli" : "npm run timds --"} consumer check --root ${siteFolder}`;
-  // Only a design that uses the contact protocol opts a new site into the
-  // handler. Unmarked forms may expect a different payload at the same URL.
-  // The site's own form rule decides, so the scaffold and the site agree.
-  const rendered = renderWorkspaceDesign(designSystemRoot, { design: design.id, sections, sectionsContract, forms: ["/contact"] });
-  const usesContact = rendered.pages.some(({ route, body }) => contactFormTargets(body, route).has("/contact"));
   const plan = await planEmdashTemplates(siteRoot, {
     platform: "cloudflare",
     layout: WORKSPACE_LAYOUT,
@@ -552,6 +575,7 @@ export async function planWorkspaceSite(designSystemRoot, { templatesRoot, repoR
       __SITE_CHECK__: siteCheck,
     },
   });
+  plan.files.push(...website);
   const seedFile = plan.files.find((file) => file.path === "seed/seed.json");
   const schemaFile = plan.files.find((file) => file.path === "section-schema.json");
   const schema = JSON.parse(String(schemaFile.content));
@@ -614,7 +638,7 @@ async function listFiles(directory, prefix = "") {
 }
 
 /** The section of `text` between the marker comments, both included; to the end of the text when it is not closed. */
-function agentsSection(text, marker) {
+export function agentsSection(text, marker) {
   const start = text.indexOf(`<!-- ${marker} -->`);
   if (start === -1) return null;
   const closing = `<!-- /${marker} -->`;
@@ -622,6 +646,15 @@ function agentsSection(text, marker) {
   if (end === -1) return text.slice(start);
   const after = end + closing.length;
   return text.slice(start, text[after] === "\n" ? after + 1 : after);
+}
+
+/** The workspace site's own marked section in the system's AGENTS.md. */
+export async function renderWorkspaceSection({ repoRoot, designSystemRoot, templatesRoot, designId, siteCheck }) {
+  const skillsPath = `${path.relative(designSystemRoot, path.join(repoRoot, ".agents", "skills")).split(path.sep).join("/")}/`;
+  return (await fs.readFile(path.join(templatesRoot, AGENTS_SECTION_TEMPLATE), "utf8"))
+    .replaceAll("__DESIGN_ID__", () => designId)
+    .replaceAll("__CHECK_COMMAND__", () => siteCheck)
+    .replaceAll("__SKILLS_PATH__", () => skillsPath);
 }
 
 /**
@@ -662,13 +695,8 @@ export async function planWorkspaceRootFiles({ repoRoot, designSystemRoot, templ
     // Exactly the planned bytes: kept, and recorded as the scaffold's.
   }
 
-  const { agentsRelative, section } = await planGuidance(repoRoot, designSystemRoot, writes, WORKSPACE_AGENTS_MARKER, async () => {
-    const skillsPath = `${path.relative(designSystemRoot, path.join(repoRoot, ".agents", "skills")).split(path.sep).join("/")}/`;
-    return (await fs.readFile(path.join(templatesRoot, AGENTS_SECTION_TEMPLATE), "utf8"))
-      .replaceAll("__DESIGN_ID__", () => designId)
-      .replaceAll("__CHECK_COMMAND__", () => siteCheck)
-      .replaceAll("__SKILLS_PATH__", () => skillsPath);
-  });
+  const { agentsRelative, section } = await planGuidance(repoRoot, designSystemRoot, writes, WORKSPACE_AGENTS_MARKER,
+    () => renderWorkspaceSection({ repoRoot, designSystemRoot, templatesRoot, designId, siteCheck }));
   const sorted = (entries) => Object.fromEntries(Object.entries(entries).sort(([left], [right]) => left.localeCompare(right)));
   return {
     writes,
@@ -711,7 +739,7 @@ async function defaultRunInstall(cwd, flags = []) {
  * `timds consumer scaffold emdash --workspace`: write the site into
  * `<Design System root>/site`. Refuses, before anything is written, a folder
  * that is not a Design System workspace, a `site/` that exists and is not an
- * empty directory, and a system with no website design. Returns what was
+ * empty directory. Returns what was
  * written, the record, and the article routes with no port to the system yet.
  */
 export async function scaffoldWorkspaceEmdashSite(rootInput, {
@@ -737,7 +765,7 @@ export async function scaffoldWorkspaceEmdashSite(rootInput, {
 
   const { consumerDefaultBranch } = await import("./consumer-init.mjs");
   const plan = await planWorkspaceSite(designSystemRoot, { templatesRoot: templates, repoRoot: workspace.repoRoot, defaultBranch: await consumerDefaultBranch(workspace.repoRoot), contentProfile });
-  output(`Writing the EmDash site (template version ${plan.set.version}, cloudflare) into ${siteRoot}, built from the ${plan.design.id} design of ${plan.systemId}...`);
+  output(`Writing the EmDash site (template version ${plan.set.version}, cloudflare) into ${siteRoot}, with sample pages for ${plan.systemId}...`);
   // One rollback for both: a failed write removes the site and restores the root files.
   await applyWritesWithRollback(workspace.repoRoot, [
     ...plan.files.map((file) => ({ path: `${plan.siteFolder}/${file.path}`, content: file.content })),
@@ -755,7 +783,7 @@ export async function scaffoldWorkspaceEmdashSite(rootInput, {
     : `The consumer skills and the ${AGENTS_FILE} section were already in place; recorded in ${WORKSPACE_SITE_DIRECTORY}/.timds/emdash.json.`);
   for (const file of workspaceFiles) output(`  ${file}`);
   output("");
-  output(`Pages built from src/designs/${plan.design.id}/: ${plan.design.pages.join(", ") || "none"}${plan.design.layout ? "" : " (the design has no layout.html: the article routes render inside its home page, with the content of its <main> taken out)"}`);
+  output(`Sample pages in site/src/website/: ${plan.design.pages.join(", ")}`);
   if (noPort.length) {
     output("");
     output("No port yet: these article routes use classes the system's stylesheets do not declare. They are installed and render unstyled until the system declares them (the timds-update-design-system skill ports them):");

@@ -1,6 +1,6 @@
 ---
 name: timds-edit-design-system
-description: Edit repository-owned TimDS design systems in either a standalone design-system repository or an embedded root design-system/ directory. Use for getting a client design system running locally; turning a freshly scaffolded starter or brand kit into the client's system; changing tokens, documentation, components, navigation, imagery, fonts, or viewer source; designing whole website pages and journeys in the system; adding externally stored full-resolution media; previewing the generated artifact; creating or feeding an offshoot of a parent system; upgrading the toolkit; working in a hosted session; or preparing a guarded pull request for designer approval.
+description: Edit repository-owned TimDS design systems in either a standalone design-system repository or an embedded root design-system/ directory. Use for getting a client design system running locally; turning a freshly scaffolded starter or brand kit into the client's system; changing tokens, documentation, components, navigation, imagery, fonts, or viewer source; editing a workspace site's pages or creating portable design references and journeys; adding externally stored full-resolution media; previewing the generated artifact; creating or feeding an offshoot of a parent system; upgrading the toolkit; working in a hosted session; or preparing a guarded pull request for designer approval.
 ---
 
 # Edit a TimDS Design System
@@ -182,10 +182,9 @@ use the sample wordmark or the Bold treatment, while an invalid explicit
 path fails. Run check and review the reported fallback keys, assumed
 voice diagnostic, missing-logo gap, and all four treatments on the actual
 palette. The Voice page already carries guidance; do not mark it planned to
-recreate the ordinary starter's warning. The kit seeds a `website` design
-with default pages, article references and journeys. Adapt the pages the
-site renders directly and keep useful reference states. For a separate
-product, prepare the released design for the developer to port.
+recreate the ordinary starter's warning. Both starters keep reusable Web
+guidance in the system. Creating the workspace site adds sample pages
+there, styled with the system's own classes.
 
 ## Shape pages for the derived layer
 
@@ -230,12 +229,11 @@ A concept is a proposal stored in `src/concepts/<id>/concept.json` beside its pi
 
 Review the directions under `/concepts/`. Add a proposal with `npm run timds -- concepts add PATH [--id ID]` or seed the sample in an existing system with `npm run timds -- concepts init`. Mark at most one concept approved. Put a card into a page with `{{concept:ID}}`, list the approved direction with `{{concepts:approved}}`, and run `npm run timds -- check`. A revision keeps its id. A new direction gets a new id. Hiding archives a concept. Everyone who can read a release can still see its archived concepts. Use `npm run timds -- concepts list` to inspect all directions and `npm run timds -- concepts hide ID` to archive a proposal. Put published raster pieces in the media catalog under `media/concepts.json` and reference each by its key.
 
-## Design whole pages in the system
+## Optional design references
 
-For a workspace site, first follow **A website inside this workspace**
-below. Only apply these rules to pages authored in `src/designs/<design>/`.
-That includes pages the site renders directly and intentional references
-such as a prototype or a design for a separate product to port.
+For a workspace site follow **A website inside this workspace** below.
+Use `src/designs/<design>/` for a prototype or a design a separate product
+will port. Neither starter requires these references.
 
 - `design.json` names the design (`title`, `summary`, optional `pages` titles
   by route). An optional `layout.html` with `{{content}}` is the shell;
@@ -278,8 +276,8 @@ such as a prototype or a design for a separate product to port.
   page, and each journey's storyboard at `/designs/<design>/journeys/<id>/`.
   Consumers read them through `list_designs` and `read_design`, journeys
   included.
-- A system without `src/designs/` gets it back with
-  `npm run timds -- designs init`, which writes the sample and appends the starter's layout pieces to the system
+- For an optional reference sample, `npm run timds -- designs init`
+  writes the pages and appends the starter's layout pieces to the system
   stylesheet when the system still uses the starter's token names; otherwise
   it names the classes the sample needs.
 
@@ -310,10 +308,16 @@ consumer skills. Trace the route and edit its source once.
   Follow `site/divisions.json` for division fragments and layouts. Edit
   entries and topics in EmDash. Do not recreate these pages under
   `src/designs/` or `src/pages/`, even for a preview or journey.
-- The site serves ordinary default pages from the design selected in
-  `site/astro.config.mjs`. Edit those files in `src/designs/<id>/pages/`
-  without copying them into `site/`. Named states, stock article samples and
-  pages marked `site: "reference"` in `design.json` remain references.
+- When `site/.timds/emdash.json` records `template` 15 or later or
+  `website: "src/website"`, edit ordinary pages in `site/src/website/pages/`,
+  the shared shell in `site/src/website/layout.html` and page titles in
+  `site/src/website/design.json`. Named states and pages marked
+  `site: "reference"` remain local references.
+- Older sites can still serve the design selected in `site/astro.config.mjs`
+  from `src/designs/<id>/`. Edit that source until migration. Review
+  `npm run timds -- consumer migrate-site` from the repository root.
+  Supply `--site-url HTTPS_ORIGIN` to update guidance links to public
+  routes. Only `--apply` moves pages.
 - Before removing a suspected copy, check routing, shared layouts, links,
   journeys, preview pairs and separate consumers. Retain any guidance that
   exists only in the page by documenting the rule with a small example.

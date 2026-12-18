@@ -1,5 +1,5 @@
 // Types of the module the design system integration
-// (src/integrations/design-system.mjs) builds from the Design System.
+// (src/integrations/design-system.mjs) builds from site HTML and system data.
 declare module "virtual:timds/design-system" {
 	import type { AstroComponentFactory } from "astro/runtime/server/index.js";
 	type Attributes = Record<string, string>;

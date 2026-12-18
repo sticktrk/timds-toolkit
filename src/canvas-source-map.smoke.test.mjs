@@ -24,6 +24,7 @@ async function fixture(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), "timds-canvas-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   execFileSync(process.execPath, [cli, "init", "--standalone", "--root", root, "--system-id", "example/canvas"]);
+  execFileSync(process.execPath, [cli, "designs", "init", "--root", root]);
   await writeFile(path.join(root, fragment), [
     "<!-- 🎨 -->", "<h1>Café au lait</h1>", "<p>{{copy:caption}}</p>",
     "<p>Also {{copy:caption}}</p>", "{{tokens:color}}",

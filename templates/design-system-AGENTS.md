@@ -81,8 +81,8 @@ repository root, so each one is also a slash command.
 | `src/posting/blog.json` | The blog posting template, when the system publishes articles: an article's named blocks in page order and what a writer puts in each | Edit, and style each block id in the system stylesheet |
 | `src/pages/` | One fragment per authored guidance page | Edit |
 | `src/concepts/` | Brand proposals, each with a manifest and its local pieces | Edit |
-| `src/designs/` | Website designs, including any pages the workspace site renders directly | Edit |
-| `site/` | Optional workspace site with its own routes, templates and behavior | Follow `site/AGENTS.md` |
+| `src/designs/` | Optional page references for separate products | Edit |
+| `site/` | Workspace site with its HTML under `site/src/website/`, Astro routes and templates | Follow `site/AGENTS.md` |
 | `src/layout.html` | The viewer shell for guidance pages | Edit |
 | `src/styles/system.css`, `src/assets/` | The system's own styles and small optimized assets | Edit |
 | `scripts/build.mjs`, `dev.mjs`, `check.mjs`, `src/scripts/compose.js`, `src/styles/canvas.css`, `src/styles/viewer.css` | The build, dev and check stubs that run the TimDS renderer from the package (`@dtconcepts/timds/viewer`), composer plumbing, the format preview engine, and the documentation chrome | Managed by starter sync, which replaces them on upgrade; use authored tokens, pages and `system.css` for design changes, and `workspace.after.build` in `timds.json` for an extra build step |
@@ -194,9 +194,8 @@ framework's layout.
 ## Brand-kit systems
 
 When `.timds/starter.json` records `starter: "brand-kit"`, this system has
-Brand, Web, Social, Ads, Email, Print, Events, Decks and Use views, with the
-overview and a seeded `website` design: default pages, article references
-and journeys on the kit's own classes. Fresh kits select `home: "use"`,
+Brand, Web, Social, Ads, Email, Print, Events, Decks and Use views.
+Fresh kits select `home: "use"`,
 serving Landing at `/` and the overview at `/overview/`. Use also has
 Compose at `/use/compose/` (the promoted “Start making” action), and Install.
 Landing opens the composer on a catalog format; Compose offers every format,
@@ -221,10 +220,9 @@ Review the directions under `/concepts/`. Add a proposal with `__TIMDS_CLI__ con
 
 ## Website designs
 
-For a workspace site, first identify what serves the route as described in
-“A website inside this workspace” below. The following rules apply to pages
-authored in `src/designs/`, including references for a separate product.
-That product's developers port the design to their stack.
+For the workspace site's pages, go to “A website inside this workspace”
+below. The following rules apply to optional design references under
+`src/designs/`. A separate product's developers port them to their stack.
 
 - One design per directory under `src/designs/<design>/`: `design.json`
   (`title`, `summary`, and optionally `pages` with a `title` per route for a
@@ -305,22 +303,9 @@ That product's developers port the design to their stack.
   `preview.designs` (`"/": "website:/"`, beside the `preview.routes` it
   crawls), and its pull-request preview then shows the design beside the
   route.
-- The ordinary starter ships one sample design, `website`, composed from the site
-  layout pieces on `web/components`: a home page, the default pages
-  (About, Contact with its sent state, Privacy, Terms, 404), and
-  the article designs (the list with its empty state, an article, a topic).
-  The article page sets its body in one `prose` wrapper of plain elements,
-  the way a site renders rich text; a table sits in a `table-scroll` wrapper
-  so a wide one scrolls without widening the page. The blocks a
-  question-and-answer article names by `id` (`answer-box`, `detailed-answer`,
-  `clock-to-watch`, `cta`, `disclaimer`) are styled inside `prose` by those
-  ids, with no class. `/articles/example-article` and
-  `/topics/example-topic` are fixed sample routes: a design has one file per
-  route, so it designs the template with one sample entry, and a site that
-  seeds an entry at each slug pairs the route with the design in its
-  preview. A system with no designs can omit `src/designs/`. Keep any design
-  the workspace site uses. A system scaffolded before designs existed
-  adopts them with `__TIMDS_CLI__ designs init`.
+- Both starters omit `src/designs/` by default. To seed a portable
+  reference with sample pages, article templates and journeys, use
+  `__TIMDS_CLI__ designs init`. A workspace site needs no reference copy.
 
 ## An API inside this workspace
 
@@ -355,20 +340,19 @@ embedded repository), never install its dependencies into the root package.
 Read its `AGENTS.md`, `DESIGN_SYSTEM.md` and rendered consumer skills before
 editing. The site reads tokens and linked system styles directly.
 
-Keep one authored source per route. Check `site/astro.config.mjs` for the
-selected design and inspect the route before editing.
+Keep one authored source per route. When `site/.timds/emdash.json` has
+`template` 15 or later or `website: "src/website"`, edit ordinary pages
+in `site/src/website/pages/`, the shared shell in
+`site/src/website/layout.html` and page titles in `site/src/website/design.json`.
+Edit native Astro pages, division fragments and article templates under
+`site/src/`. Edit articles and topics through EmDash. Never mirror the site
+under the system's `src/designs/` or `src/pages/`.
 
-- Edit native Astro pages, division fragments and article templates in
-  `site/`. Edit articles and topics through EmDash. Never mirror these in
-  `src/designs/` or `src/pages/`.
-- If the site renders a design page directly, edit its default state in
-  `src/designs/<design>/pages/` and its shared shell in the design's
-  `layout.html` when present. Do not copy them into `site/`. Named states,
-  stock article samples and pages marked `site: "reference"` remain design
-  references.
-- Before removing an apparent duplicate, check what uses it, including
-  the site's shell, journeys and preview pairs. A matching route alone
-  does not establish that a file is redundant.
+Older sites can still serve the design named in `site/astro.config.mjs`
+from `src/designs/`. Keep that source intact until migration. Review the
+plan with `__TIMDS_CLI__ consumer migrate-site` before using `--apply`.
+Pass `--site-url HTTPS_ORIGIN` to update guidance links to public routes.
+Review any unresolved links and references in separate products first.
 
 Document reusable voice, component and layout rules under `src/pages/`
 and list those pages in `src/site.json`. Refer to the system's tokens,
@@ -392,9 +376,9 @@ not an installed-site migration. Read the site's `docs/content-api.md` and
 `docs/article-presentation.md` for body fidelity and site-owned regions. Changes are developer work: run
 `npm run sections:sync` there, commit its seed and writer-table changes, then
 run consumer check and build. Neither check nor build silently syncs source.
-Nested literal prefixes are supported inside one selected design; public
-pages, routes and files cannot occupy collection namespaces. Mark extra
-sample designs with `site: "reference"`. An existing database needs an
+Nested literal prefixes are supported. Keep public pages, routes and
+files out of collection namespaces. Mark extra sample pages with
+`site: "reference"` in the site's `src/website/design.json`. An existing database needs an
 explicit schema plan; changing the seed alone cannot migrate it.
 
 Everything in the site is product source. Ordinary toolkit upgrade also
@@ -620,14 +604,13 @@ them, logos, asset formats), so what reaches the kit reaches every tool.
    template's size in `src/formats.json`; when a template page is authored,
    its formats' rows link to it. Templates ship in the three steps of the
    scale the Print overview defines.
-6. Adapt the starter design under `src/designs/website/` for the pages and
-   references the client needs. For a workspace site, follow the route
-   ownership rules above. Use the system's classes. Add a layout piece or
-   component to `src/styles/system.css` and `web/components` when needed.
+6. If the client has a workspace site, follow “A website inside this
+   workspace” above. Use the system's classes. Add a reusable component
+   to `src/styles/system.css` and `web/components` when needed.
 7. Run `__TIMDS_CLI__ check` until it passes. Review any remaining warnings
    and verify `__TIMDS_CLI__ brand` lists the logo and the voice guidance.
-8. Inspect `__TIMDS_CLI__ preview` at desktop and mobile widths, the designs
-   under `/designs/` included.
+8. Inspect `__TIMDS_CLI__ preview` at desktop and mobile widths, including
+   any references under `/designs/`. Review the workspace site in `dev`.
 9. Append the change after the existing notes under `## Unreleased` in
    `CHANGELOG.md`, preserving existing notes and their order: one or two
    sentences for the people who use the system, led by the area it touches
@@ -671,7 +654,7 @@ __TIMDS_CLI__ dev       # the authoring server declared in timds.json
 __TIMDS_CLI__ check     # build, validate the artifact, derive the machine layer
 __TIMDS_CLI__ brand     # the derived brand kit and a fix for every gap
 __TIMDS_CLI__ preview   # serve the exact built artifact; designs under /designs/
-__TIMDS_CLI__ designs init   # adopt website designs in a system scaffolded without them
+__TIMDS_CLI__ designs init   # opt in to sample page references for a separate product
 __TIMDS_CLI__ starter status --json  # level, floor, pending steps, declined steps and conflicts
 __TIMDS_CLI__ starter sync   # bring the starter's scripts, views, and format catalog up to the installed release (every upgrade repeats it)
 __TIMDS_CLI__ diff      # design-system changes against the default branch (--base REF)

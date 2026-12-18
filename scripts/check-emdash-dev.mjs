@@ -79,9 +79,9 @@ async function fixture(name, dependencies) {
   await writeFile(config, (await readFile(config, "utf8")).replace("vite: { server:", 'vite: { cacheDir: ".astro/vite-cache", server:'));
   await symlink(dependencies, path.join(site, "node_modules"), "dir");
   await save(path.join(workspace, "timds.json"), { systemId: "timds-example", name: "Example site", description: "Synthetic development verification.", version: "1.0.0" });
-  const pages = path.join(workspace, "src/designs/website/pages");
+  const pages = path.join(site, "src/website/pages");
   await mkdir(path.join(pages, "commercial-division"), { recursive: true });
-  await save(path.join(workspace, "src/designs/website/design.json"), { title: "Website", pages: {} });
+  await save(path.join(site, "src/website/design.json"), { title: "Website", pages: {} });
   await writeFile(path.join(pages, "index.html"), "<html><head><title>Example home</title></head><body><main>Example home</main></body></html>");
   await writeFile(path.join(pages, "commercial-division.html"), '<html><head><title>Commercial division</title></head><body><main><h1>Commercial division</h1><a href="/commercial-division/about/">About</a><a href="/commercial-division/lease-faq/">Lease FAQ</a></main></body></html>');
   await writeFile(path.join(pages, "commercial-division/about.html"), "<html><head><title>About commercial division</title></head><body><main><h1>About commercial division</h1></main></body></html>");

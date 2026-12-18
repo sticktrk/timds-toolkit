@@ -1211,6 +1211,14 @@ excludes the site. If the live site returns 503, run `timds diagnostics`
 from the workspace to read its site state, dev output, dependency cache
 outcome and last wake timings. Add `--json` for the host's diagnostic report.
 
+New workspace sites keep their sample pages and layout under
+`site/src/website/`. To [move an existing site](emdash.md#moving-existing-site-pages),
+first check that the workspace toolkit supports template 15. Rehearse in
+an isolated copy, review any custom instructions and verify the separate
+site build. Keep the source move, reader changes and link updates in the
+same submission. Use `--no-auto-publish` for frozen review. Site content
+in EmDash remains separate.
+
 ### Site entries
 
 From a hosted workspace, list collections with `timds site content list`. Outside

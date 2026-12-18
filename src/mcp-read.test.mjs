@@ -7,7 +7,7 @@ import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { checkWorkspace, initializeRepository, loadWorkspace } from "./core.mjs";
+import { checkWorkspace, initializeDesigns, initializeRepository, loadWorkspace } from "./core.mjs";
 import { readDerivedLayer } from "./derived.mjs";
 import { packageRoot } from "./executable.mjs";
 import { binaryInstallationRecord } from "./binary-installation.mjs";
@@ -41,6 +41,7 @@ async function checkedRepo(t) {
   const repoRoot = await fs.mkdtemp(path.join(os.tmpdir(), "timds-mcp-read-shared-"));
   gitInit(repoRoot);
   await initializeRepository(repoRoot, { standalone: true });
+  await initializeDesigns(repoRoot);
   await checkWorkspace(repoRoot);
   sharedRepo = await fs.realpath(repoRoot);
   return sharedRepo;

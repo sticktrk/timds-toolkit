@@ -1,10 +1,11 @@
 # EmDash site: handover
 
 This site was written by `timds consumer scaffold emdash --workspace` into
-the Design System's workspace. It reads the system from its source paths
-(see `DESIGN_SYSTEM.md`), runs on Cloudflare Workers, and commits no
-resource name, resource id, origin or credential: whoever deploys it fills
-those in. Writers target the contract in [content-api.md](content-api.md).
+the Design System's workspace. Edit HTML pages and the shared layout in
+this site's `src/website/`. The site reads the system's styles and assets
+directly (see `DESIGN_SYSTEM.md`). It runs on Cloudflare Workers. Supply
+resource names, IDs, origin and credentials at deployment and keep them
+out of commits. Writers use the contract in [content-api.md](content-api.md).
 
 ## What a build produces
 
@@ -119,15 +120,14 @@ a position for each collection.
 
 ## Contact forms and browser tags
 
-The scaffold installs `src/forms/contact.ts` when a public page of the selected
-design includes a marked form with `method="post"` targeting `/contact`. Both
-starter contact pages use this handler. For a site that adds its first contact
+The scaffold installs `src/forms/contact.ts` when a public page in
+`src/website/pages/` includes a marked form with `method="post"` targeting
+`/contact`. Both starter contact pages use this handler. For a site that adds its first contact
 form later, copy `src/forms/contact.ts.example` to `src/forms/contact.ts`.
-A Design System created before toolkit template 10 keeps its own contact page
-with an unmarked form. To adopt the handler, add `data-timds-contact` and the
-attributes below to that form in the design, then copy the example.
+For an older page with an unmarked form, add `data-timds-contact` and the
+attributes below to that form, then copy the example.
 If the site already has a handler for `/contact`, keep it and call
-`contactPost(context)` from it where appropriate. The website design owns the
+`contactPost(context)` from it where appropriate. The page owns the
 form and all visitor-facing copy. Give the form `method="post"`,
 `action="/contact"` and `data-timds-contact`. Include `name` and at least one of
 `email` or `phone`. The `message` field is optional. Set
@@ -137,10 +137,8 @@ ID if set and the submission path otherwise. Set `data-timds-contact-pending`,
 `data-timds-contact-success` and
 `data-timds-contact-error` on the form. Add a child with
 `data-timds-contact-status` and `role="status"` for the result. The stock
-contact pages also require `email` and `message`; that is the design's choice,
-and the handler accepts either. The Design System's own static reference shows
-a marked form disabled under a preview note; set
-`data-timds-contact-preview` on the form to word that note.
+contact pages require `email` and `message` in the form even though the
+handler accepts a phone number alone for contact details.
 
 Use the same `action="/contact"` in a shared sidebar, on an article, or in a
 dialog added after the page loads. The single handler receives every POST to
@@ -190,10 +188,10 @@ Set a supported Meta Graph API version explicitly. For a dedicated test
 event source, `meta.testEventCode` sends its CAPI events to Meta's Test
 Events view. Use that event source's pixel ID for the browser too. Configure
 Google Ads with its tag ID and conversion label, and GA4 with its measurement
-ID. Optional Turnstile requires a widget in the design with action `contact`
+ID. Optional Turnstile requires a widget on the page with action `contact`
 and a `TURNSTILE_SECRET_KEY` binding. Enable `turnstile.required` to require
 verification on the configured HTTPS site. Turnstile responses expire and
-must be refreshed by the design before a subsequent submission.
+must be refreshed by the page before a subsequent submission.
 
 The default `delivery: "test"` records leads and test jobs in D1 and makes no
 email, advertising or webhook calls. Set `delivery: "production"` and set
@@ -307,7 +305,7 @@ unset. The secret is compared in constant time. Call it about once a minute.
 3. [ ] Back up `EMDASH_ENCRYPTION_KEY` outside Cloudflare.
 4. [ ] Give the Worker a Cron Trigger, or have the platform call
        `POST /_scheduled` with `SCHEDULED_TASKS_SECRET` about once a minute.
-5. [ ] Wire up or remove each posting form of the design. A form with no
+5. [ ] Wire up or remove each posting form in `src/website/`. A form with no
        handler in `src/forms/` renders disabled and a POST to its address
        answers 405 (`DESIGN_SYSTEM.md`, "Forms").
 6. [ ] Create one draft through the REST API with the writer's token,
@@ -323,7 +321,7 @@ give the Access application all of `/_emdash/*`, with a bypass for
 
 The article routes send `Cache-Control: private, no-store` to a signed-in
 user or a preview link and `public, max-age=60` (one hour for the feed)
-otherwise; the pages built from the design send `public, max-age=300`. They
+otherwise. The ordinary HTML pages send `public, max-age=300`. They
 are rendered on request, not prerendered: EmDash's middleware also runs for
 prerendered pages, and with `migrations.runtime: "check"` it would answer
 503 on a build machine whose local database has no migrations.

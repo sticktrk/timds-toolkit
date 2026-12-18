@@ -26,7 +26,7 @@ import {
   runConsumerScaffold,
   scaffoldEmdashSite,
 } from "./consumer-scaffold.mjs";
-import { initializeRepository, runCli, runWithOutputSink } from "./core.mjs";
+import { initializeDesigns, initializeRepository, runCli, runWithOutputSink } from "./core.mjs";
 
 const toolkitPackage = JSON.parse(await fs.readFile(new URL("../package.json", import.meta.url), "utf8"));
 const releaseLine = toolkitPackage.version.replace(/^(\d+\.\d+)\.\d+.*$/, "$1.x");
@@ -509,6 +509,7 @@ test("patches a layout in its own indentation and line endings", () => {
 test("inspects a Design System and renders the theme from its roles alone", async (t) => {
   const root = await temporaryDirectory(t);
   const designSystem = await starterDesignSystem(root);
+  await initializeDesigns(designSystem);
   const system = await inspectDesignSystem(designSystem);
   assert.equal(system.name, "Acme");
   assert.equal(system.roles["color.panel"], "--color-surface");
@@ -517,7 +518,7 @@ test("inspects a Design System and renders the theme from its roles alone", asyn
   assert.doesNotMatch(renderThemeCss({ stylesheets: [], roles: {} }), /var\(--[a-z]/);
   assert.match(renderThemeCss({ stylesheets: [], roles: { "color.text": "--ink" } }), /border-bottom: 1px solid color-mix\(in srgb, var\(--ink\) 14%, transparent\);/);
   assert.equal(emdashConsumerManifest({ appName: "site", systemId: "acme/core" }).apps.site.protected.length, 0);
-  // The starter's website design has a home page, so the site's home route is paired with it from the first preview on.
+  // The optional reference has a home page, so the site's home route is paired with it.
   assert.deepEqual(system.designs, [{ id: "website", routes: ["/", "/404", "/about", "/articles", "/articles/example-article", "/contact", "/privacy", "/terms", "/topics/example-topic"] }]);
   assert.deepEqual(emdashConsumerManifest({ appName: "site", systemId: "acme/core", designs: system.designs }).apps.site.preview.designs, { "/": "website:/" });
   assert.equal(emdashConsumerManifest({ appName: "site", systemId: "acme/core", designs: [{ id: "app", routes: ["/dashboard"] }] }).apps.site.preview.designs, undefined);

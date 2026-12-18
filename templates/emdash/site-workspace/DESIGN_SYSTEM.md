@@ -1,42 +1,39 @@
 # Design System
 
 This EmDash site lives in `site/` of the workspace of the TimDS Design System
-`__SYSTEM_ID__` (__SYSTEM_NAME__). It has no pin and nothing is copied out of
-the system: each build reads the system's files from where they are, and
-`astro dev` reads them on every request. A change to the system is a change
-to this site on its next build, with no sync and no version to move. The
-system and the site are edited, reviewed and committed together.
+`__SYSTEM_ID__` (__SYSTEM_NAME__). The site owns its HTML. Each build reads
+shared styles and assets directly from the system, with no pin or sync.
+Review and commit the site and system together.
 
 ## How the system reaches the site
 
-- **Pages.** Every ordinary page of the website design `src/designs/__DESIGN_ID__/`
-  is a page of this site, built from the design file by
-  `src/integrations/design-system.mjs` and served by
-  `src/pages/[...page].astro`. There is one copy, in the system: editing the
-  design is editing the page, and a page added to the design is a page here.
-  Only a page's default state is served (`about.html`, or
-  `about.default.html`, for `/about`); its other states (`contact.sent`)
-  stay references in the system.
-- **Layout.** The article, topic and 404 routes render inside the design's
-  `layout.html`, its head, header and footer, through `src/layouts/Base.astro`.
-  A design with no `layout.html` lends its home page instead, with the
-  content of its `<main>` taken out.
-- **Styles.** The design's own `<link>`s work here: `/styles/`, `/scripts/`
-  and `/assets/` are the system's `src/` folders of those names, and
+- **Pages.** `src/pages/[...page].astro` serves the ordinary HTML pages in
+  `src/website/pages/`. Edit `index.html` for `/` and `about.html` or
+  `about.default.html` for `/about`. Set titles in `src/website/design.json`.
+  Only the default state is served. Named states such as `contact.sent.html`
+  remain local references. Keep site pages out of the Design System viewer.
+- **Layout.** `src/website/layout.html` wraps page content at `{{content}}`
+  and supplies the head, header and footer for article, topic and fallback
+  404 routes through `src/layouts/Base.astro`. With full-document pages and
+  no layout file, the integration uses the home page or first default page
+  with its main content removed.
+- **Styles.** `/styles/`, `/scripts/` and `/assets/` are the system's
+  `src/` folders of those names, and
   `/tokens.css` compiles the system's tokens by the rule its own build uses.
   The site writes no CSS of its own.
 - **Base path.** The workspace's dev server (`timds dev` at the repository
-  root) serves this site under `/site`. Links in the design (`/about`) and in article bodies get that
-  prefix when the page is rendered; a deployed site runs at `/`.
+  root) serves this site under `/site`. Links in HTML and article bodies
+  get that prefix when the page renders. A deployed site runs at `/`.
 
-`astro.config.mjs` names the design (`designSystem({ design: "__DESIGN_ID__" })`).
-The consumer check and preview parse the literal selection in the exported
-configuration too, without executing it; comments and unused calls do not count.
+`astro.config.mjs` names the main design (`designSystem({ design: "__DESIGN_ID__" })`).
+A local division using this name reads stylesheet links from the site's
+shell. Another local design or a pinned sibling supplies its own reference
+styles. Changing the name never switches the site's HTML source.
 
 `sections.json` version 2 permits nested collection prefixes, such as
 `/commercial-division/lease-faq/`. Ordinary parent and sibling pages such as
 `/commercial-division/` and `/commercial-division/about/` stay public inside
-the same selected design. A public design page or native Astro route inside
+the same site. A public HTML page or native Astro route inside
 a collection namespace or `/topics/` is a conflict: check and build refuse it.
 Routes injected by another integration are also checked against the owned
 namespaces; only the expected Toolkit route and entrypoint pairs are exempt.
@@ -44,23 +41,22 @@ Public files in those namespaces and symlinks in route/public directories are
 also refused. Dev remains running during a route conflict and returns 503
 until it is corrected. Invalid section JSON instead keeps the last validated
 configuration and request inventory.
-The stock `/articles`, `/articles/example-article`, `/topics` and
-`/topics/example-topic` pages are references. Mark any additional design
-sample in `design.json` with its required title and `site: "reference"`:
+Any HTML samples at `/articles`, `/articles/example-article`, `/topics` and
+`/topics/example-topic` remain references. Mark any additional design
+sample under `pages` in `src/website/design.json` with its required title
+and `site: "reference"`.
 
 ```json
 { "pages": { "/commercial-division/lease-faq": { "title": "Lease FAQ list", "site": "reference" } } }
 ```
 
-The matching HTML file remains a design reference, never a separate public
-page. Section previews use its list or `example-article` sample when present,
-falling back to the stock article reference. Explicit preview pairs to an
-existing reference in the selected design are preserved. Only declaration
-version 2 and section contract 2 are supported.
+The site excludes these references from public routes. Review actual
+pages under `/site/`. Only declaration version 2 and section contract 2
+are supported.
 
 ## Forms
 
-A form in the design that posts (`<form method="post">`, such as a contact
+A form in the site's HTML that posts (`<form method="post">`, such as a contact
 form) needs a handler in the site before it can send anything. Until it has
 one, the page renders the form disabled: every control carries `disabled`,
 the form carries `data-timds-form="not-connected"`, and a line inside it
@@ -129,7 +125,7 @@ ported into an Astro route by hand instead (see the rules below).
 | Change | Lives in | How it is made |
 | --- | --- | --- |
 | Articles, topics, bylines, media | The EmDash database | The admin at `/_emdash/admin`, the REST API, or the MCP server at `/_emdash/api/mcp`, as `docs/content-api.md` describes. No commit. |
-| A page or shell rendered directly from the selected design | The system's design, initially `src/designs/__DESIGN_ID__/` | Edit the design file. The site follows on its next build. |
+| Ordinary page HTML, titles and shared shell | This site's `src/website/` | Edit `pages/`, `design.json` or `layout.html`. |
 | Native Astro pages and division fragments | This site | Edit the route or the files named by `divisions.json`. Keep reusable design rules on the system's guidance pages. |
 | Colors, fonts, spacing, component styles | The system: its tokens and `src/styles/` | One change to the system; the site picks it up. |
 | A style the site needs that the system lacks | Added to the system, in the same change | `__SITE_CHECK__`, from the repository root, finds it: a literal that equals a token is rewritten to the token, and anything else is listed for the agent to add to the system, never to the site. |
@@ -139,9 +135,8 @@ ported into an Astro route by hand instead (see the rules below).
 ## Rules
 
 - Keep one source per page. A page that needs server data on GET can use
-  a native Astro route with the system's classes. Avoid a second HTML
-  implementation in the design. Check shared layouts, journeys, links and
-  preview pairings before retiring an existing design file.
+  a native Astro route with the system's classes. Never mirror site pages
+  under the Design System's `src/designs/` or guidance pages.
 - Never write a color, font or size literal in `site/`. Name the system's
   tokens with `var(--…)`; a value the system lacks is added to the system.
 - The article routes (`src/routes/articles/`, `src/pages/topics/`) render on
@@ -150,9 +145,9 @@ ported into an Astro route by hand instead (see the rules below).
   `button--secondary`. A route whose classes the system's stylesheets do not
   declare has no port to this system yet; port it with the
   `timds-update-design-system` skill.
-- An article body may name its blocks by `id`: `answer-box`,
-  `detailed-answer`, `clock-to-watch`, `cta` and `disclaimer`
-  (`docs/article-presentation.md`). The system styles them inside `prose` by
+- Where supported by the site's `docs/article-presentation.md`, an article
+  body may name its blocks by `id` (`answer-box`, `detailed-answer`,
+  `clock-to-watch`, `cta` and `disclaimer`). The system styles them inside `prose` by
   those ids; a system whose stylesheet lacks those rules shows them as plain
   text until the rules are added to the system.
 - The collection, field and taxonomy slugs in `seed/seed.json` are the

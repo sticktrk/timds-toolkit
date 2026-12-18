@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { checkWorkspace, initializeRepository, runCli, runWithOutputSink, upgradeRepository, validateManifest, workspaceCommandEnvironment } from "./core.mjs";
+import { checkWorkspace, initializeDesigns, initializeRepository, runCli, runWithOutputSink, upgradeRepository, validateManifest, workspaceCommandEnvironment } from "./core.mjs";
 import { describeToolkitRelease, renderToolkitManagedFiles } from "./release-metadata.mjs";
 import { runStarterSteps, validateStarterSteps } from "./starter-steps.mjs";
 import { describeStarterSteps, readStarterRecord, syncStarter, withStarterDefinition } from "./starter.mjs";
@@ -318,6 +318,7 @@ test("workspace.after.build runs after the stock build in build, check and dev, 
 
 test("the stub scripts resolve the renderer from an installed package without any help", async (t) => {
   const system = await scaffold(t);
+  await initializeDesigns(system.root);
   await fs.mkdir(path.join(system.root, "node_modules/@dtconcepts"), { recursive: true });
   await fs.symlink(packageRoot, path.join(system.root, "node_modules/@dtconcepts/timds"));
   const { TIMDS_VIEWER_MODULE: _unused, ...env } = process.env;
@@ -334,6 +335,7 @@ test("the stub scripts resolve the renderer from an installed package without an
 test("check warns when a view is labelled like the viewer's own Designs link", async (t) => {
   const system = await scaffold(t);
   const site = JSON.parse(await system.read("src/site.json"));
+  await initializeDesigns(system.root);
   site.views.find((view) => view.id === "web").label = "Designs";
   await system.write("src/site.json", json(site));
   const checked = await quiet(() => checkWorkspace(system.root));

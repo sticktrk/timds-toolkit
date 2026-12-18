@@ -118,11 +118,12 @@ ${CONCEPT_USAGE} Use \`list_concepts\` for the directions and \`read_concept\` f
 
 ## Website designs
 
-- A workspace site reads its system directly, with no pin. It can render
-  design pages directly and also have its own routes and EmDash entries.
-  The design catalog need not mirror those routes. For site work, PDFs
-  and other collateral, use the guidance pages, brand, tokens, media and
-  formats even when there is no matching design.
+- A workspace site keeps its HTML in \`site/src/website/\`, its routes and
+  templates in \`site/\`, and article content in EmDash. Older sites may
+  still render pages from the system until migration. This catalog lists
+  optional design references. For site work, PDFs and other collateral,
+  read the guidance pages, brand, tokens, media and formats even when
+  the catalog is empty.
 - \`list_designs\` lists the whole pages the designer has designed in the
   system: each design, its routes, the states each route has (a sent
   form, an empty list, an error), and its journeys: the screens in the
@@ -578,7 +579,7 @@ export function designSystemReadTools({ z, resolveSystem, listSystems, hooks = {
   tool("list_designs", {
     title: "List website designs",
     annotations: READ_ONLY,
-    description: "List authored website designs with titles, summaries, routes, states and journeys (ordered screens, branches and storyboard URLs). Use read_design for one state. A separate product ports the journey in order. A workspace site can render a design directly and have other routes outside this catalog.",
+    description: "List authored website designs with titles, summaries, routes, states and journeys (ordered screens, branches and storyboard URLs). Use read_design for one state. A separate product ports the journey in order. A workspace site keeps its own pages separately, so this optional catalog can be empty.",
   }, async (args) => {
     const resolved = await systemFor(args, ["designs"]);
     const document = resolved.layer.designs;

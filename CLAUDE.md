@@ -372,8 +372,9 @@ catalog's default-state rule, held equal by
 disabled until the site has a handler under `src/forms/`. `templates/starter/` is the standalone repo scaffold including
 its release scripts; `templates/*.yml` are the stock workflows.
 `templates/brand-kit/` overlays only the second starter's catalogs, token and
-copy samples, stock declaration, styles, layout, pages and its own seeded
-website design. `init --starter brand-kit` records that kind; it never copies the
+copy samples, stock declaration, styles, layout, pages and its own optional
+website sample. Neither starter seeds a system with production HTML.
+`init --starter brand-kit` records that kind; it never copies the
 ordinary starter's authored page tree or sample design into the overlay.
 `src/brand-kit.mjs` is the public pure-data slot contract, exported as
 `@dtconcepts/timds/brand-kit` with `.d.mts` declarations; the package viewer
@@ -439,7 +440,9 @@ block in `src/styles/system.css` (between its marker comments, the article's
 `designs init` appends to a migrating system that kept the starter tokens.
 `/articles/example-article` and `/topics/example-topic` are fixed sample
 routes, since designs have no dynamic routes; a site that seeds an entry at
-each slug pairs the route with its design in a preview.
+each slug can explicitly pair that route with a reference in a preview.
+The workspace site scaffold takes only the public HTML and layout from
+the packaged sample. It needs no Design System page pairs.
 `templates/design-system-AGENTS.md`, `design-system-CLAUDE.md`, and
 `design-system-README.md` are the scaffolded agent and human entry points;
 they are written once and then client-owned, so keep them accurate for a fresh
@@ -536,6 +539,10 @@ leave the full suite to PR CI and do not write unit tests.
   `.agents/skills/` and a `<!-- timds:emdash-site -->` section from
   `templates/emdash/AGENTS-workspace-site.md` in the system's `AGENTS.md`;
   refusals before the first write, one rollback, then `npm ci`),
+  `consumer-migrate-site.mjs` and `consumer-migrate-guidance.mjs`
+  (`consumer migrate-site [--root PATH] [--site-url HTTPS_ORIGIN] [--apply]`
+  plans a move of the active legacy website into `site/src/website/`,
+  writes only with `--apply` and refreshes unchanged recorded instructions),
   `consumer-workspace-check.mjs` (the two-way check), `workspace-site.mjs`
   (the locator the system's commands import to skip `site/`), `site-proxy.mjs`
   (the dev proxy), and `consumer-draft-preview.mjs` with `draft-source.mjs` (the

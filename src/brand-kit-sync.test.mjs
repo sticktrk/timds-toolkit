@@ -88,9 +88,7 @@ test('brand-kit init seeds every stock page once and records plumbing only, and 
   for (const relative of ['src/pages/digital', 'src/pages/print/letterheads.html']) {
     await assert.rejects(fs.access(path.join(root, relative)), { code: 'ENOENT' });
   }
-  // The website design is seeded like the pages: written once, never recorded.
-  assert.deepEqual(await fs.readdir(path.join(root, 'src/designs')), ['website']);
-  assert.equal(await read('src/designs/website/layout.html'), await fs.readFile(path.join(packageRoot, 'templates/brand-kit/src/designs/website/layout.html'), 'utf8'));
+  await assert.rejects(fs.access(path.join(root, 'src/designs')), { code: 'ENOENT' });
   assert.ok(!Object.keys(record.files).some(relative => relative.startsWith('src/designs/')));
   const before = await read('.timds/starter.json');
   const synced = await quiet(() => syncStarterWorkspace(root));
@@ -102,6 +100,14 @@ test('brand-kit init seeds every stock page once and records plumbing only, and 
   assert.equal(git(root, 'status', '--porcelain'), '');
   assert.throws(() => stockTemplatePath('src/pages/index.html', 'brand-kit'), /is not a starter file the toolkit writes/);
   assert.throws(() => stockTemplatePath('scripts/brand-kit.mjs', 'brand-kit'), /is not a starter file the toolkit writes/);
+  // The optional reference uses the kit's own elements. Sync leaves it alone.
+  await quiet(() => runCli(['designs', 'init', '--root', root]));
+  const layout = 'src/designs/website/layout.html';
+  assert.equal(await read(layout), await fs.readFile(path.join(packageRoot, 'templates/brand-kit', layout), 'utf8'));
+  await fs.appendFile(path.join(root, layout), '<!-- Custom layout -->');
+  const customized = await read(layout);
+  await quiet(() => syncStarterWorkspace(root));
+  assert.equal(await read(layout), customized);
 });
 
 test('a fresh brand kit passes check, and neither starter sync nor upgrade writes or reports a kit page', async t => {

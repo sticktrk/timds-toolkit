@@ -53,6 +53,7 @@ test("an unversioned Design System builds, checks, publishes without a version, 
   const root = await temporaryDirectory(t, "timds-unversioned-");
   git(root, "init", "-q", "-b", "main");
   timds("init", "--standalone", "--root", root, "--name", "Unversioned", "--system-id", "timds-example/unversioned");
+  timds("designs", "init", "--root", root);
   const manifestPath = path.join(root, "timds.json");
   const manifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
   const removedVersion = manifest.version;

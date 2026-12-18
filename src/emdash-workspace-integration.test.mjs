@@ -14,6 +14,7 @@ import test from "node:test";
 
 import { initializeRepository } from "./core.mjs";
 import { EMDASH_TEMPLATES_ROOT, compileTokenCss as toolkitTokenCss } from "./consumer-scaffold.mjs";
+import { scaffoldWorkspaceEmdashSite } from "./consumer-scaffold-workspace.mjs";
 import { DEFAULT_STATE, readDesignCatalog } from "./designs.mjs";
 import { renderSite } from "./viewer.mjs";
 
@@ -423,17 +424,37 @@ test("forms are judged by the same parser, unquoted actions and submit buttons i
   assert.doesNotMatch(disableUnconnectedForms("<textarea><form method=post action=/x></form></textarea><script>'<form method=post>'</script>", { route: "/", handled: new Set() }), /not-connected/);
 });
 
-test("the starter's contact form renders disabled until the site handles it", () => {
-  const without = renderWorkspaceDesign(sharedWorkspace, { design: "website", base: "/site" });
+test("a scaffolded site renders its own pages, contact form and shared article shell", async (t) => {
+  const root = await temporaryDirectory(t);
+  await fs.cp(sharedWorkspace, root, { recursive: true });
+  await scaffoldWorkspaceEmdashSite(root, { skipInstall: true, output() {} });
+  const siteRoot = path.join(root, "site");
+  const website = path.join(siteRoot, "src/website");
+  const render = (forms) => renderWorkspaceDesign(root, { design: "website", siteRoot, base: "/site", forms });
+  const without = render();
   const contact = without.pages.find((page) => page.route === "/contact");
   assert.match(contact.body, /<form class="form" action="\/site\/contact" method="post"[^>]* data-timds-form="not-connected"><p role="note">/);
   assert.match(contact.body, /type="submit" disabled>Send message<\/button>/);
   assert.doesNotMatch(without.pages.find((page) => page.route === "/about").body, /not-connected/);
 
-  const wired = renderWorkspaceDesign(sharedWorkspace, { design: "website", base: "/site", forms: new Map([["/contact", "/x.ts"]]).keys() });
+  // A reference in the surrounding system can never take over a site route.
+  await write(path.join(root, "src/designs/website/design.json"), { title: "Reference" });
+  await write(path.join(root, "src/designs/website/pages/about.html"), "<h1>External reference</h1>");
+  await write(path.join(website, "pages/about.html"), "<h1>Our site</h1>");
+  const layout = path.join(website, "layout.html");
+  await write(layout, (await fs.readFile(layout, "utf8")).replace("<header ", '<header data-site-header="true" '));
+  const wired = render(new Set(["/contact"]));
   const enabled = wired.pages.find((page) => page.route === "/contact");
   assert.doesNotMatch(enabled.body, /not-connected|disabled/);
   assert.match(enabled.body, /<form class="form" action="\/site\/contact" method="post" data-timds-contact[\s>]/);
+  assert.match(wired.pages.find((page) => page.route === "/about").body, /<h1>Our site<\/h1>/);
+  assert.ok(wired.pages.some((page) => page.route === "/404"));
+  assert.ok(wired.pages.every((page) => page.source.startsWith("site/src/website/pages/")));
+  assert.match(wired.shell.before, /data-site-header="true"/);
+  assert.ok(integration.divisionStyles(root, { design: "website" }, null, { siteRoot, mainDesign: "website" })
+    .some(({ href }) => href === "/styles/system.css"));
+  await fs.rename(path.join(website, "design.json"), path.join(website, "saved.json"));
+  assert.throws(() => render(), /src\/website\/design\.json/);
 });
 
 test("the catch-all route answers 405 to a POST, and the handlers are dispatched ahead of it by middleware", async () => {

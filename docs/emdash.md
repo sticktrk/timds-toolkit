@@ -253,8 +253,7 @@ generator and asks nothing; every name comes from the system's id, so one
 toolkit release writes the same bytes for the same workspace. It refuses,
 before writing anything, when the folder is not in a Design System workspace,
 when `timds.json` has no `systemId`, when `site/` exists and is not an empty
-directory, when the system has no website design with a page to build (`timds
-designs init` adds the starter's sample), when `.agents` or `.agents/skills`
+directory, when `.agents` or `.agents/skills`
 at the repository root is not a directory, when a consumer skill folder there
 holds anything but the bytes it would write, and when the system's
 `AGENTS.md` is not a regular file. `--existing` is withdrawn and refused
@@ -279,7 +278,10 @@ where a file at the same path replaces the shared one:
   `output: "server"`, `base` from `TIMDS_SITE_BASE` (else `/`), the dev port
   from `TIMDS_SITE_PORT` (else 4380, with `strictPort`), `migrations: {
   runtime: "check", dev: "auto" }`, EmDash's MCP server, no plugin registry,
-  and the integration that reads the system, naming the website design.
+  and the integration that reads the system's shared resources.
+- `src/website/` with the sample layout, page metadata, home page, About,
+  Contact, Privacy, Terms and 404. The scaffold selects the packaged starter
+  or brand-kit sample. It leaves any authored Design System references alone.
 - `src/integrations/design-system.mjs`, `src/pages/[...page].astro`,
   `src/pages/404.astro`, `src/components/DesignPage.astro`,
   `src/layouts/Base.astro` and `src/design-system.d.ts` (below).
@@ -307,7 +309,7 @@ Outside `site/`, beside the system's own guidance:
   the site is, which change goes where, and the check to run. A section that
   is already there is left as it is.
 
-The run prints the files written, the pages built from the design, the
+The run prints the files written, the sample website pages, the
 article routes with no port yet, and what the developer confirms: the
 install if it was skipped, loading the sample content, the routes to port,
 the deploy handover, and committing the site with the system.
@@ -326,19 +328,17 @@ the deploy handover, and committing the site with the system.
         "serve": ["npm", "run", "dev", "--", "--host", "127.0.0.1", "--ignore-lock"],
         "port": 4380,
         "ready": "/_emdash/api/setup/dev-bypass?redirect=/",
-        "routes": ["/", "/about", "/articles", "/articles/example-article", "/topics/example-topic"],
-        "designs": { "/": "website:/", "/about": "website:/about", "/articles": "website:/articles" }
+        "routes": ["/", "/about", "/articles", "/articles/example-article", "/topics/example-topic"]
       },
-      "designSurface": ["src/layouts/**", "src/components/**", "src/styles/**", "src/pages/**", "public/**"]
+      "designSurface": ["src/layouts/**", "src/components/**", "src/styles/**", "src/pages/**", "src/website/**", "public/**"]
     }
   }
 }
 ```
 
-(Abridged: the routes are `/`, every page of the design that is not an
-article, topic or 404 route, and the article routes; each route the design
-has is paired with it; the preview also discovers routes, at two viewports
-and two schemes.) `designSystem.workspace: true` takes no `path`, `version`
+This example is abridged. The preview includes default pages except the
+404 and follows the section declaration at two widths and in both color
+schemes. It requires no design pairs. `designSystem.workspace: true` takes no `path`, `version`
 or `url`, and each is refused with the reason. The Design System is the
 nearest folder above the site that holds `timds.json`. A consumer manifest is
 looked for at or above the starting folder, never below it, so the workspace
@@ -384,14 +384,12 @@ uses. Paths below start at the Design System root.
 | Native Astro route or article presentation | Its route, component or layout in `site/` |
 | Division | The pages and layout declared in `site/divisions.json` |
 | EmDash article or topic | EmDash through its admin or content API |
-| The site's catch-all for ordinary design pages | The default page under `src/designs/<id>/pages/` for the design selected by `site/astro.config.mjs` |
+| Ordinary HTML | `site/src/website/pages/`, shared `site/src/website/layout.html` and page titles in `site/src/website/design.json` |
+| Unmigrated sites through template 14 | The original `src/designs/<id>/` selected in `site/astro.config.mjs` |
 
-For example, change a division's About fragment in its declared pages
-directory. Do not add a matching About page to the design. If the main
-site already renders `pages/about.html` from the selected design, that file
-is the source. Do not copy it into Astro. A preview pairing can also point
-to an intentional sample. Check links, the shared shell, journeys and
-other consumers before retiring any apparent duplicate.
+For example, change a division's About fragment in its declared directory.
+Do not add a matching About page to the Design System. An explicit preview
+pairing can still point to an intentional reference used by another product.
 
 Document reusable rules in the system. In the starter, list guidance pages
 in `src/site.json` and author them under `src/pages/`. Use stable section IDs,
@@ -402,19 +400,73 @@ agents creating PDFs or other collateral can use `search_guidance` and
 `read_page`, or the system's `index.json` and `llms-full.txt`, together with
 `brand.json`, `tokens.json` and `formats.json`. No website access is required.
 
+### Moving existing site pages
+
+Upgrade the workspace toolkit to one with template 15 support. Ordinary
+`upgrade` never moves HTML. For templates 3 through 14, work in a clean
+branch or a disposable copy. Save the current revision and identify the
+site's public origin and other consumers of the selected design first.
+From the Design System workspace:
+
+```bash
+npm run timds -- consumer migrate-site
+npm run timds -- consumer migrate-site --site-url https://www.example.com
+npm run timds -- consumer migrate-site --site-url https://www.example.com --apply
+```
+
+The first two commands print a plan. Supply the actual HTTPS origin without
+a path or trailing slash when links need retargeting. The move works
+without a URL if there are no affected links. Use `--root PATH` to select
+another workspace. Use `timds-cli` in a binary installation.
+
+- The command reads the active literal selection in `site/astro.config.mjs`
+  without running it. It moves only that directory, including its custom
+  layout or full documents, named states, reference samples and journeys.
+  The moved references stay outside the system's published design catalog.
+  Check external consumers, bookmarks and any sibling that pins this
+  design before publishing. If they still depend on it, keep the old site
+  working until those dependencies have been addressed.
+- It changes the installed renderer's page and layout lookup in place.
+  Template number, capabilities, form handlers, article templates, section
+  declarations, dependencies and data stay intact. An occupied destination,
+  linked source, ambiguous configuration or unrecognized reader stops the
+  move. Review any custom code that reads paths itself.
+- Affected root-relative anchors in `src/pages/` and other designs can
+  point to the same public address on the supplied origin, including division pages and
+  section lists. Links to the design directory point to the new home
+  when the last design moves. Unresolved destinations block application.
+  Review prose, comments, code examples and any links outside these files.
+- The command adds `src/website/**` to the site editing surface and
+  retires comparisons to the moved design. It refreshes only unchanged
+  recorded site notes, root Website section and consumer skills. Review
+  warnings and update customized instructions, especially in `AGENTS.md`
+  and the system's Use pages.
+- It compares rendered pages and the shell across the move and restores the
+  original directory if comparison or writing fails. A repeated run on a
+  site already using `src/website/` reports that no move is needed.
+
+Review the diff and run `npm run timds -- check`,
+`npm run timds -- consumer check --root site --no-fix` and the site's own
+build. For an embedded system, use `design-system/site`. Compare the
+original and migrated route lists, header, footer, contact handling, 404,
+article and division pages at both the normal origin and `/site/`. Commit
+the move and the reader together. To roll back, revert that complete change
+and restore the previous site build. The move does not touch EmDash data.
+
 ### Pages from the designs
 
-The site builds its pages from the system's website design named by
-`designSystem({ design: "<id>" })` in `astro.config.mjs`. The scaffold picks
-the one with a home page (`website` first, else the first in order). Consumer
-checks and previews parse the active exported configuration's literal selection
-without executing it. Comments, strings and unused calls cannot select a design;
-an ambiguous or computed selection is refused. Changing the selection also
-changes their page and reference inventory. Its
-integration (`src/integrations/design-system.mjs`) runs in Node while `astro
-dev` serves and while `astro build` builds, never in the Worker:
+Template 15 reads the site-owned files in `site/src/website/`. The same
+applies when `site/.timds/emdash.json` records `"website": "src/website"`
+after migration. A missing website cannot fall back to a similarly named
+design. Older, unmigrated sites read the selected Design System directory.
 
-- Every ordinary page of the design is a page of the site. Declaration
+The literal `designSystem({ design: "<id>" })` in `astro.config.mjs`
+identifies the main website for divisions. Only legacy sites use it to
+switch the source of HTML. Checks and previews read the exported configuration
+without executing it and reject ambiguous or computed selections. The
+integration runs in Node during Astro development and build.
+
+- Every ordinary default page is a page of the site. Declaration
   version 2 excludes only the stock article/topic references and pages marked
   `site: "reference"` in `design.json`; a public page inside a collection or
   topic namespace is a conflict, never silently omitted. Public pages are filled
@@ -472,7 +524,7 @@ public design page enables it when scaffolding the site: a form with
 submits it by. A design made before template 10 has an unmarked contact form;
 add the marker to opt it in.
 
-Editing a design or a token changes the site on the next request in
+Editing site HTML or a shared token changes the site on the next request in
 development and on the next build, with no sync and no version to move. The
 pages are rendered on request from HTML baked into the server bundle at build
 time, not prerendered: EmDash's middleware also runs while a page is
@@ -513,7 +565,7 @@ names, including Cloudflare's `cdn-cgi`. Entries belong to exactly one collectio
 canonical address is that section's prefix followed by the entry slug and a
 trailing slash. A feed, when enabled, is `<prefix>rss.xml`.
 
-With no divisions declaration, every route uses the site's selected design. For the example
+Without divisions, pages and collections share the main site shell. For the example
 above, `/commercial-division/` and `/commercial-division/about/` can be ordinary
 design pages, while `/commercial-division/lease-faq/how-to-lease-building/`
 belongs to the `lease_faq` collection. The division prefix does not select
@@ -580,7 +632,7 @@ then GET the returned `data.url` on the site, preserving its signed query.
 The closest `data-emdash-ref` contains JSON with the collection, database
 entry ID and field name. Inserted regions sit between the marked body
 segments. This applies to entries in every declared section, including
-CMS-backed pages. The workspace catch-all renders Design System source.
+CMS-backed pages. The workspace catch-all renders the site's ordinary HTML.
 [Private preview requests](../templates/emdash/site/docs/content-api.md#read-the-fields-in-a-private-preview)
 
 The shared schema accepts 1–32 fields and at most 144 fields across all
@@ -611,7 +663,7 @@ is removed. Another design sample must opt in through its page metadata:
 }
 ```
 
-The marker belongs in the selected design's `design.json`, and its page still
+The marker belongs in the website's `design.json`, and its page still
 needs a title and an authored HTML file. Unmarked public design pages at or
 below a collection prefix or `/topics/` fail check and build instead of being
 silently hidden. Native files under `site/src/pages/` that intersect those
@@ -622,12 +674,11 @@ a foreign route cannot replace them merely by having a different origin.
 Public files cannot occupy these namespaces, including HTML aliases, and
 route or public directory symlinks are refused without following them.
 Ordinary parent and sibling pages
-stay public. A section without its own samples uses the stock article samples
-for preview comparisons. `consumer preview` derives
-its section routes from the current declaration without rewriting
-`timds.consumer.json`. Explicit preview pairs to a reference page in the
-selected design remain authoritative; derived fallback pairs fill only missing
-entries. The scaffold's missing-style report covers every
+stay public. `consumer preview` derives section routes from the current
+declaration without rewriting `timds.consumer.json`. Site-owned pages
+need no paired designs. Explicit pairs can point to independent Design
+System references. Legacy sites still derive fallback pairs from the
+selected design. The scaffold's missing-style report covers every
 section. The shared topic route merges all declared sections newest first,
 and its cursor records an independent position in each collection. The
 same mixed-list helper, `getLatestArticles` in `src/lib/articles/latest.ts`,
@@ -647,7 +698,7 @@ must be captured from the original configuration. A hosted discovery integration
 must acknowledge the installed template, workspace, sections, composition and
 tracking capabilities, through
 `api.acknowledgeHostedSections({ template: 7, workspace: 3, sections: 2, composition: 1, tracking: 2 })`
-before configuration resolves. Templates 8 through 14 use template 7's
+before configuration resolves. Templates 8 through 15 use template 7's
 capabilities, so their integration accepts `template: 7` while the site's
 record keeps its own version. A hosted build without that acknowledgement
 fails; standalone builds do not need it.
@@ -746,8 +797,9 @@ The layout receives `title`, optional `description`, and `context` with the
 division `prefix`, Astro `base`, and selected `system`, `design` and
 `assetPrefix`. Put the header, footer and navigation in that layout, using
 the selected design as a reference. The division selects the design's
-stylesheet links from its layout or, if absent, its default home page. The
-layout should pass both slots through and leave stylesheet selection to the
+stylesheet links from its layout or, if absent, its default home page. A
+local division using the main site's design id takes these links from the
+site-owned shell on template 15 and migrated sites. The layout should pass both slots through and leave stylesheet selection to the
 integration.
 
 An absolute in-site link in a division fragment such as `/about/` resolves
@@ -799,7 +851,7 @@ The generated canonical link and discovery entry assume division pages
 are public and indexable. Sites can use the template without adding a
 divisions declaration.
 
-The scaffold writes the current template, 14, for a new workspace site. For an existing
+The scaffold writes the current template, 15, for a new workspace site. For an existing
 site, generate a comparison scaffold in a disposable workspace and port
 the composition integration, virtual module types, catch-all page, article
 routes and layout wrappers into the existing site while preserving local
@@ -871,10 +923,14 @@ npm run timds -- consumer check --root site --no-fix   # report without rewritin
 ```
 
 In a workspace site, `consumer check` also scans the site's design surface
-for styles the system lacks. What the system has is what the site loads, read
-from source: the stylesheets linked by the website design the site renders
-inside (the one `astro.config.mjs` names as `designSystem({ design })`,
-served from the system's `src/styles/`), that shell's inline `<style>`
+for styles the system lacks. With no shared `layout.html`, each full HTML
+document in `site/src/website/pages/` is checked against its own stylesheet
+links and imports. A class loaded only on the home page cannot satisfy a
+different page. Article templates still use the home page shell.
+
+What the system has is what the site loads, read
+from source. This includes the site's shell (or the legacy selected design)
+and its linked stylesheets from the system's `src/styles/`, its inline `<style>`
 blocks, the compiled tokens when the design links `/tokens.css` and the
 system runs the starter build (read directly from the `tokens/` groups when
 the system keeps them, so a token added to a group is seen without a system
@@ -887,9 +943,7 @@ the new value whether or not the system was rebuilt. A stylesheet the
 design links with a `media` condition (other than `all`), or imports with a
 media query, `supports()` or `layer()`, still declares classes for the site,
 but its tokens are never rewrite targets, because the site loads them only
-under that condition. A site whose
-`astro.config.mjs` names a design the system lacks, or a system with no
-website design, fails the check with what to do. `--require-token` answers
+under that condition. A missing site shell or missing legacy design fails the check. `--require-token` answers
 from the same set: a token the system declares in a stylesheet the design
 does not link fails, and the message names the file to link.
 
