@@ -1198,6 +1198,11 @@ snapshot API continues to transfer full file contents.
 
 ## Hosted site previews and deployments
 
+Follow [workspace page ownership](emdash.md#where-to-edit-a-page) when
+editing a site. The live site can include routes and CMS entries with no
+corresponding Design System page. Keep shared rules in the system's
+published guidance so agents can use them independently of the preview.
+
 In a session with a workspace site, `timds status` prints the live
 `/site/` preview address and includes `sitePreviewUrl` in JSON. Review site
 changes on the local dev server's `/site/` first; that hosted address shows

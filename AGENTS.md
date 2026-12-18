@@ -235,6 +235,12 @@ names design pages by the catalog's default-state rule in `src/designs.mjs`;
 together. A posting form in a design renders disabled until the site has a
 handler under `src/forms/`; template 10 activates the contact handler when
 the selected design includes a marked form that posts to `/contact`.
+Keep [page ownership](docs/emdash.md#where-to-edit-a-page) consistent in
+the scaffold notes, skills and MCP guides. The site renders ordinary default
+pages from the selected design directly. Site-owned Astro routes, division
+fragments and EmDash entries need no mirrored HTML in the system. Publish
+reusable guidance independently of those pages.
+
 Two builds share one repository. Any command that walks the Design System
 root (build, check, extract, doctor, upgrade, the bundle walk, offshoots, the
 MCP guard) must skip the workspace site (`src/workspace-site.mjs` locates it).
@@ -541,9 +547,9 @@ TimDS Cloud sections, explain that hosted `submit` inherits the system's
 Rolling publish setting (itself inherited from the host unless overridden).
 Use `--no-auto-publish` for a frozen review and `--auto-publish` for an
 authorized automatic release. Keep `update` for work in progress.
-A developer carries each release into the product by moving
-its pin and porting the website designs onto the product's stack. A design
-is the reference a port must match, never the production page. When the
+A developer carries a release into a separate product by moving
+its pin and porting the website designs onto the product's stack. A
+workspace site reads its system directly. When the
 toolkit gains a command a designer or a developer meets on that path, the
 matching skill and template section change in the same release.
 

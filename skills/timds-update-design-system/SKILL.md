@@ -193,8 +193,11 @@ For every route with missing classes, choose per class:
 
 Only add to the system: never change the value of an existing token or the
 rules of an existing class, and never change the design's pages to suit a
-route. Never copy a design's HTML into `__SITE__/src/pages/` or write a
-color or font literal in the site.
+route. Keep site-owned templates and division fragments in `__SITE__/`
+without matching HTML copies in the system. A preview pairing can point
+to an example. Edit directly rendered design pages at their source.
+Never copy a design's HTML into `__SITE__/src/pages/` or write a color
+or font literal in the site.
 
 ## Change article sections only when requested
 

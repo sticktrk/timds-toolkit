@@ -1,6 +1,6 @@
 <span class="eyebrow">Use</span>
 <h1 class="page-title">Install</h1>
-<p class="lede">Put {{name}} in front of the tool you work with. A one-off piece of work needs nothing installed: paste one address. Ongoing work connects an agent once. A website or app pins a release. Each way reads the system's guidance; a product keeps its selected release until a developer moves the pin. Choose by the job, not by the tool.</p>
+<p class="lede">For a single piece of work, share one address for {{name}}. For ongoing work, connect an agent. A separate website or app pins a release. A workspace site reads this system directly.</p>
 <div class="rule"></div>
 
 <section class="block" id="choose">
@@ -13,7 +13,7 @@
     <tbody>
       <tr><td><strong>One piece of work</strong>: a post, an email, a deck, a one-page site, a quick question about the brand</td><td><a href="#one-url">1 · Paste one address</a></td><td>Nothing</td></tr>
       <tr><td><strong>Ongoing work in a repository</strong> with an agent: Claude Code, Codex, Cursor, Gemini CLI, VS Code, or any MCP client</td><td><a href="#agent">2 · Connect the agent over MCP</a></td><td>One HTTP or stdio server entry</td></tr>
-      <tr><td><strong>A website or app</strong> built on the system</td><td><a href="#product">3 · Pin a release in the product</a></td><td>A manifest, a locked dev dependency, consumer skills, and review configuration</td></tr>
+      <tr><td><strong>A separate website or app</strong> built on the system</td><td><a href="#product">3 · Pin a release in the product</a></td><td>A manifest, a locked dev dependency, consumer skills, and review configuration</td></tr>
       <tr><td><strong>Changing the system itself</strong>: a designer, or an agent working for one</td><td><a href="#contribute">4 · Give the agent the designer skills</a></td><td>Skills in the folder the agent works from</td></tr>
     </tbody>
   </table>
@@ -115,7 +115,7 @@ npx -y @dtconcepts/timds@latest mcp read --published <span data-root>https://THI
 
 <section class="block step" id="product">
   <div class="block__head">
-    <h2 class="h2">Pin a release in a website or app</h2>
+    <h2 class="h2">Pin a release in a separate website or app</h2>
     <p>A product never copies the system. One command at the product's root pins the current release in <code>timds.consumer.json</code>, wires a digest-verified fetch of the consumer bundle into <code>npm install</code>, installs <code>timds-consume-design-system</code> for design changes and <code>timds-update-design-system</code> for developer pin updates, and writes launch and review configuration. To also register the hosted read connector, add <code>--portal-url</code> followed by your authenticated host’s HTTPS origin, then authorize your connector there. A clone and an install is then all a developer, or an agent working in the product, needs.</p>
   </div>
   <pre data-copy>npx --yes @dtconcepts/timds@latest consumer init --system <span data-system-id>SYSTEM-ID</span> --url <span data-root-bare>https://THIS-SYSTEM</span>
@@ -159,10 +159,11 @@ npm ci</pre>
 </section>
 
 <section class="block" id="kit-designs">
-<div class="block__head"><h2 class="h2">This kit’s whole pages</h2><p>The Designs directory starts with a website: default pages, article references and journeys on the kit’s components. A designer’s agent replaces the sample content and develops those pages for this system.</p></div>
+<div class="block__head"><h2 class="h2">This kit’s whole pages</h2><p>Designs includes default pages, article references and journeys. Use the examples you need and keep each site page in one place.</p></div>
 <table class="spec"><thead><tr><th>Work</th><th>Owner</th></tr></thead><tbody>
 <tr><td>Design</td><td>The designer works in the Design System repository and reviews the page with its states.</td></tr>
 <tr><td>Release</td><td>The operator merges and publishes the reference.</td></tr>
-<tr><td>Product</td><td>The developer moves the pin and ports the released design onto the product’s stack.</td></tr>
+<tr><td>Workspace site</td><td>Edit directly rendered design pages in Designs, site-owned routes in <code>site/</code> and entries in EmDash.</td></tr>
+<tr><td>Separate product</td><td>The developer moves the pin and ports the released design onto the product’s stack.</td></tr>
 </tbody></table>
 </section>

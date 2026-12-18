@@ -192,6 +192,13 @@ workspace root. The site has no toolkit of its own. Follow the
 [EmDash upgrade steps](emdash.md#upgrading-emdash) separately to update
 the site's dependencies and lockfile.
 
+The managed editing skill can bring updated
+[page ownership guidance](emdash.md#where-to-edit-a-page) to existing
+workspaces. Older scaffold notes may describe every page as a design.
+Check the actual route before editing. The ordinary starter refreshes
+unmodified stock Compose and Install guidance. Customized pages, brand-kit
+pages and the site's own instructions stay in place.
+
 ## One dependency selection
 
 After bootstrapping a release that supports dependency selection, prepare a

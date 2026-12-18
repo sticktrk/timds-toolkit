@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The skills, MCP guides, starter pages and new scaffold instructions
+  explain [where to edit each workspace page](docs/emdash.md#where-to-edit-a-page)
+  and how to share design rules with agents making PDFs and other
+  collateral. No site files need to move.
+
 - TimDS Cloud adds `timds submit --no-auto-publish` for a frozen review and
   `--auto-publish` for an eligible automatic release. The hosted client and
   `timds_submit` accept the same choice as `autoPublish`. Omit the choice to

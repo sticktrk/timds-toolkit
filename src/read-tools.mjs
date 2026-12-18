@@ -108,7 +108,7 @@ use it to be on-brand.
 - \`describe_system\` reports the consumer bundle when the system publishes
   one: the stylesheets, scripts, and small assets a website loads, each
   under \`directory\`, and \`versioned\`, the immutable copy of this
-  version. A website pins \`versioned\`, never \`directory\`, so a release
+  version. A separate product pins \`versioned\`, never \`directory\`, so a release
   cannot change it unseen; the \`bundle.json\` resource lists every file
   with its digest.
 
@@ -118,18 +118,22 @@ ${CONCEPT_USAGE} Use \`list_concepts\` for the directions and \`read_concept\` f
 
 ## Website designs
 
+- A workspace site reads its system directly, with no pin. It can render
+  design pages directly and also have its own routes and EmDash entries.
+  The design catalog need not mirror those routes. For site work, PDFs
+  and other collateral, use the guidance pages, brand, tokens, media and
+  formats even when there is no matching design.
 - \`list_designs\` lists the whole pages the designer has designed in the
   system: each design, its routes, the states each route has (a sent
   form, an empty list, an error), and its journeys: the screens in the
   order a visitor meets them, step by step, with the branches met instead.
-  Port a journey's screens in that order and express every state it
-  shows. \`read_design\` returns one page state as
+  \`read_design\` returns one page state as
   the authored HTML and JavaScript, with the system stylesheets, scripts,
   and media it loads.
-- A design is the reference a product route must match. Port its markup
-  and interactions onto the product's stack and the system's stylesheets; never copy the HTML
-  file into the product as a page, and never restyle it. When the product
-  cannot express a state the design shows, say so.
+- For a separate product, port the design's markup and interactions onto
+  its stack with the system's stylesheets. Follow the journey in order
+  and express every state it shows. Never copy the HTML file into the
+  product as a page or restyle it. Flag any state the product cannot express.
 - Site-absolute references in a design resolve under the document's
   \`base\` when it is published, and inside the pinned Design System
   checkout otherwise.
@@ -574,7 +578,7 @@ export function designSystemReadTools({ z, resolveSystem, listSystems, hooks = {
   tool("list_designs", {
     title: "List website designs",
     annotations: READ_ONLY,
-    description: "The website designs the designer has authored in the system: each design with its title, summary, routes, the states each route has, and its journeys (the screens, each a route in a state, in the order a visitor meets them, step by step, with the branch screens met instead, and the storyboard url that shows them). A design is the reference a product port must match: port a journey's screens in its order and express every state it shows; read a page with read_design.",
+    description: "List authored website designs with titles, summaries, routes, states and journeys (ordered screens, branches and storyboard URLs). Use read_design for one state. A separate product ports the journey in order. A workspace site can render a design directly and have other routes outside this catalog.",
   }, async (args) => {
     const resolved = await systemFor(args, ["designs"]);
     const document = resolved.layer.designs;

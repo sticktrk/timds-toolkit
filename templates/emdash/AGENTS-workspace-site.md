@@ -1,15 +1,17 @@
 <!-- timds:emdash-site -->
 ## Website (`site/`)
 
-This system's own website is the EmDash site in `site/`. It has no pin: it
-serves the pages of the website design `src/designs/__DESIGN_ID__/` and reads
-the system's tokens and stylesheets from their source files, so a change to
-the system is a change to the site at its next build. Read `site/AGENTS.md`
-before changing the site.
+This system's own website is the EmDash site in `site/`. It reads the
+system's tokens and stylesheets directly, with no pin. Read `site/AGENTS.md`
+and check the design selected in `site/astro.config.mjs` before editing.
+Edit the source that renders the route. Never mirror a page between the
+site and the system.
 
 | Change | Where |
 | --- | --- |
-| A page's content, layout, header, or footer | The design, `src/designs/__DESIGN_ID__/` |
+| A page or shared shell rendered directly from the selected design | The design, initially `src/designs/__DESIGN_ID__/` |
+| Native Astro pages, division fragments and article templates | The site's own source in `site/src/` |
+| Reusable guidance for site, PDF and collateral work | System guidance pages under `src/pages/`, listed in `src/site.json` |
 | Colors, fonts, spacing, component styles | The system's tokens and `src/styles/` |
 | A style the site needs that the system lacks | Added to the system in the same change; never an existing token or rule changed |
 | Articles, topics, media | EmDash (its admin, REST API, or MCP server), never a commit |

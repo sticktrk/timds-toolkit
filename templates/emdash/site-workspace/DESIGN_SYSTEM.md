@@ -129,7 +129,8 @@ ported into an Astro route by hand instead (see the rules below).
 | Change | Lives in | How it is made |
 | --- | --- | --- |
 | Articles, topics, bylines, media | The EmDash database | The admin at `/_emdash/admin`, the REST API, or the MCP server at `/_emdash/api/mcp`, as `docs/content-api.md` describes. No commit. |
-| A page's content, layout, header, footer, head | The design in the system: `src/designs/__DESIGN_ID__/` | Edit the design file. The site follows on its next build. |
+| A page or shell rendered directly from the selected design | The system's design, initially `src/designs/__DESIGN_ID__/` | Edit the design file. The site follows on its next build. |
+| Native Astro pages and division fragments | This site | Edit the route or the files named by `divisions.json`. Keep reusable design rules on the system's guidance pages. |
 | Colors, fonts, spacing, component styles | The system: its tokens and `src/styles/` | One change to the system; the site picks it up. |
 | A style the site needs that the system lacks | Added to the system, in the same change | `__SITE_CHECK__`, from the repository root, finds it: a literal that equals a token is rewritten to the token, and anything else is listed for the agent to add to the system, never to the site. |
 | What a posting form does with what it receives | `site/src/forms/` | A module named for the form's address that exports `POST` (see "Forms"). Until it exists the form renders disabled. |
@@ -137,9 +138,10 @@ ported into an Astro route by hand instead (see the rules below).
 
 ## Rules
 
-- Never copy a design's HTML into `src/pages/`, and never restyle a design
-  here. A page that needs server data is the one exception: port it into an
-  Astro route by hand, keeping its markup.
+- Keep one source per page. A page that needs server data on GET can use
+  a native Astro route with the system's classes. Avoid a second HTML
+  implementation in the design. Check shared layouts, journeys, links and
+  preview pairings before retiring an existing design file.
 - Never write a color, font or size literal in `site/`. Name the system's
   tokens with `var(--…)`; a value the system lacks is added to the system.
 - The article routes (`src/routes/articles/`, `src/pages/topics/`) render on

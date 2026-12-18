@@ -155,6 +155,15 @@ Neither is a publication. Work only in the Design System the user gave you.
   These editing tools do not run those site checks. Report that verification
   need in the hand-off; \`consumer check --no-fix --json\` inspects the site's
   styles without the ordinary check's automatic token replacements.
+- Keep one source per workspace route. Native Astro routes, division
+  fragments (see \`site/divisions.json\`) and article templates live in \`site/\`.
+  Entries live in EmDash. The site renders ordinary default pages from the
+  design selected in \`site/astro.config.mjs\` directly. Edit those in
+  \`src/designs/<id>/pages/\`. Never mirror pages between the two trees.
+  Preserve the shell, named states and intentional references.
+- Put reusable component, voice and compliance rules on system guidance
+  pages (starter \`src/pages/\`, listed in \`src/site.json\`). Small examples and
+  stable section IDs let other agents use them without a website copy.
 - Edit authored tokens, source, documentation, components, navigation, and
   lightweight assets. Preserve the framework and visual language unless the
   user asks for a migration or redesign.
@@ -166,7 +175,7 @@ Neither is a publication. Work only in the Design System the user gave you.
 - Website designs live under \`src/designs/<design>/\`: whole pages in HTML
   with system stylesheets and optional JavaScript, one file per route and state
   (\`pages/contact.html\`, \`pages/contact.sent.html\`), with an optional
-  \`layout.html\` shell. Pages a visitor moves through in order (a funnel, a
+  \`layout.html\` shell. Pages in a design that form a sequence (a funnel, a
   checkout, a form with its states, an onboarding) are declared as a journey
   in \`design.json\` when they are added: \`journeys: [{ id, title, summary,
   steps: [{ title, summary, screens: [{ page, state, label, note }], branches: [...] }] }]\`,

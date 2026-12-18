@@ -373,6 +373,35 @@ In the site:
   does, and when it fails the preview shows the routes without the designs
   and says why.
 
+### Where to edit a page
+
+In a workspace site (`site/timds.consumer.json` with
+`designSystem.workspace: true`), trace the route and change the source it
+uses. Paths below start at the Design System root.
+
+| What serves the page | Source to edit |
+| --- | --- |
+| Native Astro route or article presentation | Its route, component or layout in `site/` |
+| Division | The pages and layout declared in `site/divisions.json` |
+| EmDash article or topic | EmDash through its admin or content API |
+| The site's catch-all for ordinary design pages | The default page under `src/designs/<id>/pages/` for the design selected by `site/astro.config.mjs` |
+
+For example, change a division's About fragment in its declared pages
+directory. Do not add a matching About page to the design. If the main
+site already renders `pages/about.html` from the selected design, that file
+is the source. Do not copy it into Astro. A preview pairing can also point
+to an intentional sample. Check links, the shared shell, journeys and
+other consumers before retiring any apparent duplicate.
+
+Document reusable rules in the system. In the starter, list guidance pages
+in `src/site.json` and author them under `src/pages/`. Use stable section IDs,
+small examples and references to shared styles, tokens, media and formats.
+For example, explain when a call to action uses the accent color in
+`web/components` instead of reproducing a landing page. Site editors and
+agents creating PDFs or other collateral can use `search_guidance` and
+`read_page`, or the system's `index.json` and `llms-full.txt`, together with
+`brand.json`, `tokens.json` and `formats.json`. No website access is required.
+
 ### Pages from the designs
 
 The site builds its pages from the system's website design named by

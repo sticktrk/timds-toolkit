@@ -463,16 +463,18 @@ Store proposals under `src/concepts/<id>/` and review them in the system's Conce
 
 ### Website designs
 
-A Design System is designer-owned down to the pages. Under
-`src/designs/<design>/` a designer authors a whole website, or any set of
-screens, in HTML with JavaScript on the system's own stylesheets: `design.json` names
-it, an optional `layout.html` is the shell, and `pages/` holds one file per
-route and state (`index.html` is `/`, `contact.html` is `/contact`,
-`contact.sent.html` is `/contact` after the form is sent). A backend engineer
-ports the design to whatever runs production; the design is the reference the
-port must match, never the production site itself.
+For a [workspace site](docs/emdash.md#where-to-edit-a-page), keep one
+authored source per page. Its own routes and EmDash entries need no HTML
+copy in the system. Some pages render directly from a design. A separate
+product can also use a design as the reference for its own implementation.
 
-Pages a visitor moves through in order (a funnel, a checkout, a form with its
+Designers author those screens under `src/designs/<design>/` in HTML with
+JavaScript on the system's own stylesheets. `design.json` names the design,
+an optional `layout.html` is the shell, and `pages/` holds one file per
+route and state (`index.html` is `/`, `contact.html` is `/contact`,
+`contact.sent.html` is `/contact` after the form is sent).
+
+Design pages a visitor moves through in order (a funnel, a checkout, a form with its
 states, an onboarding) are declared as journeys in `design.json` when they are
 added, so the order is data every consumer can read rather than something a
 reader infers from alphabetical route lists:

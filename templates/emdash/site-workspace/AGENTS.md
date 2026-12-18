@@ -1,10 +1,9 @@
 # EmDash site
 
 This folder is an EmDash site inside the workspace of the TimDS Design
-System `__SYSTEM_ID__`. Read `DESIGN_SYSTEM.md` before changing anything here:
-the site's pages, layout and styles come from the system's website design
-`src/designs/__DESIGN_ID__/` and its stylesheets and tokens, read from their
-source paths, so a change to how the site looks is a change to the system.
+System `__SYSTEM_ID__`. Read `DESIGN_SYSTEM.md` and check the design selected
+in `astro.config.mjs` (initially `src/designs/__DESIGN_ID__/` in the system).
+The site reads the system's stylesheets and tokens directly.
 
 - Content (articles, topics, media) goes through EmDash: the admin, the REST
   API or the MCP server, never a commit. The writer's contract is
@@ -26,8 +25,10 @@ source paths, so a change to how the site looks is a change to the system.
   editing either, run `npm run sections:sync` here and the consumer check.
   A live database also needs new collections created; a seed is applied only
   during setup. Hosted deployment never changes an existing collection's schema.
-- A page's look and copy are edited in the design file in the system, never
-  copied into `src/pages/`.
+- Edit each route where it renders. Native Astro pages, division fragments
+  and article templates live here. For ordinary pages rendered directly
+  from the selected design, edit the design file. Never mirror a page in
+  the other tree. Document reusable rules on the system's guidance pages.
 - A style the site needs that the system lacks is added to the system in the
   same change: `__SITE_CHECK__`, run from the repository root, finds
   it and says what to add. Never change an existing token's value or an

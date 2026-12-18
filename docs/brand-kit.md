@@ -252,8 +252,10 @@ design and reports no article route without a port, because
 `src/styles/system.css` declares the article classes (`article-list`,
 `article-card`, `article-meta`, `topic-list`, `prose`, `table-scroll`) and
 `site-footer__links` in the kit's own tokens, every ground naming its ink. The
-article pages keep the markup the EmDash templates port, so the design and the
-site's routes stay one thing. The design is seed-only like the pages: init
+article samples illustrate the system's classes. Edit live entries in
+EmDash and site-owned templates in the site. Follow
+[workspace page ownership](emdash.md#where-to-edit-a-page) for other routes.
+The design is seed-only like the pages: init
 writes it once, `.timds/starter.json` never records it, and no sync, upgrade
 or feed writes it. `.timds/stock.json` cannot name a design, so a structure
 shoot still omits `src/designs/` and a child begins without one; it receives

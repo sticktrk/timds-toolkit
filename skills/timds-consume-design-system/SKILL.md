@@ -86,11 +86,14 @@ policy, related-guide card or video player. Keep stored HTML and Portable Text
 bodies intact during field-only updates. The fresh `html` content profile adds
 optional fields at creation; an ordinary upgrade never changes a site's schema.
 
-## Pages are the system's designs
+## Find the source of the page
 
-- The site is built from the website design that
-  `__SITE__/astro.config.mjs` names (`designSystem({ design: "<id>" })`).
-  Public design pages are
+- Edit the route once, within the allowed design surface. Native Astro
+  pages and article templates live in `__SITE__/`. For a division, follow
+  the pages and layout paths in `__SITE__/divisions.json`. Never recreate
+  a site-owned route or an EmDash entry as a Design System page.
+- For the design selected in `__SITE__/astro.config.mjs`
+  (`designSystem({ design: "<id>" })`), ordinary pages are
   served from `__SYSTEM_PREFIX__src/designs/<id>/pages/`. Edit them there.
   Only the default state is served. Pages marked `site: "reference"`,
   article samples and other states remain design references.
@@ -105,8 +108,8 @@ optional fields at creation; an ordinary upgrade never changes a site's schema.
 - The article, topic, and 404 routes render inside the design's
   `layout.html` (without one, its home page with the content of its `<main>`
   taken out) through `__SITE__/src/layouts/Base.astro`.
-- So a page's copy, structure, header, footer, or head is changed in the
-  design file, never by copying the design into `__SITE__/src/pages/`.
+- Edit shared design markup in its source file. Never copy it into
+  `__SITE__/src/pages/` or remove a file the site renders.
   After editing a design, `npm run timds -- check` checks that it stays
   portable (no inline styles, no undeclared classes, no relative references).
 - The article routes (`__SITE__/src/routes/articles/`,
@@ -301,7 +304,9 @@ or a Design System change.
   the older single-file layout), its stylesheets in
   `__SYSTEM_PREFIX__src/styles/`, its guidance pages in
   `__SYSTEM_PREFIX__src/pages/`, and its media catalog
-  (`npm run timds -- assets list`).
+  (`npm run timds -- assets list`). Refer to guidance by page and section.
+  Document reusable rules with small examples so agents making other
+  materials can apply them without access to the site.
 - `npm run timds -- brand` prints the brand kit in plain language (colors,
   fonts, logos, formats) with every gap. After `npm run timds -- check`, the
   derived layer sits beside the built entry page under
@@ -408,10 +413,8 @@ the same port (the app's section below gives the address). The site reads
 the system's files on every request; the system's own pages are built once
 per start. Visit each review route under `/site` at each width and scheme
 the app's section declares, and check the requested change, overflow,
-navigation, and images. A route listed under **Designs to match** is served
-from that design (an article route's design is a sample of it): where the
-site differs on a design page, the design file is what to change. Fix what
-you find before opening the pull request.
+navigation, and images. **Designs to match** can include samples used for
+comparison. Check which file serves the route before correcting it.
 
 ## Open the pull request only when asked
 

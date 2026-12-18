@@ -154,18 +154,18 @@ Everything from here runs inside the workspace folder.
    start, or the designer is on another machine), and run `timds update`
    first so that copy has the work.
 3. Edit authored source only: tokens, stylesheets, pages, components, the
-   media catalog entries the system keeps, and the website designs under
-   `src/designs/`. When the workspace has `.timds/contract-layout.json`,
-   the tokens are the key maps under `tokens/` and the media records the
-   key maps under `media/`; `tokens.json` and `media.json` are generated
+   media catalog entries the system keeps, website designs under
+   `src/designs/` and workspace site files as described below. With
+   `.timds/contract-layout.json`, edit the key maps under `tokens/` and
+   `media/`. The root `tokens.json` and `media.json` are generated
    there and an edit to them is left out of every update and submit. A
    change set is limited to 10 MiB per update or submit (10 MiB per file,
    4000 files or 50 MiB in the workspace), so large media goes through
    `timds assets add <file> --key <key>` and `timds assets publish`, as the
-   `design-media` skill describes, never into the change set. Pages a
-   visitor moves through in order (a funnel, a checkout, a form with its
-   states) are declared as a journey in that design's `design.json` as they
-   are added (`journeys: [{ id, title, steps: [{ title, screens: [{ page,
+   `design-media` skill describes, never into the change set. In a design,
+   declare sequences of pages (a funnel, checkout or form with its states)
+   as a journey in that design's `design.json` as you add them
+   (`journeys: [{ id, title, steps: [{ title, screens: [{ page,
    state? }], branches? }] }]`, with optional `summary`, `label` and `note`
    fields); `timds check` builds the storyboard and warns when such pages
    have none. Run `timds check` after every change and before every update
@@ -194,12 +194,30 @@ status to detect failure and preserve any conflict details before retrying.
 
 ## If the workspace has a hosted site
 
-Edit appearance, designed page copy, styles and tokens in the Design System.
-Edit site behavior, section declarations, form handlers and site-owned routes
-in `site/`. Manage articles, topics and their media through EmDash. Read
-`site/AGENTS.md` for the site's checks and source boundaries. For hosted
-entries use `timds site content --help`. Save and publish the revision
-pair you reviewed. Compare again after a 409 and leave locked entries alone.
+When `site/timds.consumer.json` sets `designSystem.workspace` to true, trace
+each route before editing. Keep one authored source per page.
+
+- Edit native Astro routes, article templates and form handlers in `site/`.
+  Follow `site/divisions.json` for division pages and layouts. EmDash owns
+  entries, topics and their media.
+- For the design selected in `site/astro.config.mjs`, the site renders
+  ordinary default pages directly from `src/designs/<id>/pages/`. Edit them
+  there. Named states and pages marked `site: "reference"` stay examples.
+- Never mirror site pages in the Design System or copy a design into a
+  second site route. Check routing, shared layouts, journeys and consumers
+  before removing an apparent duplicate.
+
+Keep reusable component, voice and compliance rules in Design System
+guidance pages (starter `src/pages/`, listed in `src/site.json`). Use stable
+section IDs and small examples. Site editors and agents making PDFs or
+other collateral can read those rules alongside the system's tokens,
+styles, media and formats without a copy of the website.
+
+Read `site/AGENTS.md` and `site/DESIGN_SYSTEM.md` for checks and source
+boundaries. Edit shared styles and tokens in the Design System. Keep site
+behavior and section declarations in `site/`. For hosted entries use
+`timds site content --help`. Save and publish the revision pair you
+reviewed. Compare again after a 409 and leave locked entries alone.
 
 `timds dev` serves the local site at `/site/`; review it there first. To
 check the hosted version, run `timds update` to send your changes, then open
