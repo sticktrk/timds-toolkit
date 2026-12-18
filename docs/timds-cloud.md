@@ -36,8 +36,10 @@ A child session started with `--draft NAME` always submits into that
 draft. Make the publication choice when submitting the draft itself to
 main. Checks and updates never publish.
 
-The flags are mutually exclusive and require a hosted session. Verify
-that `timds --help` lists both before relying on them. For MCP,
+The flags are mutually exclusive and require a hosted session. Hosted
+`submit` and `timds_submit` reject unknown options so a typo cannot
+silently select the default. Verify that `timds --help` lists both
+flags before relying on them. For MCP,
 check the tool schema for `autoPublish` before requesting a frozen
 review. The client sends an explicit choice to a dedicated endpoint.
 If the host lacks it, the submission fails without a fallback. For

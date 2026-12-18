@@ -300,10 +300,10 @@ test("hosted submit keeps the explicit publication choice through rebase and ref
     } };
     return { payload: { session, submission: { id: submissionId, autoPublish: body.autoPublish, ...(body.autoPublish ? { publicationId } : {}) } } };
   });
-  for (const args of [["--auto-publish", "--no-auto-publish"], ["--auto-publish=false"], ["--auto-publish", "false"]]) {
+  for (const args of [["--auto-publish", "--no-auto-publish"], ["--auto-publish=false"], ["--auto-publish", "false"], ["--no-auto-publsh=true"]]) {
     assert.equal((await f.run("submit", "--note", "Review", ...args)).code, 1);
   }
-  const preview = await f.run("submit", "--note", "Review", "--no-auto-publish", "--dry-run", "--json");
+  const preview = await f.run("submit", "--note", "Review", "--no-auto-publish", "--resolve", "notes.txt", "--dry-run", "--json");
   assert.equal(JSON.parse(preview.stdout).autoPublish, false);
   assert.equal(f.requests.length, 0);
   const review = await f.run("submit", "--note", "Review", "--no-auto-publish", "--json");

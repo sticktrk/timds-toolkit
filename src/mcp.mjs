@@ -886,10 +886,13 @@ export function registerHostedSessionTools(server, { root = process.cwd() } = {}
         : command === "join" ? "Attach this empty workspace to an existing hosted TimDS session by sessionId (from timds_active_work or the human), or pass principalId to invite that principal. Use it instead of timds_start when the human names an open session."
         : command === "publish" ? "Manually publish a reviewed hosted submission. Requires a publisher grant. If timds_submit returned a publication ID, check it instead."
         : `${command} a hosted TimDS design session.`,
-      inputSchema: {
+      // Stripping a misspelled publication choice could release review-only work.
+      inputSchema: command === "submit" ? z.strictObject({
+        note: z.string().max(2000).optional(),
+        autoPublish: z.boolean().optional().describe("Override Rolling publish for this submission to main. False leaves it for review."),
+      }) : {
         ...(command === "start" ? { systemId: z.string().min(1), note: z.string().max(2000).optional(), on: z.array(z.string().min(1)).optional(), draft: z.string().min(1).optional(), idempotencyKey: z.string().min(1).max(200).optional(), portalUrl: z.string().url().optional() } : {}),
-        ...(command === "submit" ? { autoPublish: z.boolean().optional().describe("Override Rolling publish for this submission to main. False leaves it for review.") } : {}),
-        ...(command === "update" ? { resolve: z.array(z.string().min(1)).optional().describe("PATH keeps local content; PATH#KEY=mine|theirs resolves exactly one key") } : {}),
+        ...(command === "update" ? { note: z.string().max(2000).optional(), resolve: z.array(z.string().min(1)).optional().describe("PATH keeps local content; PATH#KEY=mine|theirs resolves exactly one key") } : {}),
         ...(["active-work", "submissions", "principals", "draft-create", "draft-list", "draft-close"].includes(command) ? { systemId: z.string().min(1).optional(), portalUrl: z.string().url().optional() } : {}),
         ...(["whoami", "systems"].includes(command) ? { portalUrl: z.string().url().optional() } : {}),
         ...(command === "claim" ? { patterns: z.array(z.string().min(1)).min(1), note: z.string().max(2000).optional() } : {}),
@@ -897,7 +900,6 @@ export function registerHostedSessionTools(server, { root = process.cwd() } = {}
         ...(command === "draft-create" ? { name: z.string().min(1), from: z.string().default("main"), idempotencyKey: z.string().optional() } : {}),
         ...(command === "draft-close" ? { name: z.string().min(1) } : {}),
         ...(command === "publish" ? { submission: z.string().min(1).optional(), kitApprovalId: z.string().uuid().optional().describe("Published customer approval for the finished kit"), dryRun: z.boolean().optional(), yes: z.boolean().optional().describe('Explicitly confirm publication after reviewing the dry run') } : {}),
-        ...(["submit", "update"].includes(command) ? { note: z.string().max(2000).optional() } : {}),
       },
       annotations: { readOnlyHint: ["status", "history", "active-work", "submissions", "whoami", "systems", "principals", "draft-list"].includes(command), destructiveHint: ["close", "submit", "publish"].includes(command), openWorldHint: true, idempotentHint: command !== "start" },
     }, async (args) => {

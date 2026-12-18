@@ -2466,8 +2466,9 @@ ${STREAM_USAGE}
   Off leaves a frozen submission for a publisher to review and release.
   Override this submission only with --no-auto-publish for review or
   --auto-publish for an authorized release. Older hosts refuse both flags.
-  Never retry a review request without --no-auto-publish. Use update for
-  live feedback. A human publisher can change the system setting in Studio.
+  Hosted submit rejects unknown options. Never retry a review request
+  without --no-auto-publish. Use update for live feedback. A human
+  publisher can change the system setting in Studio.
   Submitting into a draft stays in the draft. submit --dry-run prepares the
   change set locally. If submit returns submission.publicationId, follow it
   with publication show and skip publish. Manual publication and rollback
@@ -3467,7 +3468,13 @@ export async function runCli(argv) {
   }
   if (command === "submit") {
     const message = String(options.message || positional.join(" ")).trim();
-    if (!message && (await workspaceProvider(root))?.kind !== "hosted") throw new Error("submit requires --message \"Change summary\"");
+    // A misspelled review flag must never turn into a plain hosted submit.
+    const unsupported = Object.keys(options).find(key => !["note", "message", "autoPublish", "root", "portalUrl", "credentialsPath", "token", "resolve", "dryRun", "json"].includes(key));
+    if (!message || unsupported) {
+      const hosted = (await workspaceProvider(root))?.kind === "hosted";
+      if (hosted && unsupported) throw new Error(`Unknown hosted submit option "${unsupported}". Check ${cliName()} submit --help.`);
+      if (!hosted && !message) throw new Error("submit requires --message \"Change summary\"");
+    }
     const result = await submitWorkspace(root, message, options);
     if (result.apiVersion === 1) {
       if (result.conflicts?.length || result.stale) { output(JSON.stringify(result, null, 2)); process.exitCode = 1; return result; }

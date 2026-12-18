@@ -138,6 +138,15 @@ test('hosted MCP keeps empty, missing and interrupted destinations inside an unr
     const edited = await client.callTool({ name: 'write_file', arguments: { path: 'note.txt', content: 'Edited session only', note: 'Edit after bootstrap' } });
     assert.ok(!edited.isError, edited.content?.[0]?.text);
     assert.equal(await fs.readFile(path.join(root, 'note.txt'), 'utf8'), 'Edited session only');
+    if (kind === 'empty') {
+      const beforeSubmit = requests.length;
+      const submit = args => client.callTool({ name: 'timds_submit', arguments: { note: 'Review the edit', ...args } });
+      assert.equal((await submit({ autoPublsh: false })).isError, true);
+      assert.equal(requests.length, beforeSubmit);
+      assert.ok(!(await submit({ autoPublish: false })).isError);
+      assert.equal(requests.at(-1).path, '/api/timds/sessions/session-child/submit-with-options');
+      assert.equal(requests.at(-1).body.autoPublish, false);
+    }
     assert.ok(stderr.includes(`ready on stdio for ${root}`));
     await client.close();
     for (const [name, content] of ancestorBefore) assert.deepEqual(await fs.readFile(path.join(ancestor, name)), content, `${name} in the ancestor is unchanged`);
