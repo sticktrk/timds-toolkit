@@ -28,6 +28,7 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent delete KEY [--yes] ${common}
   timds agent rename KEY --name NAME ${common}
   timds agent status ${one}
+  timds agent team-limit N --agent KEY [--event-id UUID] ${common}
   timds agent snapshot [--out DIR] ${one}
   timds agent log [--after SEQ] [--limit N] [--one-page] ${one}
   timds agent note TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator] ${one}
@@ -57,10 +58,18 @@ ${AGENT_USAGE}
   log. Owners (host administrators today) create, rename and delete them,
   open and withdraw tasks, leave notes, give and lift standing instructions,
   answer asks, set a charter, and pause or resume them. --agent KEY
-  selects the agent a command acts on. Without it a command
-  acts on the sole ordinary agent, ignoring a client manager. Otherwise it
-  stops and asks for a key or tells you there are no agents. A new agent
-  starts paused. Rename changes only the name. Deleted keys stay reserved.
+  selects the agent a command acts on. When optional, omitting it selects
+  the sole ordinary agent, ignoring a client manager. Otherwise the command
+  asks for a key or tells you there are no agents. Agents you
+  create start paused. Rename changes only the name. Deleted keys stay reserved.
+
+  team-limit requires --agent KEY. It sets an ordinary agent's lifetime
+  recruitment limit (0 to 24) without waking it. status shows usage and
+  limit on supporting hosts. Pending and successful recruits count, even
+  after deletion. A refusal frees its place. Recruits start automatically
+  with editing and publishing rights and can incur charges. They inherit
+  neither outside connections nor recruitment permission. Set 0 to stop
+  new requests. Pause existing agents separately.
 
   create --role client adds one read-only client manager to a system that
   already has an agent. Its key defaults to client. Leave it paused until
@@ -139,9 +148,10 @@ ${AGENT_USAGE}
   made while editing. To roll back, activate the earlier version. Only a
   host administrator can read or change the host-wide tree.
 
-  note, task, withdraw, standing, lift, answer, sent, charter, model and effort
-  writes, pause and resume print the event id before sending it, along with the agent key when
-  --agent was omitted. With --json these go to standard error. Use
+  note, task, withdraw, standing, lift, answer, sent, charter, model, effort,
+  team-limit, pause and resume print the event id before sending a write,
+  along with the agent key when --agent was omitted. With --json these
+  go to standard error. Use
   --event-id UUID to retry a write with the same id and content. Each agent
   keeps its own event ids. For unattended retries, pin --portal-url,
   --system-id and --agent so each attempt reaches the same log.
@@ -251,6 +261,7 @@ const gatewayFailures = {
 function describeStatus(status) {
   const agent = status.agent ? [`Agent ${terminalText(status.agent.name)} (${terminalText(status.agent.key)})`] : [];
   if (status.agent?.role === "client") agent.push("Role: client manager");
+  else if (status.team) agent.push(terminalText(`Teammate creation: ${status.team.used} used, lifetime limit ${status.team.limit}`));
   const pausedBy = { default: "not started yet", owner: "by an owner", agent: "by the agent" }[status.pausedBy] || terminalText(status.pausedBy);
   const lines = [...agent, status.paused ? `State: paused ${pausedBy}${status.pausedReason ? `: ${terminalText(status.pausedReason)}` : ""}` : "State: running"];
   lines.push(status.nextWake ? `Next wake: ${when(status.nextWake.at)}${status.nextWake.reason ? ` (${terminalText(status.nextWake.reason)})` : ""}` : "Next wake: none set");
@@ -614,11 +625,12 @@ async function runAgentAction(positionals, values, output) {
   const fromFile = values.file !== undefined;
   // model and effort take one value, or --clear for an empty body.
   const choice = ["model", "effort"].includes(action);
-  const writing = ["note", "task", "withdraw", "standing", "lift", "answer", "sent", "pause", "resume"].includes(action) || (action === "charter" && (fromFile || values.stdin)) || (choice && (rest.length > 0 || Boolean(values.clear)));
+  const teamLimit = action === "team-limit";
+  const writing = teamLimit || ["note", "task", "withdraw", "standing", "lift", "answer", "sent", "pause", "resume"].includes(action) || (action === "charter" && (fromFile || values.stdin)) || (choice && (rest.length > 0 || Boolean(values.clear)));
   // --later, --now and --as only apply to the writes an agent acts on.
-  const deliverable = writing && !choice && !["pause", "resume", "sent"].includes(action);
+  const deliverable = writing && !choice && !teamLimit && !["pause", "resume", "sent"].includes(action);
   const text = action === "answer" ? rest.slice(1) : ["note", "task", "standing"].includes(action) ? rest : [];
-  const positionalCount = { list: 0, fleet: 0, inbox: 0, create: values.role === "client" ? Math.min(rest.length, 1) : 1, delete: 1, rename: 1, status: 0, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, standing: rest.length, lift: 1, answer: rest.length, sent: 1, charter: 0, model: values.clear ? 0 : Math.min(rest.length, 1), effort: values.clear ? 0 : Math.min(rest.length, 1), pause: 0, resume: 0, redact: 1, settings: 0 }[action];
+  const positionalCount = { list: 0, fleet: 0, inbox: 0, create: values.role === "client" ? Math.min(rest.length, 1) : 1, delete: 1, rename: 1, status: 0, "team-limit": 1, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, standing: rest.length, lift: 1, answer: rest.length, sent: 1, charter: 0, model: values.clear ? 0 : Math.min(rest.length, 1), effort: values.clear ? 0 : Math.min(rest.length, 1), pause: 0, resume: 0, redact: 1, settings: 0 }[action];
   // A key fills one URL path segment, so it is never empty or a dot segment;
   // its shape is the host's to check.
   if (rest.length !== positionalCount
@@ -646,12 +658,14 @@ async function runAgentAction(positionals, values, output) {
     || (!choice && values.clear) || (values.effort !== undefined && values["clear-effort"])
     || [values["wake-min"], values["wake-max"]].some(value => value !== undefined && !integer.test(value))
     || (!["pause", "withdraw", "lift"].includes(action) && values.reason !== undefined) || (!["redact", "delete", "withdraw", "lift"].includes(action) && values.yes)) throw new Error(help);
+  if (teamLimit && key === undefined) throw new Error("Pass --agent KEY to select the recruiting agent.");
+  if (teamLimit && !/^(?:[0-9]|1[0-9]|2[0-4])$/.test(rest[0])) throw new Error("Use a lifetime limit from 0 to 24 without leading zeros.");
   if ((values.as === "client" || action === "sent") && key === undefined) throw new Error("Pass --agent KEY to select the client manager.");
   const name = values.name?.trim();
 
   // A write's own input is read and checked before any request.
-  const kind = action === "pause" ? "paused" : action === "resume" ? "resumed" : action === "withdraw" ? "closed" : action === "lift" ? "lifted" : action;
-  const body = !writing ? undefined : choice ? (values.clear ? "" : rest[0].trim()) : fromFile ? await readBodyFile(values.file) : values.stdin ? await readBodyStdin() : bodied ? text.join(" ") : values.reason;
+  const kind = teamLimit ? "team_limit" : action === "pause" ? "paused" : action === "resume" ? "resumed" : action === "withdraw" ? "closed" : action === "lift" ? "lifted" : action;
+  const body = !writing ? undefined : teamLimit ? rest[0] : choice ? (values.clear ? "" : rest[0].trim()) : fromFile ? await readBodyFile(values.file) : values.stdin ? await readBodyStdin() : bodied ? text.join(" ") : values.reason;
   if ((textRequired || (choice && writing && !values.clear)) && !body) throw new Error(`The ${kind} is empty.`);
 
   if (action === "fleet") return print(await run("agent-fleet", { limit: values.limit === undefined ? undefined : Number(values.limit) }));
@@ -787,6 +801,7 @@ async function runAgentAction(positionals, values, output) {
     // An older host refuses the task kinds; say so instead of its sentence.
     if (["task", "withdraw"].includes(action) && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error("This host does not offer agent tasks; it may need an update.");
     if (["standing", "lift"].includes(action) && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error("This host does not offer standing instructions; it may need an update.");
+    if (teamLimit && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error("This host does not offer delegated recruitment. It may need an update.");
     if (choice && error.status === 400 && error.details?.error === "This kind of event is not accepted") throw new Error(`This host does not offer an agent's own ${action}; it may need an update.`);
     if ((event.voice === "client" || action === "sent") && error.status === 400 && ["This kind of event is not accepted", "voice must be coordinator when given", "An event needs eventId, kind and optional body and refs"].includes(error.details?.error)) throw new Error("This host does not offer client managers. It may need an update.");
     // An older host accepts only eventId, kind, body and refs.
@@ -795,6 +810,10 @@ async function runAgentAction(positionals, values, output) {
   });
   if (values.json) return print(result);
   const seq = result.event?.seq ?? "?";
+  if (teamLimit) {
+    output(`Lifetime recruitment limit ${body} recorded for ${terminalText(key)} as agent event #${seq}. Existing agents keep their schedules.`);
+    return result;
+  }
   if (choice) {
     output(`${choices[action][0]} ${values.clear ? "cleared" : "recorded"} as agent event #${seq}. It applies from the agent's next wake.`);
     return result;

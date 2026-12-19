@@ -99,6 +99,9 @@ branch: `version`, `run`, `init`, the hosted session set (`start`, `pull`,
 Use `note|answer --as client` for client words, `note --as client --ask SEQ`
 for a late reply and `sent SEQ` for a delivery receipt. Each requires
 `--agent KEY` and leaves failure holds in place),
+`agent team-limit N --agent KEY` (sets an ordinary agent's lifetime
+recruitment limit from 0 to 24 without waking it. See
+[teammate creation](docs/timds-cloud.md#delegating-teammate-creation)),
 `agent tree`, `agent tree publish`, `agent tree activate VERSION [--expect ID|none]`
 (the host-wide agent family tree takes neither `--agent` nor `--system-id`.
 Use the active ID from the download with `--expect` to detect intervening

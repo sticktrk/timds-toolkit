@@ -283,8 +283,8 @@ and add `timds:write` for writes.
    --system-id ID`. Pin `--portal-url URL` throughout. Use `--agent KEY`
    with `--system-id ID` for per-agent commands. `fleet`, `inbox` and
    `settings` select only the host.
-2. Read `timds agent status --json` and the recent log first. If
-   authorized to create an agent, set its charter and tools while paused.
+2. Read `timds agent status --json` and the recent log first. If you use
+   `timds agent create`, set the new agent's charter and tools while paused.
    For unattended work, save the target, task text and a fresh event ID
    before sending `timds agent task TEXT --event-id UUID`. Retry with the
    same values. Save the returned `event.seq`. Resume a paused agent only
@@ -299,7 +299,8 @@ and add `timds:write` for writes.
 
 | Observation in `status --json` | What to check |
 | --- | --- |
-| `paused` | A new agent starts paused. Work queued while paused remains in its log. |
+| `paused` | Agents created by the owner start paused. [Recruits](#delegating-teammate-creation) start automatically. Work queued while paused remains in the log. |
+| `team.used`, `team.limit` | Count pending and successful recruits against this agent's lifetime limit. Client managers and older hosts omit `team`. |
 | `wake` | A non-null value means a run is in flight. `wake.progress` is temporary. The plain status line “State: running” means unpaused. |
 | `tasksWithoutNextWake` | Open work has no timer. Check the current wake, asks, pending owner entries and `listen` rules before requesting follow-up. |
 | `held` | Three counted failures stopped retries, or one wake whose last model call failed with an `auth` or `not_found` model error (`lastWake.modelError`). Inspect `lastWake`, `failures.retryAt` and `wake_ended`. Fix the cause and add an authorized owner note without `--later` (with `--as coordinator`, add `--now`). Client messages, delivery receipts and changes to keys or host settings leave the hold in place. |
@@ -310,6 +311,45 @@ work. The agent chooses these. New owner entries normally prompt a wake.
 Model and effort overrides apply from the next wake. An open task or ask
 alone gives no schedule. A pause can interrupt work. Check sessions,
 publications and outside services for effects before retrying.
+
+### Delegating teammate creation
+
+An administrator can allow an ordinary agent to recruit teammates on its
+own Design System. Each recruit starts automatically and can incur charges.
+It can read, edit and publish the system and use its hosted app when available.
+It starts without a species, outside connections or permission to recruit.
+Client managers cannot recruit or be recruited.
+
+1. Check the **Teammate creation** line in `timds agent status --agent KEY`.
+   With `--json`, `team.used` counts the pending request plus all successful
+   recruits, including those since deleted. `team.limit` defaults to zero.
+   The system also has a separate cap of 25 active agents, including paused ones.
+2. Use `timds agent team-limit N --agent KEY` to set the lifetime total.
+   Supply an explicit key and a decimal integer from 0 to 24 without leading
+   zeros. For example, if one recruit has started, a limit of two allows
+   one more. The command accepts `--event-id UUID` for retries. Omit
+   `--as`, `--later` and `--now`. The change neither wakes the agent nor
+   clears a hold.
+3. Give the lead an objective in its charter or a task. A charter alone
+   cannot grant permission. From the next wake onward, the host accepts
+   one request per successful wake and starts the recruit with the lead's
+   proposed charter under the administrator who granted permission.
+   Include the first assignment, what to report, when to stop and which
+   follow-up requests it may accept through the [system stream](#shared-system-stream).
+4. Check the lead's `agent log --json`. Match `refs.recruitSeq` on
+   `recruit_result` to the `recruit` event's `seq`. Only one request can be pending.
+   For `data.outcome: "started"`, verify the recruit's own status and wake
+   log for the work it did. A `refused` result frees the allowance but can
+   leave a paused agent registered. Check `agent list` and its log before
+   retrying. Deleted keys stay reserved.
+
+Set the limit to zero to prevent new requests. A start already authorized
+can finish. Pause existing teammates individually to stop their wakes.
+
+Studio and the REST API also support this setting. The remote MCP event
+writer does not. For REST, append an owner event with `kind: "team_limit"`
+and a string body such as `"2"`. Omit `voice` and `delivery`. In
+`runHostedCommand("agent-append", …)`, specify `agent.key` for this event.
 
 ### Command reference
 
@@ -333,6 +373,7 @@ timds agent list --system-id example/core
 timds agent create tokens --name 'Token keeper' --system-id example/core
 timds agent rename tokens --name 'Token steward' --system-id example/core
 timds agent status --agent tokens --system-id example/core
+timds agent team-limit 2 --agent tokens --system-id example/core
 timds agent snapshot --out ./token-snapshot --agent tokens --system-id example/core
 timds agent log --agent tokens --system-id example/core
 timds agent note 'Review the button tokens this week' --agent tokens --system-id example/core --event-id 3f1c2a9e-5b7d-4e8f-9a0b-1c2d3e4f5a6b
@@ -498,16 +539,16 @@ questions and open tasks, and the time of the oldest open owner question.
 systems, oldest first, with the same counts.
 When the host has not counted every agent yet, it ends with `Some agents are
 not counted yet.`
-Use `--portal-url` to select the host. `create KEY --name NAME` adds one, and a new agent starts
-paused. The host checks the key, the name and every text an owner writes, and
+Use `--portal-url` to select the host. `create KEY --name NAME` adds a paused
+agent. The host checks the key, the name and every text an owner writes, and
 its refusals (a malformed key, a key in use or used before, too many agents,
 a text that is too long) are shown as it gives them. `delete KEY` erases that
 agent's log and its key cannot be used
 again; it asks for confirmation on a terminal and otherwise needs `--yes`.
 `rename KEY --name NAME` changes an agent's name; its key never changes.
-Commands for one agent accept `--agent KEY`. If you omit it, the CLI reads the
-system's agent list and selects its sole ordinary agent. A client manager
-always needs an explicit key, even when it is the only agent left. An
+Commands for one agent accept `--agent KEY`. Both `team-limit` and commands
+for a client manager require an explicit key. Where the key is optional,
+omitting it selects the system's sole ordinary agent. An
 empty list prompts you to create an agent. With several ordinary agents,
 the CLI lists the keys and names and asks you to choose one.
 
@@ -590,10 +631,10 @@ you processed. Keep that sequence per host, source and agent for the next
 poll. Using `latestSeq` as the cursor can skip unread events.
 
 `note`, `task`, `withdraw`, `standing`, `lift`, `answer`, `sent`, `charter`,
-`model`, `effort`, `pause` and `resume` append an owner entry with a fresh
+`team-limit`, `model`, `effort`, `pause` and `resume` append an owner entry with a fresh
 `eventId` or the one supplied by `--event-id UUID`. Text comes from the
 argument, `--file` or `--stdin`. By default these writes request an immediate
-wake except for `model`, `effort`, `sent` and `pause`. On `note`,
+wake except for `team-limit`, `model`, `effort`, `sent` and `pause`. On `note`,
 `task`, `withdraw`, `standing`, `lift`, `answer` and `charter`, `--later`
 leaves the write for the agent's next wake instead (it lifts no hold), and
 `--as coordinator` marks it as written by the owner's coordinator and makes
@@ -1350,10 +1391,10 @@ and `X-TimDS-API-Version: 1`:
 | GET/POST | `/api/timds/design-systems/:id/agents` | List the system's agents, or create `{key,name}` |
 | POST | `/api/timds/design-systems/:id/agents/:key/deletion` | `{apiVersion:1}`; delete the agent and erase its log |
 | POST | `/api/timds/design-systems/:id/agents/:key/name` | Rename the agent with `{name}` |
-| GET | `/api/timds/design-systems/:id/agents/:key` | Agent status, including the last wake, snapshot metadata and the agent's model and effort `{value,seq,at,effective}` when available |
+| GET | `/api/timds/design-systems/:id/agents/:key` | Agent status, including the last wake, snapshot metadata, `team` for ordinary agents and the agent's model and effort `{value,seq,at,effective}` when available |
 | GET | `/api/timds/design-systems/:id/agents/:key/snapshot` | Latest snapshot sequence, timestamps and file contents |
 | GET | `/api/timds/design-systems/:id/agents/:key/events?after=&limit=` | Agent log page `{events,latestSeq,hasMore}`, ascending |
-| POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?}` for an owner kind; `model` and `effort` take an empty body to clear |
+| POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?}` for an owner kind. [`team_limit`](#delegating-teammate-creation) takes a decimal string. `model` and `effort` take an empty body to clear. |
 | POST | `/api/timds/design-systems/:id/agents/:key/events/:seq/redaction` | `{apiVersion:1}`; blank one entry's body |
 | GET | `/api/timds/design-systems/:id/agents/:key/tools` | Server configuration, key names and gateway policy |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/servers` | Replace the list with `{servers}` |

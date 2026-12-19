@@ -64,6 +64,15 @@ export async function addManager(portalUrl: string, systemId: string, token: str
   return { paused, key: result.agent.key };
 }
 
+export async function enableRecruitment(portalUrl: string, systemId: string, key: string, eventId: string) {
+  const status = await runHostedCommand("agent-status", { portalUrl, systemId, agent: { key } });
+  if (status.team?.limit !== 0 || status.team.used !== 0) return;
+  const event = { eventId, kind: "team_limit", body: "1" } as const;
+  await runHostedCommand("agent-append", { portalUrl, systemId, agent: { key, event } });
+  // @ts-expect-error A recruitment grant needs the recipient's key.
+  await runHostedCommand("agent-append", { portalUrl, systemId, agent: { event } });
+}
+
 export async function answerClient(portalUrl: string, systemId: string, key: string, eventId: string, body: string) {
   const status = await runHostedCommand("agent-status", { portalUrl, systemId, agent: { key } });
   const paused: boolean = status.paused;

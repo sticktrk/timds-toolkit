@@ -374,12 +374,17 @@ timds agent list --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"
 timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__" --json
 ```
 
-- Keep these selectors on commands for one agent. A new agent starts
-  paused. Read the charter before replacing it. An agent with a species
+- Keep these selectors on commands for one agent. `timds agent create`
+  adds a paused agent. Read the charter before replacing it. An agent with a species
   also inherits shared sections that `agent charter` does not print; never
   copy them into its charter or a standing instruction (see
   `operate-timds-agents`). `resume` can start a
   billable wake. Use `pause` to stop runs.
+- Recruits start automatically and can publish. Only on the owner's request,
+  use `timds agent team-limit N --agent KEY` to set an ordinary agent's
+  lifetime recruitment limit (0–24). Check `team.used` and `team.limit` in
+  `status --json`. Zero prevents new requests. Pause existing teammates
+  separately. See `operate-timds-agents` for verification and recovery.
 - Leave a new client manager (`agent.role: "client"` in status) paused
   until the client joins through the relay. It has read-only access and
   no outside tools. Leave questions marked `to: "client"` to the client.

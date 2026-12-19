@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- On TimDS Cloud hosts with [teammate creation](docs/timds-cloud.md#delegating-teammate-creation),
+  `timds agent team-limit N --agent KEY` sets how many teammates an ordinary
+  agent may recruit. `timds agent status` shows usage and the limit.
+  Recruits start automatically with editing and publishing rights.
+
 - New systems ship without a duplicate website. EmDash template 15
   seeds its sample pages and layout in `site/src/website/`. Existing
   sites keep working in place. [`consumer migrate-site`](docs/emdash.md#moving-existing-site-pages)

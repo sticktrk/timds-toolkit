@@ -265,6 +265,29 @@ test("the agent CLI reads and writes a system agent log over HTTP", async t => {
   assert.equal(requests.length, sent);
 });
 
+test("an owner sets and clears a teammate limit for an explicitly named agent", async t => {
+  const { requests, run } = await fixture(t, { agentStatus: { ...status, team: { used: 6, limit: 17 } } });
+  const target = ["--agent", "main"];
+  // Even a system with just one agent needs an explicit target for this permission.
+  for (const args of [["2"], target, ["25", ...target], ["02", ...target], ["1.5", ...target],
+    ["2", ...target, "--as", "coordinator"], ["2", ...target, "--now"], ["2", ...target, "--later"]]) {
+    await run(["team-limit", ...args], { code: 1 });
+  }
+  assert.equal(requests.length, 0);
+
+  const plain = (await run(["status", ...target])).stdout;
+  assert.match(plain, /\b6\b.*\b17\b/);
+  const eventId = randomUUID();
+  const result = JSON.parse((await run(["team-limit", "24", ...target, "--event-id", eventId, "--json"])).stdout);
+  assert.equal(result.event.id, eventId);
+  const sent = requests.at(-1);
+  assert.deepEqual([sent.method, sent.path, sent.version], ["POST", `${base}/agents/main/events`, "1"]);
+  assert.deepEqual(sent.body, { apiVersion: 1, eventId, kind: "team_limit", body: "24" });
+  await run(["team-limit", "0", ...target]);
+  assert.match(requests.at(-1).body.eventId, uuid);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, eventId: requests.at(-1).body.eventId, kind: "team_limit", body: "0" });
+});
+
 test("an owner reads their agent inbox, opens a task and withdraws it by sequence number", async t => {
   const cost = { wakeCount: 2, measuredWakes: 2, inputTokens: 600, cachedInputTokens: 50, outputTokens: 100 };
   const task = { seq: 5, at: "2026-12-01T11:00:00.000Z", writer: "owner", body: "Record the audit result.", refs: {}, cost };
@@ -408,7 +431,7 @@ test("client manager commands keep the ordinary agent selected and relay words a
   assert.deepEqual(only.requests.map(entry => entry.method), ["GET"]);
 });
 
-test("the hosted API requires the manager's key before sending client text or receipts", async t => {
+test("the hosted API requires a key for client events and recruitment grants", async t => {
   const { portal, directory, requests } = await fixture(t);
   const options = { portalUrl: portal, systemId, root: directory, token: "synthetic-api-token" };
   const host = createHostProvider({ url: portal, token: options.token });
@@ -417,7 +440,8 @@ test("the hosted API requires the manager's key before sending client text or re
   const append = (event, key) => runHostedCommand("agent-append", { ...options, agent: { event, key, onAgentSelected: value => selected.push(value) } });
   const note = { eventId: randomUUID(), kind: "note", voice: "client", body: "Tuesday works." };
   const receipt = { eventId: randomUUID(), kind: "sent", refs: { messageSeq: 3 } };
-  for (const input of [note, receipt]) {
+  const grant = { eventId: randomUUID(), kind: "team_limit", body: "1" };
+  for (const input of [note, receipt, grant]) {
     await assert.rejects(append(input), /agent\.key/);
     await assert.rejects(host.appendAgentEvent(systemId, undefined, input), /Invalid agent key/);
   }
