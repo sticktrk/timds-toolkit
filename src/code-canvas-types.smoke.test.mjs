@@ -73,6 +73,20 @@ export async function enableRecruitment(portalUrl: string, systemId: string, key
   await runHostedCommand("agent-append", { portalUrl, systemId, agent: { event } });
 }
 
+export async function checkTeam(portalUrl: string, systemId: string, key: string, eventId: string) {
+  const options = { portalUrl, systemId, agent: { key } };
+  const status = await runHostedCommand("agent-status", options);
+  const archivedBy: string | undefined = status.archivedBy;
+  const management: boolean | undefined = status.team?.management;
+  const tools = await runHostedCommand("agent-tools", options);
+  const contactSummary: true | undefined = tools.contactSummary;
+  const event = { eventId, kind: "team_management", body: "off" } as const;
+  await runHostedCommand("agent-append", { portalUrl, systemId, agent: { key, event } });
+  // @ts-expect-error Management changes must name the agent.
+  await runHostedCommand("agent-append", { portalUrl, systemId, agent: { event } });
+  return { archivedBy, management, contactSummary };
+}
+
 export async function answerClient(portalUrl: string, systemId: string, key: string, eventId: string, body: string) {
   const status = await runHostedCommand("agent-status", { portalUrl, systemId, agent: { key } });
   const paused: boolean = status.paused;

@@ -456,9 +456,11 @@ Client managers cannot recruit or be recruited.
 4. Check the lead's `agent log --json`. Match `refs.recruitSeq` on
    `recruit_result` to the `recruit` event's `seq`. Only one request can be pending.
    For `data.outcome: "started"`, verify the recruit's own status and wake
-   log for the work it did. A `refused` result frees the allowance but can
+   log for the work it did. The initial charter and automatic start name
+   the lead in `data.recruitedBy`. A `refused` result frees the allowance but can
    leave a paused agent registered. Check `agent list` and its log before
-   retrying. Deleted keys stay reserved.
+   requesting a new start. Restoring permission leaves a refusal in place.
+   Deleted keys stay reserved.
 
 Set the limit to zero to prevent new requests. A start already authorized
 can finish. Existing teammates keep their schedules.
@@ -474,7 +476,8 @@ On supporting hosts, owners can delegate through Studio or the
 [REST event endpoint](#session-api-version-1) on the managing agent.
 Send a fresh `eventId`, `apiVersion: 1`, `kind: "team_management"` and
 `body: "on"` or `"off"`. Omit `voice` and `delivery`. The change leaves
-wakes, holds and recruitment limits alone. Check `team.management` in
+wakes, holds and recruitment limits alone. In `runHostedCommand("agent-append", …)`,
+provide `agent.key` even if the system has only one agent. Check `team.management` in
 `timds agent status --agent KEY --json`.
 
 The manager can archive ordinary teammates on the same Design System,
@@ -486,7 +489,10 @@ its own archives. It cannot override another pause or lift a hold.
 In the manager's `agent log --json`, match `refs.requestSeq` on each
 `team_result` to the `seq` of its `archive` or `restore` request.
 Check `data.key` and `data.outcome`
-(`archived`, `restored` or `refused`). The owner can use `timds agent resume`
+(`archived`, `restored` or `refused`). A refused request stays refused after
+a permission change. Check the teammate's current state with `timds agent status`.
+It names the agent responsible for an archive and quotes the pause reason.
+The owner can use `timds agent resume`
 on an archived teammate even after revoking management. Restoring can
 start billable work.
 
@@ -499,8 +505,17 @@ or the [REST endpoint](#session-api-version-1). Set `enabled` to `false` to
 revoke access. Check `timds agent tools --agent KEY --json` for
 `contactSummary: true`. The field is absent when access is off or unsupported.
 
-The agent can filter by form, submission page or the visitor's first
-landing page when they consented to analytics.
+Only the agent can read these totals during a wake. It can combine
+filters, and each submission must match all of them.
+
+- `form` matches the saved form ID. If the form supplied no valid ID,
+  use its exact POST path, such as `/contact`.
+- `page` matches the page that submitted the form. Use it to distinguish
+  pages that post to the same path.
+- `landing` matches the visitor's first landing page with analytics consent.
+
+For `page` and `landing`, use absolute URLs without a query or fragment.
+Preserve trailing slashes. Missing attribution cannot match a landing filter.
 Count saved submissions separately from webhook deliveries. The permission
 provides neither contact details nor delivery controls.
 

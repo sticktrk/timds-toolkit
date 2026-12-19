@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- On TimDS Cloud, `timds agent status` names the agent that archived
+  a teammate and quotes pause reasons. The hosted client requires
+  `agent.key` for team management changes. TypeScript now describes
+  `archivedBy`, `team.management` and `contactSummary`. The hosted skills
+  explain how to check [contact totals](docs/timds-cloud.md#site-contact-totals)
+  for a form without an ID.
+
 - The TimDS Cloud guide, agent skill and `timds agent --help` explain
   [timer routing and temporary workers](docs/timds-cloud.md#timer-models-and-temporary-workers)
   and how to read [estimated model spend](docs/timds-cloud.md#estimated-model-spend)

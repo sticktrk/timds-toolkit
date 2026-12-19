@@ -431,7 +431,18 @@ test("client manager commands keep the ordinary agent selected and relay words a
   assert.deepEqual(only.requests.map(entry => entry.method), ["GET"]);
 });
 
-test("the hosted API requires a key for client events and recruitment grants", async t => {
+test("agent status distinguishes a teammate archive from a self-pause", async t => {
+  const agentStatus = { ...status, paused: true, pausedBy: "agent", archivedBy: "lead", pausedReason: "Done.\nNext wake: now" };
+  const { run } = await fixture(t, { agentStatus });
+  const archived = (await run(["status", "--agent", "main"])).stdout;
+  assert.match(archived, /^State: .*archived by lead/m);
+  assert.doesNotMatch(archived, /^Next wake: now/m);
+  assert.equal(JSON.parse((await run(["status", "--json"])).stdout).pausedReason, agentStatus.pausedReason);
+  delete agentStatus.archivedBy;
+  assert.match((await run(["status"])).stdout, /^State: paused by the agent/m);
+});
+
+test("the hosted API requires a key for client events and team permissions", async t => {
   const { portal, directory, requests } = await fixture(t);
   const options = { portalUrl: portal, systemId, root: directory, token: "synthetic-api-token" };
   const host = createHostProvider({ url: portal, token: options.token });
@@ -441,7 +452,8 @@ test("the hosted API requires a key for client events and recruitment grants", a
   const note = { eventId: randomUUID(), kind: "note", voice: "client", body: "Tuesday works." };
   const receipt = { eventId: randomUUID(), kind: "sent", refs: { messageSeq: 3 } };
   const grant = { eventId: randomUUID(), kind: "team_limit", body: "1" };
-  for (const input of [note, receipt, grant]) {
+  const management = { eventId: randomUUID(), kind: "team_management", body: "on" };
+  for (const input of [note, receipt, grant, management]) {
     await assert.rejects(append(input), /agent\.key/);
     await assert.rejects(host.appendAgentEvent(systemId, undefined, input), /Invalid agent key/);
   }
@@ -454,6 +466,9 @@ test("the hosted API requires a key for client events and recruitment grants", a
   assert.deepEqual(requests.slice(1).map(row => row.path), [
     `${base}/agents/liaison/events`, `${base}/agents/liaison/events`, `${base}/agents`, `${base}/agents/main/events`,
   ]);
+  await append(management, "main");
+  assert.equal(requests.at(-1).path, `${base}/agents/main/events`);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, ...management });
 });
 
 test("manager reads distinguish owner counts and an unavailable default charter", async t => {

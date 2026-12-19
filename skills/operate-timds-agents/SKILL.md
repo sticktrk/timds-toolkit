@@ -228,8 +228,10 @@ Client managers cannot recruit or be recruited.
    the lead schedule a check for the result.
 4. In the lead's log, match `refs.recruitSeq` on `recruit_result` to the
    `recruit` sequence. For `data.outcome: "started"`, check the recruit's
-   own status and first wake before reporting progress. For `"refused"`,
-   the allowance returns. Look for a paused registration before retrying.
+   own status and first wake before reporting progress. The first charter
+   and automatic start name the lead in `data.recruitedBy`. A refusal
+   returns the allowance and stays final if access returns. Look for a
+   paused registration before requesting another start.
    Deleting an agent reserves its key permanently.
 
 Zero stops new requests. An authorized start can still finish. Existing
@@ -249,13 +251,19 @@ the named ordinary agent. These are separate from recruitment.
   managers or client managers, override other pauses or lift holds.
   Archiving stops runs and preserves the agent's history and slot.
   In `log --json`, match `archive` or `restore`
-  to `team_result` by `refs.requestSeq` and check `data.outcome`. The owner
+  to `team_result` by `refs.requestSeq` and check `data.outcome`. A refusal
+  stays final. Check the teammate's `status` for who archived it. The owner
   can resume an archived teammate even after revoking management.
 - For site contact totals use the host's `set_agent_contact_summary` MCP
   tool with `systemId`, `agent` and `enabled`. Set `enabled` to `false` to revoke.
   Verify `contactSummary: true` in `timds agent tools --agent KEY --json`
   when granted. This permits reading saved submission and webhook totals
   for the agent's own site without contact details or delivery controls.
+  Only a wake can read the counts. Ask the agent to filter by the exact
+  form ID or, if absent or invalid, the POST path such as `/contact`.
+  Use `page` for the submission page and `landing` for a first visit with
+  analytics consent. Use absolute page URLs without queries or fragments
+  and preserve trailing slashes. All supplied filters must match.
 
 ## The secrets rule
 

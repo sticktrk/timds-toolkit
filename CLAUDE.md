@@ -99,6 +99,9 @@ branch: `version`, `run`, `init`, the hosted session set (`start`, `pull`,
 Use `note|answer --as client` for client words, `note --as client --ask SEQ`
 for a late reply and `sent SEQ` for a delivery receipt. Each requires
 `--agent KEY` and leaves failure holds in place. On supporting hosts,
+`status` identifies the agent that archived a teammate and quotes pause reasons.
+`runHostedCommand("agent-append", …)` requires `agent.key` for both
+`team_limit` and `team_management`.
 `status --json` and `log --json` include [estimated model spend](docs/timds-cloud.md#estimated-model-spend)
 for the parent and its temporary workers),
 `agent team-limit N --agent KEY` (sets an ordinary agent's lifetime
