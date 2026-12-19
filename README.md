@@ -1509,7 +1509,13 @@ effort also apply to designer Requests, toolkit repairs and follower updates.
 agent can recruit over its lifetime (0–24, default 0). The key is required.
 Recruits start automatically, can publish and can incur charges. Check
 `timds agent status` for usage and the limit. Setting the limit to zero
-leaves existing teammates running. Pause them individually to stop them.
+leaves existing teammates running.
+
+On supporting hosts the owner can separately allow an agent to
+[archive and restore teammates](docs/timds-cloud.md#delegating-team-management)
+or [read site contact totals](docs/timds-cloud.md#site-contact-totals).
+An archive stops runs and keeps the agent's work. Check `archivedBy` in
+`timds agent status --json` to see which agent archived it.
 
 On hosts with the [agent family tree](docs/timds-cloud.md#agent-family-tree),
 an agent can inherit charter sections, a soul, a model and an effort from a

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- TimDS Cloud guidance covers [teammate archives](docs/timds-cloud.md#delegating-team-management)
+  and [site contact totals](docs/timds-cloud.md#site-contact-totals).
+  Use `timds agent status --json` to distinguish an archive from a self-pause.
+
 - On TimDS Cloud hosts with [teammate creation](docs/timds-cloud.md#delegating-teammate-creation),
   `timds agent team-limit N --agent KEY` sets how many teammates an ordinary
   agent may recruit. `timds agent status` shows usage and the limit.
