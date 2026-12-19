@@ -318,7 +318,9 @@ publications and outside services for effects before retrying.
 ### Estimated model spend
 
 On supporting hosts, read the latest estimate without waking the agent.
-Use the same host, system and agent for the history.
+Use the same host, system and agent for the history. The TypeScript client
+from `@dtconcepts/timds/hosted` exposes these optional fields through
+`agentStatus(id, key)` and `agentEvents(id, key)`.
 
 ```sh
 timds agent status --agent tokens --system-id example/core --portal-url https://host.example.com --json
@@ -359,8 +361,10 @@ use `spend.direct` for the parent and each `spend.assignments[]` entry's
 own `model` and `spend` for that worker. Each entry also gives its `index`,
 `outcome` and, when available, `kind`. A worker still `running` at wake end
 becomes `interrupted`. A null worker receipt leaves the total partial.
-Preparation and review belong to the parent. Without a split, use the
-wake's own receipt.
+Preparation and review belong to the parent. When `incompleteSplit` is
+true, the host could not recover the full breakdown. Keep the known
+subtotals and report the gap. Without a breakdown, count the wake
+once and leave any mixed usage unallocated.
 
 For one task, read `cost` once on the open task in status or on its
 `task`, `closed` or attributed `wake_ended` log entry. The same totals
@@ -374,7 +378,10 @@ For a report without private message bodies, the [REST API](#session-api-version
 offers an owner read at `GET /api/timds/design-systems/:id/agents/:key/spend`.
 It returns `wakes` in ascending end-event sequence. Each row includes
 `seq`, `at`, `trigger`, `peer`, `attempt`, `model`, `effort`, `outcome`,
-`modelErrorKind`, `empty`, `durationMs`, `taskSeq` and `spend`. Optional
+`modelErrorKind`, `empty`, `durationMs`, `taskSeq` and `spend`. An
+`attempt` above 1 follows a counted failure. `deferredRetry: true` marks a
+retry after a deferral even if the attempt is still 1. Older histories can
+lack this marker. The optional filter
 `since=2026-12-01T00:00:00.000Z` includes wakes ending at or after that UTC
 time. Keep it fixed across pages. Use `limit` from 1 to 500 (default 100).
 While `hasMore`, set `after` to the last row's `seq`. Jumping to

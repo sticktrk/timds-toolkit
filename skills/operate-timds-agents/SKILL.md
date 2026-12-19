@@ -600,7 +600,8 @@ An older host leaves some of these lines out.
 4. For a split by model or provider, use `spend.direct` for the parent and
    each `spend.assignments[]` entry's model, kind when known, outcome and
    own spend. The wake total already includes these amounts. Without a
-   split use the wake receipt once.
+   split use the wake receipt once. If `incompleteSplit` is true, leave
+   any unallocated usage out of model subtotals and report the gap.
 5. For one task, read `cost` once on the open task or its `task`, `closed`
    or attributed `wake_ended` entry. Only successful wakes naming it via
    `refs.taskSeq` count. Compare `measuredWakes` and `pricedWakes` with
@@ -608,7 +609,9 @@ An older host leaves some of these lines out.
    `pricedWakes`. Missing measurements make token totals unavailable.
 
 To find savings, compare cost per verified result. Match `wake_started`
-by `wakeId` for the trigger and attempt. A stream wake with `data.peer`
+by `wakeId` for the trigger and attempt. Check `data.deferredRetry` as
+well as attempts above 1. A retry after a rate limit can still have
+attempt 1. Older logs can omit the marker. A stream wake with `data.peer`
 set to true came from a peer message. Check failures by
 `data.modelError.kind`, retries, empty wakes and unassigned work. Those
 groups can overlap. Compare `usd.input`, `usd.cacheRead`, `usd.cacheWrite`

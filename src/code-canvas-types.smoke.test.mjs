@@ -91,6 +91,21 @@ export function dispatch<C extends string>(command: C, options: HostedCommandOpt
   return runHostedCommand(command, options);
 }
 
+export async function readSpend(portalUrl: string, systemId: string, key: string, token: string) {
+  const host = createHostProvider({ url: portalUrl, token });
+  const status = await host.agentStatus(systemId, key);
+  const current: number | undefined = status.wake?.spend?.usd?.low;
+  const worker = status.lastWake?.spend?.assignments?.[0];
+  const workerHigh: number | undefined = worker?.spend?.usd?.high;
+  const task = status.openTasks?.[0].cost;
+  const priced: number | undefined = task?.pricedWakes;
+  const total: number | undefined = task?.usd?.high;
+  const page = await host.agentEvents(systemId, key);
+  const latest = page.events.findLast(event => event.kind === "wake_ended");
+  const partial: boolean | undefined = latest?.data?.spend?.partial;
+  return { current, workerHigh, priced, total, partial };
+}
+
 export async function publishTree(portalUrl: string, systemId: string, key: string, token: string) {
   const host = createHostProvider({ url: portalUrl, token });
   const { tree, current } = await runHostedCommand("agent-tree", { portalUrl });
