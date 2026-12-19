@@ -2494,7 +2494,8 @@ ${STREAM_USAGE}
   delete, fleet, inbox, settings) and reads and writes one agent's private
   log, chosen with --agent KEY (without it, the sole ordinary agent):
   status, log, notes, tasks, standing instructions, answers, charter, model,
-  effort, pause, resume, redaction and outside tools. create --role client
+  effort, pause, resume, redaction and outside tools. team-limit N requires
+  --agent KEY and sets a lifetime recruitment limit. create --role client
   adds a read-only client manager. Pass --agent KEY for its client notes,
   answers and sent receipts. The host allows these commands to
   its administrators today. agent --help describes each command.

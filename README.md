@@ -1479,8 +1479,9 @@ If the receipt includes `submission.publicationId`, run the returned
 `checkCommand` to follow that release and skip manual publication.
 
 **[System agents](docs/timds-cloud.md#operating-system-agents).** A host
-administrator can manage up to 25 agents per Design System. Each starts
-paused and has a private log. Use `timds agent list --system-id ID` and
+administrator can manage up to 25 agents per Design System. Each has a
+private log. Agents you create with `timds agent create` start paused.
+Use `timds agent list --system-id ID` and
 `timds agent status --system-id ID --agent KEY --json` to check existing
 work before requesting a wake. `timds agent list|create|delete|rename` manages them, and
 `timds agent status|snapshot|log|note|task|withdraw|standing|lift|answer|sent|charter|model|effort|species|pause|resume|redact` reads
@@ -1491,8 +1492,8 @@ or withdrawn. An open task alone does not schedule a wake. `timds agent
 standing TEXT` gives an instruction shown at every wake until `timds agent
 lift SEQ` ends it. Withdrawal and lifting need `--yes` off a terminal.
 `timds agent inbox` lists agents awaiting an owner answer across systems.
-`--agent KEY` names the agent. Without it a command selects the system's
-sole ordinary agent, ignoring any client manager, or stops if it cannot choose.
+`--agent KEY` names the agent. When this flag is optional and omitted, the
+CLI selects the system's sole ordinary agent or stops if it cannot choose.
 To retry an owner log append, pass the same `--agent KEY`, `--event-id UUID` and content
 to the same system and host. The agent records the event once. A note,
 task, withdrawal, standing instruction, lift, answer or charter requests an
@@ -1502,6 +1503,13 @@ administrators can use `timds agent settings` to read or change the soul,
 model, reasoning effort and wake bounds for every system agent; an agent's
 own model or effort, and then its species', take precedence. The model and
 effort also apply to designer Requests, toolkit repairs and follower updates.
+
+**[Teammate creation](docs/timds-cloud.md#delegating-teammate-creation).**
+`timds agent team-limit N --agent KEY` sets how many teammates an ordinary
+agent can recruit over its lifetime (0–24, default 0). The key is required.
+Recruits start automatically, can publish and can incur charges. Check
+`timds agent status` for usage and the limit. Setting the limit to zero
+leaves existing teammates running. Pause them individually to stop them.
 
 On hosts with the [agent family tree](docs/timds-cloud.md#agent-family-tree),
 an agent can inherit charter sections, a soul, a model and an effort from a

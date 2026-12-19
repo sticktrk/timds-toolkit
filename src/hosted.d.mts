@@ -168,6 +168,8 @@ type AgentStatus = HostResponse & {
   latestSeq: number;
   charter?: { source?: "own" | "default"; seq: number | null; at: string | null; text: string | null } | null;
   openAsks?: Array<{ seq: number; at: string; body: string | null; to?: "owner" | "client" }>;
+  /** Lifetime recruitment allowance. Usage includes pending requests and all successful recruits. Absent for client managers and older hosts. */
+  team?: { used: number; limit: number };
   model?: AgentChoice;
   effort?: AgentChoice;
   /** null for an agent without a species; an older host omits it. */
@@ -183,9 +185,9 @@ type AgentStatus = HostResponse & {
 };
 type AgentResponse = HostResponse & { sourceId: string; agent: HostAgent };
 type AgentEventInput = { eventId: string; kind: string; body?: string; refs?: HostObject; voice?: "coordinator" | "client"; delivery?: "now" | "later" };
-/** Only ordinary writes can use automatic agent selection. */
+/** Client writes and recruitment grants require an explicit agent key. */
 type AgentAppendInput<E extends AgentEventInput> = { event: E } &
-  (E extends { voice: "client" } | { kind: "sent" } ? { key: string } : { key?: string });
+  (E extends { voice: "client" } | { kind: "sent" | "team_limit" } ? { key: string } : { key?: string });
 // Keep generic command dispatchers callable. Literal writes must match their
 // specific overloads instead of falling through to the optional options below.
 type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
