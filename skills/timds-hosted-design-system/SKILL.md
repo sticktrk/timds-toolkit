@@ -406,11 +406,16 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   original task number for `withdraw` and the standing or kept note
   number for `lift`. Use `--yes` on `withdraw`, `lift`, `redact` or
   `delete` only for the exact action requested.
-- `timds agent model` and `timds agent effort` show effective choices.
-  A value overrides the next wake and `--clear` restores inheritance.
-  These writes alone do not schedule a run. `tools` shows outside
-  servers and the gateway policy. Owner tool calls can change outside
-  systems even while paused.
+- `timds agent model` and `timds agent effort` show configured choices.
+  A value sets an override and `--clear` restores inheritance. Neither
+  schedules a run. A timer wake can use a cheaper model. Check
+  `wake_ended.data.model` in the JSON log to see which model ran.
+- On supporting hosts, read `wake.spend` and `lastWake.spend` in
+  `timds agent status --json`. The estimate includes temporary workers
+  chosen by the parent. Flag partial or missing costs. See
+  `operate-timds-agents` for per-assignment estimates and task totals.
+- `tools` shows outside servers and the gateway policy. Owner tool calls
+  can change outside systems even while paused.
 - Use `timds agent inbox`, `fleet`, `settings` or `tree` with
   `--portal-url "__HOST_ORIGIN__"` alone for host-wide reads. A settings
   change affects other agents and can affect designer Requests; a tree
