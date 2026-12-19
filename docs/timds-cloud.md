@@ -304,8 +304,9 @@ and add `timds:write` for writes.
 | `team.management` | Whether the owner has [delegated team management](#delegating-team-management). Older hosts omit this field. |
 | `team.used`, `team.limit` | Count pending and successful recruits against this agent's lifetime limit. Client managers and older hosts omit `team`. |
 | `wake` | A non-null value means a run is in flight. `wake.progress` is temporary. The plain status line “State: running” means unpaused. |
+| `wake.spend`, `lastWake.spend` | [Estimated model spend](#estimated-model-spend) so far and for the last finished wake, when available. |
 | `tasksWithoutNextWake` | Open work has no timer. Check the current wake, asks, pending owner entries and `listen` rules before requesting follow-up. |
-| `held` | Three counted failures stopped retries, or one wake whose last model call failed with an `auth` or `not_found` model error (`lastWake.modelError`). Inspect `lastWake`, `failures.retryAt` and `wake_ended`. Fix the cause and add an authorized owner note without `--later` (with `--as coordinator`, add `--now`). Client messages, delivery receipts and changes to keys or host settings leave the hold in place. |
+| `held` | Three counted failures stopped retries, or one wake whose last parent model call failed with an `auth` or `not_found` model error (`lastWake.modelError`). Inspect `lastWake`, `failures.retryAt` and `wake_ended`. Fix the cause and add an authorized owner note without `--later` (with `--as coordinator`, add `--now`). Client messages, delivery receipts and changes to keys or host settings leave the hold in place. |
 | `snapshotNotSaved` | The host rejected a replacement. Inspect the last saved snapshot and the wake receipt. Check for lost work before repeating an action. |
 
 After a successful wake, verify `nextWake.at` and `listen` for recurring
@@ -313,6 +314,112 @@ work. The agent chooses these. New owner entries normally prompt a wake.
 Model and effort overrides apply from the next wake. An open task or ask
 alone gives no schedule. A pause can interrupt work. Check sessions,
 publications and outside services for effects before retrying.
+
+### Estimated model spend
+
+On supporting hosts, read the latest estimate without waking the agent.
+Use the same host, system and agent for the history.
+
+```sh
+timds agent status --agent tokens --system-id example/core --portal-url https://host.example.com --json
+timds agent log --agent tokens --system-id example/core --portal-url https://host.example.com --json
+```
+
+In status, check `lastWake.endedAt`, `lastWake.outcome` and
+`lastWake.spend.usd`. A future `nextWake.at` adds no charge now. If a wake
+is running, report `wake.spend` separately. Its cumulative estimate can
+lag behind the work. Replace it on each poll.
+
+For a period, count each `wake_ended` in the [log](#agent-identity-and-private-log)
+once by its end time `at`. Sum `data.spend.usd.low` and `high` separately.
+Include retries, failures, empty wakes and wakes without a task. The last
+wake in status repeats a log entry. Report how many wakes had a price,
+how many lacked one and how many were partial. These estimates cover model
+tokens only. Provider invoices can differ, and hosting and outside tools
+can cost extra.
+
+| Receipt | How to read it |
+| --- | --- |
+| `pricing: "pi"` | Per-response rates at run time. The low and high estimates agree. |
+| `pricing: "catalog"` | The host uses current rates for recorded model and token totals, including older wakes. The low estimate prices input other than cache reads at the base rate. A zero write component here means the split is unknown. The high estimate allows for short cache writes and possible higher request tiers. |
+| `pricing: "unpriced"` or missing `spend` | Cost is unknown. `usd` is null for unpriced usage. Zero input and output together mean no measured tokens, even when call counts are present. |
+| `partial: true` | A measurement or price can be missing, or work may have stopped early. Include known amounts and label the subtotal incomplete. |
+
+To see what drove the cost, compare `usd.input`, `usd.cacheRead`,
+`usd.cacheWrite` and `usd.output`. They add up to `usd.low`.
+`inputTokens` includes `cachedInputTokens` (reads) and `cacheWriteTokens`.
+`cacheWrite1hTokens` counts a subset of writes. `outputTokens` includes
+`reasoningTokens` when reported.
+Where reported, `modelCalls` includes retries, `failedCalls` counts failed
+calls and `tools` counts requests regardless of success.
+
+For [temporary workers](#timer-models-and-temporary-workers), the wake
+total already includes measured assignments. To split by model or provider,
+use `spend.direct` for the parent and each `spend.assignments[]` entry's
+own `model` and `spend` for that worker. Each entry also gives its `index`,
+`outcome` and, when available, `kind`. A worker still `running` at wake end
+becomes `interrupted`. A null worker receipt leaves the total partial.
+Preparation and review belong to the parent. Without a split, use the
+wake's own receipt.
+
+For one task, read `cost` once on the open task in status or on its
+`task`, `closed` or attributed `wake_ended` log entry. The same totals
+repeat. Only successful wakes with a matching `refs.taskSeq` count.
+Compare `measuredWakes` and `pricedWakes` with `wakeCount`. Missing
+measurements make token totals null. `usd` sums known estimates, including
+workers, and is null if there are attributed wakes but none has a price.
+`partialWakes` and `pricedWakes` can overlap. Check `partial` for gaps.
+
+For a report without private message bodies, the [REST API](#session-api-version-1)
+offers an owner read at `GET /api/timds/design-systems/:id/agents/:key/spend`.
+It returns `wakes` in ascending end-event sequence. Each row includes
+`seq`, `at`, `trigger`, `peer`, `attempt`, `model`, `effort`, `outcome`,
+`modelErrorKind`, `empty`, `durationMs`, `taskSeq` and `spend`. Optional
+`since=2026-12-01T00:00:00.000Z` includes wakes ending at or after that UTC
+time. Keep it fixed across pages. Use `limit` from 1 to 500 (default 100).
+While `hasMore`, set `after` to the last row's `seq`. Jumping to
+`latestSeq` can skip wakes.
+
+### Timer models and temporary workers
+
+On supporting hosts, `status --json` shows the configured `model.effective`
+before timer routing. A wake triggered by `time` can use a cheaper model
+with the same effort, permissions and memory. An immediate owner event
+takes precedence over a due timer. Both `event` and `stream` keep the
+configured model. A deferred note can reach the agent on a timer.
+Read `wake.model` once selected. After the wake, check
+`wake_ended.data.model` or, when a receipt is available, `lastWake.model`.
+
+| Model | Timer uses | Worker choices when this model runs, default first |
+| --- | --- | --- |
+| `anthropic:claude-fable-5-2` | Sonnet 5.5 | Sonnet 5.5, Haiku 5.5, Opus 5.5 |
+| `anthropic:claude-opus-5-5` | Sonnet 5.5 | Sonnet 5.5, Haiku 5.5 |
+| `anthropic:claude-sonnet-5-5` | Same model | Haiku 5.5 |
+| `gpt-6.2-astra` | GPT-6.2 Sol | GPT-6.2 Sol, GPT-6 Luna |
+| `gpt-6-sol`, `gpt-6.1-sol`, `gpt-6.2-sol` | Same model | GPT-6 Luna |
+| Other models | Same model | None |
+
+The OpenAI names also accept an `openai:` prefix. Apply the timer column
+first. For example, a Fable agent on a timer runs Sonnet, so it can use
+Haiku. The agent chooses an offered model for each `delegate` assignment
+(`inspect`, `edit`, `verify` or `summarize`) or accepts the default.
+The worker starts with fresh context and no effort override. On these
+hosts the default is `medium` for known OpenAI reasoning models and the
+provider default for Claude.
+
+Up to four workers run one at a time during a wake. The parent waits,
+checks the result and decides what to publish or schedule. A worker can
+use the shell and image viewer with the parent's files and shell access.
+It has no delegation or direct MCP tools, separate log, schedule or team
+slot. Use [recruitment](#delegating-teammate-creation) for a continuing role.
+
+By default a worker can use all the time remaining for model work in the
+parent wake. A host can independently cap seconds per assignment, tool
+rounds per assignment or both. Each wake keeps the limits it started with.
+One round can run several tools. At `turn_limit` the final tools ran
+without another turn to report. Check for file changes and outside effects
+before repeating work after `turn_limit`, `timeout`, `failed` or
+`interrupted`.
 
 ### Delegating teammate creation
 
@@ -613,12 +720,14 @@ task and measured token use when available. Hosts that offer the
 extended status also report the last wake's outcome, its failure reason and
 step, the consecutive failure count, when a retry is due, the snapshot's file
 names and sizes, and the agent's principal id. Hosts with per-agent models
-add `Model:` and `Effort:` lines after `Charter:`: what the next wake uses
-and where it comes from, for example `Model: gpt-example (this agent's own,
+add `Model:` and `Effort:` lines after `Charter:` showing the configuration
+before [timer routing](#timer-models-and-temporary-workers) and its source,
+for example `Model: gpt-example (this agent's own,
 #12 2026-12-01T12:00:00.000Z)`, `Model: gpt-example (host default)` or
-`Effort: CLI default`, which means no effort is passed and the model CLI's
-own default applies. On a host with the agent family tree the source can
-also be the agent's species, and a `Species:` line gives the line of
+`Effort: CLI default`, which means the host has no explicit effort for
+this agent. On hosts with timer routing this selects `medium` for known
+OpenAI reasoning models and the provider default for Claude. On a host with the agent family tree the
+source can also be the agent's species, and a `Species:` line gives the line of
 species from the root and the tree version, or says the species could not
 be read. A `Last wake ran with` line then gives the tree version that wake
 used, when it had one, and its genome, a digest of the soul, charter, standing instructions, model and
@@ -626,24 +735,23 @@ effort it read. When the host could not read its host-wide settings, a
 value it cannot name shows as `unknown (the host default could not be
 read)`. An older host sends neither and the lines are left out.
 
-`model NAME` and `effort VALUE` choose the model and reasoning effort one
-agent wakes with, as an owner `model` or `effort` entry in its log. Without
+`model NAME` and `effort VALUE` set one agent's defaults before timer
+routing, as an owner `model` or `effort` entry in its log. Without
 a value they print the agent's own choice and what is in effect; against an
 older host that reports neither, they say so. `--clear` removes that one
 override. Run `status` to see what applies. Without a species each cleared
 choice falls back to the host setting independently. With a species, the
 agent's own model takes precedence, followed by its species' model and
 then the host model. An explicit agent effort always wins. Otherwise the
-effort follows the source of the model, with the model CLI's default when
+effort follows the source of the model, with the run's default when
 that source has no effort. The host checks the model
 name and the effort (one of `minimal`, `low`, `medium`, `high` and `xhigh`)
 and answers with its own message; the CLI keeps no list. The latest entry
 of each kind wins. A change applies from the agent's next wake and does not
 wake the agent. Like other owner entries it lifts a hold caused by repeated
 wake failures, so correcting a wrong model name lets the agent retry its
-pending work. Each `wake_ended` entry in `log` carries the `model` and
-`effort` that wake started with in its data (`effort: null` is the model
-CLI's default).
+pending work. Once selected, the actual parent `model` and `effort` appear in
+`wake_ended.data` in `log`. A null effort means no explicit override.
 
 `snapshot` prints each saved file's name, size and text. `--out DIR` writes
 the original text into `DIR`, creating the directory when there are files to
@@ -703,23 +811,22 @@ apply to every system agent on the host, and the soul to every agent whose
 species supplies none; the model and effort apply to every agent that has
 neither its own nor one from its species. The model and effort also apply to designer
 Requests, toolkit repairs and follower updates. Website authoring uses the
-host model and chooses its own effort. The effort has no default: unset, it
+host model and chooses its own effort. An unset host effort
 shows as `Effort: CLI default`, and a host that does not offer it gets no
 `Effort:` line. Use `--portal-url URL` to select the
 host. `--soul-file PATH` or `--soul-stdin`, `--model ID`, `--effort VALUE`,
 `--wake-min SECONDS` and `--wake-max SECONDS` change the corresponding
-settings, and `--clear-effort` returns the effort to the model CLI's own
-default. On a host without the effort setting, `--effort` and
+settings. `--clear-effort` removes the host effort override. On a host without the effort setting, `--effort` and
 `--clear-effort` stop before writing and say the host does not offer it. The command
 reads the current revision and sends one change carrying that revision.
 If another administrator saves a change in the meantime, the host refuses
 the write and the command says to run it again.
 
 `--json` prints the host's answer. For `log`, it combines events from every
-page. For `settings`, it includes the agent settings, revision, update time
-and API version. If the host has disabled system agents or lacks a requested
-route, the CLI reports that when you try to use it. The host checks the
-caller's administrator access.
+page. For `settings`, it includes the CLI-supported agent settings, revision,
+update time and API version. It omits temporary worker limits. If the host
+has disabled system agents or lacks a requested route, the CLI reports that
+when you try to use it. The host checks the caller's administrator access.
 
 ### Agent family tree
 
@@ -1434,6 +1541,7 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/design-systems/:id/agents/:key` | Agent status, including the last wake, snapshot metadata, `team` for ordinary agents and the agent's model and effort `{value,seq,at,effective}` when available |
 | GET | `/api/timds/design-systems/:id/agents/:key/snapshot` | Latest snapshot sequence, timestamps and file contents |
 | GET | `/api/timds/design-systems/:id/agents/:key/events?after=&limit=` | Agent log page `{events,latestSeq,hasMore}`, ascending |
+| GET | `/api/timds/design-systems/:id/agents/:key/spend?after=&limit=&since=` | [Estimated model spend](#estimated-model-spend) for ended wakes, `{wakes,latestSeq,hasMore}` via REST |
 | POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?}` for an owner kind. [`team_limit`](#delegating-teammate-creation) takes a decimal string. [`team_management`](#delegating-team-management) takes `"on"` or `"off"`. `model` and `effort` take an empty body to clear. |
 | POST | `/api/timds/design-systems/:id/agents/:key/events/:seq/redaction` | `{apiVersion:1}`; blank one entry's body |
 | GET | `/api/timds/design-systems/:id/agents/:key/tools` | Server configuration, key names, gateway policy and `contactSummary` when granted |

@@ -1485,9 +1485,18 @@ Use `timds agent list --system-id ID` and
 `timds agent status --system-id ID --agent KEY --json` to check existing
 work before requesting a wake. `timds agent list|create|delete|rename` manages them, and
 `timds agent status|snapshot|log|note|task|withdraw|standing|lift|answer|sent|charter|model|effort|species|pause|resume|redact` reads
-one agent's state and manages its log. `timds agent model NAME` and `timds agent effort VALUE` give one agent
-its own model and reasoning effort from its next wake, without waking it;
-`--clear` restores inheritance. Open tasks stay in `status` until closed
+one agent's state and manages its log. `timds agent model NAME` and `timds agent effort VALUE` set one agent's
+default model and effort without waking it. `--clear` restores inheritance.
+On supporting hosts, a [timer wake](docs/timds-cloud.md#timer-models-and-temporary-workers)
+can use a cheaper model. The running agent can choose a temporary worker
+for a single assignment without recruiting a teammate.
+
+Read [estimated model spend](docs/timds-cloud.md#estimated-model-spend) in
+`timds agent status --json` for the current and latest wakes, or in
+`timds agent log --json` for history. Wake estimates include temporary
+workers. Check for missing prices and partial receipts before adding costs.
+
+Open tasks stay in `status` until closed
 or withdrawn. An open task alone does not schedule a wake. `timds agent
 standing TEXT` gives an instruction shown at every wake until `timds agent
 lift SEQ` ends it. Withdrawal and lifting need `--yes` off a terminal.
@@ -1500,8 +1509,8 @@ task, withdrawal, standing instruction, lift, answer or charter requests an
 immediate wake. Use `--later` to leave it for the next wake. With
 `--as coordinator`, delivery defaults to `--later` unless you add `--now`. Host
 administrators can use `timds agent settings` to read or change the soul,
-model, reasoning effort and wake bounds for every system agent; an agent's
-own model or effort, and then its species', take precedence. The model and
+default model, reasoning effort and wake bounds for system agents.
+Check `status` for agent overrides and species inheritance. The model and
 effort also apply to designer Requests, toolkit repairs and follower updates.
 
 **[Teammate creation](docs/timds-cloud.md#delegating-teammate-creation).**

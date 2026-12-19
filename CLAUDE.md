@@ -98,7 +98,9 @@ branch: `version`, `run`, `init`, the hosted session set (`start`, `pull`,
 (`create --role client` adds a client manager, selected only by explicit key.
 Use `note|answer --as client` for client words, `note --as client --ask SEQ`
 for a late reply and `sent SEQ` for a delivery receipt. Each requires
-`--agent KEY` and leaves failure holds in place),
+`--agent KEY` and leaves failure holds in place. On supporting hosts,
+`status --json` and `log --json` include [estimated model spend](docs/timds-cloud.md#estimated-model-spend)
+for the parent and its temporary workers),
 `agent team-limit N --agent KEY` (sets an ordinary agent's lifetime
 recruitment limit from 0 to 24 without waking it. See
 [teammate creation](docs/timds-cloud.md#delegating-teammate-creation)),

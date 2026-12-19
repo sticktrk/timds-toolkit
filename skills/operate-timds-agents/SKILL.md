@@ -1,6 +1,6 @@
 ---
 name: operate-timds-agents
-description: Set up, start, check on and direct the agents of a Design System hosted on TimDS, as their owner, with the TimDS CLI. Create an agent, set its limit for recruiting teammates, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, assign its species and change the host's shared agent family tree, resume or pause it, inspect wakes, the fleet, inbox, log, snapshot and system stream, track work between agents, recover from failures, answer its questions, open or withdraw tasks, give or lift standing instructions, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
+description: Set up, start, check on and direct the agents of a Design System hosted on TimDS, as their owner, with the TimDS CLI. Create an agent, set its limit for recruiting teammates, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, assign its species and change the host's shared agent family tree, resume or pause it, inspect wakes, the fleet, inbox, log, snapshot and system stream, estimate model spend by wake, task and temporary worker, track work between agents, recover from failures, answer its questions, open or withdraw tasks, give or lift standing instructions, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
 ---
 
 # Operate a Design System's agents
@@ -394,8 +394,8 @@ every agent whose species supplies none. `--wake-min SECONDS` and
 `--wake-max SECONDS` bound future timers. `--model` also affects designer Requests, toolkit
 repairs, follower updates and website authoring. `--effort VALUE`
 sets the effort for those runs except website authoring, and
-`--clear-effort` returns it to the model CLI's own default. An agent's own
-model or effort, and then its species', take precedence over these.
+`--clear-effort` removes the host effort override. Check the agent's
+own choices and species before predicting what a wake will use.
 
 ## Choose its model and effort
 
@@ -411,7 +411,7 @@ suits design work. Change them only when the owner asks.
   With a species, the agent's model takes priority, followed by its species'
   model and then the host model. The agent's own effort always wins.
   Otherwise the effort follows the source of the model. An agent with a
-  species and its own model but no effort uses the model CLI's default.
+  species and its own model but no effort uses the run's default.
 - Effort is `minimal`, `low`, `medium`, `high` or `xhigh`. The host validates
   a model's name. Check the first wake to confirm the provider accepts it.
 - A change applies from the agent's next wake. It does not wake the agent
@@ -419,6 +419,38 @@ suits design work. Change them only when the owner asks.
 - A model or effort change lifts a hold caused by wake failures. When
   the log shows wakes failing on a wrong model name, correcting the model lets
   the agent retry its pending work.
+
+On supporting hosts, `model.effective` is the configuration before timer
+routing. A `time` wake uses Sonnet 5.5 for Fable 5.2 or Opus 5.5, and
+GPT-6.2 Sol for GPT-6.2 Astra. Other models and effort stay unchanged.
+An immediate owner entry takes priority over a timer. A deferred note can
+arrive on a timer. Both `event` and `stream` keep the configured model.
+Check `wake.model` once selected. After the wake, read
+`wake_ended.data.model` or, when a receipt is available, `lastWake.model`.
+
+## Scope a temporary assignment
+
+For a single check, edit or summary, give the parent agent the objective,
+allowed paths, constraints and checks. Ask it to verify the result.
+Where available, it can use `delegate` up to four times per wake, one
+worker at a time. A worker has fresh context, the parent's files and
+shell permissions, an image viewer and no direct MCP or delegation tools.
+It takes no team slot and has no independent schedule or log.
+
+The running model determines the choices. Fable 5.2 can use Sonnet 5.5
+by default, Haiku 5.5 for simple checks or Opus 5.5 for harder work.
+Opus can use Sonnet or Haiku, and Sonnet can use Haiku. GPT-6.2 Astra
+can use GPT-6.2 Sol or GPT-6 Luna. GPT-6, 6.1 and 6.2 Sol can use Luna.
+The parent picks from the offered models for each assignment. Workers
+use `medium` on known OpenAI reasoning models and the provider default
+on Claude.
+
+Leave time for the parent to review. By default each worker can use all
+the time left for model work in the wake. A host can cap seconds and
+tool rounds independently per assignment. `timds agent settings --json` omits these limits.
+At `turn_limit` the final round's tools ran without a further turn to
+report. For that outcome, `timeout`, `failed` or `interrupted`, check files
+and outside effects before retrying.
 
 ## Change shared instructions
 
@@ -534,16 +566,55 @@ timds agent task 'Review the latest submission and report missing alt text.' --a
   questions and listen rules before concluding that work is stuck.
 - `Species` gives the line of species from the root and the tree version,
   or says the species could not be read.
-- `Model` and `Effort` follow `Charter` and say what the next wake uses and
-  where it comes from: `this agent's own` with the event that set it, its
-  species, or `host default`. `Effort: CLI default` means no effort is
-  passed and the model CLI's own default applies. `unknown (the host default could not be
+- `Model` and `Effort` follow `Charter` and show the configuration before
+  timer routing. The source can be `this agent's own` with the event that
+  set it, its species, or `host default`. `Effort: CLI default` means the
+  host has no explicit effort for this agent. `unknown (the host default could not be
   read)` means the host could not read its host-wide settings.
 - `Last wake ran with` gives the tree version that wake used and its genome, a digest
   of the soul, charter, standing instructions, model and effort it read. A
   different genome on a later wake means one of those changed.
 
 An older host leaves some of these lines out.
+
+## Estimate model spend
+
+1. Read `timds agent status --json` with the selected host, system and
+   agent. Report `lastWake.endedAt`, outcome, actual model and
+   `lastWake.spend.usd.low` through `high`. A future `nextWake.at` adds no
+   cost now. For work in flight, report `wake.spend` separately. Replace
+   that cumulative reading on each poll.
+2. For a period, page through `timds agent log --json` as in “Follow one
+   task”. Use each `wake_ended` once by its end time `at`, including
+   failures and wakes without tasks. Sum `data.spend.usd.low` and `high`
+   separately. Status repeats the latest result. For several agents,
+   report the time window, coverage and any missing agents or pages.
+3. Count priced wakes, missing receipts, null `usd` and `partial` receipts.
+   Include known amounts from partial receipts and flag the gap. Missing
+   prices are unknown. Zero input and output together mean unmeasured
+   tokens even if calls are counted. `pricing: "pi"` uses run-time rates.
+   `"catalog"` estimates from recorded totals at current rates, with a
+   range for unknown cache writes and possible higher request tiers.
+   These model estimates exclude hosting and outside tool fees. Provider
+   invoices can differ.
+4. For a split by model or provider, use `spend.direct` for the parent and
+   each `spend.assignments[]` entry's model, kind when known, outcome and
+   own spend. The wake total already includes these amounts. Without a
+   split use the wake receipt once.
+5. For one task, read `cost` once on the open task or its `task`, `closed`
+   or attributed `wake_ended` entry. Only successful wakes naming it via
+   `refs.taskSeq` count. Compare `measuredWakes` and `pricedWakes` with
+   `wakeCount`. `usd` sums known estimates. `partialWakes` can overlap
+   `pricedWakes`. Missing measurements make token totals unavailable.
+
+To find savings, compare cost per verified result. Match `wake_started`
+by `wakeId` for the trigger and attempt. A stream wake with `data.peer`
+set to true came from a peer message. Check failures by
+`data.modelError.kind`, retries, empty wakes and unassigned work. Those
+groups can overlap. Compare `usd.input`, `usd.cacheRead`, `usd.cacheWrite`
+and `usd.output` at the low estimate. A zero catalog write component means the
+split is unknown. `modelCalls`, `failedCalls` and `tools` show activity.
+Tool counts alone cannot price a command.
 
 ## Why it woke or stopped
 
@@ -561,7 +632,7 @@ An older host leaves some of these lines out.
 - Read `lastWake`, `failures.retryAt` and the `wake_ended` event for that
   `wakeId`. Failed, timed-out and refused runs count toward a hold after
   three, with 60 then 120 seconds of backoff. A lost wake does not count.
-  When the run's last model call failed, `lastWake.modelError.kind` in
+  When the parent's last model call failed, `lastWake.modelError.kind` in
   `status --json` decides instead: `limited`, `server` and `network` are
   not counted and are retried by the host, at most an hour apart;
   `auth` and `not_found` hold the agent at once. Correct the model name
@@ -576,9 +647,7 @@ An older host leaves some of these lines out.
   separately. `timds agent redact SEQ` blanks a body, leaving references,
   state and any copies elsewhere intact.
 - Where resolved, `wake_ended.data.model` and `effort` describe that run.
-  A null effort selects the model CLI default. Task totals cover attributed
-  successful wakes. Compare `cost.measuredWakes` with `cost.wakeCount`.
-  Missing measurements make token totals unavailable.
+  A null effort means no explicit override.
 
 ## Trace the system stream and handoffs
 

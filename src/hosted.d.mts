@@ -138,7 +138,7 @@ type AgentTaskCost = {
   cachedInputTokens: number | null;
   outputTokens: number | null;
 };
-/** An agent's own model or effort (value), the owner event that last set or cleared it, and what applies: value, else its species', else the host-wide setting, else null. source names which; an older host omits it. */
+/** The agent's own choice (value), the event that set or cleared it and the configured value (effective) before timer routing. An explicit effort wins. Otherwise effort follows the model source for agents with a species, or the host setting for agents without one. Older hosts can omit source. */
 type AgentChoice = { value: string | null; seq: number | null; at: string | null; effective: string | null; source?: "agent" | "species" | "host" | null };
 /** An agent's species: the active tree version, the line from the root, the inherited sections and their text. When the tree cannot be read, every field but key is null. */
 type AgentSpecies = {
