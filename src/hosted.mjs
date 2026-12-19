@@ -612,8 +612,10 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
     if (command === "agent-create") return await host.createAgent(system, { key, name, role });
     if (command === "agent-delete") return await host.deleteAgent(system, key);
     if (command === "agent-rename") return await host.renameAgent(system, key, { name });
-    // A recruitment grant always names its recipient, even on a one-agent system.
-    if (key === undefined && command === "agent-append" && event?.kind === "team_limit") throw new Error("Provide agent.key to select the recruiting agent.");
+    // Always name the agent receiving a team permission, even on a one-agent system.
+    if (key === undefined && command === "agent-append" && ["team_limit", "team_management"].includes(event?.kind)) {
+      throw new Error("Provide agent.key to select the agent whose team permissions will change.");
+    }
     // Discovery selects an ordinary agent. Never send client text or receipts there.
     if (key === undefined && (role === "client" || (command === "agent-append" && (event?.voice === "client" || event?.kind === "sent")))) {
       throw new Error("Provide agent.key to select the client manager.");

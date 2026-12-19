@@ -102,7 +102,7 @@ type AgentServer = { name: string; url: string; key: string; tools?: string[] };
 /** An agent's use of the host's tool gateway. execute cannot be combined with pathPrefixes. */
 type AgentGatewayPolicy = { enabled: boolean; execute?: boolean; pathPrefixes?: string[] };
 /** gateway is present while the host offers the tool gateway, or while this agent is still opted in. */
-type AgentToolsResponse = HostResponse & { sourceId: string; servers: AgentServer[]; keys: { name: string; updatedAt: string }[]; gateway?: AgentGatewayPolicy };
+type AgentToolsResponse = HostResponse & { sourceId: string; servers: AgentServer[]; keys: { name: string; updatedAt: string }[]; gateway?: AgentGatewayPolicy; contactSummary?: true };
 type SignalOptions = { signal?: AbortSignal };
 type CurrentSubmissions = HostResponse & {
   /** Whether this principal may publish manually. */
@@ -196,12 +196,14 @@ type AgentStatus = HostResponse & {
   agent?: HostAgent;
   paused: boolean;
   pausedBy: "default" | "owner" | "agent" | null;
+  /** Key of the managing agent for the current archive. Absent for a self-pause. */
+  archivedBy?: string;
   pausedReason: string | null;
   latestSeq: number;
   charter?: { source?: "own" | "default"; seq: number | null; at: string | null; text: string | null } | null;
   openAsks?: Array<{ seq: number; at: string; body: string | null; to?: "owner" | "client" }>;
   /** Lifetime recruitment allowance. Usage includes pending requests and all successful recruits. Absent for client managers and older hosts. */
-  team?: { used: number; limit: number };
+  team?: { used: number; limit: number; management?: boolean };
   model?: AgentChoice;
   effort?: AgentChoice;
   /** null for an agent without a species; an older host omits it. */
@@ -218,9 +220,9 @@ type AgentStatus = HostResponse & {
 };
 type AgentResponse = HostResponse & { sourceId: string; agent: HostAgent };
 type AgentEventInput = { eventId: string; kind: string; body?: string; refs?: HostObject; voice?: "coordinator" | "client"; delivery?: "now" | "later" };
-/** Client writes and recruitment grants require an explicit agent key. */
+/** Client writes and team permission changes require an explicit agent key. */
 type AgentAppendInput<E extends AgentEventInput> = { event: E } &
-  (E extends { voice: "client" } | { kind: "sent" | "team_limit" } ? { key: string } : { key?: string });
+  (E extends { voice: "client" } | { kind: "sent" | "team_limit" | "team_management" } ? { key: string } : { key?: string });
 // Keep generic command dispatchers callable. Literal writes must match their
 // specific overloads instead of falling through to the optional options below.
 type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
@@ -418,6 +420,7 @@ export function runHostedCommand(command: "whoami", options?: HostedCommandOptio
 export function runHostedCommand(command: "submit", options: HostedCommandOptions & { dryRun: true }): Promise<HostResponse & { dryRun: true } & HostedSubmitInput>;
 export function runHostedCommand(command: "submit" | "update", options?: HostedCommandOptions): Promise<HostedChangeResult>;
 export function runHostedCommand(command: "agent-status", options?: HostedCommandOptions): Promise<AgentStatus>;
+export function runHostedCommand(command: "agent-tools", options?: HostedCommandOptions): Promise<AgentToolsResponse>;
 export function runHostedCommand(command: "agent-inbox", options?: HostedCommandOptions): ReturnType<HostProvider["agentInbox"]>;
 export function runHostedCommand(command: "agent-list", options?: HostedCommandOptions): ReturnType<HostProvider["agents"]>;
 export function runHostedCommand(command: "agent-create" | "agent-delete" | "agent-rename", options: HostedCommandOptions & { agent: AgentCreateInput }): Promise<AgentResponse>;

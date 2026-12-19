@@ -102,6 +102,7 @@ ${AGENT_USAGE}
   page. With --json, check hasMore and continue with --after set to the
   last processed event's seq. Using latestSeq can skip unread events.
 
+  For an archived teammate, status names the agent that archived it.
   Read status --json for the current wake, nextWake, listen rules and last
   outcome. Open tasks alone do not schedule wakes. Check for open asks,
   a pause, a retry delay or a hold. Three counted failures hold the agent,
@@ -273,7 +274,8 @@ function describeStatus(status) {
   if (status.agent?.role === "client") agent.push("Role: client manager");
   else if (status.team) agent.push(terminalText(`Teammate creation: ${status.team.used} used, lifetime limit ${status.team.limit}`));
   const pausedBy = { default: "not started yet", owner: "by an owner", agent: "by the agent" }[status.pausedBy] || terminalText(status.pausedBy);
-  const lines = [...agent, status.paused ? `State: paused ${pausedBy}${status.pausedReason ? `: ${terminalText(status.pausedReason)}` : ""}` : "State: running"];
+  const pause = status.pausedBy === "agent" && status.archivedBy ? `(archived by ${terminalText(status.archivedBy)})` : pausedBy;
+  const lines = [...agent, status.paused ? `State: paused ${pause}${status.pausedReason ? `: ${terminalJson(status.pausedReason)}` : ""}` : "State: running"];
   lines.push(status.nextWake ? `Next wake: ${when(status.nextWake.at)}${status.nextWake.reason ? ` (${terminalText(status.nextWake.reason)})` : ""}` : "Next wake: none set");
   // A wake that uses the tool gateway counts its admitted tool calls.
   const toolCalls = Number.isSafeInteger(status.wake?.progress?.toolCalls) ? `, ${status.wake.progress.toolCalls} gateway tool ${status.wake.progress.toolCalls === 1 ? "call" : "calls"}` : "";

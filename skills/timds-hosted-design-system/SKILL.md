@@ -387,10 +387,13 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
 - On supporting hosts the owner can separately delegate team management.
   Check `team.management` in `status --json`. The manager can archive
   ordinary teammates on this system and restore its own archives.
-  `archivedBy` names the manager on an archived teammate. A self-pause
-  has no such key. The owner can resume an archived agent.
+  `status` names the manager on an archived teammate (`archivedBy` in JSON).
+  A self-pause has no such key. The owner can resume an archived agent.
 - The owner can also allow access to the site's form and webhook totals.
   Check `contactSummary: true` in `timds agent tools --agent KEY --json`.
+  During a wake, filter by the exact form ID or, when the form has no
+  valid ID, its POST path such as `/contact`. Use `page` to narrow the
+  totals to one submission page.
   See `operate-timds-agents` for permissions and verification.
 - Leave a new client manager (`agent.role: "client"` in status) paused
   until the client joins through the relay. It has read-only access and
