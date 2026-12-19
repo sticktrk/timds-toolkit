@@ -105,21 +105,30 @@ ${AGENT_USAGE}
   Read status --json for the current wake, nextWake, listen rules and last
   outcome. Open tasks alone do not schedule wakes. Check for open asks,
   a pause, a retry delay or a hold. Three counted failures hold the agent,
-  and so does one wake whose model call was refused (auth or not_found).
+  as does a failed parent model call with auth or not_found at wake end.
   Correct the cause and add an immediate owner note to lift the hold.
   Client messages, delivery receipts and entries left for later
   (--later, the default with --as coordinator) leave the hold in place.
   Check outside effects before requesting another run.
 
-  model and effort choose the model and reasoning effort the selected agent
-  wakes with. Without NAME, VALUE or --clear they print the agent's own
-  choice and what is in effect. --clear removes the agent's own choice. A
+  On supporting hosts, status --json shows wake.spend so far and
+  lastWake.spend for the latest completed wake. For history, count each
+  wake_ended.data.spend once in log --json. The total includes temporary
+  workers. Use spend.direct and spend.assignments for the breakdown.
+  Check usd.low, usd.high and partial. A missing price is unknown.
+  Each task's cost repeats on related entries. Read it once per task.
+
+  model and effort configure the agent's defaults. Timer wakes can use a
+  cheaper model. Read wake.model and lastWake.model to see what ran.
+  The parent chooses an offered worker model for each assignment.
+  Without NAME, VALUE or --clear these commands print the agent's own
+  choice and the configured value. --clear removes the agent's own choice. A
   change applies from the agent's next wake without scheduling one.
   It can lift a hold. Run status to see what applies after a change.
   Without a species, each cleared choice falls back to the host setting.
   With a species, the model comes from the agent, its species or the host,
   in that order. An explicit agent effort wins. Otherwise the effort comes
-  from the same source as the model, or defaults to the model CLI's choice.
+  from the same source as the model, or uses the run's default effort.
 
   An agent can also inherit from a species in the host's agent family tree:
   a soul, charter sections, and a model with its effort. Its own charter is
@@ -187,12 +196,13 @@ ${AGENT_USAGE}
   Only a host administrator can read or change these settings. Pass
   --soul-file, --soul-stdin, --model, --effort, --wake-min or --wake-max to
   change the corresponding values; --clear-effort returns the effort to the
-  model CLI's default. If another administrator saves a change in the
+  run's default. If another administrator saves a change in the
   meantime, the host refuses the write.
 
   The host checks keys, names, models, efforts, text sizes and settings and
   answers with its own message. --json prints the host's answer as-is; for
-  settings, only its agent settings.
+  settings, only the agent settings this CLI supports. Worker time and
+  tool round limits are optional and omitted by this command.
 `;
 // Digits Number() carries exactly; the host decides which numbers it accepts.
 const integer = /^\d{1,15}$/;
@@ -703,7 +713,7 @@ async function runAgentAction(positionals, values, output) {
     const settings = {
       ...(values["soul-file"] !== undefined ? { agentSoul: await readBodyFile(values["soul-file"], "--soul-file") } : values["soul-stdin"] ? { agentSoul: await readBodyStdin("--soul-stdin") } : {}),
       ...(values.model !== undefined ? { agentModel: values.model.trim() } : {}),
-      // null returns the effort to the model CLI's own default.
+      // null clears the host effort override.
       ...(values.effort !== undefined ? { agentEffort: values.effort.trim() } : values["clear-effort"] ? { agentEffort: null } : {}),
       ...(values["wake-min"] !== undefined ? { agentWakeMinSeconds: values["wake-min"] } : {}),
       ...(values["wake-max"] !== undefined ? { agentWakeMaxSeconds: values["wake-max"] } : {}),

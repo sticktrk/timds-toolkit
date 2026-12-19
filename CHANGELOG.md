@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The TimDS Cloud guide, agent skill and `timds agent --help` explain
+  [timer routing and temporary workers](docs/timds-cloud.md#timer-models-and-temporary-workers)
+  and how to read [estimated model spend](docs/timds-cloud.md#estimated-model-spend)
+  by wake, task and assignment on supporting hosts. The hosted TypeScript
+  client now describes these optional fields on status and agent log reads.
+
 - TimDS Cloud guidance covers [teammate archives](docs/timds-cloud.md#delegating-team-management)
   and [site contact totals](docs/timds-cloud.md#site-contact-totals).
   Use `timds agent status --json` to distinguish an archive from a self-pause.

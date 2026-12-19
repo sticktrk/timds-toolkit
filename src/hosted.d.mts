@@ -131,14 +131,46 @@ type SessionDiagnostics = HostResponse & {
 };
 type HostAgent = { id: string; key: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
 type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
+type AgentSpendRange = { low: number; high: number };
+type AgentModelSpend = {
+  inputTokens: number;
+  cachedInputTokens: number;
+  outputTokens: number;
+  cacheWriteTokens?: number;
+  cacheWrite1hTokens?: number;
+  reasoningTokens?: number;
+  modelCalls?: number;
+  failedCalls?: number;
+  tools?: Record<"shell" | "view_image" | "plan" | "mcp_list" | "mcp_call", number> & { delegate?: number };
+  partial: boolean;
+  pricing: "pi" | "catalog" | "unpriced";
+  usd: (AgentSpendRange & { input: number; cacheRead: number; cacheWrite: number; output: number }) | null;
+};
+/** The total includes measured worker costs. A missing breakdown can leave tokens without a price. */
+type AgentWakeSpend = AgentModelSpend & {
+  incompleteSplit?: true;
+  direct?: AgentModelSpend;
+  assignments?: Array<{
+    index: number;
+    kind?: "inspect" | "edit" | "verify" | "summarize";
+    model: string;
+    outcome: "running" | "ok" | "failed" | "timeout" | "turn_limit" | "interrupted";
+    spend: AgentModelSpend | null;
+  }>;
+};
+type AgentWake = HostObject & { model?: string | null; effort?: string | null; spend?: AgentWakeSpend };
 type AgentTaskCost = {
   wakeCount: number;
   measuredWakes: number;
+  pricedWakes?: number;
+  partialWakes?: number;
+  partial?: boolean;
+  usd?: AgentSpendRange | null;
   inputTokens: number | null;
   cachedInputTokens: number | null;
   outputTokens: number | null;
 };
-/** An agent's own model or effort (value), the owner event that last set or cleared it, and what applies: value, else its species', else the host-wide setting, else null. source names which; an older host omits it. */
+/** The agent's own choice (value), the event that set or cleared it and the configured value (effective) before timer routing. An explicit effort wins. Otherwise effort follows the model source for agents with a species, or the host setting for agents without one. Older hosts can omit source. */
 type AgentChoice = { value: string | null; seq: number | null; at: string | null; effective: string | null; source?: "agent" | "species" | "host" | null };
 /** An agent's species: the active tree version, the line from the root, the inherited sections and their text. When the tree cannot be read, every field but key is null. */
 type AgentSpecies = {
@@ -174,8 +206,9 @@ type AgentStatus = HostResponse & {
   effort?: AgentChoice;
   /** null for an agent without a species; an older host omits it. */
   species?: AgentSpecies | null;
+  wake?: AgentWake | null;
   /** treeVersion and genome are null when the wake did not record them; an older host omits them. */
-  lastWake?: (HostObject & { treeVersion?: string | null; genome?: string | null }) | null;
+  lastWake?: (AgentWake & { treeVersion?: string | null; genome?: string | null }) | null;
   /** Present when the host could not read its host-wide settings or the agent's species; a null effective then means unknown. */
   hostSettingsUnavailable?: true;
   openTasks?: Array<{ seq: number; at: string; writer: "owner" | "agent"; body: string | null; refs: { noteSeq?: number; streamSeq?: number }; cost: AgentTaskCost }>;
@@ -191,7 +224,12 @@ type AgentAppendInput<E extends AgentEventInput> = { event: E } &
 // Keep generic command dispatchers callable. Literal writes must match their
 // specific overloads instead of falling through to the optional options below.
 type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
-type EventPage = HostResponse & { events: Array<HostObject & { seq: number }>; latestSeq: number; hasMore: boolean };
+type EventPage<T = HostObject> = HostResponse & { events: Array<T & { seq: number }>; latestSeq: number; hasMore: boolean };
+type AgentEventPage = EventPage<HostObject & {
+  kind: string;
+  data?: (AgentWake & { deferredRetry?: true }) | null;
+  cost?: AgentTaskCost;
+}>;
 type AgentSnapshot = HostResponse & { sourceId: string; seq: number | null; at?: string | null; redactedAt?: string | null; files: Record<string, string> };
 type AgentSettings = Partial<Record<"agentSoul" | "clientCharter" | "agentModel" | "agentEffort" | "agentWakeMinSeconds" | "agentWakeMaxSeconds", string | null>>;
 type SettingsResponse = HostResponse & { revision: number; updatedAt: string | null; settings: Partial<Record<keyof AgentSettings, { value: string | null; default: string | null; effective: string | null }>> };
@@ -239,7 +277,7 @@ export interface HostProvider {
   createAgent(id: string, input: AgentCreateInput): Promise<AgentResponse>;
   deleteAgent(id: string, key: string): Promise<AgentResponse>;
   agentStatus(id: string, key: string): Promise<AgentStatus>;
-  agentEvents(id: string, key: string, options?: EventPageOptions): Promise<EventPage>;
+  agentEvents(id: string, key: string, options?: EventPageOptions): Promise<AgentEventPage>;
   appendAgentEvent(id: string, key: string, input: AgentEventInput): Promise<HostResponse>;
   redactAgentEvent(id: string, key: string, seq: number): Promise<HostResponse>;
   renameAgent(id: string, key: string, input: { name: string }): Promise<AgentResponse>;
@@ -386,6 +424,7 @@ export function runHostedCommand(command: "agent-create" | "agent-delete" | "age
 export function runHostedCommand(command: "agent-delete" | "agent-rename", options?: HostedCommandOptions): Promise<AgentResponse>;
 export function runHostedCommand<const E extends AgentEventInput>(command: "agent-append", options: HostedCommandOptions & { agent: AgentAppendInput<E> }): Promise<HostResponse>;
 export function runHostedCommand(command: "agent-settings" | "agent-settings-update", options?: HostedCommandOptions): Promise<SettingsResponse>;
+export function runHostedCommand(command: "agent-events", options?: HostedCommandOptions): Promise<AgentEventPage>;
 export function runHostedCommand(command: "stream-events" | "agent-events", options?: HostedCommandOptions): Promise<EventPage>;
 export function runHostedCommand(command: "agent-snapshot", options?: HostedCommandOptions): Promise<AgentSnapshot>;
 export function runHostedCommand(command: "agent-species", options: HostedCommandOptions & { agent: { species: string | null } }): Promise<AgentResponse>;
