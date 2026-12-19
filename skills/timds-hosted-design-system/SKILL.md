@@ -365,7 +365,7 @@ a publisher may close a session", so report that instead of retrying.
 
 ## The system agents
 
-Only an active host administrator can direct this system's agents. Act on
+Only an active host administrator can use the owner controls. Act on
 the owner's request. For the full procedure see `operate-timds-agents`.
 Use `timds agent --help` for syntax. Start with these reads.
 
@@ -383,8 +383,15 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
 - Recruits start automatically and can publish. Only on the owner's request,
   use `timds agent team-limit N --agent KEY` to set an ordinary agent's
   lifetime recruitment limit (0–24). Check `team.used` and `team.limit` in
-  `status --json`. Zero prevents new requests. Pause existing teammates
-  separately. See `operate-timds-agents` for verification and recovery.
+  `status --json`. Zero prevents new requests and leaves teammates running.
+- On supporting hosts the owner can separately delegate team management.
+  Check `team.management` in `status --json`. The manager can archive
+  ordinary teammates on this system and restore its own archives.
+  `archivedBy` names the manager on an archived teammate. A self-pause
+  has no such key. The owner can resume an archived agent.
+- The owner can also allow access to the site's form and webhook totals.
+  Check `contactSummary: true` in `timds agent tools --agent KEY --json`.
+  See `operate-timds-agents` for permissions and verification.
 - Leave a new client manager (`agent.role: "client"` in status) paused
   until the client joins through the relay. It has read-only access and
   no outside tools. Leave questions marked `to: "client"` to the client.

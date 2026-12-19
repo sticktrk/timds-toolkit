@@ -300,6 +300,8 @@ and add `timds:write` for writes.
 | Observation in `status --json` | What to check |
 | --- | --- |
 | `paused` | Agents created by the owner start paused. [Recruits](#delegating-teammate-creation) start automatically. Work queued while paused remains in the log. |
+| `pausedBy: "agent"` | For an archive, `archivedBy` names the managing agent. Without that key the agent paused itself. |
+| `team.management` | Whether the owner has [delegated team management](#delegating-team-management). Older hosts omit this field. |
 | `team.used`, `team.limit` | Count pending and successful recruits against this agent's lifetime limit. Client managers and older hosts omit `team`. |
 | `wake` | A non-null value means a run is in flight. `wake.progress` is temporary. The plain status line “State: running” means unpaused. |
 | `tasksWithoutNextWake` | Open work has no timer. Check the current wake, asks, pending owner entries and `listen` rules before requesting follow-up. |
@@ -317,7 +319,8 @@ publications and outside services for effects before retrying.
 An administrator can allow an ordinary agent to recruit teammates on its
 own Design System. Each recruit starts automatically and can incur charges.
 It can read, edit and publish the system and use its hosted app when available.
-It starts without a species, outside connections or permission to recruit.
+It starts without a species, outside connections, contact totals or permission
+to recruit or manage teammates.
 Client managers cannot recruit or be recruited.
 
 1. Check the **Teammate creation** line in `timds agent status --agent KEY`.
@@ -344,12 +347,48 @@ Client managers cannot recruit or be recruited.
    retrying. Deleted keys stay reserved.
 
 Set the limit to zero to prevent new requests. A start already authorized
-can finish. Pause existing teammates individually to stop their wakes.
+can finish. Existing teammates keep their schedules.
 
 Studio and the REST API also support this setting. The remote MCP event
 writer does not. For REST, append an owner event with `kind: "team_limit"`
 and a string body such as `"2"`. Omit `voice` and `delivery`. In
 `runHostedCommand("agent-append", …)`, specify `agent.key` for this event.
+
+### Delegating team management
+
+On supporting hosts, owners can delegate through Studio or the
+[REST event endpoint](#session-api-version-1) on the managing agent.
+Send a fresh `eventId`, `apiVersion: 1`, `kind: "team_management"` and
+`body: "on"` or `"off"`. Omit `voice` and `delivery`. The change leaves
+wakes, holds and recruitment limits alone. Check `team.management` in
+`timds agent status --agent KEY --json`.
+
+The manager can archive ordinary teammates on the same Design System,
+including those the owner created. It cannot manage itself, another team
+manager or a client manager. An archive stops current and future runs,
+keeping the log, tasks, settings and slot. The manager can restore only
+its own archives. It cannot override another pause or lift a hold.
+
+In the manager's `agent log --json`, match `refs.requestSeq` on each
+`team_result` to the `seq` of its `archive` or `restore` request.
+Check `data.key` and `data.outcome`
+(`archived`, `restored` or `refused`). The owner can use `timds agent resume`
+on an archived teammate even after revoking management. Restoring can
+start billable work.
+
+### Site contact totals
+
+An owner can separately grant an ordinary agent read access to daily
+form submission and webhook totals for its own site. Use the host's
+`set_agent_contact_summary` MCP tool with `systemId`, `agent` and `enabled`,
+or the [REST endpoint](#session-api-version-1). Set `enabled` to `false` to
+revoke access. Check `timds agent tools --agent KEY --json` for
+`contactSummary: true`. The field is absent when access is off or unsupported.
+
+The agent can filter by form, submission page or the visitor's first
+landing page when they consented to analytics.
+Count saved submissions separately from webhook deliveries. The permission
+provides neither contact details nor delivery controls.
 
 ### Command reference
 
@@ -552,8 +591,9 @@ omitting it selects the system's sole ordinary agent. An
 empty list prompts you to create an agent. With several ordinary agents,
 the CLI lists the keys and names and asks you to choose one.
 
-`status` shows the agent's name and key, who paused it, running or scheduled
-wakes, and open asks with their sequence numbers. Hosts with task support
+`status` shows the agent's name and key, pause state, running or scheduled
+wakes, and open asks with their sequence numbers. Use `status --json` to
+distinguish an archive from a self-pause. Hosts with task support
 list every open task, oldest first, and flag open work without a scheduled wake.
 Up to 20 owner asks can be open. Owner and agent can each have 20 open tasks.
 `task` opens work with a description of how to tell when it is done. The
@@ -1394,9 +1434,10 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/design-systems/:id/agents/:key` | Agent status, including the last wake, snapshot metadata, `team` for ordinary agents and the agent's model and effort `{value,seq,at,effective}` when available |
 | GET | `/api/timds/design-systems/:id/agents/:key/snapshot` | Latest snapshot sequence, timestamps and file contents |
 | GET | `/api/timds/design-systems/:id/agents/:key/events?after=&limit=` | Agent log page `{events,latestSeq,hasMore}`, ascending |
-| POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?}` for an owner kind. [`team_limit`](#delegating-teammate-creation) takes a decimal string. `model` and `effort` take an empty body to clear. |
+| POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?}` for an owner kind. [`team_limit`](#delegating-teammate-creation) takes a decimal string. [`team_management`](#delegating-team-management) takes `"on"` or `"off"`. `model` and `effort` take an empty body to clear. |
 | POST | `/api/timds/design-systems/:id/agents/:key/events/:seq/redaction` | `{apiVersion:1}`; blank one entry's body |
-| GET | `/api/timds/design-systems/:id/agents/:key/tools` | Server configuration, key names and gateway policy |
+| GET | `/api/timds/design-systems/:id/agents/:key/tools` | Server configuration, key names, gateway policy and `contactSummary` when granted |
+| POST | `/api/timds/design-systems/:id/agents/:key/tools/contact-summary` | [Site contact totals](#site-contact-totals), `{apiVersion:1,enabled:boolean}` via REST |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/servers` | Replace the list with `{servers}` |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/gateway` | `{gateway:{enabled,pathPrefixes?,execute?}}` |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/keys/:name` | `{value}` |
