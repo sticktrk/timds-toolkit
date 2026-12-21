@@ -1577,9 +1577,11 @@ Cloudflare and Resend stay off until configured.
 On supporting hosts, a new Messages client receives a
 [contact card](docs/timds-cloud.md#email-notes-for-messages) first. The
 saved contact shows TimDS followed by the AI webmaster’s name, such as
-`TimDS Avery Lane`. The card includes the phone number and a matching
-email address. Text `CARD` for another copy or `EMAIL` for the address.
-Anyone can email the named address without pairing. Replies go
+`TimDS Avery Lane`. The card includes the phone number, email address
+and the client’s public website when available. In Messages and email,
+the agent introduces itself as the AI webmaster for the client’s website.
+Text `CARD` for another copy or `EMAIL` for the address. Anyone can email
+the named address without pairing. Replies go
 only to that sender. Only the linked client can approve changes in Messages.
 
 Use `timds agent fleet` for up to 200 agents by default, 500 with
