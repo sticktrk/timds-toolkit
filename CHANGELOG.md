@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-- The TimDS Cloud guide and skills explain how Messages clients can
-  [save the TimDS contact card and pair a mailbox](docs/timds-cloud.md#email-notes-for-messages)
-  for website updates on supporting hosts.
+- TimDS Cloud [Messages contact cards](docs/timds-cloud.md#email-notes-for-messages)
+  can show the AI webmaster’s name, TimDS as the organization and a
+  matching email address. Anyone can email that address without pairing.
+  The linked client approves changes in Messages.
 
 - TimDS Cloud owners can [connect a website-only webmaster](docs/timds-cloud.md#website-only-webmaster)
   with `timds agent webmaster` and `timds agent webmaster configure`.

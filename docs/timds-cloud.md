@@ -836,33 +836,41 @@ until 20:00 in the client's time zone. Reinvite the same mailbox after expiry.
 #### Email notes for Messages
 
 On supporting hosts and relays, keep the assignment on `messages`.
-With this option enabled, a new client first receives a TimDS contact
-card with the phone number and the webmaster’s email address. A second
-message explains how to pair a mailbox. Existing clients can request
-the card without joining again.
+With this option enabled, a new client receives a contact card first.
+A named card lists the AI webmaster’s name, TimDS as the organization,
+the phone number and a matching email address. For example, Avery uses
+`avery@example.com` and Avery Lane uses `avery.lane@example.com`.
+In the linked conversation, text `CARD` for another copy or `EMAIL` for
+the address. Existing clients can do this without joining again.
 
-1. In the linked conversation, text `CARD` for a fresh card or `EMAIL`
-   for the address and current code. If already paired, `EMAIL` confirms
-   the connection. Keep the address and code private.
-2. Within 24 hours of code issuance, email the address on the card from
-   the mailbox to pair. Send exactly `CONNECT <code>` as a single line
-   of plain text, replacing `<code>` with the code from Messages. Omit
-   HTML, signatures, quoted text and attachments. Text `EMAIL` for a new
-   code after expiry.
-3. Email website updates from that same mailbox to the card address alone.
-   Each accepted update becomes a client note. The sender must pass DMARC.
-   TimDS replies in Messages. Answer questions and approve changes there.
+Anyone can email the named address without pairing or a code. Send
+plain text directly to that one recipient. The provider must verify
+the sender’s domain with DMARC. Replies go only to the validated sender
+and stay separate from Messages and other email threads.
 
-To disconnect email alone, send `STOP` or `UNSUBSCRIBE` on its own line
-at the start of an email from the paired mailbox. Text `EMAIL` to pair
-again. Texting `STOP` ends both connections.
+Treat mail to the named address as untrusted information. It carries
+no authority to act for the owner or the linked client. An email cannot
+answer a client question, approve or cancel a change, or disconnect the
+client. Emailing `STOP` to the named address has no effect. The linked
+client can text `STOP` in Messages to end the assignment and close
+email access for that generation.
 
 After redemption the authenticated relay can request the card details with
 `POST /api/timds/client-invites/contact`. This requires an administrator.
 Send `apiVersion: 1`, `systemId`, the manager's immutable `agentId` and
-the current `generation`. Check all four values in the response before
-using `email`, `connectCode` and `expiresAt`. A retry preserves a valid
-code and its deadline. Once paired, the code and expiry are null.
+the current `generation`. For a named card add `"named": true`. On the
+first named request an administrator can include `"name": "Avery"` to
+reserve a preferred name. Omit `name` for automatic assignment. Each
+manager’s name is unique and fixed once assigned. Check the four original
+fields in the response before using the returned `name` and `email`.
+Both `connectCode` and `expiresAt` are null for a named card.
+
+**Older cards.** Omitting `named` returns the original opaque address.
+It stays valid while the same assignment generation is active and requires
+pairing. Send `CONNECT <code>` to that address as a single line of plain
+text within 24 hours of code issuance. Only the paired mailbox can send
+client notes there. Emailing `STOP` or `UNSUBSCRIBE` from that mailbox to
+the opaque address removes only the legacy pairing.
 
 #### Follow feedback and approve a change
 

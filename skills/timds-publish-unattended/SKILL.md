@@ -25,7 +25,7 @@ trigger if you need one.
 **Leave website-only webmaster reviews to the host.** The editor proposes
 one text change through its wake's `TOOLS.md`. Only the client's exact
 answer to the host's review can release it. For a Messages assignment,
-email from a paired mailbox cannot authorize publication.
+email to the webmaster cannot authorize or cancel publication.
 Never take over the submission, even after a refusal or revocation.
 For an uncertain result inspect the
 existing receipt, current site or CMS revision and affected public page.
