@@ -837,9 +837,11 @@ until 20:00 in the client's time zone. Reinvite the same mailbox after expiry.
 
 On supporting hosts and relays, keep the assignment on `messages`.
 With this option enabled, a new client receives a contact card first.
-A named card lists the AI webmaster’s name, TimDS as the organization,
-the phone number and a matching email address. For example, Avery uses
-`avery@example.com` and Avery Lane uses `avery.lane@example.com`.
+The saved contact label starts with TimDS followed by the AI webmaster’s
+name. For example, Avery Lane’s card displays `TimDS Avery Lane` and
+includes the phone number and `avery.lane@example.com`. The TimDS prefix
+applies only to the label. The host still returns `Avery Lane` as the
+agent’s name.
 In the linked conversation, text `CARD` for another copy or `EMAIL` for
 the address. Existing clients can do this without joining again.
 
@@ -865,6 +867,14 @@ reserve a preferred name. Omit `name` for automatic assignment. Each
 manager’s name is unique and fixed once assigned. Check the four original
 fields in the response before using the returned `name` and `email`.
 Both `connectCode` and `expiresAt` are null for a named card.
+
+A named contact response can include `website`, the client’s validated
+public hostname. Use it for the card’s organization and title, for
+example `example.org` and `AI webmaster for example.org`. In Messages and
+email, introduce the agent as “Avery Lane, the AI webmaster for
+example.org.” If `website` is absent or null, omit the organization,
+use the title `AI webmaster` and say “Avery Lane, your website’s AI
+webmaster.” Never infer the site from the contact label or email address.
 
 **Older cards.** Omitting `named` returns the original opaque address.
 It stays valid while the same assignment generation is active and requires

@@ -3,8 +3,11 @@
 ## Unreleased
 
 - TimDS Cloud [Messages contact cards](docs/timds-cloud.md#email-notes-for-messages)
-  can show the AI webmaster’s name, TimDS as the organization and a
-  matching email address. Anyone can email that address without pairing.
+  now show TimDS before the AI webmaster’s name in the saved contact
+  label, as in `TimDS Avery Lane`. When available, the client’s public
+  hostname appears in the organization and title. In Messages and email,
+  the agent introduces itself as the AI webmaster for the client’s website.
+  Anyone can email the matching address without pairing.
   The linked client approves changes in Messages.
 
 - TimDS Cloud owners can [connect a website-only webmaster](docs/timds-cloud.md#website-only-webmaster)
