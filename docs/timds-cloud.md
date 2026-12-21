@@ -837,9 +837,11 @@ until 20:00 in the client's time zone. Reinvite the same mailbox after expiry.
 
 On supporting hosts and relays, keep the assignment on `messages`.
 With this option enabled, a new client receives a contact card first.
-A named card lists the AI webmaster’s name, TimDS as the organization,
-the phone number and a matching email address. For example, Avery uses
-`avery@example.com` and Avery Lane uses `avery.lane@example.com`.
+The saved contact label starts with TimDS followed by the AI webmaster’s
+name. For example, Avery Lane’s card displays `TimDS Avery Lane` and
+includes the phone number and `avery.lane@example.com`. The organization
+remains TimDS. The prefix applies only to the label. The host still
+returns `Avery Lane` as the agent’s name.
 In the linked conversation, text `CARD` for another copy or `EMAIL` for
 the address. Existing clients can do this without joining again.
 
