@@ -28,6 +28,8 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent delete KEY [--yes] ${common}
   timds agent rename KEY --name NAME ${common}
   timds agent status ${one}
+  timds agent webmaster ${common}
+  timds agent webmaster configure (--file PATH|--stdin) ${common}
   timds agent team-limit N --agent KEY [--event-id UUID] ${common}
   timds agent snapshot [--out DIR] ${one}
   timds agent log [--after SEQ] [--limit N] [--one-page] ${one}
@@ -76,13 +78,35 @@ ${AGENT_USAGE}
   the client joins through the relay. It has no outside tools.
   Pass --agent KEY explicitly for this role. list and inbox count owner
   questions only. status shows who should answer each question.
-  Use --as client on note and answer for the client's words. Choose one
+  For an external Messages relay, use --as client on note and answer
+  for the client's words. Choose one
   voice per event. Client messages request a wake by default and never
   lift a hold, even with --now. Only a client answer can resolve an open
   client ask. For a late reply, use note --as client --ask SEQ with the
   closed question's number and a fresh event ID. After delivering an ask,
   tell or reply to the client, use sent MESSAGE_SEQ to record delivery
   without waking the manager or lifting a hold.
+
+  webmaster reads a system's website-only assignment as JSON. webmaster
+  configure takes one private JSON object and returns the updated status.
+  Use action "activate" with manager and editor keys and channel "messages"
+  or "email". Start with two unused, default-paused agents without species.
+  Activation starts a billable editor wake. Wait for editor.ready before
+  inviting the client. Include assignment.generation as generation on every
+  later action, including reactivation. On conflict read status again.
+  Use "revoke" to disconnect both agents. Check retiredAt before rejoining.
+  The editor stays restricted. A pause alone keeps the assignment.
+
+  Messages uses a private client invite and an external relay. On STOP,
+  block delivery and pause --agent KEY --reason "Client opted out" with a
+  stable --event-id even during a pause. Only the host relays pilot email.
+  Use "invite" with email and timeZone for a configured mailbox, "reconcile"
+  with messageId and outcome "accepted" or "unsent" only with delivery proof.
+  The host asks for each exact edit. The client replies APPROVE <code> in
+  Messages or ANSWER APPROVE <code> by email. Feedback grants no approval.
+  status shows the role, channel, generation and client question delivery.
+  See status --json for charter.webmaster. charter prints only personal
+  text for the pair. Keep client messages and results private.
 
   inbox lists agents awaiting an owner answer across design systems. status
   includes the selected agent's open tasks. task describes the work and how
@@ -273,7 +297,9 @@ function describeStatus(status) {
   const agent = status.agent ? [`Agent ${terminalText(status.agent.name)} (${terminalText(status.agent.key)})`] : [];
   if (status.agent?.role === "client") agent.push("Role: client manager");
   else if (status.team) agent.push(terminalText(`Teammate creation: ${status.team.used} used, lifetime limit ${status.team.limit}`));
-  const pausedBy = { default: "not started yet", owner: "by an owner", agent: "by the agent" }[status.pausedBy] || terminalText(status.pausedBy);
+  const pair = status.webmaster;
+  if (pair) agent.push(terminalText(`Webmaster: ${pair.role} via ${pair.channel} (${pair.enabled ? "enabled" : "disabled"}, generation ${pair.generation})`));
+  const pausedBy = { default: "not started yet", owner: "by an owner", agent: "by the agent", webmaster: "by the disabled webmaster assignment" }[status.pausedBy] || terminalText(status.pausedBy);
   const pause = status.pausedBy === "agent" && status.archivedBy ? `(archived by ${terminalText(status.archivedBy)})` : pausedBy;
   const lines = [...agent, status.paused ? `State: paused ${pause}${status.pausedReason ? `: ${terminalJson(status.pausedReason)}` : ""}` : "State: running"];
   lines.push(status.nextWake ? `Next wake: ${when(status.nextWake.at)}${status.nextWake.reason ? ` (${terminalText(status.nextWake.reason)})` : ""}` : "Next wake: none set");
@@ -305,7 +331,8 @@ function describeStatus(status) {
   if (Array.isArray(status.standing)) lines.push(`Standing instructions: ${status.standing.length}`);
   if (status.tasksWithoutNextWake) lines.push("Open tasks have no scheduled wake.");
   const { charter } = status;
-  if (charter?.source === "default") lines.push(charter.text == null ? "Charter: host default unavailable" : "Charter: host default");
+  if (charter?.webmaster) lines.push(`Charter: webmaster${charter.text ? ` and #${charter.seq} ${when(charter.at)}` : ""}`);
+  else if (charter?.source === "default") lines.push(charter.text == null ? "Charter: host default unavailable" : "Charter: host default");
   else lines.push(`Charter: ${charter ? `#${charter.seq} ${when(charter.at)}` : "not set"}`);
   // An older host reports no species; the line is left out.
   if (Object.hasOwn(status, "species")) lines.push(`Species: ${describeSpecies(status.species)}`);
@@ -314,7 +341,10 @@ function describeStatus(status) {
   // The owner's own words, in force until lifted: above the notice, which is about what others wrote.
   for (const row of Array.isArray(status.standing) ? status.standing : []) lines.push("", `Standing #${row.seq}  ${when(row.at)}  ${row.kind === "note" ? "kept note" : "owner"}`, terminalText(row.body ?? "[redacted]"));
   if (asks.length || status.openTasks?.length) lines.push("", UNTRUSTED_TEXT_NOTICE);
-  for (const ask of asks) lines.push("", `Ask #${ask.seq}  ${when(ask.at)}${ask.to ? `  to ${terminalText(ask.to)}` : ""}`, terminalText(ask.body ?? ""));
+  for (const ask of asks) {
+    const delivery = ask.delivery ? `  delivery: ${terminalText(ask.delivery)}${ask.sentAt ? ` (sent ${when(ask.sentAt)})` : ""}` : "";
+    lines.push("", `Ask #${ask.seq}  ${when(ask.at)}${ask.to ? `  to ${terminalText(ask.to)}` : ""}${delivery}`, terminalText(ask.body ?? ""));
+  }
   for (const task of status.openTasks || []) {
     lines.push("", `Task #${task.seq}  ${when(task.at)}  ${terminalText(task.writer)}`, terminalText(task.body ?? "[redacted]"));
     if (task.cost) lines.push(terminalText(taskCost(task.cost)));
@@ -628,6 +658,14 @@ async function runAgentAction(positionals, values, output) {
     root: values.root, systemId: values["system-id"], portalUrl: values["portal-url"], credentialsPath: values["credentials-path"], agent: { key, ...agent },
   });
   const print = result => { output(terminalJson(result)); return result; };
+  if (action === "webmaster") {
+    const configure = rest[0] === "configure";
+    const allowed = ["system-id", "portal-url", "root", "credentials-path", "json"];
+    if (configure) allowed.push("file", "stdin");
+    if (rest.length !== Number(configure) || Object.keys(values).some(key => !allowed.includes(key))) throw new Error(help);
+    if (!configure) return print(await run("agent-webmaster"));
+    return print(await run("agent-webmaster-configure", { webmaster: await readJsonInput(values) }));
+  }
   if (["tools", "servers", "gateway", "key", "tool"].includes(action)) return print(await runOutsideCli(positionals, values, run));
   if (action === "tree") return runTreeCli(rest, values, output);
   if (action === "species") return runSpeciesCli(rest, values, run, output, print);
@@ -672,7 +710,7 @@ async function runAgentAction(positionals, values, output) {
     || (!["pause", "withdraw", "lift"].includes(action) && values.reason !== undefined) || (!["redact", "delete", "withdraw", "lift"].includes(action) && values.yes)) throw new Error(help);
   if (teamLimit && key === undefined) throw new Error("Pass --agent KEY to select the recruiting agent.");
   if (teamLimit && !/^(?:[0-9]|1[0-9]|2[0-4])$/.test(rest[0])) throw new Error("Use a lifetime limit from 0 to 24 without leading zeros.");
-  if ((values.as === "client" || action === "sent") && key === undefined) throw new Error("Pass --agent KEY to select the client manager.");
+  if ((values.as === "client" || action === "sent" || (action === "pause" && values.reason === "Client opted out")) && key === undefined) throw new Error("Pass --agent KEY to select the client manager.");
   const name = values.name?.trim();
 
   // A write's own input is read and checked before any request.
@@ -701,7 +739,7 @@ async function runAgentAction(positionals, values, output) {
     if (values.json) return print(result);
     const guidance = result.agent?.role === "client"
       ? "Leave it paused until the client joins through the relay."
-      : `It starts paused; run timds agent resume --agent ${key} to start it.`;
+      : `It starts paused. Leave a webmaster editor paused for activation. Otherwise run timds agent resume --agent ${key} to start it.`;
     output(`Created agent ${terminalText(result.agent?.name ?? name)} (${terminalText(result.agent?.key ?? key)}). ${guidance}`);
     return result;
   }
@@ -753,6 +791,10 @@ async function runAgentAction(positionals, values, output) {
       output(terminalText(status.species.text.replace(/\n$/, "")));
     }
     // Keep diagnostics out of the editable charter, including after redaction.
+    else if (status.charter?.webmaster) {
+      if (typeof status.charter.text === "string") output(terminalText(status.charter.text.replace(/\n$/, "")));
+      process.stderr.write("Read the host's website-only charter in status --json under charter.webmaster. Only the agent's own text is editable.\n");
+    }
     else if (status.species) {
       const { charter, species, agent } = status;
       if (typeof charter?.text === "string") {

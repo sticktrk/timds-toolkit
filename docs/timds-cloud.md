@@ -270,7 +270,9 @@ timds draft close spring-refresh
 
 A system agent works in runs called wakes. Each agent has a private log.
 Ordinary agents can act on their own Design System, including publishing.
-A [client manager](#client-managers) has read-only access. Host
+A [client manager](#client-managers) has read-only access. For an assigned
+[website-only webmaster](#website-only-webmaster), use the dedicated
+review process below. Its editor cannot publish directly. Host
 administrators operate agents. A charter describes the work and leaves
 the agent's permissions intact. An agent can also inherit shared
 instructions, a soul, a model and an effort from a species in the host's
@@ -302,7 +304,8 @@ and add `timds:write` for writes.
 | `paused` | Agents created by the owner start paused. [Recruits](#delegating-teammate-creation) start automatically. Work queued while paused remains in the log. |
 | `pausedBy: "agent"` | For an archive, `archivedBy` names the managing agent. Without that key the agent paused itself. |
 | `team.management` | Whether the owner has [delegated team management](#delegating-team-management). Older hosts omit this field. |
-| `team.used`, `team.limit` | Count pending and successful recruits against this agent's lifetime limit. Client managers and older hosts omit `team`. |
+| `webmaster` | Check the assignment's role, channel, generation and enabled state. A disabled assignment can report `pausedBy: "webmaster"` or keep an existing pause. |
+| `team.used`, `team.limit` | Count pending and successful recruits against this agent's lifetime limit. Client managers, webmaster editors and older hosts omit `team`. |
 | `wake` | A non-null value means a run is in flight. `wake.progress` is temporary. The plain status line “State: running” means unpaused. |
 | `wake.spend`, `lastWake.spend` | [Estimated model spend](#estimated-model-spend) so far and for the last finished wake, when available. |
 | `tasksWithoutNextWake` | Open work has no timer. Check the current wake, asks, pending owner entries and `listen` rules before requesting follow-up. |
@@ -482,7 +485,7 @@ provide `agent.key` even if the system has only one agent. Check `team.managemen
 
 The manager can archive ordinary teammates on the same Design System,
 including those the owner created. It cannot manage itself, another team
-manager or a client manager. An archive stops current and future runs,
+manager, a client manager or a webmaster editor. An archive stops current and future runs,
 keeping the log, tasks, settings and slot. The manager can restore only
 its own archives. It cannot override another pause or lift a hold.
 
@@ -541,6 +544,8 @@ timds agent list --system-id example/core
 timds agent create tokens --name 'Token keeper' --system-id example/core
 timds agent rename tokens --name 'Token steward' --system-id example/core
 timds agent status --agent tokens --system-id example/core
+timds agent webmaster --system-id example/core
+timds agent webmaster configure --file action.json --system-id example/core
 timds agent team-limit 2 --agent tokens --system-id example/core
 timds agent snapshot --out ./token-snapshot --agent tokens --system-id example/core
 timds agent log --agent tokens --system-id example/core
@@ -638,6 +643,11 @@ is retried on its own with a growing delay and never holds the agent.
 
 ### Client managers
 
+These instructions cover an ordinary manager and the external Messages
+relay. For a [website-only webmaster](#website-only-webmaster), check the
+assignment first. The pair has separate charters and peer rules. Only
+the host handles pilot email, including client events and receipts.
+
 An administrator can add one client manager to a system that already has
 an agent. Leave the manager paused until the client joins. The relay
 resumes it on connection. The manager can read the Design System and
@@ -675,6 +685,10 @@ for the current `paused` and `pausedBy` fields. A fresh manager has
 
 - `status` labels each open ask `to owner` or `to client`. At most one
   client ask is open. The inbox and registry counts include only owner asks.
+  Supporting hosts also report `openAsks[].delivery` (`queued`, `sent` or
+  `stalled`) and `sentAt` for client questions. A pause, hold, redaction
+  or a day without a receipt can mean `stalled`. Check any existing receipt
+  before sending.
 - An external relay can deliver an open client ask, a `tell`, or a `reply`
   whose `refs.noteSeq` points to a note with `data.voice: "client"`. Skip
   messages already delivered. Recheck the message and any referenced note
@@ -695,6 +709,234 @@ for the current `paused` and `pausedBy` fields. A fresh manager has
   event ID. This sets `refs.askSeq` and leaves any newer question open.
 - When a client asks to stop, block delivery and clear the relay's queue
   before pausing the manager. Pausing alone leaves queued messages intact.
+
+### Website-only webmaster
+
+The client talks to one AI webmaster in Messages or email. It acknowledges
+feedback, asks one useful question at a time and follows up on answers
+without staff prompting. A read-only manager handles contact. A dedicated
+editor checks the site and proposes precise text changes. The host asks
+the client to approve each change and verifies the public page. This opt-in
+service excludes growth, marketing and general business tasks.
+See the [paired host change](https://github.com/sticktrk/timds-host/pull/325)
+for availability. The host repository requires separate access.
+
+#### Assign the pair
+
+Use an active administrator with publish access, a working agent service
+and a ready site on a confirmed hostname serving the current release.
+Check the deployment, submissions, agent list and existing assignment.
+Keep the same host and system throughout. The following examples use
+synthetic keys. Create agents only for a new pair.
+
+```sh
+timds agent webmaster --system-id example/core
+timds agent create web-editor --name 'Website editor' --system-id example/core
+timds agent create web-contact --role client --name 'Website contact' --system-id example/core
+timds agent webmaster configure --system-id example/core --stdin < action.json
+```
+
+Both webmaster commands return JSON. The first reads the assignment.
+`configure` accepts a single JSON object via piped `--stdin` or `--file PATH`.
+Keep addresses, codes, links, status and logs in private storage outside
+source control. Create both agents directly as administrator. Never use
+a pending recruit. Start with fresh default-paused agents without species,
+prior work or conversations. An individual charter, model or effort is fine.
+Leave any existing lead alone. When `assignment` is null, first activation
+can use this input. Choose exactly one channel, `messages` or `email`.
+
+```json
+{"action":"activate","manager":"web-contact","editor":"web-editor","channel":"messages"}
+```
+
+The commands use authenticated [API v1](#session-api-version-1) GET and POST
+on `/api/timds/design-systems/:id/webmaster`. Encode the system ID as one
+path segment. Send JSON with `apiVersion: 1` on writes. The CLI adds it.
+In `@dtconcepts/timds/hosted` use `webmaster(id)` and
+`configureWebmaster(id, input)` on the provider, or
+`runHostedCommand("agent-webmaster", { systemId })` and
+`runHostedCommand("agent-webmaster-configure", { systemId, agent: { webmaster: input } })`.
+These act on the system without `--agent`. A missing route requires a
+supporting host. Existing agent commands work independently.
+
+| JSON `action` | Other fields |
+| --- | --- |
+| `activate` | `manager`, `editor`, `channel`. Include `generation` for every reactivation. |
+| `invite` | `generation`, `email`, `timeZone` for private email only |
+| `reconcile` | `generation`, `messageId`, `outcome` of `accepted` or `unsent` for a failed or uncertain mail handoff |
+| `revoke` | `generation` |
+
+Use the exact opaque `assignment.generation` you inspected. On HTTP 409
+or a lost reply, reread the assignment and both agent statuses before
+acting. Never carry a write across generations. Activation starts the
+editor and can incur model charges. Wait for `editor.ready` after a
+successful wake. If activation succeeded but the editor never started,
+verify the same assignment and resume only a default-paused editor.
+Respect explicit pauses. Leave the manager paused until the client joins.
+
+#### Connect the client
+
+**Messages** uses the external relay. Confirm its receiving address and
+pin the expected sender. On the designated manager's
+`/api/timds/design-systems/:id/agents/:key/invite`, POST `timeZone` (IANA)
+and optional `clientName`, or use the existing client invite in Studio.
+GET returns invite status. Only creation returns the private `invite.url`,
+`invite.address` and `invite.text`. The client opens the link and sends the prepared
+text within seven days. Previewing the link leaves it unused.
+
+The authenticated relay privately saves a fresh UUID `redemptionId` for
+the incoming text. POST `{apiVersion:1,code,redemptionId}` to
+`/api/timds/client-invites/lookup` to confirm the target without using
+the invite. Check `sourceId`, `systemId`, `agent.id`, `agent.key` and
+`generation` against the expected system and manager status. Outside
+the pilot `generation` is null. Leave the invite unused if lookup fails
+or the target or sender is unexpected. For the pilot require
+`agent.role: "client"`, `webmaster.role: "manager"`,
+`webmaster.channel: "messages"` and `webmaster.enabled: true`.
+Pin the sender, immutable manager ID and `webmaster.generation`.
+
+Only for a requested join with `redeemedAt: null` and a ready editor,
+POST the same private object to
+`/api/timds/client-invites/redemption` to use the invite. If the response
+is lost, repeat lookup with the original UUID. A spent invite requires
+that UUID. Use the same code and UUID for any redemption retry. The
+receipt gives `sourceId`, `systemId`, `agent.id`, `agent.key`, `clientName`,
+`timeZone` and `redeemedAt`. The first redemption binds the assignment.
+A redeemed pilot invite cannot be replaced while active. Recheck the
+target and generation before recording the introduction and resuming a
+default-paused manager or an authorized rejoin.
+Leave any manual pause in place. Recheck before delivery or retry. Block
+sends on a pause, hold, missing, disabled or changed assignment. Discard
+retired retries. A STOP still needs recording during a pause. If it
+arrives during an uncertain join, use lookup to check whether redemption
+occurred. Never redeem an unused invitation to process STOP.
+
+For [client events](#client-managers) use a stable UUID `eventId` per
+write to the manager's events route. Use `kind: "sent"` with
+`refs.messageSeq` for a handoff and `kind: "answer"` with `voice: "client"`,
+`body` and `refs.askSeq` for the reply to that delivered question.
+Use a client `note` for new feedback. Messages can leave the target unclear.
+Keep ambiguous replies as notes. Never attach a late answer to a newer
+question, supply an approval code for the client or treat a reaction as approval.
+
+**Email** uses one verified private mailbox and a manager without a Messages
+invite. Cloudflare and Resend are both off until configured. Check
+`mail.configured` before `invite`. The client replies to the challenge with
+only `CONNECT` within 24 hours of creation. After verification check that
+the host resumed the manager and sent a welcome. An unavailable editor
+or an explicit pause can delay startup. Reply to the welcome for feedback.
+Reply to a specific question with `ANSWER` followed by the answer. Other
+ordinary replies become separate notes. Late answers leave newer asks open.
+Use plain text and one recipient. For `CONNECT` and approval, send a single
+plain-text-only line without signature, history, extra spaces, attachments
+or HTML. Use the invited From address and the original reply address.
+Mail can arrive anytime. Sends, including the challenge, run from 08:00
+until 20:00 in the client's time zone. Reinvite the same mailbox after expiry.
+
+#### Follow feedback and approve a change
+
+The manager requests one quiet site check on connection if there is no
+specific request. It acknowledges a client note with a reply and an answer
+with a tell. A reply to an owner note stays private to the owner. For
+client contact the manager uses a tell or a client question. The pair's
+addressed messages and results request wakes in both directions, subject to
+pauses, holds and rate limits. Only the pair and authorized owner can follow
+that exchange. Neither agent gets team controls, contact totals, outside
+subscriptions, servers, gateway or app tools.
+
+When the editor needs a fact, the manager links a task to the editor's
+`streamSeq` and opens a same-label client question in the same wake.
+Check `data.clientAskSeq`. The first successful manager wake shown the
+answer returns the exact words. Expiry, redaction or an answer over 8 KiB
+can drop the result. One reminder is allowed after three days from sending.
+Ordinary questions expire at the first eligible wake seven days after
+creation or on redaction. The host controls formal reviews in the same
+single question slot and marks them and their outcomes `data.webmaster: true`.
+
+The editor follows its wake's private review instructions. It proposes
+one complete, unique plain-text block on an existing default page under
+`site/src/website/pages/` in a fresh main session, or one published CMS
+`title` or `summary` without a draft or scheduled change. Each string is
+at most 240 UTF-16 code units. Layouts, markup, link destinations, media,
+scripts and new pages are outside scope. The editor cannot edit, submit,
+save, publish or roll back directly. The host freezes the workspace
+submission with automatic publication off or pins the CMS revision.
+Never reuse that session or take over the submission, even after a refusal
+or revocation. Other publishers retain authority over their own work.
+
+The review gives the exact URL, field or page text, full current and
+proposed strings and a one-use code. Only the client's **exact answer**
+to that sent, unredacted question can authorize the pinned change.
+The host must process approval within seven days of proposal creation,
+including any time spent waiting for the question slot.
+
+| Channel | Reply to the review |
+| --- | --- |
+| Messages | `APPROVE <code>` |
+| Email | `ANSWER APPROVE <code>` |
+
+Use the exact case and code shown, without brackets or additional words.
+Silence, feedback, informal assent, owner notes and old approvals give no
+authority. A changed page or revision requires a fresh proposal.
+
+The host checks the live text before proposing and publishing. Afterward
+it checks the current release and deployment or the published CMS revision,
+then the public URL over HTTPS. A successful check requires a 200 HTML
+response without redirects, the new text in one eligible block and no
+matching old block. It checks returned HTML only. Layout, CSS visibility
+and JavaScript-only text need separate inspection. Report success only
+with the verified link.
+
+#### Check status, stop or reconnect
+
+- `assignment` gives the keys, channel, generation, `enabled`, `changedAt`,
+  `stalledAt` and `retiredAt`. When enabled, `manager` and `editor` each show
+  `paused`, `held`, `ready`, `lastWakeAt` and `nextWakeAt`. On a stall check
+  administrator access, both logs, pauses, holds, owner questions and
+  existing handoffs. Incoming client messages cannot release a hold.
+- Read `timds agent status --agent KEY --json` for each member's `webmaster`
+  (`role`, `channel`, `enabled`, `generation`) and fixed `charter.webmaster`.
+  `agent charter` prints only individual `charter.text` for either member
+  and leaves standard output empty if absent. A disabled pair appears
+  paused even while retirement is pending.
+- `question` gives the client ask's `seq`, `delivery` and `sentAt` or is null.
+  A receipt proves transport acceptance only. For email, inspect `mail.state`,
+  `verifiedAt`, `pendingInbound` and the latest `mail.delivery`. Check quiet
+  hours for `queued`, access or configuration for `blocked`. Compare
+  `mail.delivery.messageSeq` with `question.seq` before attributing a
+  failure to that question. Let retries and accepted handoffs finish.
+  For `failed` or `uncertain`, reconcile the
+  reported `messageId` only with proof of acceptance or no handoff.
+  `unsent` requeues the message. Leave ambiguous cases on hold.
+- `review` gives `askSeq` and `status`. Follow `pending`, `approved`,
+  `dispatching` and `watching`. The first eligible check more than an hour
+  after approval can end an unstarted review or report an unconfirmed
+  result. An accepted release may still complete. Inspect the receipt,
+  deployment, actual page and any open session or CMS draft before a new
+  proposal. Never retry publication because a reply is missing.
+  `finished` awaits the final tell's sent receipt.
+  Delivery clears the review from status. Redacting the unsent result
+  frees the slot as `suppressed` without claiming delivery.
+- **Messages STOP** requires blocking delivery and clearing the relay queue
+  first. Even during a pause send `timds agent pause --agent KEY --reason
+  'Client opted out' --event-id UUID` to the manager with the same UUID on
+  retries. This is an owner event with `kind: "paused"` and exact
+  `body: "Client opted out"`. The CLI and `agent-append` require the key.
+  An ordinary pause preserves the assignment. Email accepts `STOP` or
+  `UNSUBSCRIBE` alone on the first line of a reply to the current contact.
+  The owner can also use `revoke`.
+- Opt-out or revocation stops the pair, expires open questions and drops
+  outstanding work. Already dispatched messages and completed writes stand.
+  The editor stays restricted. Private review records survive revocation
+  and log redaction. Wait for `retiredAt`. To reconnect the same client,
+  activate the idle pair on the same channel with the previous generation,
+  then require a fresh join with the same mailbox or pinned sender.
+  Messages reuse requires a recorded STOP for that generation. A prior
+  manual manager pause survives STOP and rejoining. Leave it for the owner.
+  After administrative revocation of a Messages manager, loss of sender
+  identity, a contact change or a channel change, use a fresh pair.
+  Replacing the pair requires deleting both old
+  agents, which erases logs and review records and needs explicit permission.
 
 ### Agent identity and private log
 
@@ -817,7 +1059,7 @@ agent key with the same event ID and content. Each agent keeps its own
 event IDs. Changing the kind, voice, delivery, references or unredacted
 body for an existing ID returns HTTP 409. After redaction, a matching retry
 returns the redacted event. `charter` without a file or standard input
-prints the agent's own charter. For a client manager without a species or
+prints the agent's own charter. For a nonpilot client manager without a species or
 an override, it prints the default client charter. When the agent has a
 species, a line on standard error describes the inherited sections, and
 `charter --inherited` prints only those sections. If that agent's own
@@ -912,8 +1154,9 @@ says the system agent is not enabled. `--json` prints the host's answer.
 `timds stream log` reads a system's private stream of mail, web posts,
 messages between agents and host events for submissions, publication,
 rollback and site deployment. Keep a separate sequence number for this
-stream and each agent log. All agents receive host facts. A matching wake
-rule can trigger another agent. An agent's own outcomes never wake it.
+stream and each agent log. Agents outside the webmaster pair receive host
+facts. A matching wake rule can trigger another agent. An agent's own
+outcomes never wake it.
 The stream commands also manage up to 20 outside senders. Host selection,
 system selection and owner access work as for `timds agent list`. `senders` prints each sender's key, kind, mail address where it has
 one, and creation time. `add KEY` makes an `http` sender and prints its
@@ -941,6 +1184,10 @@ for these messages, so `add agent` is refused. A wake request is subject
 to the recipient's pause, hold and rate limits. If a peer opens a task
 linked to the message's stream sequence, closing that task sends the outcome
 back with `data.refs.streamSeq` for the original sender's next wake.
+Each member of the [webmaster pair](#website-only-webmaster) receives
+only private messages and results from its current teammate in the stream.
+Both directions request a wake. Shared host facts and outside events
+stay out of this conversation.
 `--json` prints the host's answer. A host with the feature off
 answers as it does for `agent`, and one without the stream routes "This host
 does not offer the system event stream; it may need an update."
@@ -1557,14 +1804,18 @@ and `X-TimDS-API-Version: 1`:
 | POST | `/api/timds/design-systems/:id/rollback` | `{version,dryRun?,expectedCurrentVersionId?}` |
 | GET | `/api/timds/agents?limit=` | Fleet summary, including `hasMore` and `incomplete` |
 | GET | `/api/timds/agent-inbox` | Agents with open questions for the owner across systems, with open counts and the oldest open question's time |
-| GET/POST | `/api/timds/design-systems/:id/agents` | List the system's agents, or create `{key,name}` |
+| GET/POST | `/api/timds/design-systems/:id/agents` | List agents or create `{key,name}` or `{name,role:"client",key?}` |
+| GET/POST | `/api/timds/design-systems/:id/webmaster` | [Website-only assignment](#website-only-webmaster) and actions to activate, invite by email, reconcile or revoke |
+| GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Messages invite status or creation with `{timeZone,clientName?}` via REST |
+| POST | `/api/timds/client-invites/lookup` | Authenticated Messages relay lookup with `{code,redemptionId}` via REST. Leaves an unused invite intact. |
+| POST | `/api/timds/client-invites/redemption` | Messages relay redemption with `{code,redemptionId}` via REST |
 | POST | `/api/timds/design-systems/:id/agents/:key/deletion` | `{apiVersion:1}`; delete the agent and erase its log |
 | POST | `/api/timds/design-systems/:id/agents/:key/name` | Rename the agent with `{name}` |
 | GET | `/api/timds/design-systems/:id/agents/:key` | Agent status, including the last wake, snapshot metadata, `team` for ordinary agents and the agent's model and effort `{value,seq,at,effective}` when available |
 | GET | `/api/timds/design-systems/:id/agents/:key/snapshot` | Latest snapshot sequence, timestamps and file contents |
 | GET | `/api/timds/design-systems/:id/agents/:key/events?after=&limit=` | Agent log page `{events,latestSeq,hasMore}`, ascending |
 | GET | `/api/timds/design-systems/:id/agents/:key/spend?after=&limit=&since=` | [Estimated model spend](#estimated-model-spend) for ended wakes, `{wakes,latestSeq,hasMore}` via REST |
-| POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?}` for an owner kind. [`team_limit`](#delegating-teammate-creation) takes a decimal string. [`team_management`](#delegating-team-management) takes `"on"` or `"off"`. `model` and `effort` take an empty body to clear. |
+| POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?,voice?,delivery?}` for an owner kind. [`team_limit`](#delegating-teammate-creation) takes a decimal string. [`team_management`](#delegating-team-management) takes `"on"` or `"off"`. `model` and `effort` take an empty body to clear. |
 | POST | `/api/timds/design-systems/:id/agents/:key/events/:seq/redaction` | `{apiVersion:1}`; blank one entry's body |
 | GET | `/api/timds/design-systems/:id/agents/:key/tools` | Server configuration, key names, gateway policy and `contactSummary` when granted |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/contact-summary` | [Site contact totals](#site-contact-totals), `{apiVersion:1,enabled:boolean}` via REST |

@@ -159,6 +159,7 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
   const sitePath = (id) => `/${encodeURIComponent(id)}/site`;
   const siteContactPath = (id, operation) => `/${encodeURIComponent(id)}/site/contact/${operation}`;
   const sessionPath = (id) => `/${encodeURIComponent(id)}`;
+  const webmasterPath = id => `/${encodeURIComponent(id)}/webmaster`;
   return {
     me: () => request("GET", "", undefined, 'me'),
     systems: () => request("GET", "", undefined, 'design-systems'),
@@ -199,6 +200,11 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     callAgentTool: (id, key, server, tool, args) => request("POST", toolsPath(id, key) + "/servers/" + outsideName(server) + "/call", { tool, arguments: args }, "design-systems"),
     agentInbox: () => request("GET", "", undefined, "agent-inbox"),
     agents: (id) => request("GET", `/${encodeURIComponent(id)}/agents`, undefined, 'design-systems'),
+    webmaster: id => request("GET", webmasterPath(id), undefined, "design-systems"),
+    configureWebmaster: async (id, input) => {
+      checkWebmasterCommand(input);
+      return request("POST", webmasterPath(id), input, "design-systems");
+    },
     createAgent: async (id, input) => {
       const result = await request("POST", `/${encodeURIComponent(id)}/agents`, input, 'design-systems');
       if (input.role === "client" && result.agent?.role !== "client") throw new Error("The host did not confirm the client role. Check the agent list before resuming anyone.");
@@ -494,7 +500,7 @@ async function applySnapshot(root, snapshot, previous, provider, replace = false
   return { ...snapshot, conflicts: [], applied: true };
 }
 
-const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "agent-species", "stream-senders", "stream-add", "stream-remove", "stream-events"];
+const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "agent-species", "agent-webmaster", "agent-webmaster-configure", "stream-senders", "stream-add", "stream-remove", "stream-events"];
 // The host-wide settings for system agents. The host's settings
 // answer also holds other settings and a secret's state; only these leave it.
 // Each is optional: a host older than agentEffort answers without it.
@@ -578,6 +584,32 @@ function checkAgentKey(key) {
   if (typeof key !== "string" || ["", ".", ".."].includes(key)) throw new Error("Invalid agent key.");
 }
 
+// Keep unrelated fields out of a private request. The host checks eligibility,
+// contact details and the generation the caller actually saw.
+function checkWebmasterCommand(input) {
+  const fields = {
+    activate: ["manager", "editor", "channel"],
+    invite: ["email", "timeZone"],
+    reconcile: ["messageId", "outcome"],
+    revoke: [],
+  };
+  const action = input?.action;
+  if (typeof action !== "string" || !Object.hasOwn(fields, action)) {
+    throw new Error("Choose a webmaster action of activate, invite, reconcile or revoke.");
+  }
+  if ((input.apiVersion !== undefined && input.apiVersion !== HOST_API_VERSION)
+    || Object.keys(input).some(key => !["action", "apiVersion", "generation", ...fields[action]].includes(key))) {
+    throw new Error("Unexpected fields or API version for this webmaster action.");
+  }
+  const required = [...fields[action]];
+  if (action !== "activate" || input.generation !== undefined) required.push("generation");
+  for (const key of required) {
+    if (typeof input[key] !== "string" || !input[key].trim()) throw new Error(`Provide ${key} for webmaster ${action}.`);
+  }
+  if (action === "activate" && !["messages", "email"].includes(input.channel)) throw new Error("Choose messages or email.");
+  if (action === "reconcile" && !["accepted", "unsent"].includes(input.outcome)) throw new Error("Specify accepted or unsent.");
+}
+
 function soleAgent({ agents }) {
   if (!Array.isArray(agents)) throw new Error("The host returned no agent list.");
   if (!agents.length) throw new Error("This design system has no agents. Create one with timds agent create KEY --name NAME.");
@@ -594,7 +626,7 @@ function soleAgent({ agents }) {
 /** The system agent routes. A system has several agents, each found by its
  * key, and one event stream with its senders. The log follows hasMore unless
  * onePage is requested. The stream always reads one page. */
-async function systemAgentRequest(command, host, system, { key, name, role, servers, gateway, server, tool, arguments: args, value, kind, after = 0, limit, onePage = false, event, seq, species, onAgentSelected } = {}) {
+async function systemAgentRequest(command, host, system, { key, name, role, servers, gateway, server, tool, arguments: args, value, kind, after = 0, limit, onePage = false, event, seq, species, webmaster, onAgentSelected } = {}) {
   try {
     if (command === "stream-senders") return await host.streamSenders(system);
     if (command === "stream-add") return await host.createStreamSender(system, { key, kind });
@@ -607,6 +639,11 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
     if (command === "agent-fleet") return await host.agentFleet(limit);
     if (command === "agent-inbox") return await host.agentInbox();
     if (command === "agent-list") return await host.agents(system);
+    if (command === "agent-webmaster" || command === "agent-webmaster-configure") {
+      if (key !== undefined) throw new Error("A webmaster assignment belongs to the system. Omit agent.key.");
+      if (command === "agent-webmaster-configure") return await host.configureWebmaster(system, webmaster);
+      return await host.webmaster(system);
+    }
     if (key !== undefined) checkAgentKey(key);
     if ((["agent-delete", "agent-rename"].includes(command) || (command === "agent-create" && role !== "client")) && !key) throw new Error("Name the agent to manage.");
     if (command === "agent-create") return await host.createAgent(system, { key, name, role });
@@ -617,7 +654,8 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
       throw new Error("Provide agent.key to select the agent whose team permissions will change.");
     }
     // Discovery selects an ordinary agent. Never send client text or receipts there.
-    if (key === undefined && (role === "client" || (command === "agent-append" && (event?.voice === "client" || event?.kind === "sent")))) {
+    const clientEvent = event?.voice === "client" || event?.kind === "sent" || (event?.kind === "paused" && event.body === "Client opted out");
+    if (key === undefined && (role === "client" || (command === "agent-append" && clientEvent))) {
       throw new Error("Provide agent.key to select the client manager.");
     }
     // Discovery and the operation use the same resolved host and design system.
@@ -665,9 +703,11 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
       "agent-inbox": "the agent inbox", "agent-fleet": "the cross-system agent list", "agent-rename": "agent renaming",
       "agent-tools": "outside agent servers", "agent-servers": "outside agent servers", "agent-key-remove": "outside agent keys",
       "agent-gateway": "the tool gateway",
+      "agent-webmaster": "website-only webmasters", "agent-webmaster-configure": "website-only webmasters",
       "agent-tool-list": "listing an outside server's tools", "agent-tool-call": "calling an outside server's tools",
     }[command] ?? (command.startsWith("stream-") ? "the system event stream" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents");
-    const message = missing === "Agent not found" ? `This design system has no agent "${key}"; run timds agent list to see its agents.`
+    const message = missing === "Agent not found" && command === "agent-webmaster-configure" ? "Check both webmaster keys with timds agent list. The host could not find an agent."
+      : missing === "Agent not found" ? `This design system has no agent "${key}"; run timds agent list to see its agents.`
       : missing === "System agents are not enabled on this host" ? "The system agent is not enabled on this host."
       : command === "agent-species" && missing === "Route not found" ? "This host has no agent tree; it may need an update."
       : missing === "Route not found" ? `This host does not offer ${feature}; it may need an update.` : null;

@@ -2497,7 +2497,9 @@ ${STREAM_USAGE}
   effort, pause, resume, redaction and outside tools. team-limit N requires
   --agent KEY and sets a lifetime recruitment limit. create --role client
   adds a read-only client manager. Pass --agent KEY for its client notes,
-  answers and sent receipts. The host allows these commands to
+  answers, sent receipts and Messages opt-out. agent webmaster reads the
+  website-only assignment. agent webmaster configure takes one private
+  JSON action via --file or --stdin. The host allows these commands to
   its administrators today. agent --help describes each command.
   stream manages the senders of a hosted design system's private event
   stream (mail and web posts from other tools) and reads it: senders, add,

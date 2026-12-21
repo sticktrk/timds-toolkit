@@ -1547,14 +1547,32 @@ earlier version the same way to roll back.
 On hosts with [client managers](docs/timds-cloud.md#client-managers),
 `timds agent create --role client --name NAME` adds a read-only agent to
 a system that already has an agent. Its key defaults to `client`. Leave it
-paused until the client joins through the relay. Select it explicitly with
+paused until the client joins. Select it explicitly with
 `--agent KEY`. The question counts in `list` and `inbox` cover owner questions.
-Check `status` for questions addressed to the client. Use `note` or `answer`
+Check `status` for questions and delivery. For an external relay use `note` or `answer`
 with `--as client` for the client's words and `note --as client --ask SEQ`
 for a late reply. After delivery, `timds agent sent MESSAGE_SEQ --agent KEY`
 records a receipt without sending a message or waking the manager. Client
 messages and receipts never clear a failure hold. A client manager has no
-outside tools. `timds agent settings` shows its default charter.
+outside tools. `timds agent settings` shows the ordinary manager's default charter.
+
+**[Website-only webmaster](docs/timds-cloud.md#website-only-webmaster).**
+On supporting hosts an owner can pair a dedicated client manager with a
+restricted editor. The client talks to one AI webmaster in Messages or
+email. It acknowledges feedback, asks for missing facts and acts on replies.
+The host asks before publishing each exact text change and checks the public
+page before sending a verified link. Only the client can approve, with
+`APPROVE <code>` in Messages or `ANSWER APPROVE <code>` on the review email.
+
+Read `timds agent webmaster --system-id ID` before setup. Use
+`timds agent webmaster configure --system-id ID --stdin` or `--file PATH`
+with one private JSON action to activate, invite by email, reconcile mail
+or revoke. Both commands return JSON. Activation starts the editor.
+Check `timds agent status --agent KEY --json` for `webmaster` and
+`charter.webmaster` on both agents. Messages uses a private invite and
+an external relay. Its opt-out pause requires the manager's explicit
+`--agent KEY`. Only the host handles email events and receipts.
+Cloudflare and Resend stay off until configured.
 
 Use `timds agent fleet` for up to 200 agents by default, 500 with
 `--limit 500`. Check `incomplete` and `hasMore` for gaps. Manage one agent's
@@ -1573,7 +1591,7 @@ include publication and site outcomes. These never wake their initiator.
 `timds stream senders|add|remove` manages who can send, and
 `timds stream log` reads one page. Advance with `--after SEQ`. `add` prints a sender's web address
 once, and that address is the credential. The same administrators use these
-commands. Agents on one system can also write to each other: the agent that
+commands. Outside the webmaster pair, agents on one system can also write to each other: the agent that
 writes chooses whether its message wakes the other agent or waits for that
 agent's next wake. These messages show in `timds stream log` too, from the
 source `agent` with the type `agent.<from>.<to>`.

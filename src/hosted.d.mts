@@ -192,17 +192,60 @@ type AgentTreeVersionRead = HostResponse & { version: AgentTreeVersion; tree: Ag
 /** changed lists the species whose resolved soul, model, effort or sections differ from the active version. */
 type AgentTreePublishReceipt = HostResponse & { version: AgentTreeVersion; created: boolean; changed: string[] };
 type AgentTreeActivation = HostResponse & { current: AgentTreeCurrent; changed: string[] };
+type WebmasterChannel = "messages" | "email";
+type ClientDelivery = "queued" | "sent" | "stalled";
+type WebmasterAgent = { ready: boolean; paused: boolean; held: boolean; lastWakeAt: string | null; nextWakeAt: string | null };
+/** Omit generation only on first activation. Mail actions apply to email assignments only. */
+export type WebmasterCommand = { apiVersion?: 1 } & (
+  | { action: "activate"; manager: string; editor: string; channel: WebmasterChannel; generation?: string }
+  | { action: "invite"; generation: string; email: string; timeZone: string }
+  | { action: "reconcile"; generation: string; messageId: string; outcome: "accepted" | "unsent" }
+  | { action: "revoke"; generation: string }
+);
+export type WebmasterStatus = HostResponse & {
+  assignment: {
+    enabled: boolean;
+    generation: string;
+    channel: WebmasterChannel;
+    manager: string;
+    editor: string;
+    changedAt: string | null;
+    stalledAt: string | null;
+    retiredAt: string | null;
+  } | null;
+  manager?: WebmasterAgent;
+  editor?: WebmasterAgent;
+  question?: { seq: number; delivery: ClientDelivery | "retry" | "failed" | "uncertain"; sentAt: string | null } | null;
+  review?: { status: "pending" | "approved" | "dispatching" | "watching" | "finished" | "suppressed"; askSeq: number | null } | null;
+  mail?: {
+    configured: boolean;
+    state: "unconfigured" | "unlinked" | "pending" | "verified" | "stopped" | "revoked" | "expired" | "blocked";
+    verifiedAt: string | null;
+    pendingInbound: number;
+    delivery: {
+      messageId: string;
+      kind: "challenge" | "welcome" | "ask" | "tell" | "reply";
+      messageSeq: number | null;
+      state: "queued" | "sending" | "retry" | "uncertain" | "failed" | "accepted" | "recorded";
+      attempts: number;
+      at: string | null;
+    } | null;
+  };
+};
 type AgentStatus = HostResponse & {
+  sourceId: string;
   agent?: HostAgent;
+  webmaster?: { channel: WebmasterChannel; role: "manager" | "editor"; enabled: boolean; generation: string };
   paused: boolean;
-  pausedBy: "default" | "owner" | "agent" | null;
+  pausedBy: "default" | "owner" | "agent" | "webmaster" | null;
+  held?: boolean;
   /** Key of the managing agent for the current archive. Absent for a self-pause. */
   archivedBy?: string;
   pausedReason: string | null;
   latestSeq: number;
-  charter?: { source?: "own" | "default"; seq: number | null; at: string | null; text: string | null } | null;
-  openAsks?: Array<{ seq: number; at: string; body: string | null; to?: "owner" | "client" }>;
-  /** Lifetime recruitment allowance. Usage includes pending requests and all successful recruits. Absent for client managers and older hosts. */
+  charter?: { source?: "own" | "default"; seq: number | null; at: string | null; text: string | null; webmaster?: string } | null;
+  openAsks?: Array<{ seq: number; at: string; body: string | null; to?: "owner" | "client"; delivery?: ClientDelivery; sentAt?: string | null }>;
+  /** Lifetime recruitment allowance. Usage includes pending requests and all successful recruits. Absent for client managers, webmaster editors and older hosts. */
   team?: { used: number; limit: number; management?: boolean };
   model?: AgentChoice;
   effort?: AgentChoice;
@@ -222,14 +265,14 @@ type AgentResponse = HostResponse & { sourceId: string; agent: HostAgent };
 type AgentEventInput = { eventId: string; kind: string; body?: string; refs?: HostObject; voice?: "coordinator" | "client"; delivery?: "now" | "later" };
 /** Client writes and team permission changes require an explicit agent key. */
 type AgentAppendInput<E extends AgentEventInput> = { event: E } &
-  (E extends { voice: "client" } | { kind: "sent" | "team_limit" | "team_management" } ? { key: string } : { key?: string });
+  (E extends { voice: "client" } | { kind: "paused"; body: "Client opted out" } | { kind: "sent" | "team_limit" | "team_management" } ? { key: string } : { key?: string });
 // Keep generic command dispatchers callable. Literal writes must match their
 // specific overloads instead of falling through to the optional options below.
-type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
+type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-webmaster-configure": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
 type EventPage<T = HostObject> = HostResponse & { events: Array<T & { seq: number }>; latestSeq: number; hasMore: boolean };
 type AgentEventPage = EventPage<HostObject & {
   kind: string;
-  data?: (AgentWake & { deferredRetry?: true }) | null;
+  data?: (AgentWake & { deferredRetry?: true; webmaster?: true; clientAskSeq?: number; generation?: string }) | null;
   cost?: AgentTaskCost;
 }>;
 type AgentSnapshot = HostResponse & { sourceId: string; seq: number | null; at?: string | null; redactedAt?: string | null; files: Record<string, string> };
@@ -276,6 +319,8 @@ export interface HostProvider {
   callAgentTool(id: string, key: string, server: string, tool: string, args: HostObject): Promise<HostResponse & { result: HostObject }>;
   agentInbox(): Promise<HostResponse & { agents: Array<HostAgent & { sourceId: string; systemId: string }>; incomplete?: true }>;
   agents(id: string): Promise<HostResponse & { sourceId: string; agents: HostAgent[] }>;
+  webmaster(id: string): Promise<WebmasterStatus>;
+  configureWebmaster(id: string, input: WebmasterCommand): Promise<WebmasterStatus>;
   createAgent(id: string, input: AgentCreateInput): Promise<AgentResponse>;
   deleteAgent(id: string, key: string): Promise<AgentResponse>;
   agentStatus(id: string, key: string): Promise<AgentStatus>;
@@ -394,6 +439,7 @@ export interface HostedCommandOptions {
     seq?: number;
     event?: AgentEventInput;
     settings?: AgentSettings;
+    webmaster?: WebmasterCommand;
     /** agent-species: a species key, or null to clear it. */
     species?: string | null;
     /** agent-tree-version and agent-tree-activate: a tree version id. */
@@ -420,6 +466,8 @@ export function runHostedCommand(command: "whoami", options?: HostedCommandOptio
 export function runHostedCommand(command: "submit", options: HostedCommandOptions & { dryRun: true }): Promise<HostResponse & { dryRun: true } & HostedSubmitInput>;
 export function runHostedCommand(command: "submit" | "update", options?: HostedCommandOptions): Promise<HostedChangeResult>;
 export function runHostedCommand(command: "agent-status", options?: HostedCommandOptions): Promise<AgentStatus>;
+export function runHostedCommand(command: "agent-webmaster", options?: HostedCommandOptions): Promise<WebmasterStatus>;
+export function runHostedCommand(command: "agent-webmaster-configure", options: HostedCommandOptions & { agent: { webmaster: WebmasterCommand; key?: never } }): Promise<WebmasterStatus>;
 export function runHostedCommand(command: "agent-tools", options?: HostedCommandOptions): Promise<AgentToolsResponse>;
 export function runHostedCommand(command: "agent-inbox", options?: HostedCommandOptions): ReturnType<HostProvider["agentInbox"]>;
 export function runHostedCommand(command: "agent-list", options?: HostedCommandOptions): ReturnType<HostProvider["agents"]>;

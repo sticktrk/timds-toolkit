@@ -1,6 +1,6 @@
 ---
 name: operate-timds-agents
-description: Set up, start, check on and direct the agents of a Design System hosted on TimDS, as their owner, with the TimDS CLI. Create an agent, set its limit for recruiting teammates, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, assign its species and change the host's shared agent family tree, resume or pause it, inspect wakes, the fleet, inbox, log, snapshot and system stream, estimate model spend by wake, task and temporary worker, track work between agents, recover from failures, answer its questions, open or withdraw tasks, give or lift standing instructions, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
+description: Set up, start, check on and direct the agents of a Design System hosted on TimDS, as their owner, with the TimDS CLI. Connect a website-only AI webmaster through Messages or email and check client reviews. Create an agent, set its limit for recruiting teammates, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, assign its species and change the host's shared agent family tree, resume or pause it, inspect wakes, the fleet, inbox, log, snapshot and system stream, estimate model spend by wake, task and temporary worker, track work between agents, recover from failures, answer its questions, open or withdraw tasks, give or lift standing instructions, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
 ---
 
 # Operate a Design System's agents
@@ -15,7 +15,9 @@ For an existing agent, start with `status --json` and the recent log. For
 new work, decide with the owner's request whether success means a review,
 a submission, an accepted publication or a verified live release. An ordinary
 agent can publish and roll back its own system. A client manager has read-only
-access. A charter or a species leaves the agent's permissions intact.
+access. If status includes `webmaster`, follow [the website procedure](#operate-a-website-only-webmaster)
+instead of the ordinary editing, team, tool and release instructions.
+A charter or a species leaves the agent's permissions intact.
 
 Before delegating edits, check `timds submissions --system-id ID --json` on
 the selected host. `rollingPublish` gives the default for plain submissions
@@ -76,7 +78,7 @@ are handled separately below.
 
 ## Where its instructions come from
 
-At each wake an agent reads four kinds of instruction:
+At each wake an ordinary agent reads four kinds of instruction:
 
 1. Its soul: who it is and how it works. It comes from its species, or from
    the host-wide soul in `timds agent settings` when no species supplies one.
@@ -119,6 +121,137 @@ client manager with a species gets its inherited sections in place of the
 host's default client charter. On an older host, `species` and `tree`
 report that the host has no agent tree.
 
+## Operate a website-only webmaster
+
+The client sees one AI webmaster. The manager listens and asks for facts.
+Only its paired editor can propose a correction for this review process.
+Keep feedback private to the pair and owner. Exclude marketing, growth,
+routine outreach and business operations. Leave other agents and their
+publishing rights alone.
+
+### Connect one client
+
+1. Confirm the administrator has publish access and the ready site serves
+   the current release on its confirmed hostname. Read submissions, the
+   agent list and `timds agent webmaster --system-id ID --portal-url URL --json`.
+   Keep those host and system selectors throughout. A missing route requires
+   a supporting host. For an existing assignment check its state first.
+2. For `assignment: null`, create a dedicated editor with
+   `timds agent create web-editor --name 'Website editor'`, then a read-only
+   manager with `timds agent create web-contact --role client --name 'Website contact'`.
+   Create both directly as administrator with fresh keys. Never repurpose
+   an existing lead, manager or pending recruit.
+   Leave both default-paused without a species, prior work or a conversation.
+   Only an individual charter, model or effort setting may precede setup.
+3. On the owner's request, pipe one private JSON object into
+   `timds agent webmaster configure --stdin --system-id ID --portal-url URL --json`.
+   Use `{"action":"activate","manager":"web-contact","editor":"web-editor","channel":"messages"}`
+   with the actual keys and either `messages` or `email`. Activation starts
+   a billable editor wake. For every subsequent action include the current
+   `assignment.generation` as `generation`. After a 409 or lost response,
+   reread status before acting. Never repeat a write on a different assignment.
+4. Read both agents' `status --agent KEY --json`. Under `webmaster` check
+   `role`, `channel`, `enabled` and `generation`. Read `charter.webmaster`
+   alongside any individual `charter.text`. Neither member has team controls,
+   contact totals, outside subscriptions, gateway, app or outside tools.
+   Wait for `editor.ready` in the system's webmaster status. Leave the
+   manager paused until the client joins.
+
+**Messages.** Verify the receiving relay and expected sender. Create the
+manager's private invite with the client's IANA time zone via
+`POST /api/timds/design-systems/:id/agents/:key/invite`. Opening the
+link spends nothing. The client sends the prepared text within seven days.
+The authenticated relay uses `POST /api/timds/client-invites/lookup`
+with `apiVersion: 1`, the private code and a stable `redemptionId` UUID
+to check the target without spending the invite. If lookup fails,
+leave the invite unused. Match the source,
+system, immutable agent ID, key and generation to status. Require client
+role, enabled manager assignment and Messages channel. Pin the sender
+and current generation. Only for a requested join with `redeemedAt`
+null and a ready editor, use the same body with
+`POST /api/timds/client-invites/redemption`. After a lost response use
+lookup with the original UUID. A spent invite requires that UUID.
+Never spend an unused invite while reconciling STOP.
+Recheck the connection before recording the introduction. Resume only on
+initial connection or authorized rejoin. Preserve a manual pause.
+Recheck before delivery or retry. Block sending on a pause, hold,
+missing, disabled or changed assignment. Discard retired retries.
+Follow the [relay procedure](#operate-a-client-manager) below. Never
+replace a redeemed pilot invite or guess which question a late reply answers.
+
+**Email.** Cloudflare and Resend are off unless configured. Check
+`mail.configured`. Use the same configure command with `action: "invite"`,
+`generation`, the verified destination `email` and IANA `timeZone`.
+The client replies to the challenge with only `CONNECT` within 24 hours
+of creation. Verify the manager resumed and the host sent a welcome. Reply to
+the welcome for updates or to a question with `ANSWER` followed by the
+answer. Sends run from 08:00 until 20:00 local time. Only the host handles
+client events and receipts here. Keep contact details, reply addresses,
+invite links and codes out of transcripts and source.
+
+### Follow the work
+
+- The manager acknowledges feedback, passes actionable requests to the
+  editor and asks for one quiet site check on connection if there is no
+  request. A reply to an owner note stays private. For client contact use
+  a tell or one useful client question. Avoid duplicate greetings.
+- Both directions of peer messages and task results are private and
+  request wakes automatically. A manager task referencing the editor's
+  `streamSeq` and a client question with the same label in one wake link
+  via `data.clientAskSeq`. The next successful manager wake that sees the
+  answer returns the exact words to the editor. Check the original references
+  and any dropped outcome. No staff nudge is needed.
+- Only one client question can be open. Check `question.delivery` and `question.sentAt`.
+  A sent receipt confirms handoff only. For an ordinary question, allow
+  one reminder after three days from sending. It expires after seven days
+  from creation. The host handles formal reviews marked `data.webmaster`.
+- The editor follows its wake's `TOOLS.md` to propose one unique plain text
+  replacement on an existing default website page or one published CMS
+  title or summary. Each text block has a limit of 240 UTF-16 code units.
+  Never edit, submit, save, publish or roll back directly
+  for this pair, or adopt its submission under another identity.
+- The client reviews the exact URL and full before and after text. Only
+  their exact answer to the sent, unredacted review within seven days of
+  proposal creation can release that revision. Use `APPROVE <code>` in
+  Messages or `ANSWER APPROVE <code>` on the review email. For email
+  approval and `CONNECT`, use one plain-text-only line without quotes,
+  signature, attachments or HTML. Relay the client's words unchanged.
+  Never add a code or treat a reaction or informal assent as approval.
+- The host publishes and checks the current revision and public page HTML
+  for the new text and absence of the old block. Report success only with
+  that verified link. `review.status: "finished"` means a result awaits
+  delivery. A redacted unsent result ends as `suppressed`.
+
+### Resolve a stall or disconnect
+
+- Check `assignment.stalledAt`, sponsor access, both agents' logs, pauses,
+  holds, pending questions and delivery receipts. Respect owner pauses.
+  A client message cannot clear a hold. For failed or uncertain mail,
+  reconcile only with provider evidence using `action: "reconcile"`,
+  `generation`, `mail.delivery.messageId` as `messageId` and `outcome`
+  of `accepted` or `unsent`. Leave unknown outcomes on hold.
+- After an unconfirmed release, inspect its receipt, deployment, page and
+  any draft or open session. Never republish to check or reuse a review
+  session. Resolve any leftover CMS draft before a new proposal.
+- For Messages STOP, block and clear the relay queue first, then send
+  `timds agent pause --agent MANAGER --reason 'Client opted out' --event-id UUID`
+  even while paused. Retry with the same event ID. Email accepts `STOP`
+  or `UNSUBSCRIBE` alone on the first line. The owner can revoke with `action: "revoke"` and
+  `generation`. These stop the pair, expire questions and drop pending
+  work. They cannot recall messages or undo completed writes. Revocation
+  retains the private review record. Redacting a log entry leaves it intact.
+- Wait for `assignment.retiredAt`. The editor stays restricted. After opt-out
+  the same client can rejoin the idle pair on the same channel with a fresh
+  activation using the previous generation and a new invitation. Require the
+  same mailbox or pinned sender. Messages requires a recorded STOP for
+  that generation. Preserve any earlier manual pause until the owner resumes.
+  A new client, lost sender identity, channel change or administrative
+  revocation of a Messages manager needs a new pair.
+  Deleting both old agents erases their logs and requires explicit approval.
+
+See the [webmaster guide](https://github.com/sticktrk/timds-toolkit/blob/master/docs/timds-cloud.md#website-only-webmaster)
+for the exact invite, redemption and review rules.
+
 ## Operate a client manager
 
 Use `timds agent list --json` to find the entry with `role: "client"`.
@@ -126,12 +259,13 @@ Its key may differ from its role. On the owner's request, add one to a system
 that already has an agent with `timds agent create --role client --name NAME`.
 If the default key `client` is taken or was deleted, supply another key
 after `create`. A system can have one active client manager. Always specify
-`--agent KEY` for it. Before connecting a client, confirm the role and
+`--agent KEY` for it. Before a new manager's first connection, confirm the role and
 `pausedBy: "default"` in `status --json`. Leave it paused for the relay
 to resume when the client joins.
 
-The manager reads the system and talks to its agents. It cannot publish,
-edit, or use outside servers, the gateway or app tools. Its charter comes
+Outside the website pilot the manager reads the system and talks to its
+agents. It cannot publish, edit, or use outside servers, the gateway or
+app tools. Its charter comes
 from the host unless the owner overrides it or it has a species (see
 above). Read the host default with
 `timds agent settings`. Check `charter.source` in `status --json` for
@@ -140,7 +274,7 @@ above). Read the host default with
 
 - Check `openAsks[].to` in `status --json`. At most one client ask is open.
   The question counts in `list` and `inbox` cover owner questions only.
-- When authorized to relay messages, forward only an open client ask, a
+- For an authorized external relay, forward only an open client ask, a
   `tell` or a `reply` whose `refs.noteSeq` names a client note. Skip prior
   deliveries. Recheck the message and any referenced note for redaction
   just before sending. Redaction leaves `latestSeq` unchanged.
@@ -214,8 +348,8 @@ Client managers cannot recruit or be recruited.
 1. Check the lead's `status --json` and recent log. `team.used` counts its
    pending request and every successful recruit, even after deletion.
    `team.limit` is the lifetime total allowed, initially zero. Older hosts
-   and client managers omit `team`. Check `agent list` for room under the
-   system's separate 25-agent cap, which includes paused agents.
+   omit `team`, as do client managers and webmaster editors. Check `agent list`
+   for room under the system's separate 25-agent cap, including paused agents.
 2. Run `timds agent team-limit N --agent KEY` with the same system and host.
    Use 0 through 24 with no leading zeros. Omit `--as`, `--now` and `--later`.
    Retry a lost reply with the same `--event-id UUID` and value. Verify the
@@ -248,7 +382,8 @@ the named ordinary agent. These are separate from recruitment.
   Omit `voice` and `delivery`. Check `team.management` in `status --json`.
   The manager can archive ordinary teammates on the same system and
   restore only its own archives. It cannot manage itself, other team
-  managers or client managers, override other pauses or lift holds.
+  managers, client managers or designated webmaster editors. It cannot
+  override other pauses or lift holds.
   Archiving stops runs and preserves the agent's history and slot.
   In `log --json`, match `archive` or `restore`
   to `team_result` by `refs.requestSeq` and check `data.outcome`. A refusal
@@ -556,6 +691,8 @@ timds agent task 'Review the latest submission and report missing alt text.' --a
   new agent nobody has resumed, `by an owner`, or `by the agent`, with the
   reason when one was given. For `by the agent`, check `status --json`.
   An archive names the manager in `archivedBy`. A self-pause has no such key.
+  A disabled assignment can show `pausedBy: "webmaster"` or an existing
+  local pause. Check `webmaster.enabled` before acting.
   Running means enabled. Look for a non-null
   `wake` to tell whether work is in flight. Its `progress` is temporary.
 - `Next wake` is the scheduled wake or `none set`; `Wake` names one that is
@@ -655,8 +792,9 @@ Tool counts alone cannot price a command.
   `snapshotNotSaved`. Read `timds agent snapshot` or export with `--out DIR`
   to a fresh private directory. A saved snapshot replaces the previous one.
   A smaller one clears the warning. Tasks and standing instructions persist
-  separately. `timds agent redact SEQ` blanks a body, leaving references,
-  state and any copies elsewhere intact.
+  separately. `timds agent redact SEQ` blanks a body, leaving references
+  and copies elsewhere intact. Redacting an ordinary open webmaster
+  question expires it.
 - Where resolved, `wake_ended.data.model` and `effort` describe that run.
   A null effort means no explicit override.
 
@@ -677,15 +815,18 @@ When `hasMore`, continue from the last returned event's `seq`.
   another trigger. The agent replaces the whole list. A stream wake waits
   at least 20 seconds from the first pending notice and five minutes from
   the preceding wake start.
-- Agents see submission, publication, rollback and site outcomes. A matching
+- The webmaster pair's stream includes only private messages and results
+  from the current teammate. Both directions request a wake. Keep client
+  feedback out of shared events and publication notes.
+- Other agents see submission, publication, rollback and site outcomes. A matching
   rule such as `wake host.publication.*` wakes a watcher for another
   principal's work. The initiating agent's own outcome never wakes it.
 - A peer message appears as `post` in the sender's log and
   `agent.FROM.TO` on the stream. The recipient sees it without a listen
   rule. The sender can request a wake, subject to six peer-only starts per
   recipient in 24 hours. Other agents can collect these messages too,
-  except a client manager's messages and task results. Only the recipient
-  and owner read those on the stream.
+  except a client manager's or paired editor's messages and task results.
+  Only the recipient and owner read those on the stream.
   If the recipient takes it on as a task linked by `refs.streamSeq`, closing
   that task returns an outcome with `data.refs.streamSeq` to the sender at
   its next wake. Check both logs and the stream before reporting delivery.
