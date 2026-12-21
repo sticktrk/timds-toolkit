@@ -739,8 +739,9 @@ timds agent webmaster configure --system-id example/core --stdin < action.json
 Both webmaster commands return JSON. The first reads the assignment.
 `configure` accepts a single JSON object via piped `--stdin` or `--file PATH`.
 Keep addresses, codes, links, status and logs in private storage outside
-source control. Use fresh default-paused agents without species, prior
-work or conversations. An individual charter, model or effort is fine.
+source control. Create both agents directly as administrator. Never use
+a pending recruit. Start with fresh default-paused agents without species,
+prior work or conversations. An individual charter, model or effort is fine.
 Leave any existing lead alone. When `assignment` is null, first activation
 can use this input. Choose exactly one channel, `messages` or `email`.
 
@@ -787,7 +788,9 @@ The authenticated relay privately saves a fresh UUID `redemptionId` for
 the incoming text. POST `{apiVersion:1,code,redemptionId}` to
 `/api/timds/client-invites/lookup` to confirm the target without using
 the invite. Check `sourceId`, `systemId`, `agent.id`, `agent.key` and
-`generation` against the expected system and manager status. Require
+`generation` against the expected system and manager status. Outside
+the pilot `generation` is null. Leave the invite unused if lookup fails
+or the target or sender is unexpected. For the pilot require
 `agent.role: "client"`, `webmaster.role: "manager"`,
 `webmaster.channel: "messages"` and `webmaster.enabled: true`.
 Pin the sender, immutable manager ID and `webmaster.generation`.
@@ -1151,8 +1154,9 @@ says the system agent is not enabled. `--json` prints the host's answer.
 `timds stream log` reads a system's private stream of mail, web posts,
 messages between agents and host events for submissions, publication,
 rollback and site deployment. Keep a separate sequence number for this
-stream and each agent log. All agents receive host facts. A matching wake
-rule can trigger another agent. An agent's own outcomes never wake it.
+stream and each agent log. Agents outside the webmaster pair receive host
+facts. A matching wake rule can trigger another agent. An agent's own
+outcomes never wake it.
 The stream commands also manage up to 20 outside senders. Host selection,
 system selection and owner access work as for `timds agent list`. `senders` prints each sender's key, kind, mail address where it has
 one, and creation time. `add KEY` makes an `http` sender and prints its
@@ -1180,8 +1184,10 @@ for these messages, so `add agent` is refused. A wake request is subject
 to the recipient's pause, hold and rate limits. If a peer opens a task
 linked to the message's stream sequence, closing that task sends the outcome
 back with `data.refs.streamSeq` for the original sender's next wake.
-The [webmaster pair](#website-only-webmaster) exchanges private messages
-and results only with each other. Both directions request a wake.
+Each member of the [webmaster pair](#website-only-webmaster) receives
+only private messages and results from its current teammate in the stream.
+Both directions request a wake. Shared host facts and outside events
+stay out of this conversation.
 `--json` prints the host's answer. A host with the feature off
 answers as it does for `agent`, and one without the stream routes "This host
 does not offer the system event stream; it may need an update."

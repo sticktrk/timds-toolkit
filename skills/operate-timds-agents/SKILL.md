@@ -139,7 +139,8 @@ publishing rights alone.
 2. For `assignment: null`, create a dedicated editor with
    `timds agent create web-editor --name 'Website editor'`, then a read-only
    manager with `timds agent create web-contact --role client --name 'Website contact'`.
-   Use fresh keys. Never repurpose an existing lead or manager.
+   Create both directly as administrator with fresh keys. Never repurpose
+   an existing lead, manager or pending recruit.
    Leave both default-paused without a species, prior work or a conversation.
    Only an individual charter, model or effort setting may precede setup.
 3. On the owner's request, pipe one private JSON object into
@@ -162,7 +163,8 @@ manager's private invite with the client's IANA time zone via
 link spends nothing. The client sends the prepared text within seven days.
 The authenticated relay uses `POST /api/timds/client-invites/lookup`
 with `apiVersion: 1`, the private code and a stable `redemptionId` UUID
-to check the target without spending the invite. Match the source,
+to check the target without spending the invite. If lookup fails,
+leave the invite unused. Match the source,
 system, immutable agent ID, key and generation to status. Require client
 role, enabled manager assignment and Messages channel. Pin the sender
 and current generation. Only for a requested join with `redeemedAt`
@@ -813,7 +815,10 @@ When `hasMore`, continue from the last returned event's `seq`.
   another trigger. The agent replaces the whole list. A stream wake waits
   at least 20 seconds from the first pending notice and five minutes from
   the preceding wake start.
-- Agents see submission, publication, rollback and site outcomes. A matching
+- The webmaster pair's stream includes only private messages and results
+  from the current teammate. Both directions request a wake. Keep client
+  feedback out of shared events and publication notes.
+- Other agents see submission, publication, rollback and site outcomes. A matching
   rule such as `wake host.publication.*` wakes a watcher for another
   principal's work. The initiating agent's own outcome never wakes it.
 - A peer message appears as `post` in the sender's log and
