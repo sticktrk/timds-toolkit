@@ -160,11 +160,17 @@ publishing rights alone.
 manager's private invite with the client's IANA time zone via
 `POST /api/timds/design-systems/:id/agents/:key/invite`. Opening the
 link spends nothing. The client sends the prepared text within seven days.
-The authenticated relay uses `POST /api/timds/client-invites/redemption`
-with the code and a stable `redemptionId` UUID. Before writing, match
-the receipt's source and immutable agent ID to status. Require client
+The authenticated relay uses `POST /api/timds/client-invites/lookup`
+with `apiVersion: 1`, the private code and a stable `redemptionId` UUID
+to check the target without spending the invite. Match the source,
+system, immutable agent ID, key and generation to status. Require client
 role, enabled manager assignment and Messages channel. Pin the sender
-and current generation. Record the introduction and resume only on
+and current generation. Only for a requested join with `redeemedAt`
+null and a ready editor, use the same body with
+`POST /api/timds/client-invites/redemption`. After a lost response use
+lookup with the original UUID. A spent invite requires that UUID.
+Never spend an unused invite while reconciling STOP.
+Recheck the connection before recording the introduction. Resume only on
 initial connection or authorized rejoin. Preserve a manual pause.
 Recheck before delivery or retry. Block sending on a pause, hold,
 missing, disabled or changed assignment. Discard retired retries.

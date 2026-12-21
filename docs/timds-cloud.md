@@ -783,19 +783,30 @@ GET returns invite status. Only creation returns the private `invite.url`,
 `invite.address` and `invite.text`. The client opens the link and sends the prepared
 text within seven days. Previewing the link leaves it unused.
 
-The authenticated relay posts `code` and a fresh UUID `redemptionId` to
-`/api/timds/client-invites/redemption`. Retry a lost reply with the same
-two values. The first redemption binds the current assignment. A redeemed
-pilot invite cannot be replaced while active. The receipt gives `sourceId`,
-`systemId`, `agent.id`, `agent.key`, `clientName`, `timeZone` and `redeemedAt`.
-Before writing anything, match the receipt's source and immutable agent
-ID to status. Require `agent.role: "client"`, `webmaster.role: "manager"`,
-`webmaster.channel: "messages"` and `webmaster.enabled: true`. Pin the
-sender and `webmaster.generation` in the relay. Only then record the
-introduction and resume a default-paused manager or an authorized rejoin.
+The authenticated relay privately saves a fresh UUID `redemptionId` for
+the incoming text. POST `{apiVersion:1,code,redemptionId}` to
+`/api/timds/client-invites/lookup` to confirm the target without using
+the invite. Check `sourceId`, `systemId`, `agent.id`, `agent.key` and
+`generation` against the expected system and manager status. Require
+`agent.role: "client"`, `webmaster.role: "manager"`,
+`webmaster.channel: "messages"` and `webmaster.enabled: true`.
+Pin the sender, immutable manager ID and `webmaster.generation`.
+
+Only for a requested join with `redeemedAt: null` and a ready editor,
+POST the same private object to
+`/api/timds/client-invites/redemption` to use the invite. If the response
+is lost, repeat lookup with the original UUID. A spent invite requires
+that UUID. Use the same code and UUID for any redemption retry. The
+receipt gives `sourceId`, `systemId`, `agent.id`, `agent.key`, `clientName`,
+`timeZone` and `redeemedAt`. The first redemption binds the assignment.
+A redeemed pilot invite cannot be replaced while active. Recheck the
+target and generation before recording the introduction and resuming a
+default-paused manager or an authorized rejoin.
 Leave any manual pause in place. Recheck before delivery or retry. Block
 sends on a pause, hold, missing, disabled or changed assignment. Discard
-retired retries. A STOP still needs recording during a pause.
+retired retries. A STOP still needs recording during a pause. If it
+arrives during an uncertain join, use lookup to check whether redemption
+occurred. Never redeem an unused invitation to process STOP.
 
 For [client events](#client-managers) use a stable UUID `eventId` per
 write to the manager's events route. Use `kind: "sent"` with
@@ -1790,6 +1801,7 @@ and `X-TimDS-API-Version: 1`:
 | GET/POST | `/api/timds/design-systems/:id/agents` | List agents or create `{key,name}` or `{name,role:"client",key?}` |
 | GET/POST | `/api/timds/design-systems/:id/webmaster` | [Website-only assignment](#website-only-webmaster) and actions to activate, invite by email, reconcile or revoke |
 | GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Messages invite status or creation with `{timeZone,clientName?}` via REST |
+| POST | `/api/timds/client-invites/lookup` | Authenticated Messages relay lookup with `{code,redemptionId}` via REST. Leaves an unused invite intact. |
 | POST | `/api/timds/client-invites/redemption` | Messages relay redemption with `{code,redemptionId}` via REST |
 | POST | `/api/timds/design-systems/:id/agents/:key/deletion` | `{apiVersion:1}`; delete the agent and erase its log |
 | POST | `/api/timds/design-systems/:id/agents/:key/name` | Rename the agent with `{name}` |
