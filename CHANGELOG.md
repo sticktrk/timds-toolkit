@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- TimDS Cloud owners can [connect a website-only webmaster](docs/timds-cloud.md#website-only-webmaster)
+  with `timds agent webmaster` and `timds agent webmaster configure`.
+  The hosted client and TypeScript declarations cover assignment controls,
+  mail and review status. `agent status` shows the pairing and question
+  delivery. `agent charter` keeps the pair's fixed instructions out of
+  editable text. The Messages opt-out pause requires an explicit manager key.
+
 - On TimDS Cloud, `timds agent status` names the agent that archived
   a teammate and quotes pause reasons. The hosted client requires
   `agent.key` for team management changes. TypeScript now describes

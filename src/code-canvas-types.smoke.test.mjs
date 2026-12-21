@@ -87,11 +87,16 @@ export async function checkTeam(portalUrl: string, systemId: string, key: string
   return { archivedBy, management, contactSummary };
 }
 
-export async function answerClient(portalUrl: string, systemId: string, key: string, eventId: string, body: string) {
+export async function answerClient(portalUrl: string, systemId: string, key: string, eventId: string, body: string,
+  target: { id: string; generation?: string; askSeq: number }) {
   const status = await runHostedCommand("agent-status", { portalUrl, systemId, agent: { key } });
   const paused: boolean = status.paused;
-  if (status.agent?.role !== "client" || paused) return;
-  const ask = status.openAsks?.find(row => row.to === "client");
+  if (status.agent?.role !== "client" || status.agent.id !== target.id || status.pausedBy === "webmaster" || paused) return;
+  const pair = status.webmaster;
+  if (pair?.generation !== target.generation) return;
+  if (pair && (pair.channel !== "messages" || pair.role !== "manager" || !pair.enabled)) return;
+  const ask = status.openAsks?.find(row => row.to === "client" && row.seq === target.askSeq);
+  if (pair && (ask?.delivery !== "sent" || !ask.sentAt)) return;
   if (ask) await runHostedCommand("agent-append", { portalUrl, systemId, agent: { key,
     event: { eventId, kind: "answer", voice: "client", refs: { askSeq: ask.seq }, body },
   } });
@@ -99,6 +104,27 @@ export async function answerClient(portalUrl: string, systemId: string, key: str
   await runHostedCommand("agent-append", { portalUrl, systemId, agent: { event: { eventId, kind: "note", voice: "client", body } } });
   // @ts-expect-error A delivery receipt also needs the manager's key.
   await runHostedCommand("agent-append", { portalUrl, systemId, agent: { event: { eventId, kind: "sent", refs: { messageSeq: 3 } } } });
+  // @ts-expect-error Opting out must target the manager explicitly.
+  await runHostedCommand("agent-append", { portalUrl, systemId, agent: { event: { eventId, kind: "paused", body: "Client opted out" } } });
+}
+
+export async function connectWebmaster(portalUrl: string, systemId: string, token: string, email: string) {
+  const host = createHostProvider({ url: portalUrl, token });
+  const { assignment } = await host.webmaster(systemId);
+  if (!assignment) return host.configureWebmaster(systemId, { action: "activate", manager: "contact", editor: "editor", channel: "email" });
+  const status = await runHostedCommand("agent-webmaster", { portalUrl, systemId, token });
+  const generation: string = assignment.generation;
+  if (status.assignment?.generation !== generation || !status.editor?.ready || status.mail?.state !== "unlinked") return;
+  const manager = await host.agentStatus(systemId, assignment.manager);
+  const charter: string | undefined = manager.charter?.webmaster;
+  if (manager.webmaster?.generation !== generation || !charter) return;
+  const webmaster = { action: "invite", generation, email, timeZone: "UTC" } as const;
+  const invited = await runHostedCommand("agent-webmaster-configure", { portalUrl, systemId, token, agent: { webmaster } });
+  // @ts-expect-error Revocation requires the generation the owner saw.
+  await host.configureWebmaster(systemId, { action: "revoke" });
+  // @ts-expect-error A configuration write requires an explicit operation.
+  await runHostedCommand("agent-webmaster-configure", { portalUrl, systemId, token });
+  return { handoff: invited.mail?.delivery?.messageId, review: invited.review?.status, question: invited.question?.delivery };
 }
 
 export function dispatch<C extends string>(command: C, options: HostedCommandOptions) {

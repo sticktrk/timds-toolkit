@@ -9,6 +9,12 @@ description: >-
 The designer directs the work. You fetch a hosted session, edit and check
 it locally, and run every command except the designer's browser sign-in.
 
+For a website-only webmaster assignment, follow the wake's `TOOLS.md`.
+The manager has read-only access and the editor proposes exact text changes
+through the host's review procedure. Leave those submissions to the host,
+even if the assignment ends. The ordinary release instructions below apply
+to independent work.
+
 **For a frozen review, use `timds submit --no-auto-publish`.** First
 verify that `timds --help` lists the flag.
 Check `rollingPublish` with `timds submissions --json` in the session.
@@ -396,9 +402,17 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   totals to one submission page.
   See `operate-timds-agents` for permissions and verification.
 - Leave a new client manager (`agent.role: "client"` in status) paused
-  until the client joins through the relay. It has read-only access and
+  until the client joins. It has read-only access and
   no outside tools. Leave questions marked `to: "client"` to the client.
-  Follow `operate-timds-agents` for authorized relay work.
+  Follow `operate-timds-agents` for authorized Messages relay work.
+- For an opt-in AI webmaster, read
+  `timds agent webmaster --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__" --json`.
+  Check both agents' `webmaster` and `charter.webmaster` fields in status.
+  Follow `operate-timds-agents` for setup, delivery, opt-out and recovery.
+  The pair handles website feedback privately. Only the host relays email.
+  Neither agent can use team controls or outside tools. Each change needs
+  the client's exact review answer. Wait for verification on the public
+  page before reporting it live.
 - Use `timds agent note TEXT` for a message, `task TEXT` for work with
   a finish condition and `standing TEXT` for a rule that lasts across
   wakes. Answer an open owner question with `answer ASK_SEQ TEXT`. Use the

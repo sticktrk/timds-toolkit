@@ -104,6 +104,12 @@ for a late reply and `sent SEQ` for a delivery receipt. Each requires
 `team_limit` and `team_management`.
 `status --json` and `log --json` include [estimated model spend](docs/timds-cloud.md#estimated-model-spend)
 for the parent and its temporary workers),
+`agent webmaster`, `agent webmaster configure (--file PATH|--stdin)`
+(system-level [website-only webmaster](docs/timds-cloud.md#website-only-webmaster)
+status and JSON actions. The host handles exact reviews, publication and
+pilot email. Messages opt-out uses `agent pause --agent KEY --reason 'Client opted out'`.
+Keep the key explicit. Per-agent status reports `webmaster`, `charter.webmaster`
+and client question delivery on supporting hosts),
 `agent team-limit N --agent KEY` (sets an ordinary agent's lifetime
 recruitment limit from 0 to 24 without waking it. See
 [teammate creation](docs/timds-cloud.md#delegating-teammate-creation)),

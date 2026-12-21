@@ -431,6 +431,86 @@ test("client manager commands keep the ordinary agent selected and relay words a
   assert.deepEqual(only.requests.map(entry => entry.method), ["GET"]);
 });
 
+test("webmaster controls use the selected system and preserve assignment, review and mail status", async t => {
+  const endpoint = `${base}/webmaster`;
+  let reply = { assignment: null };
+  const { run, requests, directory } = await fixture(t, { outside: entry => entry.path === endpoint && reply });
+  const configure = ["webmaster", "configure", "--stdin"];
+  const email = "contact@example.invalid";
+  for (const input of [`{"email":"${email}"`, "{}", '{"action":"revoke"}', JSON.stringify({ action: "revoke", generation: randomUUID(), email })]) {
+    const invalid = await run(configure, { input, code: 1 });
+    assert.ok(!(invalid.stderr + invalid.stdout).includes(email));
+  }
+  await run(["webmaster", "--agent", "main"], { code: 1 });
+  await run(["webmaster", "--stdin"], { input: '{"action":"revoke"}', code: 1 });
+  assert.equal(requests.length, 0);
+  assert.deepEqual(JSON.parse((await run(["webmaster"])).stdout), { apiVersion: 1, assignment: null });
+  const generation = randomUUID(), messageId = randomUUID(), at = timeline[3].at;
+  const pair = { channel: "email", manager: "contact", editor: "editor" };
+  const assignment = { ...pair, generation, enabled: true, changedAt: at, stalledAt: null, retiredAt: null };
+  const manager = { paused: true, held: false, ready: false, lastWakeAt: null, nextWakeAt: null };
+  const editor = { ...manager, paused: false, ready: true, lastWakeAt: at };
+  const mail = { configured: true, state: "unlinked", verifiedAt: null, pendingInbound: 0, delivery: null };
+  reply = { assignment, manager, editor, mail, question: null, review: null };
+  const activate = { action: "activate", ...pair };
+  const file = path.join(directory, "activate.json");
+  await writeFile(file, JSON.stringify(activate));
+  assert.deepEqual(JSON.parse((await run(["webmaster", "configure", "--file", file])).stdout), { apiVersion: 1, ...reply });
+  const write = async body => {
+    const result = await run([...configure, "--json"], { input: JSON.stringify(body) });
+    assert.deepEqual(JSON.parse(result.stdout), { apiVersion: 1, ...reply });
+    assert.ok(!result.stderr.includes(email));
+    assert.deepEqual(requests.at(-1).body, { apiVersion: 1, ...body });
+  };
+  reply.mail = { ...mail, state: "pending" };
+  await write({ apiVersion: 1, action: "invite", generation, email, timeZone: "UTC" });
+  reply.manager = editor;
+  reply.mail = { ...mail, state: "verified", verifiedAt: at, delivery: { messageId, kind: "ask", messageSeq: 3, state: "uncertain", attempts: 1, at } };
+  reply.question = { seq: 3, delivery: "uncertain", sentAt: null };
+  reply.review = { status: "pending", askSeq: 3 };
+  assert.deepEqual(JSON.parse((await run(["webmaster", "--json"])).stdout), { apiVersion: 1, ...reply });
+  reply.mail.delivery.state = "accepted";
+  reply.question.delivery = "queued";
+  await write({ action: "reconcile", generation, messageId, outcome: "accepted" });
+  reply = { status: 409, error: "Reload the current webmaster assignment" };
+  const stale = await run(configure, { input: JSON.stringify({ action: "revoke", generation: randomUUID() }), code: 1 });
+  assert.match(stale.stderr, /409/);
+  reply = { assignment: { ...assignment, enabled: false, retiredAt: at }, mail: { ...mail, state: "revoked" } };
+  await write({ action: "revoke", generation });
+  assert.deepEqual(requests.map(entry => entry.method), ["GET", "POST", "POST", "GET", "POST", "POST", "POST"]);
+  assert.deepEqual(requests[1].body, { apiVersion: 1, ...activate });
+  assert.ok(requests.every(entry => entry.path === endpoint && !entry.query.size && entry.version === "1" && entry.authorization === "Bearer synthetic-cli-token"));
+});
+
+test("a Messages relay sees webmaster identity, delivery and pauses without copying the host charter", async t => {
+  const agent = { id: randomUUID(), key: "contact", role: "client", name: "Contact" };
+  const webmaster = { channel: "messages", role: "manager", enabled: true, generation: randomUUID() };
+  const charter = { source: "default", text: null, seq: null, at: null, webmaster: "Ask about the website." };
+  const ask = { ...status.openAsks[0], to: "client", delivery: "sent", sentAt: timeline[3].at };
+  const agentStatus = { ...status, agent, webmaster, charter, openAsks: [ask] };
+  const { run, requests } = await fixture(t, { agentStatus, initialAgents: [main, agent] });
+  const target = ["--agent", agent.key];
+  assert.deepEqual(JSON.parse((await run(["status", ...target, "--json"])).stdout), { apiVersion: 1, ...agentStatus });
+  const shown = (await run(["status", ...target])).stdout;
+  assert.ok(shown.includes(`Webmaster: manager via messages (enabled, generation ${webmaster.generation})`));
+  assert.match(shown, /delivery: sent/);
+  assert.doesNotMatch(shown, /host default unavailable/);
+  assert.equal((await run(["charter", ...target])).stdout, "");
+  agentStatus.charter = { ...status.charter, source: "own", webmaster: charter.webmaster };
+  assert.equal((await run(["charter", ...target])).stdout, status.charter.text + "\n");
+  const eventId = randomUUID();
+  const before = requests.length;
+  await run(["pause", "--reason", "Client opted out"], { code: 1 });
+  assert.equal(requests.length, before);
+  await run(["pause", ...target, "--reason", "Client opted out", "--event-id", eventId]);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, eventId, kind: "paused", body: "Client opted out" });
+  Object.assign(agentStatus, { paused: true, pausedBy: "webmaster" });
+  webmaster.enabled = false;
+  ask.delivery = "stalled";
+  assert.match((await run(["status", ...target])).stdout, /State: paused .*webmaster/i);
+  assert.deepEqual(JSON.parse((await run(["status", ...target, "--json"])).stdout), { apiVersion: 1, ...agentStatus });
+});
+
 test("agent status distinguishes a teammate archive from a self-pause", async t => {
   const agentStatus = { ...status, paused: true, pausedBy: "agent", archivedBy: "lead", pausedReason: "Done.\nNext wake: now" };
   const { run } = await fixture(t, { agentStatus });
