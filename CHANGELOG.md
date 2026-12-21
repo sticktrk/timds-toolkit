@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The TimDS Cloud guide and skills explain how Messages clients can
+  [save the TimDS contact card and pair a mailbox](docs/timds-cloud.md#email-notes-for-messages)
+  for website updates on supporting hosts.
+
 - TimDS Cloud owners can [connect a website-only webmaster](docs/timds-cloud.md#website-only-webmaster)
   with `timds agent webmaster` and `timds agent webmaster configure`.
   The hosted client and TypeScript declarations cover assignment controls,

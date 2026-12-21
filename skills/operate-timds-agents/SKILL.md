@@ -179,7 +179,18 @@ missing, disabled or changed assignment. Discard retired retries.
 Follow the [relay procedure](#operate-a-client-manager) below. Never
 replace a redeemed pilot invite or guess which question a late reply answers.
 
-**Email.** Cloudflare and Resend are off unless configured. Check
+**Email notes for Messages.** Where supported, keep the assignment on
+`messages`. The relay sends a TimDS contact card first, then pairing
+instructions. A linked client can text `CARD` for another copy or `EMAIL`
+for the address and current code or pairing status. The client emails
+`CONNECT <code>` as a single line of plain text to the card address
+within 24 hours of code issuance. Keep these details private.
+Updates from the paired mailbox become client notes. Leave questions,
+answers, approvals and replies in Messages. Never turn an emailed note
+into an answer. Emailing `STOP` or `UNSUBSCRIBE` from the paired mailbox
+removes only that pairing. Texting `STOP` ends both connections.
+
+**Email-only assignments.** Cloudflare and Resend are off unless configured. Check
 `mail.configured`. Use the same configure command with `action: "invite"`,
 `generation`, the verified destination `email` and IANA `timeZone`.
 The client replies to the challenge with only `CONNECT` within 24 hours
@@ -235,8 +246,9 @@ invite links and codes out of transcripts and source.
   session. Resolve any leftover CMS draft before a new proposal.
 - For Messages STOP, block and clear the relay queue first, then send
   `timds agent pause --agent MANAGER --reason 'Client opted out' --event-id UUID`
-  even while paused. Retry with the same event ID. Email accepts `STOP`
-  or `UNSUBSCRIBE` alone on the first line. The owner can revoke with `action: "revoke"` and
+  even while paused. Retry with the same event ID. For an email-only
+  assignment the client can reply `STOP` or `UNSUBSCRIBE` alone on the
+  first line. The owner can revoke with `action: "revoke"` and
   `generation`. These stop the pair, expire questions and drop pending
   work. They cannot recall messages or undo completed writes. Revocation
   retains the private review record. Redacting a log entry leaves it intact.

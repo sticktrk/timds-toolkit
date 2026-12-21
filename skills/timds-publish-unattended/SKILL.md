@@ -24,8 +24,10 @@ trigger if you need one.
 
 **Leave website-only webmaster reviews to the host.** The editor proposes
 one text change through its wake's `TOOLS.md`. Only the client's exact
-answer to the host's review can release it. Never take over the submission,
-even after a refusal or revocation. For an uncertain result inspect the
+answer to the host's review can release it. For a Messages assignment,
+email from a paired mailbox cannot authorize publication.
+Never take over the submission, even after a refusal or revocation.
+For an uncertain result inspect the
 existing receipt, current site or CMS revision and affected public page.
 Use `operate-timds-agents` for assignment status and delivery. The release
 steps below apply to other work.
