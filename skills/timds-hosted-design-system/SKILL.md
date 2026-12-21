@@ -410,6 +410,8 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   Check both agents' `webmaster` and `charter.webmaster` fields in status.
   Follow `operate-timds-agents` for setup, delivery, opt-out and recovery.
   The pair handles website feedback privately. Only the host relays email.
+  On a Messages assignment, updates from a paired mailbox are client
+  notes. Keep questions, replies and approvals in Messages.
   Neither agent can use team controls or outside tools. Each change needs
   the client's exact review answer. Wait for verification on the public
   page before reporting it live.

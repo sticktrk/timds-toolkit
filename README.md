@@ -1574,6 +1574,11 @@ an external relay. Its opt-out pause requires the manager's explicit
 `--agent KEY`. Only the host handles email events and receipts.
 Cloudflare and Resend stay off until configured.
 
+With [email notes for Messages](docs/timds-cloud.md#email-notes-for-messages)
+enabled, a new client receives a TimDS contact card first. Text `CARD` for
+another copy or `EMAIL` for pairing details. The client can email website
+updates. Replies, questions and approvals stay in Messages.
+
 Use `timds agent fleet` for up to 200 agents by default, 500 with
 `--limit 500`. Check `incomplete` and `hasMore` for gaps. Manage one agent's
 outside connections with `timds agent tools`, `servers` and `key set|remove`.

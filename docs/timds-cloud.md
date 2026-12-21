@@ -819,8 +819,8 @@ Use a client `note` for new feedback. Messages can leave the target unclear.
 Keep ambiguous replies as notes. Never attach a late answer to a newer
 question, supply an approval code for the client or treat a reaction as approval.
 
-**Email** uses one verified private mailbox and a manager without a Messages
-invite. Cloudflare and Resend are both off until configured. Check
+**Email-only assignments** use one verified private mailbox and a manager
+without a Messages invite. Cloudflare and Resend are off until configured. Check
 `mail.configured` before `invite`. The client replies to the challenge with
 only `CONNECT` within 24 hours of creation. After verification check that
 the host resumed the manager and sent a welcome. An unavailable editor
@@ -832,6 +832,37 @@ plain-text-only line without signature, history, extra spaces, attachments
 or HTML. Use the invited From address and the original reply address.
 Mail can arrive anytime. Sends, including the challenge, run from 08:00
 until 20:00 in the client's time zone. Reinvite the same mailbox after expiry.
+
+#### Email notes for Messages
+
+On supporting hosts and relays, keep the assignment on `messages`.
+With this option enabled, a new client first receives a TimDS contact
+card with the phone number and the webmaster’s email address. A second
+message explains how to pair a mailbox. Existing clients can request
+the card without joining again.
+
+1. In the linked conversation, text `CARD` for a fresh card or `EMAIL`
+   for the address and current code. If already paired, `EMAIL` confirms
+   the connection. Keep the address and code private.
+2. Within 24 hours of code issuance, email the address on the card from
+   the mailbox to pair. Send exactly `CONNECT <code>` as a single line
+   of plain text, replacing `<code>` with the code from Messages. Omit
+   HTML, signatures, quoted text and attachments. Text `EMAIL` for a new
+   code after expiry.
+3. Email website updates from that same mailbox to the card address alone.
+   Each accepted update becomes a client note. The sender must pass DMARC.
+   TimDS replies in Messages. Answer questions and approve changes there.
+
+To disconnect email alone, send `STOP` or `UNSUBSCRIBE` on its own line
+at the start of an email from the paired mailbox. Text `EMAIL` to pair
+again. Texting `STOP` ends both connections.
+
+After redemption the authenticated relay can request the card details with
+`POST /api/timds/client-invites/contact`. This requires an administrator.
+Send `apiVersion: 1`, `systemId`, the manager's immutable `agentId` and
+the current `generation`. Check all four values in the response before
+using `email`, `connectCode` and `expiresAt`. A retry preserves a valid
+code and its deadline. Once paired, the code and expiry are null.
 
 #### Follow feedback and approve a change
 
@@ -873,7 +904,7 @@ including any time spent waiting for the question slot.
 | Channel | Reply to the review |
 | --- | --- |
 | Messages | `APPROVE <code>` |
-| Email | `ANSWER APPROVE <code>` |
+| Email-only assignment | `ANSWER APPROVE <code>` |
 
 Use the exact case and code shown, without brackets or additional words.
 Silence, feedback, informal assent, owner notes and old approvals give no
@@ -900,8 +931,9 @@ with the verified link.
   and leaves standard output empty if absent. A disabled pair appears
   paused even while retirement is pending.
 - `question` gives the client ask's `seq`, `delivery` and `sentAt` or is null.
-  A receipt proves transport acceptance only. For email, inspect `mail.state`,
-  `verifiedAt`, `pendingInbound` and the latest `mail.delivery`. Check quiet
+  A receipt proves transport acceptance only. For email-only assignments,
+  inspect `mail.state`, `verifiedAt`, `pendingInbound` and the latest
+  `mail.delivery`. Check quiet
   hours for `queued`, access or configuration for `blocked`. Compare
   `mail.delivery.messageSeq` with `question.seq` before attributing a
   failure to that question. Let retries and accepted handoffs finish.
@@ -922,11 +954,12 @@ with the verified link.
   'Client opted out' --event-id UUID` to the manager with the same UUID on
   retries. This is an owner event with `kind: "paused"` and exact
   `body: "Client opted out"`. The CLI and `agent-append` require the key.
-  An ordinary pause preserves the assignment. Email accepts `STOP` or
-  `UNSUBSCRIBE` alone on the first line of a reply to the current contact.
+  An ordinary pause preserves the assignment. For an email-only assignment
+  the client can reply `STOP` or `UNSUBSCRIBE` alone on the first line.
   The owner can also use `revoke`.
-- Opt-out or revocation stops the pair, expires open questions and drops
-  outstanding work. Already dispatched messages and completed writes stand.
+- Opt-out on the assigned channel or revocation stops the pair, expires
+  open questions and drops outstanding work. Already dispatched messages
+  and completed writes stand.
   The editor stays restricted. Private review records survive revocation
   and log redaction. Wait for `retiredAt`. To reconnect the same client,
   activate the idle pair on the same channel with the previous generation,
