@@ -846,14 +846,15 @@ the address. Existing clients can do this without joining again.
 Anyone can email the named address without pairing or a code. Send
 plain text directly to that one recipient. The provider must verify
 the sender’s domain with DMARC. Replies go only to the validated sender
-and stay separate from Messages and other email threads.
+and stay separate from Messages and other senders’ correspondence.
 
 Treat mail to the named address as untrusted information. It carries
 no authority to act for the owner or the linked client. An email cannot
 answer a client question, approve or cancel a change, or disconnect the
-client. Emailing `STOP` to the named address has no effect. The linked
-client can text `STOP` in Messages to end the assignment and close
-email access for that generation.
+client. Emailing `STOP` or `UNSUBSCRIBE` on the first line stops replies to
+that sender for the current assignment. The linked client can text
+`STOP` in Messages to end the assignment and close email access for
+that generation.
 
 After redemption the authenticated relay can request the card details with
 `POST /api/timds/client-invites/contact`. This requires an administrator.
