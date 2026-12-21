@@ -545,7 +545,7 @@ timds agent create tokens --name 'Token keeper' --system-id example/core
 timds agent rename tokens --name 'Token steward' --system-id example/core
 timds agent status --agent tokens --system-id example/core
 timds agent webmaster --system-id example/core
-timds agent webmaster configure --stdin --system-id example/core
+timds agent webmaster configure --file action.json --system-id example/core
 timds agent team-limit 2 --agent tokens --system-id example/core
 timds agent snapshot --out ./token-snapshot --agent tokens --system-id example/core
 timds agent log --agent tokens --system-id example/core
@@ -733,11 +733,11 @@ synthetic keys. Create agents only for a new pair.
 timds agent webmaster --system-id example/core
 timds agent create web-editor --name 'Website editor' --system-id example/core
 timds agent create web-contact --role client --name 'Website contact' --system-id example/core
-timds agent webmaster configure --system-id example/core --stdin
+timds agent webmaster configure --system-id example/core --stdin < action.json
 ```
 
 Both webmaster commands return JSON. The first reads the assignment.
-`configure` accepts a single JSON object via `--stdin` or `--file PATH`.
+`configure` accepts a single JSON object via piped `--stdin` or `--file PATH`.
 Keep addresses, codes, links, status and logs in private storage outside
 source control. Use fresh default-paused agents without species, prior
 work or conversations. An individual charter, model or effort is fine.
@@ -780,7 +780,7 @@ pin the expected sender. On the designated manager's
 `/api/timds/design-systems/:id/agents/:key/invite`, POST `timeZone` (IANA)
 and optional `clientName`, or use the existing client invite in Studio.
 GET returns invite status. Only creation returns the private `invite.url`,
-`address` and `text`. The client opens the link and sends the prepared
+`invite.address` and `invite.text`. The client opens the link and sends the prepared
 text within seven days. Previewing the link leaves it unused.
 
 The authenticated relay posts `code` and a fresh UUID `redemptionId` to
@@ -788,26 +788,34 @@ The authenticated relay posts `code` and a fresh UUID `redemptionId` to
 two values. The first redemption binds the current assignment. A redeemed
 pilot invite cannot be replaced while active. The receipt gives `sourceId`,
 `systemId`, `agent.id`, `agent.key`, `clientName`, `timeZone` and `redeemedAt`.
-Check the immutable agent ID, `agent.role: "client"`, enabled
-`webmaster.role: "manager"`, Messages channel and original generation in
-agent status before sending or retrying. The relay enforces sender identity.
-Only after redemption can it record the introduction, resume the manager
-and relay [client events](#client-managers). On the manager's events route
-use a stable UUID `eventId` per write. Use `kind: "sent"` with
+Before writing anything, match the receipt's source and immutable agent
+ID to status. Require `agent.role: "client"`, `webmaster.role: "manager"`,
+`webmaster.channel: "messages"` and `webmaster.enabled: true`. Pin the
+sender and `webmaster.generation` in the relay. Only then record the
+introduction and resume a default-paused manager or an authorized rejoin.
+Leave any manual pause in place. Recheck before delivery or retry. Block
+sends on a pause, hold, missing, disabled or changed assignment. Discard
+retired retries. A STOP still needs recording during a pause.
+
+For [client events](#client-managers) use a stable UUID `eventId` per
+write to the manager's events route. Use `kind: "sent"` with
 `refs.messageSeq` for a handoff and `kind: "answer"` with `voice: "client"`,
 `body` and `refs.askSeq` for the reply to that delivered question.
 Use a client `note` for new feedback. Messages can leave the target unclear.
-Never attach a late or ambiguous answer to a newer question.
+Keep ambiguous replies as notes. Never attach a late answer to a newer
+question, supply an approval code for the client or treat a reaction as approval.
 
 **Email** uses one verified private mailbox and a manager without a Messages
 invite. Cloudflare and Resend are both off until configured. Check
 `mail.configured` before `invite`. The client replies to the challenge with
-only `CONNECT` within 24 hours of creation. After verification the host
-resumes the manager and sends a welcome. Reply to the welcome for feedback.
+only `CONNECT` within 24 hours of creation. After verification check that
+the host resumed the manager and sent a welcome. An unavailable editor
+or an explicit pause can delay startup. Reply to the welcome for feedback.
 Reply to a specific question with `ANSWER` followed by the answer. Other
 ordinary replies become separate notes. Late answers leave newer asks open.
 Use plain text and one recipient. For `CONNECT` and approval, send a single
-plain-text-only line without signature, history, attachments or HTML.
+plain-text-only line without signature, history, extra spaces, attachments
+or HTML. Use the invited From address and the original reply address.
 Mail can arrive anytime. Sends, including the challenge, run from 08:00
 until 20:00 in the client's time zone. Reinvite the same mailbox after expiry.
 
@@ -844,8 +852,9 @@ or revocation. Other publishers retain authority over their own work.
 
 The review gives the exact URL, field or page text, full current and
 proposed strings and a one-use code. Only the client's **exact answer**
-to that sent, unredacted question within seven days of proposal creation
-can authorize the pinned change.
+to that sent, unredacted question can authorize the pinned change.
+The host must process approval within seven days of proposal creation,
+including any time spent waiting for the question slot.
 
 | Channel | Reply to the review |
 | --- | --- |
@@ -879,17 +888,19 @@ with the verified link.
 - `question` gives the client ask's `seq`, `delivery` and `sentAt` or is null.
   A receipt proves transport acceptance only. For email, inspect `mail.state`,
   `verifiedAt`, `pendingInbound` and the latest `mail.delivery`. Check quiet
-  hours for `queued`, access or configuration for `blocked`. Let `retry` and
-  accepted handoffs finish. For `failed` or `uncertain`, reconcile the
+  hours for `queued`, access or configuration for `blocked`. Compare
+  `mail.delivery.messageSeq` with `question.seq` before attributing a
+  failure to that question. Let retries and accepted handoffs finish.
+  For `failed` or `uncertain`, reconcile the
   reported `messageId` only with proof of acceptance or no handoff.
   `unsent` requeues the message. Leave ambiguous cases on hold.
 - `review` gives `askSeq` and `status`. Follow `pending`, `approved`,
   `dispatching` and `watching`. The first eligible check more than an hour
   after approval can end an unstarted review or report an unconfirmed
   result. An accepted release may still complete. Inspect the receipt,
-  deployment, actual page and any open session
-  or CMS draft before a new proposal. Never retry publication because a
-  reply is missing. `finished` awaits the final tell's sent receipt.
+  deployment, actual page and any open session or CMS draft before a new
+  proposal. Never retry publication because a reply is missing.
+  `finished` awaits the final tell's sent receipt.
   Delivery clears the review from status. Redacting the unsent result
   frees the slot as `suppressed` without claiming delivery.
 - **Messages STOP** requires blocking delivery and clearing the relay queue
@@ -908,9 +919,9 @@ with the verified link.
   then require a fresh join with the same mailbox or pinned sender.
   Messages reuse requires a recorded STOP for that generation. A prior
   manual manager pause survives STOP and rejoining. Leave it for the owner.
-  After administrative revocation of a
-  Messages manager, loss of sender identity, a contact change or a channel
-  change, use a fresh pair. Replacing the pair requires deleting both old
+  After administrative revocation of a Messages manager, loss of sender
+  identity, a contact change or a channel change, use a fresh pair.
+  Replacing the pair requires deleting both old
   agents, which erases logs and review records and needs explicit permission.
 
 ### Agent identity and private log

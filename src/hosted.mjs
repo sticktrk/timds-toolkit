@@ -706,7 +706,8 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
       "agent-webmaster": "website-only webmasters", "agent-webmaster-configure": "website-only webmasters",
       "agent-tool-list": "listing an outside server's tools", "agent-tool-call": "calling an outside server's tools",
     }[command] ?? (command.startsWith("stream-") ? "the system event stream" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents");
-    const message = missing === "Agent not found" ? `This design system has no agent "${key}"; run timds agent list to see its agents.`
+    const message = missing === "Agent not found" && command === "agent-webmaster-configure" ? "Check both webmaster keys with timds agent list. The host could not find an agent."
+      : missing === "Agent not found" ? `This design system has no agent "${key}"; run timds agent list to see its agents.`
       : missing === "System agents are not enabled on this host" ? "The system agent is not enabled on this host."
       : command === "agent-species" && missing === "Route not found" ? "This host has no agent tree; it may need an update."
       : missing === "Route not found" ? `This host does not offer ${feature}; it may need an update.` : null;

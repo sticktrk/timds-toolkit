@@ -480,6 +480,10 @@ test("webmaster controls use the selected system and preserve assignment, review
   assert.deepEqual(requests.map(entry => entry.method), ["GET", "POST", "POST", "GET", "POST", "POST", "POST"]);
   assert.deepEqual(requests[1].body, { apiVersion: 1, ...activate });
   assert.ok(requests.every(entry => entry.path === endpoint && !entry.query.size && entry.version === "1" && entry.authorization === "Bearer synthetic-cli-token"));
+  reply = { status: 404, error: "Agent not found" };
+  const missing = await run(configure, { input: JSON.stringify(activate), code: 1 });
+  assert.match(missing.stderr, /both webmaster keys with timds agent list/);
+  assert.doesNotMatch(missing.stderr, /undefined/);
 });
 
 test("a Messages relay sees webmaster identity, delivery and pauses without copying the host charter", async t => {

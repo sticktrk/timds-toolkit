@@ -88,9 +88,10 @@ export async function checkTeam(portalUrl: string, systemId: string, key: string
 }
 
 export async function answerClient(portalUrl: string, systemId: string, key: string, eventId: string, body: string,
-  target: { id: string; generation?: string; askSeq: number }) {
+  target: { sourceId: string; id: string; generation?: string; askSeq: number }) {
   const status = await runHostedCommand("agent-status", { portalUrl, systemId, agent: { key } });
   const paused: boolean = status.paused;
+  if (status.sourceId !== target.sourceId || status.held) return;
   if (status.agent?.role !== "client" || status.agent.id !== target.id || status.pausedBy === "webmaster" || paused) return;
   const pair = status.webmaster;
   if (pair?.generation !== target.generation) return;

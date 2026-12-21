@@ -78,7 +78,7 @@ are handled separately below.
 
 ## Where its instructions come from
 
-At each wake an agent reads four kinds of instruction:
+At each wake an ordinary agent reads four kinds of instruction:
 
 1. Its soul: who it is and how it works. It comes from its species, or from
    the host-wide soul in `timds agent settings` when no species supplies one.
@@ -161,9 +161,13 @@ manager's private invite with the client's IANA time zone via
 `POST /api/timds/design-systems/:id/agents/:key/invite`. Opening the
 link spends nothing. The client sends the prepared text within seven days.
 The authenticated relay uses `POST /api/timds/client-invites/redemption`
-with the code and a stable `redemptionId` UUID, records the introduction
-and resumes the manager. Pin the immutable manager ID, client role, sender,
-Messages channel and current generation. Recheck before delivery or retry.
+with the code and a stable `redemptionId` UUID. Before writing, match
+the receipt's source and immutable agent ID to status. Require client
+role, enabled manager assignment and Messages channel. Pin the sender
+and current generation. Record the introduction and resume only on
+initial connection or authorized rejoin. Preserve a manual pause.
+Recheck before delivery or retry. Block sending on a pause, hold,
+missing, disabled or changed assignment. Discard retired retries.
 Follow the [relay procedure](#operate-a-client-manager) below. Never
 replace a redeemed pilot invite or guess which question a late reply answers.
 
@@ -171,7 +175,7 @@ replace a redeemed pilot invite or guess which question a late reply answers.
 `mail.configured`. Use the same configure command with `action: "invite"`,
 `generation`, the verified destination `email` and IANA `timeZone`.
 The client replies to the challenge with only `CONNECT` within 24 hours
-of creation. The host resumes the manager and sends a welcome. Reply to
+of creation. Verify the manager resumed and the host sent a welcome. Reply to
 the welcome for updates or to a question with `ANSWER` followed by the
 answer. Sends run from 08:00 until 20:00 local time. Only the host handles
 client events and receipts here. Keep contact details, reply addresses,
@@ -203,7 +207,8 @@ invite links and codes out of transcripts and source.
   proposal creation can release that revision. Use `APPROVE <code>` in
   Messages or `ANSWER APPROVE <code>` on the review email. For email
   approval and `CONNECT`, use one plain-text-only line without quotes,
-  signature, attachments or HTML. Informal assent never authorizes release.
+  signature, attachments or HTML. Relay the client's words unchanged.
+  Never add a code or treat a reaction or informal assent as approval.
 - The host publishes and checks the current revision and public page HTML
   for the new text and absence of the old block. Report success only with
   that verified link. `review.status: "finished"` means a result awaits
@@ -223,7 +228,7 @@ invite links and codes out of transcripts and source.
 - For Messages STOP, block and clear the relay queue first, then send
   `timds agent pause --agent MANAGER --reason 'Client opted out' --event-id UUID`
   even while paused. Retry with the same event ID. Email accepts `STOP`
-  or `UNSUBSCRIBE`. The owner can revoke with `action: "revoke"` and
+  or `UNSUBSCRIBE` alone on the first line. The owner can revoke with `action: "revoke"` and
   `generation`. These stop the pair, expire questions and drop pending
   work. They cannot recall messages or undo completed writes. Revocation
   retains the private review record. Redacting a log entry leaves it intact.
@@ -246,7 +251,7 @@ Its key may differ from its role. On the owner's request, add one to a system
 that already has an agent with `timds agent create --role client --name NAME`.
 If the default key `client` is taken or was deleted, supply another key
 after `create`. A system can have one active client manager. Always specify
-`--agent KEY` for it. Before connecting a client, confirm the role and
+`--agent KEY` for it. Before a new manager's first connection, confirm the role and
 `pausedBy: "default"` in `status --json`. Leave it paused for the relay
 to resume when the client joins.
 
@@ -369,7 +374,8 @@ the named ordinary agent. These are separate from recruitment.
   Omit `voice` and `delivery`. Check `team.management` in `status --json`.
   The manager can archive ordinary teammates on the same system and
   restore only its own archives. It cannot manage itself, other team
-  managers or client managers, override other pauses or lift holds.
+  managers, client managers or designated webmaster editors. It cannot
+  override other pauses or lift holds.
   Archiving stops runs and preserves the agent's history and slot.
   In `log --json`, match `archive` or `restore`
   to `team_result` by `refs.requestSeq` and check `data.outcome`. A refusal

@@ -233,6 +233,7 @@ export type WebmasterStatus = HostResponse & {
   };
 };
 type AgentStatus = HostResponse & {
+  sourceId: string;
   agent?: HostAgent;
   webmaster?: { channel: WebmasterChannel; role: "manager" | "editor"; enabled: boolean; generation: string };
   paused: boolean;
@@ -244,7 +245,7 @@ type AgentStatus = HostResponse & {
   latestSeq: number;
   charter?: { source?: "own" | "default"; seq: number | null; at: string | null; text: string | null; webmaster?: string } | null;
   openAsks?: Array<{ seq: number; at: string; body: string | null; to?: "owner" | "client"; delivery?: ClientDelivery; sentAt?: string | null }>;
-  /** Lifetime recruitment allowance. Absent for client managers, webmaster editors and older hosts. */
+  /** Lifetime recruitment allowance. Usage includes pending requests and all successful recruits. Absent for client managers, webmaster editors and older hosts. */
   team?: { used: number; limit: number; management?: boolean };
   model?: AgentChoice;
   effort?: AgentChoice;
