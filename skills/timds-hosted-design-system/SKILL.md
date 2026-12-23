@@ -401,8 +401,12 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   valid ID, its POST path such as `/contact`. Use `page` to narrow the
   totals to one submission page.
   See `operate-timds-agents` for permissions and verification.
-- Leave a new client manager (`agent.role: "client"` in status) paused
-  until the client joins. It has read-only access and
+- Stage a new client manager (`agent.role: "client"` in status) only for a
+  website pair. Assign the pair before inviting. Leave the manager paused
+  until the client joins. Existing standalone sessions continue, but new
+  standalone invites are disabled. To keep an existing Messages connection
+  and history, follow the `upgrade` procedure in `operate-timds-agents`.
+  A client manager has read-only access and
   no outside tools. Leave questions marked `to: "client"` to the client.
   Follow `operate-timds-agents` for authorized Messages relay work.
 - For an opt-in AI webmaster, read
@@ -436,8 +440,11 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
 - On supporting hosts, read `wake.spend` and `lastWake.spend` in
   `timds agent status --json`. The estimate includes temporary workers
   chosen by the parent. Flag partial or missing costs. See
-  `operate-timds-agents` for per-assignment estimates and task totals.
-- `tools` shows outside servers and the gateway policy. Owner tool calls
+  `operate-timds-agents` for per-assignment estimates, task totals and
+  setting a weekly model budget for a lead with team management.
+- `tools` shows outside servers and the gateway policy. Check
+  `gatewayDefault` in `tools --json` when changing species. The assignment
+  can grant or remove write access to Executor apps. Owner tool calls
   can change outside systems even while paused.
 - Use `timds agent inbox`, `fleet`, `settings` or `tree` with
   `--portal-url "__HOST_ORIGIN__"` alone for host-wide reads. A settings

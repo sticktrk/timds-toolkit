@@ -128,6 +128,17 @@ export async function connectWebmaster(portalUrl: string, systemId: string, toke
   return { handoff: invited.mail?.delivery?.messageId, review: invited.review?.status, question: invited.question?.delivery };
 }
 
+export async function upgradeMessages(portalUrl: string, systemId: string, token: string, inviteId: string) {
+  const host = createHostProvider({ url: portalUrl, token });
+  const manager = await host.agentStatus(systemId, "contact");
+  const webmaster = { action: "upgrade", channel: "messages", manager: "contact", editor: "editor", inviteId, managerSeq: manager.latestSeq } as const;
+  // @ts-expect-error The first assignment has no previous generation.
+  await host.configureWebmaster(systemId, { ...webmaster, generation: "previous" });
+  // @ts-expect-error An upgrade preserves a Messages connection.
+  await host.configureWebmaster(systemId, { ...webmaster, channel: "email" });
+  return runHostedCommand("agent-webmaster-configure", { portalUrl, systemId, token, agent: { webmaster } });
+}
+
 export function dispatch<C extends string>(command: C, options: HostedCommandOptions) {
   return runHostedCommand(command, options);
 }
@@ -159,12 +170,13 @@ export async function publishTree(portalUrl: string, systemId: string, key: stri
   const assigned = await runHostedCommand("agent-species", { portalUrl, systemId, agent: { key, species } });
   const status = await host.agentStatus(systemId, key);
   const inherited: string | null | undefined = status.species?.text;
+  const gatewayDefault: true | undefined = (await host.agentTools(systemId, key)).gatewayDefault;
   await host.setAgentSpecies(systemId, key, null);
   // @ts-expect-error An activation must identify a published version.
   await runHostedCommand("agent-tree-activate", { portalUrl, agent: { expectedCurrent: current.id } });
   // @ts-expect-error Clearing a species requires explicit null.
   await runHostedCommand("agent-species", { portalUrl, systemId, agent: { key } });
-  return { inherited, species: assigned.agent.species, changed: activated.changed, genome: status.lastWake?.genome };
+  return { inherited, gatewayDefault, species: assigned.agent.species, changed: activated.changed, genome: status.lastWake?.genome };
 }
 
 export async function writeToAgent(command: "agent-create" | "agent-rename", portalUrl: string, systemId: string, eventId: string) {

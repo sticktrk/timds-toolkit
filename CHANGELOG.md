@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- On supporting TimDS Cloud hosts, the owner can give a team manager a
+  [weekly model budget](docs/timds-cloud.md#weekly-model-budget) for the
+  system. The CLI now flags that changing species can affect Executor
+  app access. The TypeScript client exposes `gatewayDefault` on agent tools.
+
+- On supporting TimDS Cloud hosts, `timds agent webmaster configure` can
+  [upgrade a connected Messages manager](docs/timds-cloud.md#upgrade-a-connected-messages-manager)
+  without replacing the relay or conversation. A new client manager
+  starts paused for a website pair. Existing standalone sessions continue,
+  but new standalone invitations are disabled.
+
 - TimDS Cloud [Messages contact cards](docs/timds-cloud.md#email-notes-for-messages)
   now show TimDS before the AI webmaster’s name in the saved contact
   label, as in `TimDS Avery Lane`. When available, the client’s public

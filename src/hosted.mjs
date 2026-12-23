@@ -585,28 +585,34 @@ function checkAgentKey(key) {
 }
 
 // Keep unrelated fields out of a private request. The host checks eligibility,
-// contact details and the generation the caller actually saw.
+// contact details and the assignment or connected manager the caller saw.
 function checkWebmasterCommand(input) {
   const fields = {
-    activate: ["manager", "editor", "channel"],
-    invite: ["email", "timeZone"],
-    reconcile: ["messageId", "outcome"],
-    revoke: [],
+    activate: ["manager", "editor", "channel", "generation"],
+    upgrade: ["manager", "editor", "channel", "inviteId", "managerSeq"],
+    invite: ["generation", "email", "timeZone"],
+    reconcile: ["generation", "messageId", "outcome"],
+    revoke: ["generation"],
   };
   const action = input?.action;
   if (typeof action !== "string" || !Object.hasOwn(fields, action)) {
-    throw new Error("Choose a webmaster action of activate, invite, reconcile or revoke.");
+    throw new Error("Choose a webmaster action of activate, upgrade, invite, reconcile or revoke.");
   }
   if ((input.apiVersion !== undefined && input.apiVersion !== HOST_API_VERSION)
-    || Object.keys(input).some(key => !["action", "apiVersion", "generation", ...fields[action]].includes(key))) {
+    || Object.keys(input).some(key => !["action", "apiVersion", ...fields[action]].includes(key))) {
     throw new Error("Unexpected fields or API version for this webmaster action.");
   }
-  const required = [...fields[action]];
-  if (action !== "activate" || input.generation !== undefined) required.push("generation");
-  for (const key of required) {
-    if (typeof input[key] !== "string" || !input[key].trim()) throw new Error(`Provide ${key} for webmaster ${action}.`);
+  for (const key of fields[action]) {
+    if (action === "activate" && key === "generation" && input.generation === undefined) continue;
+    if (key === "managerSeq") {
+      if (!Number.isSafeInteger(input.managerSeq) || input.managerSeq < 1) throw new Error("Use the manager's latestSeq as a positive integer for managerSeq.");
+    } else if (typeof input[key] !== "string" || !input[key].trim()) throw new Error(`Provide ${key} for webmaster ${action}.`);
   }
   if (action === "activate" && !["messages", "email"].includes(input.channel)) throw new Error("Choose messages or email.");
+  if (action === "upgrade") {
+    if (input.channel !== "messages") throw new Error("Only a connected Messages manager can upgrade.");
+    if (!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(input.inviteId)) throw new Error("Provide the redeemed invite's UUID as inviteId.");
+  }
   if (action === "reconcile" && !["accepted", "unsent"].includes(input.outcome)) throw new Error("Specify accepted or unsent.");
 }
 

@@ -486,6 +486,24 @@ test("webmaster controls use the selected system and preserve assignment, review
   assert.doesNotMatch(missing.stderr, /undefined/);
 });
 
+test("a webmaster upgrade sends the existing Messages invite and exact manager position once", async t => {
+  const input = { action: "upgrade", channel: "messages", manager: "contact", editor: "editor", inviteId: randomUUID(), managerSeq: 42 };
+  const endpoint = `${base}/webmaster`;
+  const assignment = { channel: "messages", manager: "contact", editor: "editor", generation: randomUUID(), enabled: true };
+  const { run, requests } = await fixture(t, { outside: entry => entry.path === endpoint && { assignment } });
+  const configure = ["webmaster", "configure", "--stdin"];
+  for (const change of [{ channel: "email" }, { generation: null }, { generation: randomUUID() }, { inviteId: "not-a-uuid" },
+    { managerSeq: undefined }, { managerSeq: "42" }, { managerSeq: 0 }, { managerSeq: 1.5 }, { managerSeq: 2 ** 53 }]) {
+    const invalid = await run(configure, { input: JSON.stringify({ ...input, ...change }), code: 1 });
+    assert.ok(!(invalid.stderr + invalid.stdout).includes(input.inviteId));
+  }
+  assert.equal(requests.length, 0);
+  const result = await run(configure, { input: JSON.stringify(input) });
+  assert.deepEqual(JSON.parse(result.stdout).assignment, assignment);
+  assert.equal(requests.length, 1);
+  assert.deepEqual([requests[0].method, requests[0].path, requests[0].body], ["POST", endpoint, { apiVersion: 1, ...input }]);
+});
+
 test("a Messages relay sees webmaster identity, delivery and pauses without copying the host charter", async t => {
   const agent = { id: randomUUID(), key: "contact", role: "client", name: "Contact" };
   const webmaster = { channel: "messages", role: "manager", enabled: true, generation: randomUUID() };
@@ -1099,7 +1117,7 @@ test("an owner publishes and activates the agent tree, assigns a species and rea
   // A species: assigned, read, shown in status and charter, then cleared.
   assert.equal((await run(["species"])).stdout, "This agent has no species. Assign one from the active tree with timds agent species KEY.\n");
   assert.equal((await run(["charter"])).stderr, "");
-  assert.equal((await run(["species", "site-designer"])).stdout, "Agent: main\nAgent main now has species site-designer. It applies from the agent's next wake and gives no access.\n");
+  assert.match((await run(["species", "site-designer"])).stdout, /Agent main now has species site-designer\.[\s\S]*tools --json/);
   assert.deepEqual([requests.at(-1).path, requests.at(-1).body], [`${base}/agents/main/species`, { species: "site-designer", apiVersion: 1 }]);
   assert.equal((await run(["species", "--agent", "main"])).stdout,
     `Species: Site designer (site-designer)\nLine: Agent (agent) > Maker (maker) > Site designer (site-designer)\nTree version: ${v2}\nIt inherits 2 charter sections from species Site designer (site-designer); run timds agent charter --inherited --agent main to read them.\n`);
@@ -1146,7 +1164,7 @@ test("an owner publishes and activates the agent tree, assigns a species and rea
   agentStatus.species = assigned;
   delete agentStatus.hostSettingsUnavailable;
 
-  assert.equal((await run(["species", "--clear", "--agent", "main"])).stdout, "Cleared the species of agent main. The change applies at its next wake.\n");
+  assert.match((await run(["species", "--clear", "--agent", "main"])).stdout, /Cleared the species of agent main\.[\s\S]*tools --json/);
   assert.deepEqual(requests.at(-1).body, { species: null, apiVersion: 1 });
   assert.match((await run(["status"])).stdout, /^Species: none\nModel: example-model-2 \(host default\)\nEffort: CLI default$/m);
 });

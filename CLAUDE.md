@@ -95,7 +95,9 @@ branch: `version`, `run`, `init`, the hosted session set (`start`, `pull`,
 `site secrets status|set|unset`, `site webhook status|set|unset`,
 `site contact status|redrive` (`src/hosted-site.mjs` and `src/site-secrets.mjs`),
 `agent list|fleet|inbox|create|delete|rename|status|snapshot|log|note|task|withdraw|standing|lift|answer|sent|charter|model|effort|species|pause|resume|redact|settings`
-(`create --role client` adds a client manager, selected only by explicit key.
+(`create --role client` stages a paused client manager, selected only by explicit key.
+Assign a website pair before inviting. Existing standalone connections
+continue, but standalone invites are disabled.
 Use `note|answer --as client` for client words, `note --as client --ask SEQ`
 for a late reply and `sent SEQ` for a delivery receipt. Each requires
 `--agent KEY` and leaves failure holds in place. On supporting hosts,
@@ -103,10 +105,12 @@ for a late reply and `sent SEQ` for a delivery receipt. Each requires
 `runHostedCommand("agent-append", …)` requires `agent.key` for both
 `team_limit` and `team_management`.
 `status --json` and `log --json` include [estimated model spend](docs/timds-cloud.md#estimated-model-spend)
-for the parent and its temporary workers),
+for the parent and its temporary workers. See [weekly model budget](docs/timds-cloud.md#weekly-model-budget)
+for the owner standing instruction and the team management requirement),
 `agent webmaster`, `agent webmaster configure (--file PATH|--stdin)`
 (system-level [website-only webmaster](docs/timds-cloud.md#website-only-webmaster)
-status and JSON actions. The host handles exact reviews, publication and
+status and JSON actions, including [upgrading a connected Messages manager](docs/timds-cloud.md#upgrade-a-connected-messages-manager).
+The host handles exact reviews, publication and
 pilot email. Messages opt-out uses `agent pause --agent KEY --reason 'Client opted out'`.
 Keep the key explicit. Per-agent status reports `webmaster`, `charter.webmaster`
 and client question delivery on supporting hosts),
@@ -118,7 +122,8 @@ recruitment limit from 0 to 24 without waking it. See
 Use the active ID from the download with `--expect` to detect intervening
 changes. `charter --inherited` prints the shared sections),
 `agent tools`, `agent servers`, `agent gateway on|off`, `agent key set|remove`,
-`agent tool list|call` (delegated to `runSystemAgentCli` in `src/hosted-agent.mjs`,
+`agent tool list|call` (check `tools --json` for `gatewayDefault` when
+changing species, which can change Executor app access. Delegated to `runSystemAgentCli` in `src/hosted-agent.mjs`,
 see [TimDS Cloud](docs/timds-cloud.md) for the user workflow),
 `stream senders|add|remove|log` (the system event stream, delegated to
 `runSystemStreamCli` in `src/hosted-stream.mjs`),

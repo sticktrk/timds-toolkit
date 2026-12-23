@@ -73,9 +73,12 @@ ${AGENT_USAGE}
   neither outside connections nor recruitment permission. Set 0 to stop
   new requests. Pause existing agents separately.
 
-  create --role client adds one read-only client manager to a system that
-  already has an agent. Its key defaults to client. Leave it paused until
-  the client joins through the relay. It has no outside tools.
+  create --role client stages one paused, read-only manager for a website
+  pair on a system that already has an agent. Its key defaults to client.
+  Before assignment only its charter, model and effort can be set. Assign
+  the pair before inviting, and leave the manager paused until the client
+  joins. Standalone invites are disabled. Existing connections continue.
+  A client manager has no outside tools.
   Pass --agent KEY explicitly for this role. list and inbox count owner
   questions only. status shows who should answer each question.
   For an external Messages relay, use --as client on note and answer
@@ -91,8 +94,13 @@ ${AGENT_USAGE}
   configure takes one private JSON object and returns the updated status.
   Use action "activate" with manager and editor keys and channel "messages"
   or "email". Start with two unused, default-paused agents without species.
-  Activation starts a billable editor wake. Wait for editor.ready before
-  inviting the client. Include assignment.generation as generation on every
+  To keep a connected manager and its history on a first assignment, use
+  "upgrade" with channel "messages", manager and fresh editor keys, inviteId
+  (the redeemed invite.id UUID from GET on the manager's /invite route)
+  and managerSeq (current latestSeq in status --agent KEY --json).
+  Omit generation. Keep the relay in place without a new invite.
+  Both actions start a billable editor wake. Wait for editor.ready before
+  inviting a new client. Include assignment.generation as generation on every
   later action, including reactivation. On conflict read status again.
   Use "revoke" to disconnect both agents. Check retiredAt before rejoining.
   The editor stays restricted. A pause alone keeps the assignment.
@@ -142,6 +150,10 @@ ${AGENT_USAGE}
   workers. Use spend.direct and spend.assignments for the breakdown.
   Check usd.low, usd.high and partial. A missing price is unknown.
   Each task's cost repeats on related entries. Read it once per task.
+  On supporting hosts, a direct owner standing instruction starting with
+  the line "Weekly model budget: USD 20" gives a team manager a weekly
+  estimate for the whole system. Use the owner's amount. The week starts
+  Monday at 00:00 UTC. The manager decides how to pace spending.
 
   model and effort configure the agent's defaults. Timer wakes can use a
   cheaper model. Read wake.model and lastWake.model to see what ran.
@@ -160,8 +172,9 @@ ${AGENT_USAGE}
   added after the inherited sections, and its own model and effort take
   precedence. species without KEY prints the agent's species, its line of
   ancestors from the root and the tree version. species KEY assigns a species
-  from the active tree; --clear removes it. Either applies from the agent's
-  next wake without scheduling one, and a species gives no access. charter
+  from the active tree. --clear removes it. Inheritance changes at the next
+  wake. Changing species can also change Executor app access immediately.
+  Check tools --json for gatewayDefault and the effective policy. charter
   prints only the agent's own charter for an agent with a species. If it
   is missing or redacted, standard output stays empty. Standard error
   describes the inheritance. --inherited prints the inherited text instead.
@@ -625,7 +638,8 @@ async function runSpeciesCli(rest, values, run, output, print) {
   } });
   if (values.json) return print(result);
   const key = terminalText(result.agent?.key ?? values.agent);
-  output(species === null ? `Cleared the species of agent ${key}. The change applies at its next wake.` : `Agent ${key} now has species ${terminalText(result.agent?.species ?? species)}. It applies from the agent's next wake and gives no access.`);
+  output(species === null ? `Cleared the species of agent ${key}.` : `Agent ${key} now has species ${terminalText(result.agent?.species ?? species)}.`);
+  output("Inheritance changes at the next wake. Check timds agent tools --json for any change to Executor access.");
   return result;
 }
 
@@ -738,7 +752,7 @@ async function runAgentAction(positionals, values, output) {
     const result = await run("agent-create", { name, role: values.role });
     if (values.json) return print(result);
     const guidance = result.agent?.role === "client"
-      ? "Leave it paused until the client joins through the relay."
+      ? "Assign a website editor with timds agent webmaster configure before inviting the client. Leave the manager paused until the client joins."
       : `It starts paused. Leave a webmaster editor paused for activation. Otherwise run timds agent resume --agent ${key} to start it.`;
     output(`Created agent ${terminalText(result.agent?.name ?? name)} (${terminalText(result.agent?.key ?? key)}). ${guidance}`);
     return result;

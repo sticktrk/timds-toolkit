@@ -102,7 +102,7 @@ type AgentServer = { name: string; url: string; key: string; tools?: string[] };
 /** An agent's use of the host's tool gateway. execute cannot be combined with pathPrefixes. */
 type AgentGatewayPolicy = { enabled: boolean; execute?: boolean; pathPrefixes?: string[] };
 /** gateway is present while the host offers the tool gateway, or while this agent is still opted in. */
-type AgentToolsResponse = HostResponse & { sourceId: string; servers: AgentServer[]; keys: { name: string; updatedAt: string }[]; gateway?: AgentGatewayPolicy; contactSummary?: true };
+type AgentToolsResponse = HostResponse & { sourceId: string; servers: AgentServer[]; keys: { name: string; updatedAt: string }[]; gateway?: AgentGatewayPolicy; gatewayDefault?: true; contactSummary?: true };
 type SignalOptions = { signal?: AbortSignal };
 type CurrentSubmissions = HostResponse & {
   /** Whether this principal may publish manually. */
@@ -130,6 +130,7 @@ type SessionDiagnostics = HostResponse & {
   wakePhases?: Record<string, number> | null;
 };
 type HostAgent = { id: string; key: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
+/** A new client manager stays paused until assigned to a webmaster pair and connected. */
 type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
 type AgentSpendRange = { low: number; high: number };
 type AgentModelSpend = {
@@ -195,9 +196,11 @@ type AgentTreeActivation = HostResponse & { current: AgentTreeCurrent; changed: 
 type WebmasterChannel = "messages" | "email";
 type ClientDelivery = "queued" | "sent" | "stalled";
 type WebmasterAgent = { ready: boolean; paused: boolean; held: boolean; lastWakeAt: string | null; nextWakeAt: string | null };
-/** Omit generation only on first activation. Mail actions apply to email assignments only. */
+/** Omit generation for a first activation or a connected Messages upgrade. Mail actions apply to email assignments only. */
 export type WebmasterCommand = { apiVersion?: 1 } & (
   | { action: "activate"; manager: string; editor: string; channel: WebmasterChannel; generation?: string }
+  /** Keep the current relay and history. Use the redeemed invite.id UUID and the manager's latestSeq. */
+  | { action: "upgrade"; manager: string; editor: string; channel: "messages"; inviteId: string; managerSeq: number; generation?: never }
   | { action: "invite"; generation: string; email: string; timeZone: string }
   | { action: "reconcile"; generation: string; messageId: string; outcome: "accepted" | "unsent" }
   | { action: "revoke"; generation: string }
@@ -331,7 +334,7 @@ export interface HostProvider {
   agentSnapshot(id: string, key: string): Promise<AgentSnapshot>;
   agentSettings(): Promise<SettingsResponse>;
   updateAgentSettings(changes: AgentSettings): Promise<SettingsResponse>;
-  /** Set the agent's species, or clear it with null. It applies from the next wake and gives no access. */
+  /** Set or clear the species. Check agentTools for changes to default Executor access. */
   setAgentSpecies(id: string, key: string, species: string | null): Promise<AgentResponse>;
   agentTree(): Promise<AgentTreeOverview>;
   agentTreeVersion(version: string): Promise<AgentTreeVersionRead>;

@@ -17,7 +17,8 @@ a submission, an accepted publication or a verified live release. An ordinary
 agent can publish and roll back its own system. A client manager has read-only
 access. If status includes `webmaster`, follow [the website procedure](#operate-a-website-only-webmaster)
 instead of the ordinary editing, team, tool and release instructions.
-A charter or a species leaves the agent's permissions intact.
+Before the first resume, check `agent tools --json` for Executor access
+that may come with the assigned species.
 
 Before delegating edits, check `timds submissions --system-id ID --json` on
 the selected host. `rollingPublish` gives the default for plain submissions
@@ -115,9 +116,10 @@ Before you write, decide where the text belongs:
 `timds agent species --clear` removes it, from the agent's next wake. Do
 either only when the person asks. Clearing drops the inherited sections and
 the species' soul, model and effort, so show the person what
-`charter --inherited` prints first. A species gives no access: roles,
-grants, publishing, servers, keys and the gateway stay as they were. A
-client manager with a species gets its inherited sections in place of the
+`charter --inherited` prints first. Check `agent tools --json` before
+and after the change. Default Executor access can change immediately.
+Roles, publishing grants, direct servers and keys stay the same. A legacy
+standalone manager with a species gets its inherited sections in place of the
 host's default client charter. On an older host, `species` and `tree`
 report that the host has no agent tree.
 
@@ -136,28 +138,42 @@ publishing rights alone.
    agent list and `timds agent webmaster --system-id ID --portal-url URL --json`.
    Keep those host and system selectors throughout. A missing route requires
    a supporting host. For an existing assignment check its state first.
-2. For `assignment: null`, create a dedicated editor with
-   `timds agent create web-editor --name 'Website editor'`, then a read-only
-   manager with `timds agent create web-contact --role client --name 'Website contact'`.
-   Create both directly as administrator with fresh keys. Never repurpose
-   an existing lead, manager or pending recruit.
-   Leave both default-paused without a species, prior work or a conversation.
+2. For `assignment: null`, check for an existing Messages connection first.
+   Create a dedicated editor with `timds agent create web-editor --name 'Website editor'`.
+   For a fresh pair, stage a read-only manager with
+   `timds agent create web-contact --role client --name 'Website contact'`.
+   For a connected client, keep their manager and follow the upgrade below.
+   Create new agents directly as administrator with fresh keys. Never
+   repurpose a lead or pending recruit. Leave new agents default-paused
+   without a species, prior work or a conversation.
    Only an individual charter, model or effort setting may precede setup.
 3. On the owner's request, pipe one private JSON object into
    `timds agent webmaster configure --stdin --system-id ID --portal-url URL --json`.
-   Use `{"action":"activate","manager":"web-contact","editor":"web-editor","channel":"messages"}`
-   with the actual keys and either `messages` or `email`. Activation starts
-   a billable editor wake. For every subsequent action include the current
+   For a fresh pair use `{"action":"activate","manager":"web-contact","editor":"web-editor","channel":"messages"}`
+   with the actual keys and either `messages` or `email`. Activation and
+   upgrade start a billable editor wake. For subsequent actions include the current
    `assignment.generation` as `generation`. After a 409 or lost response,
    reread status before acting. Never repeat a write on a different assignment.
 4. Read both agents' `status --agent KEY --json`. Under `webmaster` check
    `role`, `channel`, `enabled` and `generation`. Read `charter.webmaster`
    alongside any individual `charter.text`. Neither member has team controls,
    contact totals, outside subscriptions, gateway, app or outside tools.
-   Wait for `editor.ready` in the system's webmaster status. Leave the
-   manager paused until the client joins.
+   Wait for `editor.ready` in the system's webmaster status. Leave a
+   new manager paused until the client joins.
 
-**Messages.** Verify the receiving relay and expected sender. Create the
+**Upgrade a connected Messages manager.** Require `assignment: null`, the
+same linked sender and a healthy idle manager without a species. Check for
+STOP, undelivered messages, open questions and outstanding work first.
+Read `GET /api/timds/design-systems/:id/agents/:key/invite`. Confirm
+`invite.status: "used"` and a redemption time. Use `invite.id` as
+`inviteId` and the manager's current `latestSeq` from `status --agent KEY --json`
+as the integer `managerSeq`. For step 3 use `action: "upgrade"`, these two
+fields, the existing `manager` and fresh `editor` keys and `channel: "messages"`.
+Omit `generation`. Keep the manager's history, relay and opt-outs. Pin the
+first generation for this same manager and skip the join. Send no new
+invitation, introduction, resume or unsolicited contact card.
+
+**New Messages connection.** Verify the receiving relay and expected sender. Create the
 manager's private invite with the client's IANA time zone via
 `POST /api/timds/design-systems/:id/agents/:key/invite`. Opening the
 link spends nothing. The client sends the prepared text within seven days.
@@ -180,8 +196,8 @@ Follow the [relay procedure](#operate-a-client-manager) below. Never
 replace a redeemed pilot invite or guess which question a late reply answers.
 
 **Named inbox for Messages.** Keep the assignment on `messages`.
-On supporting hosts the relay sends a contact card first. A linked client
-can text `CARD` for another copy or `EMAIL` for the address.
+On supporting hosts the relay sends a contact card first for new joins.
+A linked client can text `CARD` for another copy or `EMAIL` for the address.
 For a named card, the authenticated relay adds `"named": true` to
 `POST /api/timds/client-invites/contact` after redemption. Omit `name`
 for automatic assignment. To reserve a preferred name, include it on
@@ -284,15 +300,17 @@ for the exact invite, redemption and review rules.
 ## Operate a client manager
 
 Use `timds agent list --json` to find the entry with `role: "client"`.
-Its key may differ from its role. On the owner's request, add one to a system
-that already has an agent with `timds agent create --role client --name NAME`.
+Its key may differ from its role. On the owner's request, stage one for a
+[website pair](#operate-a-website-only-webmaster) on a system that already
+has an agent with `timds agent create --role client --name NAME`.
 If the default key `client` is taken or was deleted, supply another key
 after `create`. A system can have one active client manager. Always specify
 `--agent KEY` for it. Before a new manager's first connection, confirm the role and
-`pausedBy: "default"` in `status --json`. Leave it paused for the relay
-to resume when the client joins.
+`pausedBy: "default"` in `status --json`. Assign the pair before inviting.
+Leave the manager paused until the client joins. Existing standalone
+connections continue, but new standalone invites are disabled.
 
-Outside the website pilot the manager reads the system and talks to its
+A legacy standalone manager reads the system and talks to its
 agents. It cannot publish, edit, or use outside servers, the gateway or
 app tools. Its charter comes
 from the host unless the owner overrides it or it has a species (see
@@ -451,7 +469,13 @@ notes, tasks, charters, answers and command-line arguments.
 
 A host administrator can set up one tool gateway for the whole host in
 Studio's Host settings: its address, key and approval mode. That is not done
-with the CLI. Each agent then opts in or out. Prefer the gateway when the
+with the CLI. An exact species match can give ordinary agents default
+Executor access to all connected apps, including writes. It excludes
+management and code execution. Check top-level `gatewayDefault: true`
+and the effective `gateway` policy. Preserve saved restrictions and
+opt-outs. A direct server called `tools` also suppresses the default.
+The default excludes the website pair and client managers.
+Prefer the gateway when the
 services the agent needs are already apps there, when one needs a sign-in
 other than a bearer key, or when the agent would need more than four
 servers. Use a direct server for a service with its own bearer key, above all
@@ -750,6 +774,20 @@ timds agent task 'Review the latest submission and report missing alt text.' --a
   different genome on a later wake means one of those changed.
 
 An older host leaves some of these lines out.
+
+## Set a weekly model budget
+
+Give the company lead the objective and business context. The lead
+decides how to work, who to involve and when to stop for the day.
+Check `team.management` in status. On supporting hosts, use a direct
+owner standing instruction with the owner's amount, for example
+`timds agent standing 'Weekly model budget: USD 20' --agent lead --system-id ID --later`.
+The exact first line sets the budget. The newest active match wins.
+The lead's next wake shows the estimate in `AGENT.md` for completed
+wakes across the system since Monday 00:00 UTC, including temporary
+workers once. Exclude work in progress, deleted agents and external
+services. Report incomplete or unknown totals as such. The lead paces
+spending across the week. The host does not enforce a cap.
 
 ## Estimate model spend
 
