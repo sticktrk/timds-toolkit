@@ -128,6 +128,17 @@ export async function connectWebmaster(portalUrl: string, systemId: string, toke
   return { handoff: invited.mail?.delivery?.messageId, review: invited.review?.status, question: invited.question?.delivery };
 }
 
+export async function upgradeMessages(portalUrl: string, systemId: string, token: string, inviteId: string) {
+  const host = createHostProvider({ url: portalUrl, token });
+  const manager = await host.agentStatus(systemId, "contact");
+  const webmaster = { action: "upgrade", channel: "messages", manager: "contact", editor: "editor", inviteId, managerSeq: manager.latestSeq } as const;
+  // @ts-expect-error The first assignment has no previous generation.
+  await host.configureWebmaster(systemId, { ...webmaster, generation: "previous" });
+  // @ts-expect-error An upgrade preserves a Messages connection.
+  await host.configureWebmaster(systemId, { ...webmaster, channel: "email" });
+  return runHostedCommand("agent-webmaster-configure", { portalUrl, systemId, token, agent: { webmaster } });
+}
+
 export function dispatch<C extends string>(command: C, options: HostedCommandOptions) {
   return runHostedCommand(command, options);
 }

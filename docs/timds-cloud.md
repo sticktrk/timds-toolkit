@@ -643,16 +643,21 @@ is retried on its own with a growing delay and never holds the agent.
 
 ### Client managers
 
-These instructions cover an ordinary manager and the external Messages
-relay. For a [website-only webmaster](#website-only-webmaster), check the
-assignment first. The pair has separate charters and peer rules. Only
-the host handles pilot email, including client events and receipts.
+An administrator can stage one read-only manager on a system that already
+has an agent. A new manager requires a [website-only webmaster](#website-only-webmaster)
+assignment before it can invite a client or start work. Before assignment,
+only a personal charter, model and effort can be set. Leave the manager
+paused until the client joins. Only the host handles email, including
+client events and receipts. The external relay handles Messages.
 
-An administrator can add one client manager to a system that already has
-an agent. Leave the manager paused until the client joins. The relay
-resumes it on connection. The manager can read the Design System and
-communicate with other agents. It cannot edit or publish, or use outside,
-gateway or app tools. Read the default charter with `timds agent settings`
+Established standalone sessions continue. New standalone invites and
+unredeemed standalone codes are disabled. To keep a linked client's
+conversation when assigning an editor, [upgrade the manager](#upgrade-a-connected-messages-manager).
+The pair has separate charters and peer rules.
+
+A legacy standalone manager can read the Design System and communicate
+with its agents. It cannot edit or publish, or use outside, gateway or
+app tools. Read the default charter with `timds agent settings`
 or `settings.clientCharter.effective` in its JSON output. A charter
 written on the manager takes precedence. A manager with a
 [species](#agent-family-tree) gets its inherited sections instead of the
@@ -727,7 +732,8 @@ Use an active administrator with publish access, a working agent service
 and a ready site on a confirmed hostname serving the current release.
 Check the deployment, submissions, agent list and existing assignment.
 Keep the same host and system throughout. The following examples use
-synthetic keys. Create agents only for a new pair.
+synthetic keys for a fresh pair. If the client already uses Messages,
+first check whether you can [keep their manager](#upgrade-a-connected-messages-manager).
 
 ```sh
 timds agent webmaster --system-id example/core
@@ -762,17 +768,49 @@ supporting host. Existing agent commands work independently.
 | JSON `action` | Other fields |
 | --- | --- |
 | `activate` | `manager`, `editor`, `channel`. Include `generation` for every reactivation. |
+| `upgrade` | `manager`, `editor`, `channel: "messages"`, `inviteId`, `managerSeq`. Omit `generation`. |
 | `invite` | `generation`, `email`, `timeZone` for private email only |
 | `reconcile` | `generation`, `messageId`, `outcome` of `accepted` or `unsent` for a failed or uncertain mail handoff |
 | `revoke` | `generation` |
 
-Use the exact opaque `assignment.generation` you inspected. On HTTP 409
-or a lost reply, reread the assignment and both agent statuses before
-acting. Never carry a write across generations. Activation starts the
-editor and can incur model charges. Wait for `editor.ready` after a
-successful wake. If activation succeeded but the editor never started,
-verify the same assignment and resume only a default-paused editor.
-Respect explicit pauses. Leave the manager paused until the client joins.
+For an existing assignment use the exact opaque `assignment.generation`
+you inspected. On HTTP 409 or a lost reply, reread the assignment and both
+agent statuses before acting. Never carry a write across generations.
+Both activation and upgrade start the editor and can incur model charges.
+Wait for `editor.ready` after a successful wake. If the host saved the
+assignment but the editor never started, verify the same assignment and
+resume only a default-paused editor.
+Respect explicit pauses. Leave a new manager paused until the client joins.
+
+#### Upgrade a connected Messages manager
+
+Use `upgrade` only when `assignment` is null and the same client already
+has a working Messages connection to a legacy standalone manager. Keep
+the lead and manager. Create only a fresh, default-paused editor as above.
+
+1. Verify the relay is linked to the intended manager and sender. Respect
+   STOP, pauses and holds. Check the last wake succeeded and the manager
+   has no species, running wake, open questions, outstanding tasks or pending
+   messages. Review its charter and standing instructions for outdated work.
+2. Read `GET /api/timds/design-systems/:id/agents/:key/invite` for this
+   manager. Confirm `invite.status` is `used` and `invite.redeemedAt` is set.
+   Copy the UUID in `invite.id` into `inviteId`. The relay's redemption
+   UUID and the invitation code are separate values.
+3. Run `timds agent status --agent KEY --system-id ID --json`. Verify the
+   manager identity and use the current positive integer `latestSeq` as
+   `managerSeq`. Pass the following shape to `timds agent webmaster configure`
+   using private input. Replace the example keys, UUID and sequence.
+
+```json
+{"action":"upgrade","channel":"messages","manager":"client","editor":"web-editor","inviteId":"00000000-0000-4000-8000-000000000001","managerSeq":42}
+```
+
+Check the returned assignment and both agents. Once the editor is ready,
+verify the invite ID and redemption time stayed the same. The manager keeps
+its ID, history and relay connection. Its old wake schedule ends. Preserve the
+relay's sender, log position and opt-outs. Pin the first Messages
+generation on that same manager. Skip the invitation, introduction and
+manager resume below. A later generation change requires a fresh join.
 
 #### Connect the client
 
@@ -1111,8 +1149,8 @@ agent key with the same event ID and content. Each agent keeps its own
 event IDs. Changing the kind, voice, delivery, references or unredacted
 body for an existing ID returns HTTP 409. After redaction, a matching retry
 returns the redacted event. `charter` without a file or standard input
-prints the agent's own charter. For a nonpilot client manager without a species or
-an override, it prints the default client charter. When the agent has a
+prints the agent's own charter. For a legacy standalone manager without a
+species or an override, it prints the default client charter. When the agent has a
 species, a line on standard error describes the inherited sections, and
 `charter --inherited` prints only those sections. If that agent's own
 charter is missing or redacted, standard output stays empty so the
@@ -1856,9 +1894,9 @@ and `X-TimDS-API-Version: 1`:
 | POST | `/api/timds/design-systems/:id/rollback` | `{version,dryRun?,expectedCurrentVersionId?}` |
 | GET | `/api/timds/agents?limit=` | Fleet summary, including `hasMore` and `incomplete` |
 | GET | `/api/timds/agent-inbox` | Agents with open questions for the owner across systems, with open counts and the oldest open question's time |
-| GET/POST | `/api/timds/design-systems/:id/agents` | List agents or create `{key,name}` or `{name,role:"client",key?}` |
-| GET/POST | `/api/timds/design-systems/:id/webmaster` | [Website-only assignment](#website-only-webmaster) and actions to activate, invite by email, reconcile or revoke |
-| GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Messages invite status or creation with `{timeZone,clientName?}` via REST |
+| GET/POST | `/api/timds/design-systems/:id/agents` | List agents, create `{key,name}` or stage a website manager with `{name,role:"client",key?}` |
+| GET/POST | `/api/timds/design-systems/:id/webmaster` | [Website-only assignment](#website-only-webmaster) and actions to activate, upgrade, invite by email, reconcile or revoke |
+| GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Messages invite status or creation with `{timeZone,clientName?}` for an assigned Messages manager |
 | POST | `/api/timds/client-invites/lookup` | Authenticated Messages relay lookup with `{code,redemptionId}` via REST. Leaves an unused invite intact. |
 | POST | `/api/timds/client-invites/redemption` | Messages relay redemption with `{code,redemptionId}` via REST |
 | POST | `/api/timds/design-systems/:id/agents/:key/deletion` | `{apiVersion:1}`; delete the agent and erase its log |

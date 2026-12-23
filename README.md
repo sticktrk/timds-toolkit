@@ -1545,9 +1545,11 @@ with the saved ID to catch changes made during editing. Activate an
 earlier version the same way to roll back.
 
 On hosts with [client managers](docs/timds-cloud.md#client-managers),
-`timds agent create --role client --name NAME` adds a read-only agent to
-a system that already has an agent. Its key defaults to `client`. Leave it
-paused until the client joins. Select it explicitly with
+`timds agent create --role client --name NAME` stages a paused, read-only
+manager for a website pair on a system that already has an agent. Its key
+defaults to `client`. Assign the pair before inviting the client. Leave the
+manager paused until the client joins. Existing standalone connections
+continue, but standalone invites are disabled. Select the manager with
 `--agent KEY`. The question counts in `list` and `inbox` cover owner questions.
 Check `status` for questions and delivery. For an external relay use `note` or `answer`
 with `--as client` for the client's words and `note --as client --ask SEQ`
@@ -1566,8 +1568,10 @@ page before sending a verified link. Only the client can approve, with
 
 Read `timds agent webmaster --system-id ID` before setup. Use
 `timds agent webmaster configure --system-id ID --stdin` or `--file PATH`
-with one private JSON action to activate, invite by email, reconcile mail
-or revoke. Both commands return JSON. Activation starts the editor.
+with one private JSON action to activate, upgrade, invite by email, reconcile
+mail or revoke. Use [`upgrade`](docs/timds-cloud.md#upgrade-a-connected-messages-manager)
+for a connected Messages manager to keep the relay and conversation without
+another invite. Both commands return JSON. Activation and upgrade start the editor.
 Check `timds agent status --agent KEY --json` for `webmaster` and
 `charter.webmaster` on both agents. Messages uses a private invite and
 an external relay. Its opt-out pause requires the manager's explicit

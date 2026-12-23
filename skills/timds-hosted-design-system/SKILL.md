@@ -401,8 +401,12 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   valid ID, its POST path such as `/contact`. Use `page` to narrow the
   totals to one submission page.
   See `operate-timds-agents` for permissions and verification.
-- Leave a new client manager (`agent.role: "client"` in status) paused
-  until the client joins. It has read-only access and
+- Stage a new client manager (`agent.role: "client"` in status) only for a
+  website pair. Assign the pair before inviting. Leave the manager paused
+  until the client joins. Existing standalone sessions continue, but new
+  standalone invites are disabled. To keep an existing Messages connection
+  and history, follow the `upgrade` procedure in `operate-timds-agents`.
+  A client manager has read-only access and
   no outside tools. Leave questions marked `to: "client"` to the client.
   Follow `operate-timds-agents` for authorized Messages relay work.
 - For an opt-in AI webmaster, read

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- On supporting TimDS Cloud hosts, `timds agent webmaster configure` can
+  [upgrade a connected Messages manager](docs/timds-cloud.md#upgrade-a-connected-messages-manager)
+  without replacing the relay or conversation. A new client manager
+  starts paused for a website pair. Existing standalone sessions continue,
+  but new standalone invitations are disabled.
+
 - TimDS Cloud [Messages contact cards](docs/timds-cloud.md#email-notes-for-messages)
   now show TimDS before the AI webmaster’s name in the saved contact
   label, as in `TimDS Avery Lane`. When available, the client’s public

@@ -486,6 +486,24 @@ test("webmaster controls use the selected system and preserve assignment, review
   assert.doesNotMatch(missing.stderr, /undefined/);
 });
 
+test("a webmaster upgrade sends the existing Messages invite and exact manager position once", async t => {
+  const input = { action: "upgrade", channel: "messages", manager: "contact", editor: "editor", inviteId: randomUUID(), managerSeq: 42 };
+  const endpoint = `${base}/webmaster`;
+  const assignment = { channel: "messages", manager: "contact", editor: "editor", generation: randomUUID(), enabled: true };
+  const { run, requests } = await fixture(t, { outside: entry => entry.path === endpoint && { assignment } });
+  const configure = ["webmaster", "configure", "--stdin"];
+  for (const change of [{ channel: "email" }, { generation: null }, { generation: randomUUID() }, { inviteId: "not-a-uuid" },
+    { managerSeq: undefined }, { managerSeq: "42" }, { managerSeq: 0 }, { managerSeq: 1.5 }, { managerSeq: 2 ** 53 }]) {
+    const invalid = await run(configure, { input: JSON.stringify({ ...input, ...change }), code: 1 });
+    assert.ok(!(invalid.stderr + invalid.stdout).includes(input.inviteId));
+  }
+  assert.equal(requests.length, 0);
+  const result = await run(configure, { input: JSON.stringify(input) });
+  assert.deepEqual(JSON.parse(result.stdout).assignment, assignment);
+  assert.equal(requests.length, 1);
+  assert.deepEqual([requests[0].method, requests[0].path, requests[0].body], ["POST", endpoint, { apiVersion: 1, ...input }]);
+});
+
 test("a Messages relay sees webmaster identity, delivery and pauses without copying the host charter", async t => {
   const agent = { id: randomUUID(), key: "contact", role: "client", name: "Contact" };
   const webmaster = { channel: "messages", role: "manager", enabled: true, generation: randomUUID() };

@@ -73,9 +73,12 @@ ${AGENT_USAGE}
   neither outside connections nor recruitment permission. Set 0 to stop
   new requests. Pause existing agents separately.
 
-  create --role client adds one read-only client manager to a system that
-  already has an agent. Its key defaults to client. Leave it paused until
-  the client joins through the relay. It has no outside tools.
+  create --role client stages one paused, read-only manager for a website
+  pair on a system that already has an agent. Its key defaults to client.
+  Before assignment only its charter, model and effort can be set. Assign
+  the pair before inviting, and leave the manager paused until the client
+  joins. Standalone invites are disabled. Existing connections continue.
+  A client manager has no outside tools.
   Pass --agent KEY explicitly for this role. list and inbox count owner
   questions only. status shows who should answer each question.
   For an external Messages relay, use --as client on note and answer
@@ -91,8 +94,13 @@ ${AGENT_USAGE}
   configure takes one private JSON object and returns the updated status.
   Use action "activate" with manager and editor keys and channel "messages"
   or "email". Start with two unused, default-paused agents without species.
-  Activation starts a billable editor wake. Wait for editor.ready before
-  inviting the client. Include assignment.generation as generation on every
+  To keep a connected manager and its history on a first assignment, use
+  "upgrade" with channel "messages", manager and fresh editor keys, inviteId
+  (the redeemed invite.id UUID from GET on the manager's /invite route)
+  and managerSeq (current latestSeq in status --agent KEY --json).
+  Omit generation. Keep the relay in place without a new invite.
+  Both actions start a billable editor wake. Wait for editor.ready before
+  inviting a new client. Include assignment.generation as generation on every
   later action, including reactivation. On conflict read status again.
   Use "revoke" to disconnect both agents. Check retiredAt before rejoining.
   The editor stays restricted. A pause alone keeps the assignment.
@@ -738,7 +746,7 @@ async function runAgentAction(positionals, values, output) {
     const result = await run("agent-create", { name, role: values.role });
     if (values.json) return print(result);
     const guidance = result.agent?.role === "client"
-      ? "Leave it paused until the client joins through the relay."
+      ? "Assign a website editor with timds agent webmaster configure before inviting the client. Leave the manager paused until the client joins."
       : `It starts paused. Leave a webmaster editor paused for activation. Otherwise run timds agent resume --agent ${key} to start it.`;
     output(`Created agent ${terminalText(result.agent?.name ?? name)} (${terminalText(result.agent?.key ?? key)}). ${guidance}`);
     return result;
