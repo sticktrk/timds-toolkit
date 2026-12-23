@@ -105,7 +105,8 @@ for a late reply and `sent SEQ` for a delivery receipt. Each requires
 `runHostedCommand("agent-append", …)` requires `agent.key` for both
 `team_limit` and `team_management`.
 `status --json` and `log --json` include [estimated model spend](docs/timds-cloud.md#estimated-model-spend)
-for the parent and its temporary workers),
+for the parent and its temporary workers. See [weekly model budget](docs/timds-cloud.md#weekly-model-budget)
+for the owner standing instruction and the team management requirement),
 `agent webmaster`, `agent webmaster configure (--file PATH|--stdin)`
 (system-level [website-only webmaster](docs/timds-cloud.md#website-only-webmaster)
 status and JSON actions, including [upgrading a connected Messages manager](docs/timds-cloud.md#upgrade-a-connected-messages-manager).
@@ -121,7 +122,8 @@ recruitment limit from 0 to 24 without waking it. See
 Use the active ID from the download with `--expect` to detect intervening
 changes. `charter --inherited` prints the shared sections),
 `agent tools`, `agent servers`, `agent gateway on|off`, `agent key set|remove`,
-`agent tool list|call` (delegated to `runSystemAgentCli` in `src/hosted-agent.mjs`,
+`agent tool list|call` (check `tools --json` for `gatewayDefault` when
+changing species, which can change Executor app access. Delegated to `runSystemAgentCli` in `src/hosted-agent.mjs`,
 see [TimDS Cloud](docs/timds-cloud.md) for the user workflow),
 `stream senders|add|remove|log` (the system event stream, delegated to
 `runSystemStreamCli` in `src/hosted-stream.mjs`),

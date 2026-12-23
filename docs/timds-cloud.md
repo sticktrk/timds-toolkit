@@ -318,6 +318,30 @@ Model and effort overrides apply from the next wake. An open task or ask
 alone gives no schedule. A pause can interrupt work. Check sessions,
 publications and outside services for effects before retrying.
 
+### Weekly model budget
+
+On supporting hosts, give the lead the objective and business context in
+its charter. The lead chooses the work, team and schedule. For steady
+progress across the week, give the lead a weekly budget separately.
+Check for `team.management: true` in [agent status](#delegating-team-management)
+and use the owner's amount in a direct standing instruction.
+
+```sh
+timds agent standing 'Weekly model budget: USD 20' --agent lead --system-id example/core --later
+```
+
+Use that exact first line with one to nine digits and optionally one or
+two decimal places. The newest active matching instruction applies at the
+next wake. Lifting it can expose an earlier budget. With `--later` the
+instruction waits for a normal wake. A coordinator note cannot set it.
+
+The lead sees an estimate in `AGENT.md` for completed wakes across the
+system since Monday 00:00 UTC. It includes paused agents, failed wakes
+and temporary workers counted once. It excludes deleted agents, work in
+progress and external services. Gaps appear as incomplete or unknown.
+The lead paces spending. The host does not stop work at the budget.
+The private website pair contributes to the total without receiving it.
+
 ### Estimated model spend
 
 On supporting hosts, read the latest estimate without waking the agent.
@@ -607,6 +631,15 @@ allowlisted tools. `tool call` takes a JSON arguments object via `--file`
 or `--stdin`, defaulting to `{}`. It needs write scope because the tool may
 change the outside service. Treat its result as outside data. A tool can
 return `result.isError: true` even when transport succeeded.
+
+On supporting hosts, an exact species assignment can give ordinary agents
+default Executor access to all connected apps, including write operations.
+This excludes the management app and code execution. Descendant species,
+client managers and designated website editors do not inherit that access.
+Check `timds agent tools --agent KEY --json` before and after changing the
+species and before the first resume. Top-level `gatewayDefault: true`
+identifies the default. A saved policy, including an explicit opt-out,
+takes precedence. A direct server named `tools` also suppresses the default.
 
 `agent gateway on` opts one agent into the host's tool gateway, which a host
 administrator sets up once for the whole host in Studio's Host settings.
@@ -1195,16 +1228,17 @@ charter holds the inherited sections first and the agent's own charter
 after them; the agent's own part wins where they disagree, except in fixed
 sections. An agent without a species reads what it did before.
 
-A species gives no access. Roles, grants, publishing, outside servers,
-keys and the gateway never read it. Text shared by every agent of a species
+Changing species can change Executor access on the next gateway request.
+Check `agent tools --json` for the effective policy. Roles, publishing
+grants, direct servers and keys stay the same. Text shared by every agent of a species
 belongs in the tree. Text about one agent, its system or its client belongs
 in that agent's own charter, and is never copied from the inherited
 sections.
 
 `species` without a value prints the agent's species, its line of
 ancestors and the tree version. `species KEY` assigns a species of the
-active tree and `species --clear` removes it. Either applies from the
-agent's next wake, does not wake it and gives no access. The host refuses a
+active tree and `species --clear` removes it. Inheritance changes at the
+next wake. Neither command schedules a wake. The host refuses a
 species that the active tree lacks, and any assignment while no tree is
 active.
 

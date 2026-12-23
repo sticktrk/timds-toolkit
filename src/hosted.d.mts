@@ -102,7 +102,7 @@ type AgentServer = { name: string; url: string; key: string; tools?: string[] };
 /** An agent's use of the host's tool gateway. execute cannot be combined with pathPrefixes. */
 type AgentGatewayPolicy = { enabled: boolean; execute?: boolean; pathPrefixes?: string[] };
 /** gateway is present while the host offers the tool gateway, or while this agent is still opted in. */
-type AgentToolsResponse = HostResponse & { sourceId: string; servers: AgentServer[]; keys: { name: string; updatedAt: string }[]; gateway?: AgentGatewayPolicy; contactSummary?: true };
+type AgentToolsResponse = HostResponse & { sourceId: string; servers: AgentServer[]; keys: { name: string; updatedAt: string }[]; gateway?: AgentGatewayPolicy; gatewayDefault?: true; contactSummary?: true };
 type SignalOptions = { signal?: AbortSignal };
 type CurrentSubmissions = HostResponse & {
   /** Whether this principal may publish manually. */
@@ -334,7 +334,7 @@ export interface HostProvider {
   agentSnapshot(id: string, key: string): Promise<AgentSnapshot>;
   agentSettings(): Promise<SettingsResponse>;
   updateAgentSettings(changes: AgentSettings): Promise<SettingsResponse>;
-  /** Set the agent's species, or clear it with null. It applies from the next wake and gives no access. */
+  /** Set or clear the species. Check agentTools for changes to default Executor access. */
   setAgentSpecies(id: string, key: string, species: string | null): Promise<AgentResponse>;
   agentTree(): Promise<AgentTreeOverview>;
   agentTreeVersion(version: string): Promise<AgentTreeVersionRead>;

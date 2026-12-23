@@ -17,7 +17,8 @@ a submission, an accepted publication or a verified live release. An ordinary
 agent can publish and roll back its own system. A client manager has read-only
 access. If status includes `webmaster`, follow [the website procedure](#operate-a-website-only-webmaster)
 instead of the ordinary editing, team, tool and release instructions.
-A charter or a species leaves the agent's permissions intact.
+Before the first resume, check `agent tools --json` for Executor access
+that may come with the assigned species.
 
 Before delegating edits, check `timds submissions --system-id ID --json` on
 the selected host. `rollingPublish` gives the default for plain submissions
@@ -115,8 +116,9 @@ Before you write, decide where the text belongs:
 `timds agent species --clear` removes it, from the agent's next wake. Do
 either only when the person asks. Clearing drops the inherited sections and
 the species' soul, model and effort, so show the person what
-`charter --inherited` prints first. A species gives no access: roles,
-grants, publishing, servers, keys and the gateway stay as they were. A legacy
+`charter --inherited` prints first. Check `agent tools --json` before
+and after the change. Default Executor access can change immediately.
+Roles, publishing grants, direct servers and keys stay the same. A legacy
 standalone manager with a species gets its inherited sections in place of the
 host's default client charter. On an older host, `species` and `tree`
 report that the host has no agent tree.
@@ -467,7 +469,13 @@ notes, tasks, charters, answers and command-line arguments.
 
 A host administrator can set up one tool gateway for the whole host in
 Studio's Host settings: its address, key and approval mode. That is not done
-with the CLI. Each agent then opts in or out. Prefer the gateway when the
+with the CLI. An exact species match can give ordinary agents default
+Executor access to all connected apps, including writes. It excludes
+management and code execution. Check top-level `gatewayDefault: true`
+and the effective `gateway` policy. Preserve saved restrictions and
+opt-outs. A direct server called `tools` also suppresses the default.
+The default excludes the website pair and client managers.
+Prefer the gateway when the
 services the agent needs are already apps there, when one needs a sign-in
 other than a bearer key, or when the agent would need more than four
 servers. Use a direct server for a service with its own bearer key, above all
@@ -766,6 +774,20 @@ timds agent task 'Review the latest submission and report missing alt text.' --a
   different genome on a later wake means one of those changed.
 
 An older host leaves some of these lines out.
+
+## Set a weekly model budget
+
+Give the company lead the objective and business context. The lead
+decides how to work, who to involve and when to stop for the day.
+Check `team.management` in status. On supporting hosts, use a direct
+owner standing instruction with the owner's amount, for example
+`timds agent standing 'Weekly model budget: USD 20' --agent lead --system-id ID --later`.
+The exact first line sets the budget. The newest active match wins.
+The lead's next wake shows the estimate in `AGENT.md` for completed
+wakes across the system since Monday 00:00 UTC, including temporary
+workers once. Exclude work in progress, deleted agents and external
+services. Report incomplete or unknown totals as such. The lead paces
+spending across the week. The host does not enforce a cap.
 
 ## Estimate model spend
 

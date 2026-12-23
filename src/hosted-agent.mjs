@@ -150,6 +150,10 @@ ${AGENT_USAGE}
   workers. Use spend.direct and spend.assignments for the breakdown.
   Check usd.low, usd.high and partial. A missing price is unknown.
   Each task's cost repeats on related entries. Read it once per task.
+  On supporting hosts, a direct owner standing instruction starting with
+  the line "Weekly model budget: USD 20" gives a team manager a weekly
+  estimate for the whole system. Use the owner's amount. The week starts
+  Monday at 00:00 UTC. The manager decides how to pace spending.
 
   model and effort configure the agent's defaults. Timer wakes can use a
   cheaper model. Read wake.model and lastWake.model to see what ran.
@@ -168,8 +172,9 @@ ${AGENT_USAGE}
   added after the inherited sections, and its own model and effort take
   precedence. species without KEY prints the agent's species, its line of
   ancestors from the root and the tree version. species KEY assigns a species
-  from the active tree; --clear removes it. Either applies from the agent's
-  next wake without scheduling one, and a species gives no access. charter
+  from the active tree. --clear removes it. Inheritance changes at the next
+  wake. Changing species can also change Executor app access immediately.
+  Check tools --json for gatewayDefault and the effective policy. charter
   prints only the agent's own charter for an agent with a species. If it
   is missing or redacted, standard output stays empty. Standard error
   describes the inheritance. --inherited prints the inherited text instead.
@@ -633,7 +638,8 @@ async function runSpeciesCli(rest, values, run, output, print) {
   } });
   if (values.json) return print(result);
   const key = terminalText(result.agent?.key ?? values.agent);
-  output(species === null ? `Cleared the species of agent ${key}. The change applies at its next wake.` : `Agent ${key} now has species ${terminalText(result.agent?.species ?? species)}. It applies from the agent's next wake and gives no access.`);
+  output(species === null ? `Cleared the species of agent ${key}.` : `Agent ${key} now has species ${terminalText(result.agent?.species ?? species)}.`);
+  output("Inheritance changes at the next wake. Check timds agent tools --json for any change to Executor access.");
   return result;
 }
 

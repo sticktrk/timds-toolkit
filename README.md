@@ -1531,11 +1531,19 @@ set `agent.key` explicitly for recruitment and team management changes.
 On hosts with the [agent family tree](docs/timds-cloud.md#agent-family-tree),
 an agent can inherit charter sections, a soul, a model and an effort from a
 species in one versioned, host-wide tree. `timds agent species [KEY|--clear]`
-shows or sets one agent's species. Changes apply at the next wake and grant
-no access. For agents with a species, `timds agent charter` prints only the
+shows or sets one agent's species. Inheritance changes at the next wake.
+An exact species assignment can also grant or remove default Executor app
+access immediately. Check `gatewayDefault` and `gateway` in
+`timds agent tools --agent KEY --json`. For agents with a species,
+`timds agent charter` prints only the
 agent's own charter and describes inheritance on standard error. A missing
 or redacted charter leaves standard output empty. Use `--inherited` to
 read the shared text.
+
+On supporting hosts, the owner can set a [weekly model budget](docs/timds-cloud.md#weekly-model-budget)
+for a lead with team management. A direct standing instruction such as
+`Weekly model budget: USD 20` gives the lead a system-wide estimate to
+pace work across the week. Spending can exceed this amount.
 
 `timds agent tree` shows the tree and its versions. Download it with
 `--file PATH` and keep the active version ID. After editing,

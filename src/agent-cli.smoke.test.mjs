@@ -1117,7 +1117,7 @@ test("an owner publishes and activates the agent tree, assigns a species and rea
   // A species: assigned, read, shown in status and charter, then cleared.
   assert.equal((await run(["species"])).stdout, "This agent has no species. Assign one from the active tree with timds agent species KEY.\n");
   assert.equal((await run(["charter"])).stderr, "");
-  assert.equal((await run(["species", "site-designer"])).stdout, "Agent: main\nAgent main now has species site-designer. It applies from the agent's next wake and gives no access.\n");
+  assert.match((await run(["species", "site-designer"])).stdout, /Agent main now has species site-designer\.[\s\S]*tools --json/);
   assert.deepEqual([requests.at(-1).path, requests.at(-1).body], [`${base}/agents/main/species`, { species: "site-designer", apiVersion: 1 }]);
   assert.equal((await run(["species", "--agent", "main"])).stdout,
     `Species: Site designer (site-designer)\nLine: Agent (agent) > Maker (maker) > Site designer (site-designer)\nTree version: ${v2}\nIt inherits 2 charter sections from species Site designer (site-designer); run timds agent charter --inherited --agent main to read them.\n`);
@@ -1164,7 +1164,7 @@ test("an owner publishes and activates the agent tree, assigns a species and rea
   agentStatus.species = assigned;
   delete agentStatus.hostSettingsUnavailable;
 
-  assert.equal((await run(["species", "--clear", "--agent", "main"])).stdout, "Cleared the species of agent main. The change applies at its next wake.\n");
+  assert.match((await run(["species", "--clear", "--agent", "main"])).stdout, /Cleared the species of agent main\.[\s\S]*tools --json/);
   assert.deepEqual(requests.at(-1).body, { species: null, apiVersion: 1 });
   assert.match((await run(["status"])).stdout, /^Species: none\nModel: example-model-2 \(host default\)\nEffort: CLI default$/m);
 });

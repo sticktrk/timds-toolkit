@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- On supporting TimDS Cloud hosts, the owner can give a team manager a
+  [weekly model budget](docs/timds-cloud.md#weekly-model-budget) for the
+  system. The CLI now flags that changing species can affect Executor
+  app access. The TypeScript client exposes `gatewayDefault` on agent tools.
+
 - On supporting TimDS Cloud hosts, `timds agent webmaster configure` can
   [upgrade a connected Messages manager](docs/timds-cloud.md#upgrade-a-connected-messages-manager)
   without replacing the relay or conversation. A new client manager

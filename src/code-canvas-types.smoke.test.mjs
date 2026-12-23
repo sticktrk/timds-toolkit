@@ -170,12 +170,13 @@ export async function publishTree(portalUrl: string, systemId: string, key: stri
   const assigned = await runHostedCommand("agent-species", { portalUrl, systemId, agent: { key, species } });
   const status = await host.agentStatus(systemId, key);
   const inherited: string | null | undefined = status.species?.text;
+  const gatewayDefault: true | undefined = (await host.agentTools(systemId, key)).gatewayDefault;
   await host.setAgentSpecies(systemId, key, null);
   // @ts-expect-error An activation must identify a published version.
   await runHostedCommand("agent-tree-activate", { portalUrl, agent: { expectedCurrent: current.id } });
   // @ts-expect-error Clearing a species requires explicit null.
   await runHostedCommand("agent-species", { portalUrl, systemId, agent: { key } });
-  return { inherited, species: assigned.agent.species, changed: activated.changed, genome: status.lastWake?.genome };
+  return { inherited, gatewayDefault, species: assigned.agent.species, changed: activated.changed, genome: status.lastWake?.genome };
 }
 
 export async function writeToAgent(command: "agent-create" | "agent-rename", portalUrl: string, systemId: string, eventId: string) {

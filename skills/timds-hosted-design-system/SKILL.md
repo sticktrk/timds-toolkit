@@ -440,8 +440,11 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
 - On supporting hosts, read `wake.spend` and `lastWake.spend` in
   `timds agent status --json`. The estimate includes temporary workers
   chosen by the parent. Flag partial or missing costs. See
-  `operate-timds-agents` for per-assignment estimates and task totals.
-- `tools` shows outside servers and the gateway policy. Owner tool calls
+  `operate-timds-agents` for per-assignment estimates, task totals and
+  setting a weekly model budget for a lead with team management.
+- `tools` shows outside servers and the gateway policy. Check
+  `gatewayDefault` in `tools --json` when changing species. The assignment
+  can grant or remove write access to Executor apps. Owner tool calls
   can change outside systems even while paused.
 - Use `timds agent inbox`, `fleet`, `settings` or `tree` with
   `--portal-url "__HOST_ORIGIN__"` alone for host-wide reads. A settings
