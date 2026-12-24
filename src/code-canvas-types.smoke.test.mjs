@@ -73,6 +73,19 @@ export async function enableRecruitment(portalUrl: string, systemId: string, key
   await runHostedCommand("agent-append", { portalUrl, systemId, agent: { event } });
 }
 
+export async function companyTools(portalUrl: string, systemId: string, key: string, url: string, value: string) {
+  const company = { url, value };
+  const receipt = await runHostedCommand("agent-company", { portalUrl, systemId, agent: { key, company } });
+  const configured: boolean = receipt.configured;
+  // @ts-expect-error A company connection must target one explicitly named agent.
+  await runHostedCommand("agent-company", { portalUrl, systemId, agent: { company } });
+  const host = createHostProvider({ url: portalUrl, token: "synthetic" });
+  await host.changeAgentCompany(systemId, key, { url, remove: true });
+  // @ts-expect-error Disconnect never carries a key value.
+  await host.changeAgentCompany(systemId, key, { url, value, remove: true });
+  return configured;
+}
+
 export async function checkTeam(portalUrl: string, systemId: string, key: string, eventId: string) {
   const options = { portalUrl, systemId, agent: { key } };
   const status = await runHostedCommand("agent-status", options);

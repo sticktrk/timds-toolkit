@@ -86,10 +86,31 @@ function validateAutoPublish(autoPublish) {
   if (autoPublish !== undefined && typeof autoPublish !== "boolean") throw new Error("autoPublish must be true or false when supplied.");
 }
 
+// Only a fixed receipt leaves a company write, even if the host echoes the key.
+function companyReceipt(status, payload, { url, remove }) {
+  if (status !== 200) {
+    const reason = {
+      400: "invalid company connection", 403: "company connection refused", 404: "company connection unavailable for this agent or host",
+      409: "company connection conflicts with existing settings. Check timds agent tools before retrying",
+    }[status] ?? "company connection failed";
+    throw Object.assign(new Error(`TimDS host returned ${status}: ${reason}`), { status });
+  }
+  const mismatch = new Error("The host did not confirm the company connection change.");
+  if (payload?.apiVersion !== HOST_API_VERSION || !Array.isArray(payload.keys) || !Array.isArray(payload.servers)) throw mismatch;
+  const keys = payload.keys.filter(key => key?.name === "company");
+  const servers = payload.servers.filter(server => server?.name === "company" || server?.key === "company");
+  const [server] = servers;
+  if (remove) {
+    if (keys.length || servers.length) throw mismatch;
+  } else if (keys.length !== 1 || servers.length !== 1 || server.name !== "company" || server.key !== "company" ||
+    server.url !== url || !Array.isArray(server.tools) || server.tools.length !== 1 || server.tools[0] !== "call") throw mismatch;
+  return { apiVersion: HOST_API_VERSION, configured: !remove };
+}
+
 export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch, retryClock: clock = retryClock }) {
   const origin = cleanPortalUrl(url);
   if (!token && !resolveToken) throw new Error("A TimDS token is required; run timds login or set TIMDS_ACCESS_TOKEN.");
-  async function request(method, suffix, body, resource = 'sessions', { signal, versionInHeader = false, contentPrincipal, agentKeyName } = {}) {
+  async function request(method, suffix, body, resource = 'sessions', { signal, versionInHeader = false, contentPrincipal, agentKeyName, agentCompany } = {}) {
     // Update and both submit routes recover a completed request by its original
     // change set. Serialize once: a retry must never reread or append local edits.
     const recoverable = method === "POST" && resource === "sessions" && /\/(?:update|submit|submit-with-options)$/.test(suffix);
@@ -118,6 +139,7 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
         if (refreshed && refreshed !== accessToken) continue;
       }
       // A host that echoes its input on success or failure must never print a key.
+      if (agentCompany) return companyReceipt(response.status, payload, body);
       if (agentKeyName !== undefined) {
         if (!response.ok) {
           const reason = { 400: "invalid agent key request", 403: "agent key write refused", 404: "agent key route unavailable",
@@ -193,6 +215,18 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     agentFleet: limit => request("GET", limit === undefined ? "" : `?limit=${encodeURIComponent(limit)}`, undefined, "agents"),
     agentTools: (id, key) => request("GET", toolsPath(id, key), undefined, "design-systems"),
     setAgentServers: (id, key, servers) => request("POST", toolsPath(id, key) + "/servers", { servers }, "design-systems"),
+    changeAgentCompany: async (id, key, input) => {
+      const { url, value, remove } = input ?? {};
+      const endpoint = typeof url === "string" && URL.canParse(url) && new URL(url);
+      if (!endpoint || endpoint.href !== url || endpoint.protocol !== "https:" || !endpoint.hostname.includes(".") ||
+        endpoint.username || endpoint.password || endpoint.port || /[?#]/.test(url)) {
+        throw new Error("Provide a canonical public HTTPS company URL without credentials, port, query or fragment.");
+      }
+      if (remove === true ? value !== undefined : remove !== undefined || typeof value !== "string" || !/^[!-~]{1,4096}$/.test(value)) {
+        throw new Error("Provide a company agent key of 1 to 4096 visible ASCII characters, or request removal.");
+      }
+      return request("POST", toolsPath(id, key) + "/company", remove ? { url, remove } : { url, value }, "design-systems", { agentCompany: true });
+    },
     setAgentGateway: (id, key, gateway) => request("POST", toolsPath(id, key) + "/gateway", { gateway }, "design-systems"),
     setAgentKey: (id, key, name, value) => request("POST", toolsPath(id, key) + "/keys/" + outsideName(name), { value }, "design-systems", { agentKeyName: name }),
     removeAgentKey: (id, key, name) => request("POST", toolsPath(id, key) + "/keys/" + outsideName(name) + "/deletion", {}, "design-systems"),
@@ -500,7 +534,7 @@ async function applySnapshot(root, snapshot, previous, provider, replace = false
   return { ...snapshot, conflicts: [], applied: true };
 }
 
-const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "agent-species", "agent-webmaster", "agent-webmaster-configure", "stream-senders", "stream-add", "stream-remove", "stream-events"];
+const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-company", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "agent-species", "agent-webmaster", "agent-webmaster-configure", "stream-senders", "stream-add", "stream-remove", "stream-events"];
 // The host-wide settings for system agents. The host's settings
 // answer also holds other settings and a secret's state; only these leave it.
 // Each is optional: a host older than agentEffort answers without it.
@@ -632,7 +666,7 @@ function soleAgent({ agents }) {
 /** The system agent routes. A system has several agents, each found by its
  * key, and one event stream with its senders. The log follows hasMore unless
  * onePage is requested. The stream always reads one page. */
-async function systemAgentRequest(command, host, system, { key, name, role, servers, gateway, server, tool, arguments: args, value, kind, after = 0, limit, onePage = false, event, seq, species, webmaster, onAgentSelected } = {}) {
+async function systemAgentRequest(command, host, system, { key, name, role, servers, company, gateway, server, tool, arguments: args, value, kind, after = 0, limit, onePage = false, event, seq, species, webmaster, onAgentSelected } = {}) {
   try {
     if (command === "stream-senders") return await host.streamSenders(system);
     if (command === "stream-add") return await host.createStreamSender(system, { key, kind });
@@ -651,6 +685,7 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
       return await host.webmaster(system);
     }
     if (key !== undefined) checkAgentKey(key);
+    if (command === "agent-company" && key === undefined) throw new Error("Provide agent.key to change a company connection.");
     if ((["agent-delete", "agent-rename"].includes(command) || (command === "agent-create" && role !== "client")) && !key) throw new Error("Name the agent to manage.");
     if (command === "agent-create") return await host.createAgent(system, { key, name, role });
     if (command === "agent-delete") return await host.deleteAgent(system, key);
@@ -669,6 +704,7 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
     await onAgentSelected?.(key);
     if (command === "agent-tools") return await host.agentTools(system, key);
     if (command === "agent-servers") return await host.setAgentServers(system, key, servers);
+    if (command === "agent-company") return await host.changeAgentCompany(system, key, company);
     if (command === "agent-gateway") return await host.setAgentGateway(system, key, gateway);
     if (command === "agent-key-set") return await host.setAgentKey(system, key, name, value);
     if (command === "agent-key-remove") return await host.removeAgentKey(system, key, name);

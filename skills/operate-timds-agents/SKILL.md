@@ -352,7 +352,8 @@ above). Read the host default with
    on one line. `timds agent rename KEY --name NAME` changes the display name.
    `timds agent delete KEY` permanently erases the log and credentials and
    reserves the key. Use pause when work may continue.
-3. If the owner wants an outside MCP server, read the current configuration
+3. For a company connection, follow "Connect company tools" below and
+   continue at step 5. For another outside MCP server, read the current configuration
    with `timds agent tools`, then send the full server list using
    `timds agent servers --file PATH` or `--stdin`. Preserve the entries the
    owner wants to keep, including each tool allowlist. Give the new server
@@ -464,6 +465,28 @@ notes, tasks, charters, answers and command-line arguments.
 - `timds agent key remove NAME` removes the key from the host. `agent tools`
   then no longer lists it among the key names, and every server entry that
   still names it stops working until the key is set again.
+
+## Connect company tools
+
+On hosts with the [company connection API](https://github.com/sticktrk/timds-host/pull/334),
+use the agent and company endpoint the owner selected.
+Run `timds agent tools --agent KEY --json` first. Include the
+same `--system-id` and `--portal-url` throughout. Preserve the shared
+`tools` gateway policy and all other servers.
+
+1. Give the owner `timds agent company connect --url URL --agent KEY`
+   for the hidden prompt, or pipe the issued agent bearer straight from
+   their secret manager into that command with `--stdin`. Follow the
+   secrets rule above. Keep the provider credential at the company service.
+2. Confirm `configured: true`. Check `agent tools` for the server and
+   key named `company`, the selected public HTTPS URL and only `call`.
+   Use `timds agent tool list company --agent KEY` to verify discovery.
+3. Rotate with `connect` at the same URL. On a conflict, inspect the
+   current configuration and stop before replacing an existing connection.
+   For authorized removal use
+   `timds agent company disconnect --url URL --agent KEY` with the exact
+   saved address. Confirm `configured: false`. Revoking the bearer at the
+   company service is a separate operation.
 
 ## Use the tool gateway
 

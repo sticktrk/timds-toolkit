@@ -122,6 +122,8 @@ recruitment limit from 0 to 24 without waking it. See
 Use the active ID from the download with `--expect` to detect intervening
 changes. `charter --inherited` prints the shared sections),
 `agent tools`, `agent servers`, `agent gateway on|off`, `agent key set|remove`,
+`agent company connect --url URL --agent KEY [--stdin]`,
+`agent company disconnect --url URL --agent KEY`,
 `agent tool list|call` (check `tools --json` for `gatewayDefault` when
 changing species, which can change Executor app access. Delegated to `runSystemAgentCli` in `src/hosted-agent.mjs`,
 see [TimDS Cloud](docs/timds-cloud.md) for the user workflow),

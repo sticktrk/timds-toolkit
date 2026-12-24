@@ -16,6 +16,8 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent fleet [--limit 1..500] [--root PATH] [--portal-url URL] [--json]
   timds agent tools ${one}
   timds agent servers (--file PATH|--stdin) ${one}
+  timds agent company connect --url URL [--stdin] --agent KEY ${common}
+  timds agent company disconnect --url URL --agent KEY ${common}
   timds agent gateway on [--execute|--paths APP[,APP...]] ${one}
   timds agent gateway off ${one}
   timds agent key set NAME [--stdin] ${one}
@@ -216,6 +218,12 @@ ${AGENT_USAGE}
   key set reads a hidden value or a pipe. tool call accepts a JSON arguments
   object (default {}). Its result is data from the outside service.
 
+  company connect installs a direct server named company with just call,
+  or rotates its key at the same public HTTPS URL. Use the hidden prompt
+  or pipe the agent's bearer into --stdin. company disconnect removes the
+  matching server and key together. Both preserve other servers and the
+  gateway. Use tools to inspect a conflict before retrying.
+
   gateway on gives the agent the host's tool gateway, which an administrator
   sets up in Studio's Host settings, as one server named tools from its next
   wake; its own servers stay beside it. --paths limits its calls to apps under
@@ -238,8 +246,9 @@ ${AGENT_USAGE}
   meantime, the host refuses the write.
 
   The host checks keys, names, models, efforts, text sizes and settings and
-  answers with its own message. --json prints the host's answer as-is; for
-  settings, only the agent settings this CLI supports. Worker time and
+  answers with its own message. --json prints the host's answer except
+  for key set and company (a receipt) and settings (only the agent
+  settings this CLI supports). Worker time and
   tool round limits are optional and omitted by this command.
 `;
 // Digits Number() carries exactly; the host decides which numbers it accepts.
@@ -493,11 +502,22 @@ function describeSettings(view, { showText = true } = {}) {
 async function runOutsideCli([action, operation, name, tool, ...extra], values, run) {
   const allowed = ["agent", "system-id", "portal-url", "root", "credentials-path", "json"];
   if (["servers", "tool"].includes(action)) allowed.push("file", "stdin");
+  if (action === "company") {
+    allowed.push("url");
+    if (operation === "connect") allowed.push("stdin");
+  }
   if (action === "gateway" && operation === "on") allowed.push("execute", "paths");
   if (action === "key" && operation === "set") allowed.push("stdin");
   if (extra.length || Object.keys(values).some(key => !allowed.includes(key))) throw new Error(help);
   if (action === "tools" && operation === undefined) return run("agent-tools");
   if (action === "servers" && operation === undefined) return run("agent-servers", { servers: await readJsonInput(values, { array: true }) });
+  if (action === "company" && name === undefined && ["connect", "disconnect"].includes(operation)) {
+    if (!values.agent || !values.url) throw new Error("Company tools require --agent KEY and --url URL.");
+    const company = operation === "connect"
+      ? { url: values.url, value: await readSecret("company agent key", values.stdin) }
+      : { url: values.url, remove: true };
+    return run("agent-company", { company });
+  }
   if (action === "gateway" && name === undefined && ["on", "off"].includes(operation)) {
     if (values.execute && values.paths !== undefined) throw new Error("--execute cannot be combined with --paths: code execution reaches every tool the gateway's key can, so the host refuses to limit its paths.");
     const paths = values.paths === undefined ? undefined : values.paths.trim() === "" ? [] : values.paths.split(",").map(item => item.trim());
@@ -652,11 +672,15 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
     "one-page": { type: "boolean" },
     model: { type: "string" }, "wake-min": { type: "string" }, "wake-max": { type: "string" },
     effort: { type: "string" }, "clear-effort": { type: "boolean" }, clear: { type: "boolean" },
-    execute: { type: "boolean" }, paths: { type: "string" },
+    execute: { type: "boolean" }, paths: { type: "string" }, url: { type: "string" },
     later: { type: "boolean" }, now: { type: "boolean" }, as: { type: "string" }, role: { type: "string" }, ask: { type: "string" },
     inherited: { type: "boolean" }, note: { type: "string" }, version: { type: "string" }, expect: { type: "string" },
   } });
   if (values.help || !positionals[0] || positionals[0] === "help") return output(help);
+  if (positionals[0] !== "company" && values.url !== undefined) throw new Error(help);
+  if (positionals[0] === "company" && tokens.some(token => token.kind === "option" && token.value !== undefined && token.value !== values[token.name])) {
+    throw new Error("Provide one target for the company connection.");
+  }
   // parseArgs keeps the last value. A coordinator default must never mask client text.
   if (tokens.some(token => token.kind === "option" && token.name === "as" && token.value !== values.as)) {
     throw new Error("Choose one --as value for the event.");
@@ -680,7 +704,7 @@ async function runAgentAction(positionals, values, output) {
     if (!configure) return print(await run("agent-webmaster"));
     return print(await run("agent-webmaster-configure", { webmaster: await readJsonInput(values) }));
   }
-  if (["tools", "servers", "gateway", "key", "tool"].includes(action)) return print(await runOutsideCli(positionals, values, run));
+  if (["tools", "servers", "company", "gateway", "key", "tool"].includes(action)) return print(await runOutsideCli(positionals, values, run));
   if (action === "tree") return runTreeCli(rest, values, output);
   if (action === "species") return runSpeciesCli(rest, values, run, output, print);
   const settingFlags = ["soul-file", "soul-stdin", "model", "effort", "clear-effort", "wake-min", "wake-max"].filter(flag => values[flag] !== undefined);
