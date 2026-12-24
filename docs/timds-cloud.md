@@ -548,40 +548,66 @@ provides neither contact details nor delivery controls.
 
 ### Company tools
 
-On hosts with the [company connection API](https://github.com/sticktrk/timds-host/pull/334),
-an owner can attach a company MCP server to one ordinary agent.
-Check the agent's current tools, then use the HTTPS URL
-and agent bearer issued for that company. Keep the provider's own API
-credentials with the company service.
+With toolkit 0.1.539 or later and a host with the
+[company connection API](https://github.com/sticktrk/timds-host/pull/334),
+an owner can attach one company MCP server to an ordinary agent. Client
+managers and designated website editors are ineligible. Request a separate
+grant for each agent. Keep provider API keys and OAuth credentials with
+the company service.
+
+Replace the example portal, system, agent and company endpoint below.
+The portal selects the TimDS host. The endpoint selects the company service.
+Confirm the target and inspect the existing servers and gateway policy
+before entering the grant.
 
 ```sh
-timds agent tools --agent writer --system-id example/core --json
-timds agent company connect --url https://company.example.com/mcp --agent writer --system-id example/core
-timds agent tool list company --agent writer --system-id example/core
+timds_for_writer() {
+  timds agent "$@" --portal-url https://portal.example.com \
+    --system-id example/core --agent writer --json
+}
+endpoint=https://company.example.com/org/example/mcp
+timds_for_writer status
+timds_for_writer tools
+timds_for_writer company connect --url "$endpoint"
+timds_for_writer tools
+timds_for_writer tool list company
 ```
 
-Enter the agent bearer at the hidden prompt or pipe it directly from a
-secret manager with `--stdin`. Keep it out of arguments, URLs and files.
-Both commands require an explicit agent and the exact public HTTPS URL,
-without a port, query, fragment or credentials. The host checks the address
-before saving it. Use a custom domain for a Cloudflare Worker. Omit a
-selector to use its usual default. A supplied blank portal, system, root
-or credentials path stops the change before any request.
+Enter the issued bearer grant at the hidden prompt or pipe it directly
+from a secret manager with `--stdin`. Keep it out of arguments, URLs,
+files and conversations. Both company commands require `--agent` and the
+exact public HTTPS URL without a port, query, fragment or credentials.
+Use a custom domain for a Cloudflare Worker. The host reserves its own
+names and all of `workers.dev`. Omitted system and portal selectors use
+the usual defaults. A supplied blank portal, system, root or credentials
+path stops the change before any request.
 
-The host installs the direct server and key named `company` together.
-It exposes only `call`. The next wake can use it alongside the shared
-`tools` gateway. Other servers and the gateway policy stay unchanged.
-To rotate the bearer, repeat `connect` with the same URL and a fresh key.
-If the name, URL or key conflicts with an existing configuration, inspect
-`agent tools` before retrying. A new URL requires removing the old pair
-first.
+Check for `configured: true` and compare the two `tools` results. Expect
+one direct server and one key named `company`, the exact URL and only
+`call` on that server. Other servers and the shared `tools` gateway policy
+stay unchanged. The company service controls which operations `call`
+accepts. Shared gateway approvals do not cover this server.
+
+Connecting saves the pair without starting a wake or testing the grant.
+Check discovery with `tool list company`, then run an authorized read
+using the service's documented arguments for `tool call company call`.
+Check `result.isError`, the returned data and the service's record of
+which grant it accepted. Owner calls can reach the service even while
+the agent is paused. The next wake can use the new connection.
+
+To rotate, run `company connect` at the same URL with a fresh grant.
+Verify a read under that grant before revoking its predecessor. If a reply
+is lost, check both sides before retrying. For a conflict, inspect the
+server names, URLs, key names, tool lists and capacity with `agent tools`.
+To switch endpoints, remove the old pair first.
 
 ```sh
-timds agent company disconnect --url https://company.example.com/mcp --agent writer --system-id example/core
+timds_for_writer company disconnect --url "$endpoint"
+timds_for_writer tools
 ```
 
 Disconnect removes the matching pair and also succeeds if already absent.
-Revoke the issued bearer with the company service separately. The CLI
+Revoke the issued grant with the company service separately. The CLI
 returns only the API version and `configured` (`true` on connect, `false`
 on disconnect). The typed client exposes the same receipt through
 `changeAgentCompany(systemId, key, { url, value })` or
@@ -661,8 +687,11 @@ have four direct servers and eight keys. Each server needs a key name, a
 unique name and a distinct public HTTPS URL in canonical form (no port,
 query, fragment or credentials). Give each server a `tools` list of 1–32
 allowed tools. Omitting it allows every tool that server offers.
-`agent servers` replaces the entire
-list with a JSON array, for example
+`agent servers` replaces the entire list, including any
+[company server](#company-tools). Omitting that entry leaves its bound
+key in place. While bound, the key cannot be redirected, shared with
+another server or rotated with `agent key set`. Preserve the exact
+company entry when editing other servers. Supply a JSON array, for example
 `[{"name":"library","url":"https://tools.example.com/mcp","key":"library","tools":["search"]}]`.
 Send `[]` to clear it. The host sends an entry's key as
 `Authorization: Bearer <value>` and takes no other sign-in form; reach a
@@ -1120,8 +1149,9 @@ a text that is too long) are shown as it gives them. `delete KEY` erases that
 agent's log and its key cannot be used
 again; it asks for confirmation on a terminal and otherwise needs `--yes`.
 `rename KEY --name NAME` changes an agent's name; its key never changes.
-Commands for one agent accept `--agent KEY`. Both `team-limit` and commands
-for a client manager require an explicit key. Where the key is optional,
+Commands for one agent accept `--agent KEY`. Supply it explicitly for
+`team-limit`, `company connect`, `company disconnect` and commands
+for a client manager. Where the key is optional,
 omitting it selects the system's sole ordinary agent. An
 empty list prompts you to create an agent. With several ordinary agents,
 the CLI lists the keys and names and asks you to choose one.
