@@ -546,6 +546,44 @@ Preserve trailing slashes. Missing attribution cannot match a landing filter.
 Count saved submissions separately from webhook deliveries. The permission
 provides neither contact details nor delivery controls.
 
+### Company tools
+
+On supporting hosts, an owner can attach a company MCP server to one
+ordinary agent. Check the agent's current tools, then use the HTTPS URL
+and agent bearer issued for that company. Keep the provider's own API
+credentials with the company service.
+
+```sh
+timds agent tools --agent writer --system-id example/core --json
+timds agent company connect --url https://company.example.com/mcp --agent writer --system-id example/core
+timds agent tool list company --agent writer --system-id example/core
+```
+
+Enter the agent bearer at the hidden prompt or pipe it directly from a
+secret manager with `--stdin`. Keep it out of arguments, URLs and files.
+Both commands require an explicit agent and the exact public HTTPS URL,
+without a port, query, fragment or credentials. The host checks the address
+before saving it. Use a custom domain for a Cloudflare Worker.
+
+The host installs the direct server and key named `company` together.
+It exposes only `call`. The next wake can use it alongside the shared
+`tools` gateway. Other servers and the gateway policy stay unchanged.
+To rotate the bearer, repeat `connect` with the same URL and a fresh key.
+If the name, URL or key conflicts with an existing configuration, inspect
+`agent tools` before retrying. A new URL requires removing the old pair
+first.
+
+```sh
+timds agent company disconnect --url https://company.example.com/mcp --agent writer --system-id example/core
+```
+
+Disconnect removes the matching pair and also succeeds if already absent.
+Revoke the issued bearer with the company service separately. The CLI
+returns only the API version and `configured` (`true` on connect, `false`
+on disconnect). The typed client exposes the same receipt through
+`changeAgentCompany(systemId, key, { url, value })` or
+`changeAgentCompany(systemId, key, { url, remove: true })`.
+
 ### Command reference
 
 These are independent examples, including irreversible operations.
@@ -1944,6 +1982,7 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/design-systems/:id/agents/:key/tools` | Server configuration, key names, gateway policy and `contactSummary` when granted |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/contact-summary` | [Site contact totals](#site-contact-totals), `{apiVersion:1,enabled:boolean}` via REST |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/servers` | Replace the list with `{servers}` |
+| POST | `/api/timds/design-systems/:id/agents/:key/tools/company` | [Company tools](#company-tools) with `{apiVersion:1,url,value}` or `{apiVersion:1,url,remove:true}`. Returns the tools view. |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/gateway` | `{gateway:{enabled,pathPrefixes?,execute?}}` |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/keys/:name` | `{value}` |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/keys/:name/deletion` | Remove the key |

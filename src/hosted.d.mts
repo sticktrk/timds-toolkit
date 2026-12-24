@@ -99,6 +99,8 @@ type SiteContentOptions = {
   limit?: number;
 };
 type AgentServer = { name: string; url: string; key: string; tools?: string[] };
+type AgentCompanyChange = { url: string } & ({ value: string; remove?: never } | { remove: true; value?: never });
+type AgentCompanyReceipt = HostResponse & { configured: boolean };
 /** An agent's use of the host's tool gateway. execute cannot be combined with pathPrefixes. */
 type AgentGatewayPolicy = { enabled: boolean; execute?: boolean; pathPrefixes?: string[] };
 /** gateway is present while the host offers the tool gateway, or while this agent is still opted in. */
@@ -271,7 +273,7 @@ type AgentAppendInput<E extends AgentEventInput> = { event: E } &
   (E extends { voice: "client" } | { kind: "paused"; body: "Client opted out" } | { kind: "sent" | "team_limit" | "team_management" } ? { key: string } : { key?: string });
 // Keep generic command dispatchers callable. Literal writes must match their
 // specific overloads instead of falling through to the optional options below.
-type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-webmaster-configure": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
+type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-company": never; "agent-webmaster-configure": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
 type EventPage<T = HostObject> = HostResponse & { events: Array<T & { seq: number }>; latestSeq: number; hasMore: boolean };
 type AgentEventPage = EventPage<HostObject & {
   kind: string;
@@ -315,6 +317,7 @@ export interface HostProvider {
   agentFleet(limit?: number): Promise<HostResponse & { agents: Array<HostAgent & HostObject>; hasMore?: true; incomplete?: true }>;
   agentTools(id: string, key: string): Promise<AgentToolsResponse>;
   setAgentServers(id: string, key: string, servers: AgentServer[]): Promise<AgentToolsResponse>;
+  changeAgentCompany(id: string, key: string, input: AgentCompanyChange): Promise<AgentCompanyReceipt>;
   setAgentGateway(id: string, key: string, gateway: AgentGatewayPolicy): Promise<AgentToolsResponse>;
   setAgentKey(id: string, key: string, name: string, value: string): Promise<HostResponse & { configured: true }>;
   removeAgentKey(id: string, key: string, name: string): Promise<AgentToolsResponse>;
@@ -429,6 +432,7 @@ export interface HostedCommandOptions {
     /** Selects a role on creation. To address a manager, pass its key. */
     role?: "client";
     servers?: AgentServer[];
+    company?: AgentCompanyChange;
     gateway?: AgentGatewayPolicy;
     server?: string;
     value?: string;
@@ -472,6 +476,7 @@ export function runHostedCommand(command: "agent-status", options?: HostedComman
 export function runHostedCommand(command: "agent-webmaster", options?: HostedCommandOptions): Promise<WebmasterStatus>;
 export function runHostedCommand(command: "agent-webmaster-configure", options: HostedCommandOptions & { agent: { webmaster: WebmasterCommand; key?: never } }): Promise<WebmasterStatus>;
 export function runHostedCommand(command: "agent-tools", options?: HostedCommandOptions): Promise<AgentToolsResponse>;
+export function runHostedCommand(command: "agent-company", options: HostedCommandOptions & { agent: { key: string; company: AgentCompanyChange } }): Promise<AgentCompanyReceipt>;
 export function runHostedCommand(command: "agent-inbox", options?: HostedCommandOptions): ReturnType<HostProvider["agentInbox"]>;
 export function runHostedCommand(command: "agent-list", options?: HostedCommandOptions): ReturnType<HostProvider["agents"]>;
 export function runHostedCommand(command: "agent-create" | "agent-delete" | "agent-rename", options: HostedCommandOptions & { agent: AgentCreateInput }): Promise<AgentResponse>;

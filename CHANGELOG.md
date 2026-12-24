@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- TimDS Cloud owners can [connect a company server](docs/timds-cloud.md#company-tools)
+  and its key in one operation with `timds agent company connect`. Rotate
+  the key at the same URL or use `disconnect` to remove the pair. Both
+  commands preserve the agent's other servers and shared gateway policy.
+
 - On supporting TimDS Cloud hosts, the owner can give a team manager a
   [weekly model budget](docs/timds-cloud.md#weekly-model-budget) for the
   system. The CLI now flags that changing species can affect Executor

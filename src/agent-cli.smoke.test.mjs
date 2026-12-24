@@ -961,6 +961,41 @@ test("an operator reads the fleet, configures one agent and calls through its se
   assert.ok(requests.every(entry => entry.version === "1" && entry.authorization === "Bearer synthetic-cli-token"));
 });
 
+test("company tools require a named agent and confirm one private change without echoing the key", async t => {
+  const url = "https://company.example.com/mcp";
+  const server = { name: "company", url, key: "company", tools: ["call"] };
+  const { directory, portal, run, requests } = await fixture(t, { outside(entry) {
+    if (entry.path !== base + "/agents/main/tools/company" || entry.method !== "POST") return;
+    const { value, remove } = entry.body;
+    if (value === "conflict-example") return { status: 409, error: value, conflicts: [] };
+    if (value === "wrong-example") return { servers: [{ ...server, tools: ["execute"] }], keys: [{ name: "company" }], echoed: value };
+    return { sourceId, servers: remove ? [] : [server], keys: remove ? [] : [{ name: "company" }], echoed: value };
+  } });
+  const target = ["--url", url, "--agent", "main", "--json"];
+  const connect = ["company", "connect", "--stdin"];
+  const disconnect = ["company", "disconnect", ...target];
+  const input = "synthetic-company-key";
+  await run([...connect, "--url", url], { input, code: 1 });
+  await run([...connect, ...target, "--agent", "other"], { input, code: 1 });
+  await run([...connect, ...target], { input: "two words", code: 1 });
+  await run([...connect, "--url", url + "?key=query", "--agent", "main"], { input, code: 1 });
+  await run([...disconnect, "--stdin"], { input, code: 1 });
+  await assert.rejects(runHostedCommand("agent-company", { portalUrl: portal, systemId, root: directory, token: "synthetic",
+    agent: { company: { url, value: input } } }), /agent\.key/);
+  assert.equal(requests.length, 0);
+  const added = await run([...connect, ...target], { input: input + "\n" });
+  assert.deepEqual(JSON.parse(added.stdout), { apiVersion: 1, configured: true });
+  assert.ok(!(added.stdout + added.stderr).includes(input));
+  assert.deepEqual(requests.map(r => r.body), [{ apiVersion: 1, url, value: input }]);
+  for (const [value, message] of [["conflict-example", /409/], ["wrong-example", /did not confirm/]]) {
+    const failed = await run([...connect, ...target], { input: value, code: 1 });
+    assert.match(failed.stderr, message);
+    assert.ok(!(failed.stdout + failed.stderr).includes(value));
+  }
+  assert.deepEqual(JSON.parse((await run(disconnect)).stdout), { apiVersion: 1, configured: false });
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, url, remove: true });
+});
+
 test("an owner opts an agent into the tool gateway, calls through it as server tools and opts it out", async t => {
   const path = base + "/agents/main/tools";
   const direct = { name: "library", url: "https://tools.example.com/mcp", key: "access" };
