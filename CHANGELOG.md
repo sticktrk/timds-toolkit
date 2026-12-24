@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- On supporting TimDS Cloud hosts, `timds agent webmaster configure` can
+  [connect the company lead](docs/timds-cloud.md#connect-a-lead) to the client
+  manager. Client questions about results or new work then reach the lead,
+  and the lead's questions reach the client.
+
 - On supporting TimDS Cloud hosts, GPT-6.3 Astra uses GPT-6.2 Sol for
   [timer wakes](docs/timds-cloud.md#timer-models-and-temporary-workers).
   When Astra runs, it can delegate to GPT-6.2 Sol or GPT-6 Luna.

@@ -918,6 +918,21 @@ relay's sender, log position and opt-outs. Pin the first Messages
 generation on that same manager. Skip the invitation, introduction and
 manager resume below. A later generation change requires a fresh join.
 
+#### Connect a lead
+
+The client manager is the client's only contact. On a system that also has
+a company lead, connect the two so questions about results, timing or new
+work reach the lead, and the lead's questions reach the client. The editor
+keeps its page updates. Pass the current `assignment.generation`:
+
+```json
+{"action":"lead","generation":"00000000-0000-4000-8000-000000000002","lead":"lead"}
+```
+
+`assignment.lead` names the connected agent. Use `"lead": null` to
+disconnect it. The client's link, open questions and reviews stay as they
+are. The lead must be an active ordinary agent outside the pair.
+
 #### Connect the client
 
 **Messages** uses the external relay. Confirm its receiving address and
@@ -2003,7 +2018,7 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/agents?limit=` | Fleet summary, including `hasMore` and `incomplete` |
 | GET | `/api/timds/agent-inbox` | Agents with open questions for the owner across systems, with open counts and the oldest open question's time |
 | GET/POST | `/api/timds/design-systems/:id/agents` | List agents, create `{key,name}` or stage a website manager with `{name,role:"client",key?}` |
-| GET/POST | `/api/timds/design-systems/:id/webmaster` | [Website-only assignment](#website-only-webmaster) and actions to activate, upgrade, invite by email, reconcile or revoke |
+| GET/POST | `/api/timds/design-systems/:id/webmaster` | [Website-only assignment](#website-only-webmaster) and actions to activate, upgrade, connect a lead, invite by email, reconcile or revoke |
 | GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Messages invite status or creation with `{timeZone,clientName?}` for an assigned Messages manager |
 | POST | `/api/timds/client-invites/lookup` | Authenticated Messages relay lookup with `{code,redemptionId}` via REST. Leaves an unused invite intact. |
 | POST | `/api/timds/client-invites/redemption` | Messages relay redemption with `{code,redemptionId}` via REST |
