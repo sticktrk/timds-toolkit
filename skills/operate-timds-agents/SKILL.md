@@ -656,7 +656,9 @@ suits design work. Change them only when the owner asks.
 
 On supporting hosts, `model.effective` is the configuration before timer
 routing. A `time` wake uses Sonnet 5.5 for Fable 5.2 or Opus 5.5, and
-GPT-6.2 Sol for GPT-6.2 Astra. Other models and effort stay unchanged.
+GPT-6.2 Sol for GPT-6.2 Astra. Hosts with GPT-6.3 Astra routing also use
+GPT-6.2 Sol for `gpt-6.3-astra` and `openai:gpt-6.3-astra`.
+Other models and effort stay unchanged.
 An immediate owner entry takes priority over a timer. A deferred note can
 arrive on a timer. Both `event` and `stream` keep the configured model.
 Check `wake.model` once selected. After the wake, read
@@ -673,8 +675,10 @@ It takes no team slot and has no independent schedule or log.
 
 The running model determines the choices. Fable 5.2 can use Sonnet 5.5
 by default, Haiku 5.5 for simple checks or Opus 5.5 for harder work.
-Opus can use Sonnet or Haiku, and Sonnet can use Haiku. GPT-6.2 Astra
-can use GPT-6.2 Sol or GPT-6 Luna. GPT-6, 6.1 and 6.2 Sol can use Luna.
+Opus can use Sonnet or Haiku, and Sonnet can use Haiku. On supporting
+hosts, GPT-6.2 Astra and GPT-6.3 Astra can use GPT-6.2 Sol by default
+or GPT-6 Luna. GPT-6, 6.1 and 6.2 Sol can use only Luna, including
+when a timer routes Astra to Sol.
 The parent picks from the offered models for each assignment. Workers
 use `medium` on known OpenAI reasoning models and the provider default
 on Claude.

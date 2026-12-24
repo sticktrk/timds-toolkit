@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- On supporting TimDS Cloud hosts, GPT-6.3 Astra uses GPT-6.2 Sol for
+  [timer wakes](docs/timds-cloud.md#timer-models-and-temporary-workers).
+  When Astra runs, it can delegate to GPT-6.2 Sol or GPT-6 Luna.
+
 ## 0.1.539
 
 - TimDS Cloud owners can [connect a company server](docs/timds-cloud.md#company-tools)
