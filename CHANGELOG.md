@@ -6,6 +6,7 @@
   and its key in one operation with `timds agent company connect`. Rotate
   the key at the same URL or use `disconnect` to remove the pair. Both
   commands preserve the agent's other servers and shared gateway policy.
+  An explicitly blank target stops the change before a grant can be sent.
 
 - On supporting TimDS Cloud hosts, the owner can give a team manager a
   [weekly model budget](docs/timds-cloud.md#weekly-model-budget) for the

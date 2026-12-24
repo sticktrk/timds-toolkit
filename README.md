@@ -1602,6 +1602,7 @@ outside connections with `timds agent tools`, `servers` and `key set|remove`.
 On supporting hosts, `timds agent company connect --url URL --agent KEY`
 adds a [company server](docs/timds-cloud.md#company-tools) and its key
 together. It only exposes `call` and preserves the shared gateway.
+Check that any explicit system and portal options are nonblank.
 Use the hidden prompt or pipe the agent key with `--stdin`. To remove
 both, use `timds agent company disconnect --url URL --agent KEY`.
 Use `timds agent tool list|call` to work through its configured servers.

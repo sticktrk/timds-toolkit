@@ -564,7 +564,9 @@ Enter the agent bearer at the hidden prompt or pipe it directly from a
 secret manager with `--stdin`. Keep it out of arguments, URLs and files.
 Both commands require an explicit agent and the exact public HTTPS URL,
 without a port, query, fragment or credentials. The host checks the address
-before saving it. Use a custom domain for a Cloudflare Worker.
+before saving it. Use a custom domain for a Cloudflare Worker. Omit a
+selector to use its usual default. A supplied blank portal, system, root
+or credentials path stops the change before any request.
 
 The host installs the direct server and key named `company` together.
 It exposes only `call`. The next wake can use it alongside the shared

@@ -471,7 +471,7 @@ notes, tasks, charters, answers and command-line arguments.
 On hosts with the [company connection API](https://github.com/sticktrk/timds-host/pull/334),
 use the agent and company endpoint the owner selected.
 Run `timds agent tools --agent KEY --json` first. Include the
-same `--system-id` and `--portal-url` throughout. Preserve the shared
+same nonblank `--system-id` and `--portal-url` throughout. Preserve the shared
 `tools` gateway policy and all other servers.
 
 1. Give the owner `timds agent company connect --url URL --agent KEY`
