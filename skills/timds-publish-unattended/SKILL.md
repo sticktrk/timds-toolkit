@@ -17,20 +17,26 @@ a command takes it.
 
 Inside a system agent wake, use the installed `timds` and the identity and
 selectors in `TOOLS.md`. Skip sign-in and package setup. Once the publication
-is accepted, report both IDs in the task result or reply. Follow it later
+is accepted, save both IDs. If the task ends at acceptance, report them
+in the task result or reply. Follow the publication later
 only when assigned that work or when the accepting command was interrupted.
 Your own publication and site outcomes never wake you. Arrange another
 trigger if you need one.
 
-**Leave website-only webmaster reviews to the host.** The editor proposes
+**Leave client-requested website changes to the host's review.** The editor proposes
 one text change through its wake's `TOOLS.md`. Only the client's exact
 answer to the host's review can release it. For a Messages assignment,
 email to the webmaster cannot authorize or cancel publication.
 Never take over the submission, even after a refusal or revocation.
 For an uncertain result inspect the
 existing receipt, current site or CMS revision and affected public page.
-Use `operate-timds-agents` for assignment status and delivery. The release
-steps below apply to other work.
+Use `operate-timds-agents` for assignment status and delivery.
+
+For a linked request from a connected company lead, the editor follows
+`TOOLS.md` to publish its own site changes without a client review.
+If deployment is pending, schedule a follow-up. Check the public pages
+before closing the task and returning the live result to the lead.
+The editor cannot roll back or upload media.
 
 ## Check for an automatic release first
 
