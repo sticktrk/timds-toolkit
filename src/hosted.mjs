@@ -772,6 +772,11 @@ function authenticatedHost(url, { token, credentialsPath, fetchImpl }) {
 export async function runHostedCommand(command, { root = process.cwd(), fixedRoot = false, systemId, sourceId, note, autoPublish, on, patterns, draft, name, from = "main", version, expectedCurrentVersionId, sessionId, principalId, portalUrl, token, fetchImpl, credentialsPath, dryRun = false, resolve = [], idempotencyKey, submission, kitApprovalId, yes = false, noWait = false, publicationId, confirm, onSummary, onAccepted, onPublished, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), pollIntervalMs = 2000, timeoutMs = 30 * 60_000, staleRetries = 1, reportSite = false, waitSite = false, siteTimeoutMs, siteCommit, siteContent, agent = {} } = {}) {
   if (autoPublish !== undefined && command !== "submit") throw new Error("autoPublish applies only to submit.");
   validateAutoPublish(autoPublish);
+  // An empty shell variable must not direct an agent grant to a saved login
+  // or a system inferred from the current working directory.
+  if (command === "agent-company" && [portalUrl, systemId, root, credentialsPath].some(
+    part => part !== undefined && (typeof part !== "string" || !part.trim())
+  )) throw new Error("A company connection target cannot be blank.");
   if (command === "publication-show") {
     if (!isPublicationId(publicationId)) throw new Error("publication show requires a valid publication ID");
     const url = portalUrl || process.env.TIMDS_PORTAL_URL || (await workspaceProvider(root))?.url || await savedPortalUrl({ credentialsPath });

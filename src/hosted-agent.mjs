@@ -222,7 +222,8 @@ ${AGENT_USAGE}
   or rotates its key at the same public HTTPS URL. Use the hidden prompt
   or pipe the agent's bearer into --stdin. company disconnect removes the
   matching server and key together. Both preserve other servers and the
-  gateway. Use tools to inspect a conflict before retrying.
+  gateway. Explicit target options cannot be blank. Use tools to inspect
+  a conflict before retrying.
 
   gateway on gives the agent the host's tool gateway, which an administrator
   sets up in Studio's Host settings, as one server named tools from its next
@@ -678,8 +679,9 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
   } });
   if (values.help || !positionals[0] || positionals[0] === "help") return output(help);
   if (positionals[0] !== "company" && values.url !== undefined) throw new Error(help);
-  if (positionals[0] === "company" && tokens.some(token => token.kind === "option" && token.value !== undefined && token.value !== values[token.name])) {
-    throw new Error("Provide one target for the company connection.");
+  if (positionals[0] === "company" && tokens.some(token => token.kind === "option" && token.value !== undefined &&
+    (!token.value.trim() || token.value !== values[token.name]))) {
+    throw new Error("Provide one nonblank target for the company connection.");
   }
   // parseArgs keeps the last value. A coordinator default must never mask client text.
   if (tokens.some(token => token.kind === "option" && token.name === "as" && token.value !== values.as)) {

@@ -977,6 +977,12 @@ test("company tools require a named agent and confirm one private change without
   const input = "synthetic-company-key";
   await run([...connect, "--url", url], { input, code: 1 });
   await run([...connect, ...target, "--agent", "other"], { input, code: 1 });
+  await run([...connect, ...target, "--system-id", ""], { input, code: 1, useWorkspace: true });
+  await run([...disconnect, "--root", " "], { code: 1 });
+  for (const empty of [{ portalUrl: "" }, { systemId: " " }, { root: "" }, { credentialsPath: "" }]) {
+    await assert.rejects(runHostedCommand("agent-company", { portalUrl: portal, systemId, root: directory,
+      token: "synthetic", agent: { key: "main", company: { url, value: input } }, ...empty }), /cannot be blank/);
+  }
   await run([...connect, ...target], { input: "two words", code: 1 });
   await run([...connect, "--url", url + "?key=query", "--agent", "main"], { input, code: 1 });
   await run([...disconnect, "--stdin"], { input, code: 1 });
