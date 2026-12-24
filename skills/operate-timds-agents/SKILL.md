@@ -70,8 +70,8 @@ session workspace, or with `--root PATH` pointing at one, the CLI can read
 the system and host from the workspace. Pass `--agent KEY` on commands for
 one agent. Use `list` at system scope and pass the key positionally to
 `create`, `rename` and `delete`. The CLI can infer a sole ordinary agent,
-excluding the client manager. Always supply `--agent KEY` for `team-limit`
-and for retries.
+excluding the client manager. Always supply `--agent KEY` for `team-limit`,
+`company connect`, `company disconnect`, client manager commands and retries.
 `fleet`, `inbox` and `settings` take only the host
 selector, without a system or agent. The agent key
 identifies the agent and can appear in commands. Outside server credentials
@@ -362,7 +362,9 @@ above). Read the host default with
    Each entry needs a distinct name, a distinct public HTTPS URL without
    credentials, port, query or fragment, and a `key` naming a credential.
    Allow 1–32 distinct tools per list. Omitting `tools` allows
-   every tool the server offers. Sending `[]` removes every server.
+   every tool the server offers. Sending `[]` removes every direct server.
+   Omitting `company` drops its server but leaves the bound key. Preserve
+   its exact entry when changing other servers.
    The host sends the credential as `Authorization: Bearer <value>` and
    takes no other sign-in form. Reach a service that does not take a bearer
    key through the tool gateway instead; see "Use the tool gateway" below.
@@ -452,6 +454,9 @@ the named ordinary agent. These are separate from recruitment.
 
 Keep the outside server's credential value out of conversations, files,
 notes, tasks, charters, answers and command-line arguments.
+For a bound company grant, use the paired commands below. The host refuses
+`key set company` while bound. Removing just the key leaves the server
+unusable and the grant active at its issuer.
 
 - The person runs `timds agent key set NAME` themselves, in their own
   terminal, with the same `--agent`, `--system-id` and `--portal-url`. On a
@@ -468,25 +473,35 @@ notes, tasks, charters, answers and command-line arguments.
 
 ## Connect company tools
 
-On hosts with the [company connection API](https://github.com/sticktrk/timds-host/pull/334),
-use the agent and company endpoint the owner selected.
-Run `timds agent tools --agent KEY --json` first. Include the
-same nonblank `--system-id` and `--portal-url` throughout. Preserve the shared
-`tools` gateway policy and all other servers.
+Use toolkit 0.1.539 or later with the
+[company connection API](https://github.com/sticktrk/timds-host/pull/334).
+Confirm the owner-selected ordinary agent and company endpoint. Exclude
+client managers and designated website editors. Use the exact public HTTPS
+address without credentials, port, query or fragment. A Cloudflare Worker
+needs a custom domain outside the host's reserved names. Run
+`timds agent tools --agent KEY --json` first. Include the same nonblank
+`--system-id` and `--portal-url` throughout.
 
-1. Give the owner `timds agent company connect --url URL --agent KEY`
-   for the hidden prompt, or pipe the issued agent bearer straight from
-   their secret manager into that command with `--stdin`. Follow the
+1. Give the owner `timds agent company connect --url URL --agent KEY --json`
+   for the hidden prompt, or pipe the grant issued for this agent straight
+   from their secret manager into that command with `--stdin`. Follow the
    secrets rule above. Keep the provider credential at the company service.
 2. Confirm `configured: true`. Check `agent tools` for the server and
    key named `company`, the selected public HTTPS URL and only `call`.
-   Use `timds agent tool list company --agent KEY` to verify discovery.
-3. Rotate with `connect` at the same URL. On a conflict, inspect the
-   current configuration and stop before replacing an existing connection.
-   For authorized removal use
-   `timds agent company disconnect --url URL --agent KEY` with the exact
-   saved address. Confirm `configured: false`. Revoking the bearer at the
-   company service is a separate operation.
+   Verify that other servers and the shared `tools` gateway policy stayed
+   intact. Use `timds agent tool list company --agent KEY` for discovery.
+3. Connecting saves the pair without testing access or scheduling a wake.
+   For an authorized read, use the service's documented arguments with
+   `timds agent tool call company call --stdin --agent KEY --json`. Check
+   `result.isError`, the data and the issuer's record of the grant used.
+   This reaches a real service even while paused. Shared gateway approvals
+   do not cover calls on `company`.
+4. Rotate with `company connect` at the same URL. Verify a read with the
+   fresh grant before revoking the old one. Inspect both sides after a
+   lost response. Stop on conflicts and inspect the current settings.
+5. For authorized removal, revoke the grant at the issuer and run
+   `timds agent company disconnect --url URL --agent KEY --json` with the
+   exact saved address. Confirm `configured: false` and recheck `agent tools`.
 
 ## Use the tool gateway
 

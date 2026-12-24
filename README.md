@@ -1599,12 +1599,14 @@ only to that sender. Only the linked client can approve changes in Messages.
 Use `timds agent fleet` for up to 200 agents by default, 500 with
 `--limit 500`. Check `incomplete` and `hasMore` for gaps. Manage one agent's
 outside connections with `timds agent tools`, `servers` and `key set|remove`.
-On supporting hosts, `timds agent company connect --url URL --agent KEY`
-adds a [company server](docs/timds-cloud.md#company-tools) and its key
-together. It only exposes `call` and preserves the shared gateway.
-Check that any explicit system and portal options are nonblank.
-Use the hidden prompt or pipe the agent key with `--stdin`. To remove
-both, use `timds agent company disconnect --url URL --agent KEY`.
+With toolkit 0.1.539 or later on a supporting host,
+`timds agent company connect --url URL --agent KEY` adds a
+[company server](docs/timds-cloud.md#company-tools) and its grant together.
+It exposes only `call` and preserves the shared `tools` gateway.
+`KEY` identifies the agent. Enter the secret grant at the hidden prompt
+or pipe it in with `--stdin`. Verify a permitted read before relying on it.
+Use `timds agent company disconnect --url URL --agent KEY` to remove the
+pair and revoke the grant separately at the company service.
 Use `timds agent tool list|call` to work through its configured servers.
 `timds agent gateway on [--paths APP,...]|off` opts an agent into the host's
 tool gateway, set up by an administrator in Studio's Host settings; its wakes

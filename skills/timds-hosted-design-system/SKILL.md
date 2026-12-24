@@ -445,7 +445,9 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
 - `tools` shows outside servers and the gateway policy. Check
   `gatewayDefault` in `tools --json` when changing species. The assignment
   can grant or remove write access to Executor apps. Owner tool calls
-  can change outside systems even while paused.
+  can change outside systems even while paused. For an ordinary agent's
+  `company` connection alongside the shared `tools` gateway, follow
+  “Connect company tools” in `operate-timds-agents`.
 - Use `timds agent inbox`, `fleet`, `settings` or `tree` with
   `--portal-url "__HOST_ORIGIN__"` alone for host-wide reads. A settings
   change affects other agents and can affect designer Requests; a tree
