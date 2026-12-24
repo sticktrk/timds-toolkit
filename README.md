@@ -1555,7 +1555,10 @@ earlier version the same way to roll back.
 On hosts with [client managers](docs/timds-cloud.md#client-managers),
 `timds agent create --role client --name NAME` stages a paused, read-only
 manager for a website pair on a system that already has an agent. Its key
-defaults to `client`. Assign the pair before inviting the client. Leave the
+defaults to `client`. On supporting hosts, all client managers automatically
+inherit `client-manager` whenever the active tree includes it, even during
+setup. You cannot clear or switch that species while the tree provides it.
+Assign the pair before inviting the client. Leave the
 manager paused until the client joins. Existing standalone connections
 continue, but standalone invites are disabled. Select the manager with
 `--agent KEY`. The question counts in `list` and `inbox` cover owner questions.

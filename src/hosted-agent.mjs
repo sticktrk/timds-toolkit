@@ -80,7 +80,9 @@ ${AGENT_USAGE}
   Before assignment only its charter, model and effort can be set. Assign
   the pair before inviting, and leave the manager paused until the client
   joins. Standalone invites are disabled. Existing connections continue.
-  A client manager has no outside tools.
+  A client manager has no outside tools. On supporting hosts, every client
+  manager automatically inherits client-manager when the active tree
+  includes it, even before pairing. You cannot clear or switch that species.
   Pass --agent KEY explicitly for this role. list and inbox count owner
   questions only. status shows who should answer each question.
   For an external Messages relay, use --as client on note and answer
@@ -95,12 +97,16 @@ ${AGENT_USAGE}
   webmaster reads a system's website-only assignment as JSON. webmaster
   configure takes one private JSON object and returns the updated status.
   Use action "activate" with manager and editor keys and channel "messages"
-  or "email". Start with two unused, default-paused agents without species.
+  or "email". Start with two unused, default-paused agents.
   To keep a connected manager and its history on a first assignment, use
   "upgrade" with channel "messages", manager and fresh editor keys, inviteId
   (the redeemed invite.id UUID from GET on the manager's /invite route)
   and managerSeq (current latestSeq in status --agent KEY --json).
   Omit generation. Keep the relay in place without a new invite.
+  For either action, use an editor without a species. Supporting hosts
+  accept a manager with "client-manager" or no species. Older hosts may
+  require both agents to have no species. Website rules take priority
+  over inherited routines.
   Both actions start a billable editor wake. Wait for editor.ready before
   inviting a new client. Include assignment.generation as generation on every
   later action, including reactivation. On conflict read status again.

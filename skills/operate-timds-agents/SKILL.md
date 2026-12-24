@@ -118,10 +118,15 @@ either only when the person asks. Clearing drops the inherited sections and
 the species' soul, model and effort, so show the person what
 `charter --inherited` prints first. Check `agent tools --json` before
 and after the change. Default Executor access can change immediately.
-Roles, publishing grants, direct servers and keys stay the same. A legacy
-standalone manager with a species gets its inherited sections in place of the
-host's default client charter. On an older host, `species` and `tree`
-report that the host has no agent tree.
+Roles, publishing grants, direct servers and keys stay the same.
+
+On supporting hosts, every agent with `role: "client"` automatically
+inherits `client-manager` whenever the active tree includes it, even before
+pairing. Check `agent.species` in `status --json`. You cannot clear or
+switch that species while the tree provides it. A legacy standalone
+manager with a species gets its inherited sections in place of the host's
+default client charter. On hosts without tree support, `species` and
+`tree` report that no agent tree is available.
 
 ## Operate a website-only webmaster
 
@@ -145,8 +150,11 @@ publishing rights alone.
    For a connected client, keep their manager and follow the upgrade below.
    Create new agents directly as administrator with fresh keys. Never
    repurpose a lead or pending recruit. Leave new agents default-paused
-   without a species, prior work or a conversation.
-   Only an individual charter, model or effort setting may precede setup.
+   without prior work or a conversation. Set only an individual charter,
+   model or effort before setup. For activation and upgrade, keep the
+   dedicated editor without a species. Supporting hosts accept a manager
+   with `client-manager` or no species. Older hosts may require both
+   agents to have no species.
 3. On the owner's request, pipe one private JSON object into
    `timds agent webmaster configure --stdin --system-id ID --portal-url URL --json`.
    For a fresh pair use `{"action":"activate","manager":"web-contact","editor":"web-editor","channel":"messages"}`
@@ -156,14 +164,16 @@ publishing rights alone.
    reread status before acting. Never repeat a write on a different assignment.
 4. Read both agents' `status --agent KEY --json`. Under `webmaster` check
    `role`, `channel`, `enabled` and `generation`. Read `charter.webmaster`
-   alongside any individual `charter.text`. Neither member has team controls,
-   contact totals, outside subscriptions, gateway, app or outside tools.
+   alongside any `species.text` and individual `charter.text`. The fixed
+   website rules take priority over inherited routines. Neither member has
+   team controls, contact totals, outside subscriptions, gateway, app or
+   outside tools.
    Wait for `editor.ready` in the system's webmaster status. Leave a
    new manager paused until the client joins.
 
 **Upgrade a connected Messages manager.** Require `assignment: null`, the
-same linked sender and a healthy idle manager without a species. Check for
-STOP, undelivered messages, open questions and outstanding work first.
+same linked sender and a healthy idle manager. Check species as in step 2.
+Check for STOP, undelivered messages, open questions and outstanding work first.
 Read `GET /api/timds/design-systems/:id/agents/:key/invite`. Confirm
 `invite.status: "used"` and a redemption time. Use `invite.id` as
 `inviteId` and the manager's current `latestSeq` from `status --agent KEY --json`
@@ -720,7 +730,9 @@ own charter. Publishing and activating need an active host administrator.
    If the active version changed, stop on the 409, read the new tree and
    tell the person. Review the changes together before retrying.
    A 409 naming a species means an agent still has a species the new
-   version lacks; assign another or clear it first, when asked.
+   version lacks. Keep `client-manager` in the tree for managers that
+   inherit it automatically. For other assignments, switch or clear the
+   species first when asked.
 6. After an affected agent's next wake, check that the
    `Last wake ran with` line in `timds agent status` names the new tree
    version.

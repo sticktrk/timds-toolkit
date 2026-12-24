@@ -96,6 +96,9 @@ branch: `version`, `run`, `init`, the hosted session set (`start`, `pull`,
 `site contact status|redrive` (`src/hosted-site.mjs` and `src/site-secrets.mjs`),
 `agent list|fleet|inbox|create|delete|rename|status|snapshot|log|note|task|withdraw|standing|lift|answer|sent|charter|model|effort|species|pause|resume|redact|settings`
 (`create --role client` stages a paused client manager, selected only by explicit key.
+On supporting hosts the role automatically inherits `client-manager`
+whenever the active tree includes it, even before pairing. The species
+cannot be cleared or switched while the tree provides it.
 Assign a website pair before inviting. Existing standalone connections
 continue, but standalone invites are disabled.
 Use `note|answer --as client` for client words, `note --as client --ask SEQ`
