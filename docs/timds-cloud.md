@@ -429,13 +429,16 @@ Read `wake.model` once selected. After the wake, check
 | `anthropic:claude-fable-5-2` | Sonnet 5.5 | Sonnet 5.5, Haiku 5.5, Opus 5.5 |
 | `anthropic:claude-opus-5-5` | Sonnet 5.5 | Sonnet 5.5, Haiku 5.5 |
 | `anthropic:claude-sonnet-5-5` | Same model | Haiku 5.5 |
-| `gpt-6.2-astra` | GPT-6.2 Sol | GPT-6.2 Sol, GPT-6 Luna |
+| `gpt-6.2-astra`, `gpt-6.3-astra` | GPT-6.2 Sol | GPT-6.2 Sol, GPT-6 Luna |
 | `gpt-6-sol`, `gpt-6.1-sol`, `gpt-6.2-sol` | Same model | GPT-6 Luna |
 | Other models | Same model | None |
 
 The OpenAI names also accept an `openai:` prefix. Apply the timer column
-first. For example, a Fable agent on a timer runs Sonnet, so it can use
-Haiku. The agent chooses an offered model for each `delegate` assignment
+first. On hosts with GPT-6.3 Astra routing, a timer for
+`openai:gpt-6.3-astra` runs `openai:gpt-6.2-sol`, so the only worker
+choice on that wake is GPT-6 Luna. A Fable agent on a timer runs
+Sonnet, so it can use Haiku.
+The agent chooses an offered model for each `delegate` assignment
 (`inspect`, `edit`, `verify` or `summarize`) or accepts the default.
 The worker starts with fresh context and no effort override. On these
 hosts the default is `medium` for known OpenAI reasoning models and the
