@@ -548,8 +548,9 @@ provides neither contact details nor delivery controls.
 
 ### Company tools
 
-On supporting hosts, an owner can attach a company MCP server to one
-ordinary agent. Check the agent's current tools, then use the HTTPS URL
+On hosts with the [company connection API](https://github.com/sticktrk/timds-host/pull/334),
+an owner can attach a company MCP server to one ordinary agent.
+Check the agent's current tools, then use the HTTPS URL
 and agent bearer issued for that company. Keep the provider's own API
 credentials with the company service.
 

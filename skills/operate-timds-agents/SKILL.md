@@ -468,8 +468,9 @@ notes, tasks, charters, answers and command-line arguments.
 
 ## Connect company tools
 
-On supporting hosts, use the agent and company endpoint the owner
-selected. Run `timds agent tools --agent KEY --json` first. Include the
+On hosts with the [company connection API](https://github.com/sticktrk/timds-host/pull/334),
+use the agent and company endpoint the owner selected.
+Run `timds agent tools --agent KEY --json` first. Include the
 same `--system-id` and `--portal-url` throughout. Preserve the shared
 `tools` gateway policy and all other servers.
 
