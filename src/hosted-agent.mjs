@@ -95,7 +95,8 @@ ${AGENT_USAGE}
   webmaster reads a system's website-only assignment as JSON. webmaster
   configure takes one private JSON object and returns the updated status.
   Use action "activate" with manager and editor keys and channel "messages"
-  or "email". Start with two unused, default-paused agents without species.
+  or "email". Start with two unused, default-paused agents. Leave the manager
+  without a species. On supporting hosts the editor can have one.
   To keep a connected manager and its history on a first assignment, use
   "upgrade" with channel "messages", manager and fresh editor keys, inviteId
   (the redeemed invite.id UUID from GET on the manager's /invite route)
@@ -104,6 +105,9 @@ ${AGENT_USAGE}
   Both actions start a billable editor wake. Wait for editor.ready before
   inviting a new client. Include assignment.generation as generation on every
   later action, including reactivation. On conflict read status again.
+  Use action "lead" with the company lead's key or null in the lead field.
+  On supporting hosts the lead can ask the editor privately for changes
+  and review them live. Only the manager talks to the client.
   Use "revoke" to disconnect both agents. Check retiredAt before rejoining.
   The editor stays restricted. A pause alone keeps the assignment.
 
@@ -112,8 +116,9 @@ ${AGENT_USAGE}
   stable --event-id even during a pause. Only the host relays pilot email.
   Use "invite" with email and timeZone for a configured mailbox, "reconcile"
   with messageId and outcome "accepted" or "unsent" only with delivery proof.
-  The host asks for each exact edit. The client replies APPROVE <code> in
-  Messages or ANSWER APPROVE <code> by email. Feedback grants no approval.
+  For client requests the host asks for approval of the exact edit.
+  The client replies APPROVE <code> in Messages or ANSWER APPROVE <code>
+  by email. Feedback grants no approval.
   status shows the role, channel, generation and client question delivery.
   See status --json for charter.webmaster. charter prints only personal
   text for the pair. Keep client messages and results private.

@@ -626,11 +626,12 @@ function checkWebmasterCommand(input) {
     upgrade: ["manager", "editor", "channel", "inviteId", "managerSeq"],
     invite: ["generation", "email", "timeZone"],
     reconcile: ["generation", "messageId", "outcome"],
+    lead: ["generation", "lead"],
     revoke: ["generation"],
   };
   const action = input?.action;
   if (typeof action !== "string" || !Object.hasOwn(fields, action)) {
-    throw new Error("Choose a webmaster action of activate, upgrade, invite, reconcile or revoke.");
+    throw new Error("Choose a webmaster action of activate, upgrade, lead, invite, reconcile or revoke.");
   }
   if ((input.apiVersion !== undefined && input.apiVersion !== HOST_API_VERSION)
     || Object.keys(input).some(key => !["action", "apiVersion", ...fields[action]].includes(key))) {
@@ -638,6 +639,8 @@ function checkWebmasterCommand(input) {
   }
   for (const key of fields[action]) {
     if (action === "activate" && key === "generation" && input.generation === undefined) continue;
+    // An explicit null disconnects the lead. A missing key is a mistake.
+    if (key === "lead" && input.lead === null) continue;
     if (key === "managerSeq") {
       if (!Number.isSafeInteger(input.managerSeq) || input.managerSeq < 1) throw new Error("Use the manager's latestSeq as a positive integer for managerSeq.");
     } else if (typeof input[key] !== "string" || !input[key].trim()) throw new Error(`Provide ${key} for webmaster ${action}.`);

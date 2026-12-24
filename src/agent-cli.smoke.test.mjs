@@ -437,7 +437,7 @@ test("webmaster controls use the selected system and preserve assignment, review
   const { run, requests, directory } = await fixture(t, { outside: entry => entry.path === endpoint && reply });
   const configure = ["webmaster", "configure", "--stdin"];
   const email = "contact@example.invalid";
-  for (const input of [`{"email":"${email}"`, "{}", '{"action":"revoke"}', JSON.stringify({ action: "revoke", generation: randomUUID(), email })]) {
+  for (const input of [`{"email":"${email}"`, "{}", '{"action":"revoke"}', JSON.stringify({ action: "lead", generation: randomUUID() }), JSON.stringify({ action: "revoke", generation: randomUUID(), email })]) {
     const invalid = await run(configure, { input, code: 1 });
     assert.ok(!(invalid.stderr + invalid.stdout).includes(email));
   }
@@ -472,12 +472,16 @@ test("webmaster controls use the selected system and preserve assignment, review
   reply.mail.delivery.state = "accepted";
   reply.question.delivery = "queued";
   await write({ action: "reconcile", generation, messageId, outcome: "accepted" });
+  for (const lead of ["growth", null]) {
+    reply.assignment = { ...assignment, lead };
+    await write({ action: "lead", generation, lead });
+  }
   reply = { status: 409, error: "Reload the current webmaster assignment" };
   const stale = await run(configure, { input: JSON.stringify({ action: "revoke", generation: randomUUID() }), code: 1 });
   assert.match(stale.stderr, /409/);
   reply = { assignment: { ...assignment, enabled: false, retiredAt: at }, mail: { ...mail, state: "revoked" } };
   await write({ action: "revoke", generation });
-  assert.deepEqual(requests.map(entry => entry.method), ["GET", "POST", "POST", "GET", "POST", "POST", "POST"]);
+  assert.deepEqual(requests.map(entry => entry.method), ["GET", "POST", "POST", "GET", "POST", "POST", "POST", "POST", "POST"]);
   assert.deepEqual(requests[1].body, { apiVersion: 1, ...activate });
   assert.ok(requests.every(entry => entry.path === endpoint && !entry.query.size && entry.version === "1" && entry.authorization === "Bearer synthetic-cli-token"));
   reply = { status: 404, error: "Agent not found" };
