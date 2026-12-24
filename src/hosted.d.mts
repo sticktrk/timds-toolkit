@@ -131,7 +131,7 @@ type SessionDiagnostics = HostResponse & {
   wakeStartedAt?: string | null;
   wakePhases?: Record<string, number> | null;
 };
-type HostAgent = { id: string; key: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
+type HostAgent = { id: string; key: string; handle?: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
 /** A new client manager stays paused until assigned to a webmaster pair and connected. */
 type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
 type AgentSpendRange = { low: number; high: number };

@@ -1555,7 +1555,10 @@ earlier version the same way to roll back.
 On hosts with [client managers](docs/timds-cloud.md#client-managers),
 `timds agent create --role client --name NAME` stages a paused, read-only
 manager for a website pair on a system that already has an agent. Its key
-defaults to `client`. Assign the pair before inviting the client. Leave the
+defaults to `client`. On supporting hosts, all client managers automatically
+inherit `client-manager` whenever the active tree includes it, even during
+setup. You cannot clear or switch that species while the tree provides it.
+Assign the pair before inviting the client. Leave the
 manager paused until the client joins. Existing standalone connections
 continue, but standalone invites are disabled. Select the manager with
 `--agent KEY`. The question counts in `list` and `inbox` cover owner questions.
@@ -1563,8 +1566,10 @@ Check `status` for questions and delivery. For an external relay use `note` or `
 with `--as client` for the client's words and `note --as client --ask SEQ`
 for a late reply. After delivery, `timds agent sent MESSAGE_SEQ --agent KEY`
 records a receipt without sending a message or waking the manager. Client
-messages and receipts never clear a failure hold. A client manager has no
-outside tools. `timds agent settings` shows the ordinary manager's default charter.
+messages and receipts never clear a failure hold. A manager's only possible
+outside tool is an individually granted read-only Search Console query.
+On supporting hosts, `--agent` also accepts the permanent `handle` from
+`timds agent list --json`. `timds agent settings` shows the ordinary manager's default charter.
 
 **[Website-only webmaster](docs/timds-cloud.md#website-only-webmaster).**
 On supporting hosts an owner can pair a dedicated client manager with a

@@ -756,14 +756,24 @@ only a personal charter, model and effort can be set. Leave the manager
 paused until the client joins. Only the host handles email, including
 client events and receipts. The external relay handles Messages.
 
+On [supporting hosts](https://github.com/sticktrk/timds-host/pull/347),
+every agent with `role: "client"` automatically
+inherits the [species](#agent-family-tree) `client-manager` whenever the
+active tree includes it, even before pairing. Check `agent.species` in
+`timds agent status --agent KEY --json`. You cannot clear or switch the
+species while the tree provides it.
+
 Established standalone sessions continue. New standalone invites and
 unredeemed standalone codes are disabled. To keep a linked client's
 conversation when assigning an editor, [upgrade the manager](#upgrade-a-connected-messages-manager).
 The pair has separate charters and peer rules.
 
 A legacy standalone manager can read the Design System and communicate
-with its agents. It cannot edit or publish, or use outside, gateway or
-app tools. Read the default charter with `timds agent settings`
+with its agents. It cannot edit, publish or use gateway or app tools.
+On supporting hosts a manager’s only outside tool is a read-only Search
+Console query for the selected property. Each manager needs its own
+grant. The website editor is ineligible. Read the default charter with
+`timds agent settings`
 or `settings.clientCharter.effective` in its JSON output. A charter
 written on the manager takes precedence. A manager with a
 [species](#agent-family-tree) gets its inherited sections instead of the
@@ -855,14 +865,18 @@ Both webmaster commands return JSON. The first reads the assignment.
 `configure` accepts a single JSON object via piped `--stdin` or `--file PATH`.
 Keep addresses, codes, links, status and logs in private storage outside
 source control. Create both agents directly as administrator. Never use
-a pending recruit. Start with fresh default-paused agents without prior work
-or conversations. Leave the manager without a species. On supporting hosts
-the editor can inherit shared instructions, a model and effort from an
-[agent species](#agent-family-tree). The website rules in `charter.webmaster`
-take priority even over fixed sections. Individual charter, model and effort
-settings are optional.
-Leave any existing lead alone. When `assignment` is null, first activation
-can use this input. Choose exactly one channel, `messages` or `email`.
+a pending recruit. Start with fresh, default-paused agents without prior
+work or conversations. An individual charter, model or effort is fine.
+Leave any existing lead alone.
+
+For activation and upgrade, supporting hosts accept a manager with
+`client-manager` or no species. The editor can inherit instructions,
+a model and effort from an [agent species](#agent-family-tree). The
+website rules in `charter.webmaster` take priority even over fixed sections.
+Older hosts may require both agents to have no species.
+
+When `assignment` is null, use this input for the first activation.
+Choose exactly one channel, `messages` or `email`.
 
 ```json
 {"action":"activate","manager":"web-contact","editor":"web-editor","channel":"messages"}
@@ -904,8 +918,9 @@ the lead and manager. Create only a fresh, default-paused editor as above.
 
 1. Verify the relay is linked to the intended manager and sender. Respect
    STOP, pauses and holds. Check the last wake succeeded and the manager
-   has no species, running wake, open questions, outstanding tasks or pending
-   messages. Review its charter and standing instructions for outdated work.
+   has no running wake, open questions, outstanding tasks or pending
+   messages. Check the [species requirements](#assign-the-pair) and review
+   its charter and standing instructions for outdated work.
 2. Read `GET /api/timds/design-systems/:id/agents/:key/invite` for this
    manager. Confirm `invite.status` is `used` and `invite.redeemedAt` is set.
    Copy the UUID in `invite.id` into `inviteId`. The relay's redemption
@@ -1203,7 +1218,11 @@ a text that is too long) are shown as it gives them. `delete KEY` erases that
 agent's log and its key cannot be used
 again; it asks for confirmation on a terminal and otherwise needs `--yes`.
 `rename KEY --name NAME` changes an agent's name; its key never changes.
-Commands for one agent accept `--agent KEY`. Supply it explicitly for
+On [supporting hosts](https://github.com/sticktrk/timds-host/pull/348),
+`timds agent list --json` also returns a permanent `handle` ending in
+`-agent`. Use the returned handle or the original key with `--agent`.
+Keep the original routing key for existing relay connections.
+Supply `--agent` explicitly for
 `team-limit`, `company connect`, `company disconnect` and commands
 for a client manager. Where the key is optional,
 omitting it selects the system's sole ordinary agent. An
@@ -1362,7 +1381,8 @@ sections.
 
 `species` without a value prints the agent's species, its line of
 ancestors and the tree version. `species KEY` assigns a species of the
-active tree and `species --clear` removes it. Inheritance changes at the
+active tree and `species --clear` removes it. An automatically inherited
+[`client-manager` species](#client-managers) is fixed. Inheritance changes at the
 next wake. Neither command schedules a wake. The host refuses a
 species that the active tree lacks, and any assignment while no tree is
 active.

@@ -119,10 +119,15 @@ the species' soul, model and effort, so show the person what
 `charter --inherited` prints first. For ordinary agents outside the website
 pair, check `agent tools --json` before and after the change. Default
 Executor access can change immediately.
-Roles, publishing grants, direct servers and keys stay the same. A legacy
-standalone manager with a species gets its inherited sections in place of the
-host's default client charter. On an older host, `species` and `tree`
-report that the host has no agent tree.
+Roles, publishing grants, direct servers and keys stay the same.
+
+On supporting hosts, every agent with `role: "client"` automatically
+inherits `client-manager` whenever the active tree includes it, even before
+pairing. Check `agent.species` in `status --json`. You cannot clear or
+switch that species while the tree provides it. A legacy standalone
+manager with a species gets its inherited sections in place of the host's
+default client charter. On hosts without tree support, `species` and
+`tree` report that no agent tree is available.
 
 ## Operate a website-only webmaster
 
@@ -145,10 +150,10 @@ An owner can connect a separate company lead to direct site changes.
    For a connected client, keep their manager and follow the upgrade below.
    Create new agents directly as administrator with fresh keys. Never
    repurpose a lead or pending recruit. Leave new agents default-paused
-   without prior work or a conversation. Leave the manager without a species.
-   On supporting hosts the editor can have a species before activation or
-   upgrade. Its website rules take priority over inherited and individual
-   instructions, including fixed sections.
+   without prior work or a conversation. For activation and upgrade,
+   supporting hosts accept a manager with `client-manager` or no species.
+   The editor can have a species. Older hosts may require both agents to
+   have no species. Individual charter, model and effort settings are optional.
 3. On the owner's request, pipe one private JSON object into
    `timds agent webmaster configure --stdin --system-id ID --portal-url URL --json`.
    For a fresh pair use `{"action":"activate","manager":"web-contact","editor":"web-editor","channel":"messages"}`
@@ -159,15 +164,17 @@ An owner can connect a separate company lead to direct site changes.
 4. Read both agents' `status --agent KEY --json`. Under `webmaster` check
    `role`, `channel`, `enabled` and `generation`. Read `charter.webmaster`
    alongside any individual `charter.text` and inherited `species.text`.
-   Check the editor's model, effort and `lastWake.treeVersion` after a wake.
-   Neither member has team controls, contact totals, outside subscriptions,
-   gateway, app or outside tools.
+   Website rules take priority over inherited routines, including fixed
+   sections. Check each agent's model, effort and `lastWake.treeVersion`
+   after a wake. Neither member has team controls, contact totals, outside
+   subscriptions, gateway or app tools. Only the manager can receive a
+   separate read-only Search Console grant.
    Wait for `editor.ready` in the system's webmaster status. Leave a
    new manager paused until the client joins.
 
 **Upgrade a connected Messages manager.** Require `assignment: null`, the
-same linked sender and a healthy idle manager without a species. Check for
-STOP, undelivered messages, open questions and outstanding work first.
+same linked sender and a healthy idle manager. Check species as in step 2.
+Check for STOP, undelivered messages, open questions and outstanding work first.
 Read `GET /api/timds/design-systems/:id/agents/:key/invite`. Confirm
 `invite.status: "used"` and a redemption time. Use `invite.id` as
 `inviteId` and the manager's current `latestSeq` from `status --agent KEY --json`
@@ -324,7 +331,9 @@ for the exact invite, redemption and review rules.
 ## Operate a client manager
 
 Use `timds agent list --json` to find the entry with `role: "client"`.
-Its key may differ from its role. On the owner's request, stage one for a
+Its key may differ from its role. On supporting hosts, `--agent` also
+accepts the permanent `handle` returned by the list. Keep existing relay
+keys unchanged. On the owner's request, stage one for a
 [website pair](#operate-a-website-only-webmaster) on a system that already
 has an agent with `timds agent create --role client --name NAME`.
 If the default key `client` is taken or was deleted, supply another key
@@ -335,8 +344,9 @@ Leave the manager paused until the client joins. Existing standalone
 connections continue, but new standalone invites are disabled.
 
 A legacy standalone manager reads the system and talks to its
-agents. It cannot publish, edit, or use outside servers, the gateway or
-app tools. Its charter comes
+agents. It cannot publish, edit or use the gateway or app tools. Its only
+possible outside tool is a read-only Search Console query for the selected
+property, granted to that manager individually. Its charter comes
 from the host unless the owner overrides it or it has a species (see
 above). Read the host default with
 `timds agent settings`. Check `charter.source` in `status --json` for
@@ -744,7 +754,9 @@ own charter. Publishing and activating need an active host administrator.
    If the active version changed, stop on the 409, read the new tree and
    tell the person. Review the changes together before retrying.
    A 409 naming a species means an agent still has a species the new
-   version lacks; assign another or clear it first, when asked.
+   version lacks. Keep `client-manager` in the tree for managers that
+   inherit it automatically. For other assignments, switch or clear the
+   species first when asked.
 6. After an affected agent's next wake, check that the
    `Last wake ran with` line in `timds agent status` names the new tree
    version.
