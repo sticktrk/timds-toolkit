@@ -4,8 +4,9 @@
 
 - On supporting TimDS Cloud hosts, `timds agent webmaster configure` can
   [connect the company lead](docs/timds-cloud.md#connect-a-lead) to the client
-  manager. Client questions about results or new work then reach the lead,
-  and the lead's questions reach the client.
+  manager and website editor. The lead can request a site change privately
+  and check the live result. Client requests still require exact approval.
+  The editor can inherit a species while keeping its website-only role.
 
 - On supporting TimDS Cloud hosts, GPT-6.3 Astra uses GPT-6.2 Sol for
   [timer wakes](docs/timds-cloud.md#timer-models-and-temporary-workers).
