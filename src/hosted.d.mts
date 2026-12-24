@@ -131,7 +131,7 @@ type SessionDiagnostics = HostResponse & {
   wakeStartedAt?: string | null;
   wakePhases?: Record<string, number> | null;
 };
-type HostAgent = { id: string; key: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
+type HostAgent = { id: string; key: string; handle?: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
 /** A new client manager stays paused until assigned to a webmaster pair and connected. */
 type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
 type AgentSpendRange = { low: number; high: number };
@@ -205,6 +205,8 @@ export type WebmasterCommand = { apiVersion?: 1 } & (
   | { action: "upgrade"; manager: string; editor: string; channel: "messages"; inviteId: string; managerSeq: number; generation?: never }
   | { action: "invite"; generation: string; email: string; timeZone: string }
   | { action: "reconcile"; generation: string; messageId: string; outcome: "accepted" | "unsent" }
+  /** Connect an ordinary agent outside the pair to the client manager, or null to disconnect it. */
+  | { action: "lead"; generation: string; lead: string | null }
   | { action: "revoke"; generation: string }
 );
 export type WebmasterStatus = HostResponse & {
@@ -214,6 +216,8 @@ export type WebmasterStatus = HostResponse & {
     channel: WebmasterChannel;
     manager: string;
     editor: string;
+    /** The agent connected to the client manager. Older hosts omit it. */
+    lead?: string | null;
     changedAt: string | null;
     stalledAt: string | null;
     retiredAt: string | null;

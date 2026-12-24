@@ -62,7 +62,8 @@ ${AGENT_USAGE}
   log. Owners (host administrators today) create, rename and delete them,
   open and withdraw tasks, leave notes, give and lift standing instructions,
   answer asks, set a charter, and pause or resume them. --agent KEY
-  selects the agent a command acts on. When optional, omitting it selects
+  selects the agent a command acts on. Supporting hosts also accept the
+  permanent handle from list --json. When optional, omitting it selects
   the sole ordinary agent, ignoring a client manager. Otherwise the command
   asks for a key or tells you there are no agents. Agents you
   create start paused. Rename changes only the name. Deleted keys stay reserved.
@@ -80,7 +81,8 @@ ${AGENT_USAGE}
   Before assignment only its charter, model and effort can be set. Assign
   the pair before inviting, and leave the manager paused until the client
   joins. Standalone invites are disabled. Existing connections continue.
-  A client manager has no outside tools. On supporting hosts, every client
+  A manager can use only an individually granted read-only Search Console
+  query as an outside tool. On supporting hosts, every client
   manager automatically inherits client-manager when the active tree
   includes it, even before pairing. You cannot clear or switch that species.
   Pass --agent KEY explicitly for this role. list and inbox count owner
@@ -103,13 +105,16 @@ ${AGENT_USAGE}
   (the redeemed invite.id UUID from GET on the manager's /invite route)
   and managerSeq (current latestSeq in status --agent KEY --json).
   Omit generation. Keep the relay in place without a new invite.
-  For either action, use an editor without a species. Supporting hosts
-  accept a manager with "client-manager" or no species. Older hosts may
+  For either action, supporting hosts accept a manager with "client-manager"
+  or no species. The editor can have a species. Older hosts may
   require both agents to have no species. Website rules take priority
   over inherited routines.
   Both actions start a billable editor wake. Wait for editor.ready before
   inviting a new client. Include assignment.generation as generation on every
   later action, including reactivation. On conflict read status again.
+  Use action "lead" with the company lead's key or null in the lead field.
+  On supporting hosts the lead can ask the editor privately for changes
+  and review them live. Only the manager talks to the client.
   Use "revoke" to disconnect both agents. Check retiredAt before rejoining.
   The editor stays restricted. A pause alone keeps the assignment.
 
@@ -118,8 +123,9 @@ ${AGENT_USAGE}
   stable --event-id even during a pause. Only the host relays pilot email.
   Use "invite" with email and timeZone for a configured mailbox, "reconcile"
   with messageId and outcome "accepted" or "unsent" only with delivery proof.
-  The host asks for each exact edit. The client replies APPROVE <code> in
-  Messages or ANSWER APPROVE <code> by email. Feedback grants no approval.
+  For client requests the host asks for approval of the exact edit.
+  The client replies APPROVE <code> in Messages or ANSWER APPROVE <code>
+  by email. Feedback grants no approval.
   status shows the role, channel, generation and client question delivery.
   See status --json for charter.webmaster. charter prints only personal
   text for the pair. Keep client messages and results private.

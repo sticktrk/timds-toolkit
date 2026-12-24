@@ -2,9 +2,19 @@
 
 ## Unreleased
 
+- On supporting TimDS Cloud hosts, use an agent's permanent handle from
+  `timds agent list --json` with `--agent`. Client managers can receive
+  individual read-only Search Console access to the selected property.
+
 - On supporting TimDS Cloud hosts, [client managers](docs/timds-cloud.md#client-managers)
   automatically inherit `client-manager` whenever the active tree includes
   it. Keep that species during website setup and Messages upgrades.
+
+- On supporting TimDS Cloud hosts, `timds agent webmaster configure` can
+  [connect the company lead](docs/timds-cloud.md#connect-a-lead) to the client
+  manager and website editor. The lead can request a site change privately
+  and check the live result. Client requests still require exact approval.
+  The editor can inherit a species while keeping its website-only role.
 
 - On supporting TimDS Cloud hosts, GPT-6.3 Astra uses GPT-6.2 Sol for
   [timer wakes](docs/timds-cloud.md#timer-models-and-temporary-workers).

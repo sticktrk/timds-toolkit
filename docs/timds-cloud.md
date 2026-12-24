@@ -270,10 +270,10 @@ timds draft close spring-refresh
 
 A system agent works in runs called wakes. Each agent has a private log.
 Ordinary agents can act on their own Design System, including publishing.
-A [client manager](#client-managers) has read-only access. For an assigned
-[website-only webmaster](#website-only-webmaster), use the dedicated
-review process below. Its editor cannot publish directly. Host
-administrators operate agents. A charter describes the work and leaves
+A [client manager](#client-managers) has read-only access. A
+[website editor](#website-only-webmaster) follows the client's exact review
+process or publishes for a [connected lead](#connect-a-lead).
+Host administrators operate agents. A charter describes the work and leaves
 the agent's permissions intact. An agent can also inherit shared
 instructions, a soul, a model and an effort from a species in the host's
 [agent family tree](#agent-family-tree). Use `timds:read` on every request
@@ -756,7 +756,8 @@ only a personal charter, model and effort can be set. Leave the manager
 paused until the client joins. Only the host handles email, including
 client events and receipts. The external relay handles Messages.
 
-On supporting hosts, every agent with `role: "client"` automatically
+On [supporting hosts](https://github.com/sticktrk/timds-host/pull/347),
+every agent with `role: "client"` automatically
 inherits the [species](#agent-family-tree) `client-manager` whenever the
 active tree includes it, even before pairing. Check `agent.species` in
 `timds agent status --agent KEY --json`. You cannot clear or switch the
@@ -768,8 +769,11 @@ conversation when assigning an editor, [upgrade the manager](#upgrade-a-connecte
 The pair has separate charters and peer rules.
 
 A legacy standalone manager can read the Design System and communicate
-with its agents. It cannot edit or publish, or use outside, gateway or
-app tools. Read the default charter with `timds agent settings`
+with its agents. It cannot edit, publish or use gateway or app tools.
+On supporting hosts a manager’s only outside tool is a read-only Search
+Console query for the selected property. Each manager needs its own
+grant. The website editor is ineligible. Read the default charter with
+`timds agent settings`
 or `settings.clientCharter.effective` in its JSON output. A charter
 written on the manager takes precedence. A manager with a
 [species](#agent-family-tree) gets its inherited sections instead of the
@@ -829,14 +833,17 @@ for the current `paused` and `pausedBy` fields. A fresh manager has
 
 ### Website-only webmaster
 
-The client talks to one AI webmaster in Messages or email. It acknowledges
-feedback, asks one useful question at a time and follows up on answers
-without staff prompting. A read-only manager handles contact. A dedicated
-editor checks the site and proposes precise text changes. The host asks
-the client to approve each change and verifies the public page. This opt-in
-service excludes growth, marketing and general business tasks.
-See the [paired host change](https://github.com/sticktrk/timds-host/pull/325)
-for availability. The host repository requires separate access.
+The read-only manager is the client's only contact in Messages or email.
+It acknowledges feedback, asks for missing facts and passes page requests
+to a dedicated editor. For these requests the host asks the client to
+[approve the exact change](#follow-feedback-and-approve-a-change) and
+verifies the public page. The owner can also [connect a company lead](#connect-a-lead)
+to direct site work. Growth, marketing and business decisions stay
+outside the pair's responsibilities.
+
+See the host changes for the [website pair](https://github.com/sticktrk/timds-host/pull/325)
+and [lead handoff](https://github.com/sticktrk/timds-host/pull/346). The host repository
+requires separate access.
 
 #### Assign the pair
 
@@ -862,10 +869,11 @@ a pending recruit. Start with fresh, default-paused agents without prior
 work or conversations. An individual charter, model or effort is fine.
 Leave any existing lead alone.
 
-For activation and upgrade, keep the dedicated editor without a species.
-Supporting hosts accept a manager with `client-manager` or no species.
-Older hosts may require both agents to have no species. The pair's fixed
-website rules take priority over inherited routines.
+For activation and upgrade, supporting hosts accept a manager with
+`client-manager` or no species. The editor can inherit instructions,
+a model and effort from an [agent species](#agent-family-tree). The
+website rules in `charter.webmaster` take priority even over fixed sections.
+Older hosts may require both agents to have no species.
 
 When `assignment` is null, use this input for the first activation.
 Choose exactly one channel, `messages` or `email`.
@@ -888,6 +896,7 @@ supporting host. Existing agent commands work independently.
 | --- | --- |
 | `activate` | `manager`, `editor`, `channel`. Include `generation` for every reactivation. |
 | `upgrade` | `manager`, `editor`, `channel: "messages"`, `inviteId`, `managerSeq`. Omit `generation`. |
+| `lead` | `generation`, `lead` (an ordinary agent key or `null` to disconnect) |
 | `invite` | `generation`, `email`, `timeZone` for private email only |
 | `reconcile` | `generation`, `messageId`, `outcome` of `accepted` or `unsent` for a failed or uncertain mail handoff |
 | `revoke` | `generation` |
@@ -931,6 +940,48 @@ its ID, history and relay connection. Its old wake schedule ends. Preserve the
 relay's sender, log position and opt-outs. Pin the first Messages
 generation on that same manager. Skip the invitation, introduction and
 manager resume below. A later generation change requires a fresh join.
+
+#### Connect a lead
+
+Choose an active ordinary agent outside the pair. Pass its key and the
+current `assignment.generation` to `timds agent webmaster configure`.
+
+```json
+{"action":"lead","generation":"00000000-0000-4000-8000-000000000002","lead":"lead"}
+```
+
+`assignment.lead` names the connected agent. The manager sends it client
+questions about results, timing or new work. When the lead needs a fact
+only the client knows, it asks through the manager and confirms permission
+for the intended use. The lead cannot contact the client directly or read
+the manager's conversation with the editor.
+
+On supporting hosts the lead's `AGENT.md` lists the editor as its webmaster.
+This private channel works before a client joins and while the manager is
+paused. The lead decides what needs to change and checks the result.
+
+1. The lead sends one change per request with the page, desired outcome and
+   source. For an editor keyed `web-editor`, it uses `to-web-editor.wake.md` or
+   `to-web-editor.later.md`. Keep private client details out of the request.
+2. The editor links a task to that request and follows its wake's `TOOLS.md`.
+   It can change `site/` and add a release note to `CHANGELOG.md` in its
+   own main session or update CMS entries without client approval. One
+   change can cover new pages, templates and structured data. The editor
+   cannot roll back, upload media or use outside tools.
+3. The host checks the release and fetches the public pages. The editor
+   checks the content and returns the result to the lead. No message goes to
+   the client. The lead reviews the live pages and sends corrections back
+   to the editor. Leave delegated work with the editor to avoid duplicate changes.
+
+Client requests keep their approval process. After a verified client change
+the lead receives the public page, change and release or CMS revision.
+The private exchange stays with the pair and owner. If the manager and
+lead ask for the same change, the editor links the requests and follows
+the client review once. Never use a lead request to bypass approval.
+
+Use `"lead": null` to disconnect. The client's link, open questions and
+reviews stay in place. Without a listed webmaster the lead can still
+make and publish its own changes under its existing permissions.
 
 #### Connect the client
 
@@ -1028,11 +1079,12 @@ Both `connectCode` and `expiresAt` are null for a named card.
 
 A named contact response can include `website`, the client’s validated
 public hostname. Use it for the card’s organization and title, for
-example `example.org` and `AI webmaster for example.org`. In Messages and
-email, introduce the agent as “Avery Lane, the AI webmaster for
-example.org.” If `website` is absent or null, omit the organization,
-use the title `AI webmaster` and say “Avery Lane, your website’s AI
-webmaster.” Never infer the site from the contact label or email address.
+example `example.org` and `AI webmaster for example.org`. If `website` is
+absent or null, omit the organization and use the title `AI webmaster`.
+Never infer the site from the contact label or email address. With a lead
+connected, the manager introduces itself to the client as the team's AI
+contact. Otherwise, use “Avery Lane, the AI webmaster for example.org”
+or “Avery Lane, your website’s AI webmaster” when the hostname is unknown.
 
 **Older cards.** Omitting `named` returns the original opaque address.
 It stays valid while the same assignment generation is active and requires
@@ -1061,13 +1113,13 @@ Ordinary questions expire at the first eligible wake seven days after
 creation or on redaction. The host controls formal reviews in the same
 single question slot and marks them and their outcomes `data.webmaster: true`.
 
-The editor follows its wake's private review instructions. It proposes
-one complete, unique plain-text block on an existing default page under
+For client requests the editor follows its wake's private review instructions.
+It proposes one complete, unique plain-text block on an existing default page under
 `site/src/website/pages/` in a fresh main session, or one published CMS
 `title` or `summary` without a draft or scheduled change. Each string is
 at most 240 UTF-16 code units. Layouts, markup, link destinations, media,
-scripts and new pages are outside scope. The editor cannot edit, submit,
-save, publish or roll back directly. The host freezes the workspace
+scripts and new pages are outside this review. The editor cannot edit,
+submit, save or publish a client change directly. The host freezes the workspace
 submission with automatic publication off or pins the CMS revision.
 Never reuse that session or take over the submission, even after a refusal
 or revocation. Other publishers retain authority over their own work.
@@ -1166,7 +1218,11 @@ a text that is too long) are shown as it gives them. `delete KEY` erases that
 agent's log and its key cannot be used
 again; it asks for confirmation on a terminal and otherwise needs `--yes`.
 `rename KEY --name NAME` changes an agent's name; its key never changes.
-Commands for one agent accept `--agent KEY`. Supply it explicitly for
+On [supporting hosts](https://github.com/sticktrk/timds-host/pull/348),
+`timds agent list --json` also returns a permanent `handle` ending in
+`-agent`. Use the returned handle or the original key with `--agent`.
+Keep the original routing key for existing relay connections.
+Supply `--agent` explicitly for
 `team-limit`, `company connect`, `company disconnect` and commands
 for a client manager. Where the key is optional,
 omitting it selects the system's sole ordinary agent. An
@@ -1398,8 +1454,9 @@ to the recipient's pause, hold and rate limits. If a peer opens a task
 linked to the message's stream sequence, closing that task sends the outcome
 back with `data.refs.streamSeq` for the original sender's next wake.
 Each member of the [webmaster pair](#website-only-webmaster) receives
-only private messages and results from its current teammate in the stream.
-Both directions request a wake. Shared host facts and outside events
+only private messages and results from its partner and any connected lead.
+Each exchange is private to its participants and the owner. Both directions
+request a wake. Shared host facts and outside events
 stay out of this conversation.
 `--json` prints the host's answer. A host with the feature off
 answers as it does for `agent`, and one without the stream routes "This host
@@ -2018,7 +2075,7 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/agents?limit=` | Fleet summary, including `hasMore` and `incomplete` |
 | GET | `/api/timds/agent-inbox` | Agents with open questions for the owner across systems, with open counts and the oldest open question's time |
 | GET/POST | `/api/timds/design-systems/:id/agents` | List agents, create `{key,name}` or stage a website manager with `{name,role:"client",key?}` |
-| GET/POST | `/api/timds/design-systems/:id/webmaster` | [Website-only assignment](#website-only-webmaster) and actions to activate, upgrade, invite by email, reconcile or revoke |
+| GET/POST | `/api/timds/design-systems/:id/webmaster` | [Website-only assignment](#website-only-webmaster) and actions to activate, upgrade, connect a lead, invite by email, reconcile or revoke |
 | GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Messages invite status or creation with `{timeZone,clientName?}` for an assigned Messages manager |
 | POST | `/api/timds/client-invites/lookup` | Authenticated Messages relay lookup with `{code,redemptionId}` via REST. Leaves an unused invite intact. |
 | POST | `/api/timds/client-invites/redemption` | Messages relay redemption with `{code,redemptionId}` via REST |

@@ -1566,20 +1566,27 @@ Check `status` for questions and delivery. For an external relay use `note` or `
 with `--as client` for the client's words and `note --as client --ask SEQ`
 for a late reply. After delivery, `timds agent sent MESSAGE_SEQ --agent KEY`
 records a receipt without sending a message or waking the manager. Client
-messages and receipts never clear a failure hold. A client manager has no
-outside tools. `timds agent settings` shows the ordinary manager's default charter.
+messages and receipts never clear a failure hold. A manager's only possible
+outside tool is an individually granted read-only Search Console query.
+On supporting hosts, `--agent` also accepts the permanent `handle` from
+`timds agent list --json`. `timds agent settings` shows the ordinary manager's default charter.
 
 **[Website-only webmaster](docs/timds-cloud.md#website-only-webmaster).**
 On supporting hosts an owner can pair a dedicated client manager with a
-restricted editor. The client talks to one AI webmaster in Messages or
-email. It acknowledges feedback, asks for missing facts and acts on replies.
-The host asks before publishing each exact text change and checks the public
-page before sending a verified link. Only the client can approve, with
+restricted editor. The manager handles all client contact in Messages or
+email. For a client request, the host asks before publishing the exact
+text change and checks the public page. Only the client can approve, with
 `APPROVE <code>` in Messages or `ANSWER APPROVE <code>` on the review email.
+
+An owner can [connect a company lead](docs/timds-cloud.md#connect-a-lead).
+The lead decides what the site needs and asks the editor privately. The
+editor can publish the lead's change without a client review. The lead
+checks the live result and also receives a receipt for each verified
+client change. The manager and editor keep their conversation private.
 
 Read `timds agent webmaster --system-id ID` before setup. Use
 `timds agent webmaster configure --system-id ID --stdin` or `--file PATH`
-with one private JSON action to activate, upgrade, invite by email, reconcile
+with one private JSON action to activate, upgrade, connect a lead, invite by email, reconcile
 mail or revoke. Use [`upgrade`](docs/timds-cloud.md#upgrade-a-connected-messages-manager)
 for a connected Messages manager to keep the relay and conversation without
 another invite. Both commands return JSON. Activation and upgrade start the editor.
@@ -1593,8 +1600,8 @@ On supporting hosts, a new Messages client receives a
 [contact card](docs/timds-cloud.md#email-notes-for-messages) first. The
 saved contact shows TimDS followed by the AI webmaster’s name, such as
 `TimDS Avery Lane`. The card includes the phone number, email address
-and the client’s public website when available. In Messages and email,
-the agent introduces itself as the AI webmaster for the client’s website.
+and the client’s public website when available. With a lead connected,
+the manager introduces itself to the client as the team's AI contact.
 Text `CARD` for another copy or `EMAIL` for the address. Anyone can email
 the named address without pairing. Replies go
 only to that sender. Only the linked client can approve changes in Messages.

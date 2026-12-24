@@ -95,7 +95,9 @@ branch: `version`, `run`, `init`, the hosted session set (`start`, `pull`,
 `site secrets status|set|unset`, `site webhook status|set|unset`,
 `site contact status|redrive` (`src/hosted-site.mjs` and `src/site-secrets.mjs`),
 `agent list|fleet|inbox|create|delete|rename|status|snapshot|log|note|task|withdraw|standing|lift|answer|sent|charter|model|effort|species|pause|resume|redact|settings`
-(`create --role client` stages a paused client manager, selected only by explicit key.
+(`create --role client` stages a paused client manager, selected explicitly with `--agent`.
+Supporting hosts also accept the permanent handle from `list --json`.
+Only an individually granted Search Console query is available externally to a manager.
 On supporting hosts the role automatically inherits `client-manager`
 whenever the active tree includes it, even before pairing. The species
 cannot be cleared or switched while the tree provides it.
@@ -112,9 +114,10 @@ for the parent and its temporary workers. See [weekly model budget](docs/timds-c
 for the owner standing instruction and the team management requirement),
 `agent webmaster`, `agent webmaster configure (--file PATH|--stdin)`
 (system-level [website-only webmaster](docs/timds-cloud.md#website-only-webmaster)
-status and JSON actions, including [upgrading a connected Messages manager](docs/timds-cloud.md#upgrade-a-connected-messages-manager).
-The host handles exact reviews, publication and
-pilot email. Messages opt-out uses `agent pause --agent KEY --reason 'Client opted out'`.
+status and JSON actions, including [upgrading a connected Messages manager](docs/timds-cloud.md#upgrade-a-connected-messages-manager)
+and [connecting a lead](docs/timds-cloud.md#connect-a-lead).
+Client requests require exact review. The editor can publish a lead's
+request directly. The host handles email. Messages opt-out uses `agent pause --agent KEY --reason 'Client opted out'`.
 Keep the key explicit. Per-agent status reports `webmaster`, `charter.webmaster`
 and client question delivery on supporting hosts),
 `agent team-limit N --agent KEY` (sets an ordinary agent's lifetime
