@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The release workflow offers a [verified copy of the published npm tarball](docs/release-metadata.md#published-npm-tarball)
+  while the registry download propagates.
+
 - GitHub's manual release workflow tests the exact patch commit once
   before pushing it. The npm publisher verifies that commit and the package
   contents so the release is available sooner.

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -161,4 +162,30 @@ test("release validation accepts the created tag for a manual run and rejects mi
     });
     assert.equal(result.status, status, result.stdout + result.stderr);
   }
+});
+
+test("the release download includes only npm-identical bytes and their receipt", async t => {
+  const { root, repo, git } = await fixture(t);
+  // No credentials or Actions environment reach the local npm dry run.
+  const env = { PATH: process.env.PATH, HOME: root, npm_config_offline: "true", npm_config_update_notifier: "false",
+    RUNNER_TEMP: root, GITHUB_OUTPUT: path.join(root, "outputs"), GITHUB_RUN_ID: "123", GITHUB_RUN_ATTEMPT: "2" };
+  const publish = execFileSync(realNpm, ["publish", "--dry-run", "--json", "--registry=http://127.0.0.1:1"], { cwd: repo, env });
+  await fs.writeFile(path.join(root, "timds-publish.json"), publish);
+  const run = () => spawnSync(process.execPath, [new URL("./published-toolkit.mjs", import.meta.url).pathname], { cwd: repo, env, encoding: "utf8" });
+  const success = run();
+  assert.equal(success.status, 0, success.stderr);
+  const directory = path.join(root, "timds-npm");
+  assert.deepEqual((await fs.readdir(directory)).sort(), ["package.tgz", "receipt.json"]);
+  const receipt = JSON.parse(await fs.readFile(path.join(directory, "receipt.json"), "utf8"));
+  const integrity = "sha512-" + createHash("sha512").update(await fs.readFile(path.join(directory, "package.tgz"))).digest("base64");
+  assert.deepEqual(receipt, { name: "@dtconcepts/timds", version: "0.1.7", integrity, gitHead: git(["rev-parse", "HEAD"]),
+    publishedAt: new Date(receipt.publishedAt).toISOString(), runId: "123", runAttempt: "2" });
+  assert.equal(await fs.readFile(env.GITHUB_OUTPUT, "utf8"), "version=0.1.7\n");
+
+  await fs.rm(directory, { recursive: true });
+  await fs.unlink(env.GITHUB_OUTPUT);
+  await fs.writeFile(path.join(repo, "README.md"), "Different bytes after publication");
+  assert.notEqual(run().status, 0);
+  await assert.rejects(fs.access(path.join(directory, "receipt.json")), { code: "ENOENT" });
+  await assert.rejects(fs.access(env.GITHUB_OUTPUT), { code: "ENOENT" });
 });

@@ -58,7 +58,10 @@ Release. `.github/workflows/release.yml` also cuts a release itself on
 in a disposable checkout). It validates the bumped commit before pushing.
 The trusted publisher checks that exact SHA and runs the full tests itself
 only for an independently created release. The `dry_run` input only probes
-npm trusted publishing. It then checks the six Apple signing secrets, builds and
+npm trusted publishing. On publication, the job also offers an optional
+[verified npm tarball](docs/release-metadata.md#published-npm-tarball).
+If it is unavailable, wait for npm and leave the release alone.
+The workflow then checks the six Apple signing secrets, builds and
 verifies both executables through `binary.yml` with signing and notarization
 on macOS, and attaches them with `SHA256SUMS` to the release. Never
 `npm publish` by hand.

@@ -143,6 +143,25 @@ A version-only record change must not be presented as an authored-content
 change. The selected package's npm integrity remains a separate provenance
 field in the host's artifact.
 
+## Published npm tarball
+
+After npm accepts a release, the publish job tries to upload the Actions
+artifact `timds-npm-<version>-<run_attempt>`. This lets consumers retrieve
+the package while the registry download propagates. Both manual and
+tag-triggered releases publish directly from the checked-out source.
+The workflow packs a fresh copy with scripts disabled and checks its
+package name, version and SHA-512 integrity against the successful npm
+publish response.
+
+The archive contains two files at its root. `package.tgz` holds the
+package bytes. `receipt.json` contains `name`, `version`, `integrity`
+(npm's `sha512-` format), `gitHead` (the checked-out commit), `publishedAt`
+(the runner's UTC time just after publication), `runId` and `runAttempt`
+(both strings). Verify the release workflow and commit independently,
+and check the package against the expected npm integrity before use.
+If verification or upload fails, use the registry once it is available.
+The workflow continues to executable signing. Do not retry publication.
+
 ## Starter steps
 
 This release publishes `{ "level": 1, "floor": 1, "steps": [] }`.

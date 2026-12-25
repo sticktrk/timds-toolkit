@@ -117,7 +117,29 @@ jobs:
       - run: node .github/scripts/check-release.mjs
         env:
           RELEASE_TAG: ${{ needs.create-release.outputs.tag || github.event.release.tag_name }}
-      - run: npm publish
+      - name: Publish the checkout to npm
+        run: |
+          umask 077
+          npm publish --json > "$RUNNER_TEMP/timds-publish.json"
+      # After npm succeeds, a missing download must never cause a publish retry.
+      - name: Verify the npm tarball for early downloads
+        id: package
+        continue-on-error: true
+        run: node .github/scripts/published-toolkit.mjs
+      - uses: actions/upload-artifact@v4
+        id: upload
+        if: steps.package.outcome == 'success'
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          name: timds-npm-${{ steps.package.outputs.version }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/timds-npm/package.tgz
+            ${{ runner.temp }}/timds-npm/receipt.json
+          if-no-files-found: error
+          compression-level: 0
+      - if: steps.package.outcome == 'failure' || steps.upload.outcome == 'failure'
+        run: echo "::warning::npm publication succeeded. Wait for the registry tarball. Do not retry publication."
 
   signing-preflight:
     needs: publish

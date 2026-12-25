@@ -574,7 +574,10 @@ package.
 
 Release tags must exactly match `package.json` as `v<version>`. Keep
 `publishConfig.access` public and use the tracked GitHub Actions trusted
-publisher workflow rather than a long-lived npm token.
+publisher workflow rather than a long-lived npm token. Publish from the
+checkout. The optional [tarball artifact](docs/release-metadata.md#published-npm-tarball)
+must match the npm response. Never retry a successful publication to
+recover that artifact.
 
 Hosted source initialization (`init --standalone --provider hosted`) owns
 Wrangler preview configuration and `_headers` instead of GitHub workflows.
