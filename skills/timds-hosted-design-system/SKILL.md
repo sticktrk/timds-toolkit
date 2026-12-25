@@ -465,7 +465,7 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   `timds agent status --json`. The estimate includes temporary workers
   chosen by the parent. Flag partial or missing costs. See
   `operate-timds-agents` for per-assignment estimates, task totals and
-  setting a weekly model budget for a lead with team management.
+  setting a daily or weekly model budget for a lead with team management.
 - On supporting hosts the owner can use Studio Connections to grant
   any agent access to Google Search Console, Google Ads or Facebook Ads.
   These are the only outside services available to client managers and

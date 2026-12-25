@@ -323,6 +323,34 @@ Model and effort overrides apply from the next wake. An open task or ask
 alone gives no schedule. A pause can interrupt work. Check sessions,
 publications and outside services for effects before retrying.
 
+### Daily model budget
+
+Verify host support and `team.management: true`. Put the amount authorized by
+the owner on the first line of a direct standing instruction. For example,
+
+```sh
+timds agent standing 'Daily model budget: USD 15' --agent lead --system-id example/core --later
+```
+
+Use one to nine digits with up to two decimal places. The latest active
+match for each manager applies. The lowest daily limit takes precedence
+over weekly guidance. Lifting a rule can expose an older limit. A note or
+coordinator message cannot set the allowance. With `--later` the policy
+applies at the next admission without requesting an immediate wake.
+
+The system shares the allowance across agents and temporary assignments.
+The budget includes earlier runs started on the same Eastern calendar day,
+resets at midnight in America/New_York and does not carry forward. Pending
+work, including client messages, can wait until reset. Check `nextWake`
+in agent status. A call already admitted can exceed the remaining balance.
+Deleted agents, provider pricing differences and outside fees can affect
+reconciliation.
+
+The manager can use recent team cost summaries in `costs.json` and its own
+log for running and historical estimates. Each total includes worker costs
+once. The lead decides when to continue, including immediately with `now`
+in `next-wake.md`. Check for external effects before repeating interrupted work.
+
 ### Weekly model budget
 
 On supporting hosts, give the lead the objective and business context in

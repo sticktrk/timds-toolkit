@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Document [daily model budgets](docs/timds-cloud.md#daily-model-budget)
+  for company leads on supporting hosts, including reset and cost reporting.
+
 - The release workflow offers a [verified copy of the published npm tarball](docs/release-metadata.md#published-npm-tarball)
   while the registry download propagates.
 
