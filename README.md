@@ -1558,6 +1558,11 @@ agent's own charter and describes inheritance on standard error. A missing
 or redacted charter leaves standard output empty. Use `--inherited` to
 read the shared text.
 
+On hosts with [daily model budgets](docs/timds-cloud.md#daily-model-budget),
+a direct owner standing instruction like `Daily model budget: USD 15` on
+a team manager gives the system one allowance per Eastern calendar day.
+Pending work waits for the reset once measured usage reaches the limit.
+
 On supporting hosts, the owner can set a [weekly model budget](docs/timds-cloud.md#weekly-model-budget)
 for a lead with team management. A direct standing instruction such as
 `Weekly model budget: USD 20` gives the lead a system-wide estimate to

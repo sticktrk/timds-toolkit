@@ -167,6 +167,9 @@ ${AGENT_USAGE}
   the line "Weekly model budget: USD 20" gives a team manager a weekly
   estimate for the whole system. Use the owner's amount. The week starts
   Monday at 00:00 UTC. The manager decides how to pace spending.
+  On hosts with daily enforcement, "Daily model budget: USD 15" instead
+  shares a daily allowance across all agents, resetting at midnight
+  Eastern. Charges can arrive after a call. Check status for reset waits.
 
   model and effort configure the agent's defaults. Timer wakes can use a
   cheaper model. Read wake.model and lastWake.model to see what ran.
