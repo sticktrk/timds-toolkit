@@ -99,14 +99,18 @@ jobs:
           node-version: 24
           package-manager-cache: false
           registry-url: https://registry.npmjs.org
-      - run: npm ci
       # Manual dispatch validated the exact release commit before pushing.
       # Independent releases still need validation in the publisher.
       - name: Verify the tested checkout
         if: github.event_name == 'workflow_dispatch'
         env:
           TESTED_SHA: ${{ needs.create-release.outputs.sha }}
-        run: test -n "$TESTED_SHA" && test "$(git rev-parse HEAD)" = "$TESTED_SHA"
+        run: |
+          test -n "$TESTED_SHA"
+          test "$(git rev-parse HEAD)" = "$TESTED_SHA"
+          test -z "$(git status --porcelain)"
+      - run: npm ci
+        if: github.event_name == 'release'
       - run: npm test
         if: github.event_name == 'release'
       - run: npm run pack:check

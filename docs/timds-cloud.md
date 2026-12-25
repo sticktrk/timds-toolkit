@@ -127,6 +127,11 @@ kit is published. To publish a finished kit from a manual session, use
 Older hosts show **Stage unavailable**. Use
 `timds systems --json` to read the host's `stage` field (`concept` or
 `design-system`) across the whole list in one request.
+For hosted commands inside an existing session use a current global CLI
+or `npx --yes @dtconcepts/timds@latest`. The workspace's npm script may
+still select an older toolkit. Keep that version for local build checks
+until the system upgrades. Leave its manifest and lockfile intact.
+
 After the initial installation, session commands, hosted `submit` and
 `publish`, and the `publication`, `site`, `agent` and `stream` commands
 refresh installed skills on success. Help, dry runs and failed commands skip

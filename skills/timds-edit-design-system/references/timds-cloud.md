@@ -17,11 +17,12 @@ source content.
 writers. Humans direct work and use login, status and history in the CLI or
 Studio. A person or agent with the publisher's right can publish and roll
 back in Studio or with the CLI. Drive hosted sessions with the TimDS CLI
-only. Inside a Design System repository run it as
-`npm run timds -- <command>`. A hosted workspace, or any folder without that
-npm script, runs `npx --yes @dtconcepts/timds@latest <command>` (or a global
-install of `@dtconcepts/timds@latest`); always `@latest`, never a pinned
-version. Below, `timds` stands for whichever applies. The session commands
+only. In a hosted workspace with `.timds/session.json`, run session and
+publication commands with `npx --yes @dtconcepts/timds@latest <command>`
+or an up-to-date global `timds`. This applies even when the folder has
+an older npm script. Keep the workspace's pinned `npm run timds -- <command>`
+for its local build and checks. Never change the workspace lockfile just to
+update the hosted client. Below, `timds` stands for whichever applies. The session commands
 are `timds start`, `join`, `pull`, `update`, `submit`, `claim`,
 `active-work`, `submissions`, `whoami`, `systems`, `principals`, `draft create|list|close`,
 and `sessions close`. When the human names a design system you have no id
@@ -32,6 +33,7 @@ like `start`, `join`, `whoami` and `systems`; `--portal-url URL`,
 `TIMDS_PORTAL_URL` and a workspace provider take precedence, in that order.
 Pass the known host explicitly when working across systems.
 
+**Join before you start a duplicate session for the same task.**
 Check `timds active-work --brief --system-id ID --json` first (omit
 `--brief` on an older CLI). When the human names an open session (a session id, a
 Studio link, or "the session I have open"), attach to it and send work with
