@@ -52,7 +52,7 @@ async function fixture(t, route, { workspace = true } = {}) {
       body: chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined,
     };
     requests.push(entry);
-    const result = route(entry);
+    const result = await route(entry);
     if (result?.hang) return;
     if (!result) return response.writeHead(404).end(JSON.stringify({ error: "Route not found" }));
     const { status = 200, payload, headerOnly } = result;
@@ -316,6 +316,118 @@ test("hosted submit keeps the explicit publication choice through rebase and ref
   assert.equal((await f.run("submit", "--no-auto-publish", "--note", "Older host")).code, 1);
   assert.deepEqual(f.requests.map(row => row.body.autoPublish), [false, false, true, false]);
   assert.ok(f.requests.every(row => row.url === route));
+});
+
+test("hosted submit and update synchronize merged files without sending or overwriting edits made in flight", async t => {
+  const file = (path, text) => ({ path, encoding: "base64", content: Buffer.from(text).toString("base64"), mode: "100644" });
+  let merged;
+  const f = await fixture(t, async ({ body }) => {
+    if (f.requests.length === 1) {
+      await writeFile(path.join(f.root, "next.txt"), "in progress");
+      await writeFile(path.join(f.root, "CHANGELOG.md"), "## Unreleased\n");
+      return { status: 409, payload: {
+        session: { ...f.session, baseRevision: oldCommit }, stale: true, conflicts: [],
+        files: [file("obsolete.txt", "earlier")], rebasedChanges: { changedFiles: body.changedFiles, deletedPaths: [] },
+      } };
+    }
+    if (f.requests.length === 2) {
+      merged = [...body.changedFiles.filter(item => item.path !== "page.html"), file("page.html", "ours and theirs"), file("added.txt", "theirs")];
+      return { payload: { session: { ...f.session, baseRevision: newCommit }, files: merged, submission: { id: submissionId } } };
+    }
+    await writeFile(path.join(f.root, "next.txt"), "later");
+    return { payload: { session: { ...f.session, baseRevision: laterCommit }, files: [...merged, ...body.changedFiles] } };
+  });
+  await writeFile(path.join(f.root, "page.html"), "ours");
+  await writeFile(path.join(f.root, "CHANGELOG.md"), "## Unreleased\n\n- Edit page\n");
+  const review = await f.run("submit", "--note", "Review", "--no-auto-publish", "--json");
+  assert.equal(review.code, 0, review.stderr);
+  assert.equal(JSON.parse(review.stdout).submission.id, submissionId);
+  assert.equal(f.requests.length, 2);
+  assert.deepEqual(f.requests[1].body.changedFiles, f.requests[0].body.changedFiles);
+  assert.equal(await readFile(path.join(f.root, "CHANGELOG.md"), "utf8"), "## Unreleased\n");
+  await writeFile(path.join(f.root, "CHANGELOG.md"), "## Unreleased\n\n- Edit page\n");
+  assert.equal(await readFile(path.join(f.root, "page.html"), "utf8"), "ours and theirs");
+  assert.equal(await readFile(path.join(f.root, "added.txt"), "utf8"), "theirs");
+  await assert.rejects(readFile(path.join(f.root, "obsolete.txt")), { code: "ENOENT" });
+  const update = await f.run("update", "--note", "Next", "--json");
+  assert.equal(update.code, 0, update.stderr);
+  assert.equal(f.requests[2].body.baseRevision, newCommit);
+  assert.deepEqual(f.requests[2].body.changedFiles, [file("next.txt", "in progress")]);
+  assert.deepEqual(f.requests[2].body.deletedPaths, []);
+  const draft = await f.run("submit", "--note", "Later", "--dry-run", "--json");
+  assert.deepEqual(JSON.parse(draft.stdout).changedFiles, [file("next.txt", "later")]);
+});
+
+test("a concurrent local conflict keeps the accepted publication receipt and the prior workspace baseline", async t => {
+  const f = await fixture(t, async ({ body }) => {
+    await writeFile(path.join(f.root, "page.html"), "still editing");
+    const files = body.changedFiles.map(item => item.path === "page.html" ? { ...item, content: Buffer.from("merged").toString("base64") } : item);
+    return { payload: { session: { ...f.session, baseRevision: newCommit }, files, submission: { id: submissionId, publicationId } } };
+  });
+  await writeFile(path.join(f.root, "page.html"), "reviewed");
+  const release = await f.run("submit", "--note", "Release", "--auto-publish", "--json");
+  assert.equal(release.code, 0, release.stderr);
+  const receipt = JSON.parse(release.stdout);
+  assert.equal(receipt.submission.publicationId, publicationId);
+  assert.ok(receipt.checkCommand.includes(publicationId));
+  assert.equal(receipt.applied, false);
+  assert.deepEqual(receipt.localConflicts, ["page.html"]);
+  assert.equal(await readFile(path.join(f.root, "page.html"), "utf8"), "still editing");
+  assert.deepEqual(JSON.parse(await readFile(f.state, "utf8")).files, []);
+  assert.equal(f.requests.length, 1);
+});
+
+test("a linked release note submits from the snapshot and a later unsafe link cannot hide the receipt", async t => {
+  const f = await fixture(t, async ({ body }) => {
+    await symlink("../outside", path.join(f.root, "work-in-progress"));
+    const files = [...body.changedFiles, { path: "page.html", encoding: "base64", content: Buffer.from("theirs").toString("base64") }];
+    return { payload: { session: { ...f.session, baseRevision: newCommit }, files, submission: { id: submissionId, publicationId } } };
+  });
+  await writeFile(path.join(f.root, "notes.md"), "## Unreleased\n\n- Edit page\n");
+  await symlink("notes.md", path.join(f.root, "CHANGELOG.md"));
+  const release = await f.run("submit", "--note", "Release", "--auto-publish", "--json");
+  assert.equal(release.code, 0, release.stderr);
+  const receipt = JSON.parse(release.stdout);
+  assert.equal(receipt.submission.publicationId, publicationId);
+  assert.ok(receipt.checkCommand.includes(publicationId));
+  assert.equal(receipt.applied, false);
+  assert.ok(receipt.localSyncError);
+  await assert.rejects(readFile(path.join(f.root, "page.html")), { code: "ENOENT" });
+  assert.equal(f.requests.length, 1);
+});
+
+test("a local path added during a stale submit stops an overlapping automatic retry", async t => {
+  const f = await fixture(t, async ({ body }) => {
+    await mkdir(path.join(f.root, "links"), { recursive: true });
+    await writeFile(path.join(f.root, "links/page.html"), "local draft");
+    return { status: 409, payload: {
+      session: { ...f.session, baseRevision: newCommit }, stale: true, conflicts: [],
+      files: [{ path: "links", encoding: "base64", content: Buffer.from("theirs").toString("base64") }],
+      rebasedChanges: { changedFiles: body.changedFiles, deletedPaths: [] },
+    } };
+  });
+  const release = await f.run("submit", "--note", "Release", "--auto-publish", "--json");
+  assert.equal(release.code, 1);
+  assert.deepEqual(JSON.parse(release.stdout).localConflicts, ["links"]);
+  assert.equal(await readFile(path.join(f.root, "links/page.html"), "utf8"), "local draft");
+  assert.equal(f.requests.length, 1);
+});
+
+test("a recovered submission receipt without a snapshot never advances only the local revision", async t => {
+  const f = await fixture(t, () => ({ payload: {
+    session: { ...f.session, baseRevision: newCommit }, submission: { id: submissionId, publicationId },
+  } }));
+  const before = JSON.parse(await readFile(f.state, "utf8"));
+  before.session.baseRevision = oldCommit;
+  await writeFile(f.state, JSON.stringify(before));
+  const recovery = await f.run("submit", "--note", "Release", "--auto-publish", "--json");
+  assert.equal(recovery.code, 0, recovery.stderr);
+  const receipt = JSON.parse(recovery.stdout);
+  assert.equal(receipt.applied, false);
+  assert.equal(receipt.submission.publicationId, publicationId);
+  const next = await f.run("submit", "--note", "Continue", "--dry-run", "--json");
+  assert.equal(JSON.parse(next.stdout).baseRevision, oldCommit);
+  assert.equal(f.requests.length, 1);
 });
 
 test("publication show can read by ID independently of the enclosing workspace", async t => {

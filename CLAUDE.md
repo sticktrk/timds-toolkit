@@ -515,7 +515,12 @@ leave the full suite to PR CI and do not write unit tests.
 - `src/hosted.mjs` implements session API version 1 (`createHostProvider`,
   `materializeHostedSnapshot`): `start`, `join`, `pull`, `update`, `submit`,
   `claim`, `active-work`, drafts, `rollback`, and the human verbs; the CLI
-  branches and `registerHostedSessionTools` share it. `src/auth.mjs` is the
+  branches and `registerHostedSessionTools` share it. `active-work --brief`
+  and MCP `brief: true` omit diffs and events. `start --on` warns about
+  overlapping claims. Updates and submissions apply the merged snapshot
+  against the files sent and report `localConflicts` separately from host
+  rejection. See [parallel editing](docs/timds-cloud.md#parallel-editing).
+  `src/auth.mjs` is the
   external credential store (device flow, saved portal selection, the
   locked refresh) and `src/oauth.mjs` the PKCE authorization-code flow it
   uses against a host that advertises OAuth.

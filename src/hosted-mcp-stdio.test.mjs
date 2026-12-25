@@ -5,10 +5,58 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { initializeRepository } from './core.mjs';
+
+test('CLI and MCP brief active work keep claims and omit history even from a full host response', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'timds-work-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const systemId = 'example/core', requests = [];
+  const claim = { id: 'claim', principalId: 'writer', kind: 'advisory', patterns: ['src/**'], note: 'Review the header' };
+  const session = { id: 'first', systemId, baseRevision: 'revision', status: 'open', reviewState: 'ready', currentSubmissionId: 'candidate',
+    members: [{ principalId: 'writer', name: 'Writer' }], claims: [claim], submissions: [{ diff: 'history' }] };
+  const work = { apiVersion: 1, sessions: [session], drafts: [{ ...session, id: 'draft', kind: 'draft', name: 'spring' }],
+    events: [{ note: 'history' }], publicationEvents: [{ details: 'history' }] };
+  const host = createServer(async (request, response) => {
+    for await (const _chunk of request) { /* consume the HTTP body */ }
+    requests.push(request.url);
+    response.setHeader('content-type', 'application/json');
+    response.end(JSON.stringify(request.method === 'GET' ? work : { apiVersion: 1,
+      session: { id: 'second', systemId, baseRevision: 'revision', status: 'starting' }, files: [], overlaps: [{ ...claim, sessionId: session.id }] }));
+  });
+  await new Promise(resolve => host.listen(0, '127.0.0.1', resolve));
+  t.after(() => { host.closeAllConnections(); host.close(); });
+  const cli = fileURLToPath(new URL('../bin/timds.mjs', import.meta.url));
+  const env = { PATH: process.env.PATH, TIMDS_PORTAL_URL: `http://127.0.0.1:${host.address().port}`, TIMDS_ACCESS_TOKEN: 'timds_test_fixture', TIMDS_SKILLS_REFRESH: 'off' };
+  const run = async (...args) => (await promisify(execFile)(process.execPath, [cli, ...args], { cwd: root, env })).stdout;
+  const start = await run('start', systemId, '--on', 'src/header.css', '--root', 'edit');
+  assert.match(start, /active-work --brief/);
+  assert.ok(!start.includes(claim.note));
+  const json = await run('start', systemId, '--on', 'src/header.css', '--root', 'other', '--json');
+  assert.equal(JSON.parse(json).overlaps[0].sessionId, session.id);
+  const active = (...args) => run('active-work', '--root', 'edit', '--json', ...args).then(JSON.parse);
+  assert.deepEqual(await active(), work);
+  assert.match(requests.at(-1), /\/active-work$/);
+  const brief = await active('--brief');
+  assert.match(requests.at(-1), /\/active-work\?includeSubmissions=false$/);
+  assert.deepEqual(brief.sessions[0].members, session.members);
+  assert.deepEqual(brief.sessions[0].claims, [claim]);
+  assert.equal(brief.sessions[0].currentSubmissionId, 'candidate');
+  assert.equal(brief.sessions[0].reviewState, 'ready');
+  assert.equal(brief.drafts[0].name, 'spring');
+  assert.ok(!JSON.stringify(brief).includes('history'));
+  const transport = new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp', '--root', path.join(root, 'edit')], env, stderr: 'pipe' });
+  transport.stderr?.resume();
+  const client = new Client({ name: 'active-work-test', version: '1' });
+  t.after(() => client.close());
+  await client.connect(transport);
+  const result = await client.callTool({ name: 'timds_active_work', arguments: { brief: true } });
+  assert.deepEqual(result.structuredContent, brief);
+  assert.match(requests.at(-1), /\/active-work\?includeSubmissions=false$/);
+});
 
 test('hosted MCP materializes a large image snapshot and keeps stdio usable across start, join, pull, update and conflicts', async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'timds-mcp-large-'));

@@ -32,7 +32,8 @@ like `start`, `join`, `whoami` and `systems`; `--portal-url URL`,
 `TIMDS_PORTAL_URL` and a workspace provider take precedence, in that order.
 Pass the known host explicitly when working across systems.
 
-Join before you start. When the human names an open session (a session id, a
+Check `timds active-work --brief --system-id ID --json` first (omit
+`--brief` on an older CLI). When the human names an open session (a session id, a
 Studio link, or "the session I have open"), attach to it and send work with
 `timds update`; do not create a second session with `timds start`. A Studio
 link is the whole invitation: `timds join "LINK"` uses the link's host, signs
@@ -40,8 +41,10 @@ in there if this machine has not, and attaches in a new `./session-ID`
 folder. With a bare id, use `timds join SESSION --root ./NEW-FOLDER`, and find
 the id in `timds active-work` when the human did not give it. Join needs an
 empty folder: never reuse a workspace that already holds files or another
-session. Use `timds start SYSTEM --root ./NEW-FOLDER` only when there is no
-session to join or the human asks for a new one. If the host refuses the join
+session. Join for the same task. Use `timds start SYSTEM --root ./NEW-FOLDER`
+for independent work, even when other sessions are open. For a combined
+review, give each agent a separate child session with `--draft NAME`.
+If the host refuses the join
 (`Session not found` or a 403), the signed-in principal has no access to that
 session: report the id from `timds whoami` so the owner can invite it, and do
 not start a separate session as a workaround.
@@ -69,15 +72,16 @@ when submitting the combined draft to main. Managed workflows and customer
 approvals keep their own rules.
 
 Each form of `timds submit` sends the work without a prior update.
-In a shared session (one you joined, a draft, or one whose
-`timds status` lists another member), read
-active work with `timds active-work` before editing, then claim the
-intended paths with the human's intent:
-`timds claim --on "GLOB,GLOB" --note INTENT`. Overlap is advisory; do not
-edit paths another agent has claimed, tell the human about the overlap
-instead. `timds update --note INTENT` sends work for the other members, or
-for the session's hosted copy, before it is submitted. Updates and
-submissions carry the intent (required for agent principals).
+Declare paths on `start` with `--on "GLOB,GLOB" --note INTENT` or run
+`timds claim --on "GLOB,GLOB" --note INTENT --json`. Check `overlaps`
+across sessions, including those using your login. Compare intent and
+coordinate shared sections while continuing independent work. Check
+the runner and latest submission for older claims. A finished or failed
+Request's claim alone is no reason to wait for expiry. Use
+`timds update --note INTENT` to share a checkpoint or reconcile with
+the latest target. Supporting hosts can combine separate line edits and
+distinct page routes. Inspect the merged files and rerun checks. Agent
+updates and submissions require the human's intent.
 
 Show the human the local preview (`timds dev`), not the hosted copy: it has
 the edits as soon as `timds check` builds them, and the hosted copy has only
@@ -116,6 +120,11 @@ keeps your edits. Key conflicts return exactly `path`, `key`, `base`, `mine`,
 keeps the local file. A stale shared session preserves edits and current
 content; the toolkit reapplies a clean server rebase patch and retries once.
 Further stale changes need a fresh read and explicit retry, never a force push.
+If a reply lists `localConflicts`, preserve the edits made during the
+command. Check for an accepted submission and publication ID first.
+With `applied: false`, check for a `localSyncError` and compare against
+the saved session before continuing.
+Never repeat an accepted submission to refresh a folder.
 
 A draft is a named non-expiring session: `timds draft create NAME`, then
 `timds start SYSTEM --draft NAME --root ./NEW-FOLDER` to target it;

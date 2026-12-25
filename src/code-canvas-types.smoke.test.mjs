@@ -46,6 +46,12 @@ export async function join(portalUrl: string, root: string, sessionId: string): 
   return joined.session.id;
 }
 
+export async function readActiveWork(portalUrl: string, systemId: string, token: string) {
+  const host = createHostProvider({ url: portalUrl, token });
+  await host.activeWork(systemId, { brief: true });
+  return runHostedCommand("active-work", { portalUrl, systemId, token, brief: true });
+}
+
 export async function readPage(portalUrl: string, systemId: string, key: string, after: number) {
   const page = await runHostedCommand("agent-events", { portalUrl, systemId, agent: { key, after, onePage: true } });
   const last: number = page.events.at(-1)?.seq ?? after;

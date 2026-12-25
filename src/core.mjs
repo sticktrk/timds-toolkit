@@ -2044,7 +2044,7 @@ function parseArguments(argv) {
       options.autoPublish = name === "autoPublish";
       continue;
     }
-    if (["json", "apply", "binary", "autoRelease", "dryRun", "force", "global", "help", "install", "list", "ownRuntime", "dependencyPrs", "noBuild", "noOpen", "noBrowser", "oauth", "device", "noPr", "noPush", "noWait", "plan", "prepare", "publish", "render", "requireCleanDist", "serve", "silent", "skipBuild", "skipPush", "sourceMap", "standalone", "waitSite", "yes"].includes(name)) {
+    if (["json", "apply", "binary", "autoRelease", "brief", "dryRun", "force", "global", "help", "install", "list", "ownRuntime", "dependencyPrs", "noBuild", "noOpen", "noBrowser", "oauth", "device", "noPr", "noPush", "noWait", "plan", "prepare", "publish", "render", "requireCleanDist", "serve", "silent", "skipBuild", "skipPush", "sourceMap", "standalone", "waitSite", "yes"].includes(name)) {
       options[name] = true;
       continue;
     }
@@ -2437,7 +2437,7 @@ ${SITE_USAGE}
   timds pull|status|history|diagnostics [--root PATH] [--portal-url URL] [--json]
   timds update [--root PATH] [--portal-url URL] [--resolve PATH[#KEY=mine|theirs]]... [--note INTENT] [--json]
   timds claim --on GLOB,... [--note INTENT] [--root PATH] [--portal-url URL] [--json]
-  timds active-work [--system-id ID] [--root PATH] [--portal-url URL] [--json]
+  timds active-work [--brief] [--system-id ID] [--root PATH] [--portal-url URL] [--json]
   timds sessions close [--root PATH] [--portal-url URL] [--json]
   timds draft create NAME [--from main|VERSION] [--system-id ID] [--root PATH] [--portal-url URL] [--json]
   timds draft list [--system-id ID] [--root PATH] [--portal-url URL] [--json]
@@ -2461,8 +2461,10 @@ ${STREAM_USAGE}
 
   login aliases auth login. Authentication uses TIMDS_ACCESS_TOKEN or the saved
   external login; --portal-url explicitly selects a host. systems lists
-  accessible systems; start and join materialize a session. update shares
-  edits without publishing. Check rollingPublish with submissions --json.
+  accessible systems. start and join materialize a session. start --on
+  warns about overlapping claims when the host reports them. active-work
+  --brief shows members, claims and review state without diffs or events.
+  update shares edits without publishing. Check rollingPublish with submissions --json.
   Hosted submit inherits the system setting, which defaults to the host
   setting. On queues an eligible editor's whole session for release to main.
   Off leaves a frozen submission for a publisher to review and release.
@@ -2475,7 +2477,10 @@ ${STREAM_USAGE}
   change set locally. If submit returns submission.publicationId, follow it
   with publication show and skip publish. Manual publication and rollback
   require a publisher grant.
-  Resolve edited file conflicts with --resolve PATH. Keyed
+  update and submit apply the merged snapshot and keep edits made while
+  waiting. If localConflicts lists paths, compare them with the hosted
+  work before continuing. A returned submission still stands.
+  Resolve host file conflicts with --resolve PATH. Keyed
   conflicts use --resolve 'PATH#KEY=mine' or 'PATH#KEY=theirs', repeated per
   conflict. publish and rollback require --yes outside an interactive terminal;
   review their --dry-run first. --skip-build/--skip-push apply to Git publication.
@@ -2769,6 +2774,7 @@ export async function runCli(argv) {
     return runConsumerCli(rest, { output });
   }
   const { options, positional } = parseArguments(rest);
+  if (options.brief && command !== "active-work") throw new Error("--brief applies only to active-work.");
   if (options.autoPublish !== undefined && command !== "submit") throw new Error("--auto-publish and --no-auto-publish apply only to hosted submit.");
   // `video --help` belongs to the video command, which prints its own help.
   if ((options.help && command !== "video") || ["help", "--help", "-h"].includes(command)) {
@@ -2884,6 +2890,8 @@ export async function runCli(argv) {
     const preview = sessionRoot && existsSync(path.join(sessionRoot, ".timds", "session.json"))
       ? await workspacePreview(sessionRoot, { liveUrl: result.session.liveUrl || null }).catch(() => null) : null;
     if (options.json) output(JSON.stringify(preview ? { ...result, preview } : result, null, 2));
+    else if (result.localSyncError) output(`The host saved the update. Local sync failed. ${result.localSyncError} Compare with the session before updating again.`);
+    else if (result.localConflicts?.length) output(`${result.stale ? "Stopped before retrying the update." : "The host saved the update."} Kept local edits in ${result.localConflicts.join(", ")}. Compare them with the session before updating again.`);
     else if (result.conflicts?.length) output(`Conflicts: ${result.conflicts.map(value => typeof value === "string" ? value : `${value.path}${value.key ? `#${value.key}` : ""}`).join(", ")}. Local files were preserved; edit each file, then run timds update --resolve PATH (repeat per conflict).`);
     else if (operation === "whoami") output(`${result.portal}: signed in as ${result.principal.name || result.principal.id} (${result.principal.type}) ${result.principal.id}`);
     else if (operation === "systems") {
@@ -2910,6 +2918,9 @@ export async function runCli(argv) {
     if (!options.json && result.sitePreviewUrl) output(`Site preview: ${result.sitePreviewUrl}`);
     if (!options.json && command === "start") {
       output(`Workspace: ${path.resolve(options.root || String(positional[0]).split("/").at(-1))}`);
+      if (Array.isArray(result.overlaps) && result.overlaps.length) {
+        output(`Your paths may overlap ${result.overlaps.length} other claim${result.overlaps.length === 1 ? "" : "s"}. Run ${cliName()} active-work --brief in the workspace before editing.`);
+      }
       output(isBinaryRuntime() ? "Next: cd into the workspace, run timds-cli installation adopt --binary (then --apply), and timds-cli dev." : "Next: cd into the workspace, run npm ci (or npm install if there is no lockfile), then timds dev.");
     }
     if (!options.json && command === "join" && !result.conflicts?.length) {
@@ -3497,10 +3508,13 @@ export async function runCli(argv) {
       else {
         output(`Submitted ${result.submission?.id || result.session?.id}.${previews.length ? ` Preview: ${previews[0]}` : ""}`);
         if (result.submission?.publicationId) output(`Publication ${result.submission.publicationId}: accepted\nCheck: ${result.checkCommand}`);
+        if (result.localSyncError) output(`Local sync failed. ${result.localSyncError} Compare with the submitted snapshot. Do not resubmit.`);
+        else if (result.localConflicts?.length) output(`Kept local edits in ${result.localConflicts.join(", ")}. Compare them with the submitted snapshot. Do not resubmit to sync this folder.`);
+        else if (result.applied === false && !result.files) output("The host returned a receipt without files. If this session is still open, pull before continuing. Do not resubmit.");
         for (const url of previews.slice(1)) output(`Preview: ${url}`);
         if (work?.more) output(`Preview: ${work.more} more changed page${work.more === 1 ? "" : "s"} under ${frozen}`);
       }
-      return options.dryRun ? result : refreshSkillsAfterHostedCommand(result, root);
+      return options.dryRun || result.applied === false ? result : refreshSkillsAfterHostedCommand(result, root);
     }
     if (result.dryRun) {
       output(`Dry run: would submit branch ${result.branch}`);

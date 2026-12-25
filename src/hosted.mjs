@@ -4,7 +4,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import ignore from "ignore";
 import { cleanPortalUrl, resolveAccessToken, savedPortalUrl } from "./auth.mjs";
-import { readUnreleasedNotes } from "./changelog.mjs";
+import { CHANGELOG_FILE, parseChangelog, readUnreleasedNotes } from "./changelog.mjs";
 import { assertBinaryInstallation } from "./binary-installation.mjs";
 import { hostedCliCommand } from "./executable.mjs";
 import { isLineagePath } from "./offshoot-contract.mjs";
@@ -84,6 +84,19 @@ export async function workspaceProvider(root) {
 
 function validateAutoPublish(autoPublish) {
   if (autoPublish !== undefined && typeof autoPublish !== "boolean") throw new Error("autoPublish must be true or false when supplied.");
+}
+
+// Older hosts can ignore includeSubmissions. Keep the same small response
+// for both clients even when histories and review diffs arrive on the wire.
+function briefActiveWork({ apiVersion, sourceId, canPublish, sessions, drafts = [] }) {
+  const summary = ({ id, systemId, kind, name, status, draftSessionId, ownerPrincipalId, baseRevision,
+    lastActivityAt, currentSubmissionId, reviewState, runner, queueLength, members, claims }) => ({
+    id, systemId, kind, name, status, draftSessionId, ownerPrincipalId, baseRevision,
+    lastActivityAt, currentSubmissionId, reviewState, runner: runner && { state: runner.state }, queueLength,
+    members: members?.map(({ principalId, name, type, role }) => ({ principalId, name, type, role })),
+    claims: claims?.map(({ id, principalId, name, kind, patterns, note, expiresAt }) => ({ id, principalId, name, kind, patterns, note, expiresAt })),
+  });
+  return { apiVersion, sourceId, canPublish, sessions: sessions.map(summary), drafts: drafts.map(summary) };
 }
 
 // Only a fixed receipt leaves a company write, even if the host echoes the key.
@@ -204,7 +217,10 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     releaseSource: (id, version = 'latest') => request("GET", `/${encodeURIComponent(id)}/releases/${encodeURIComponent(version)}/source`, undefined, 'design-systems'),
     principals: (id) => request("GET", `/${encodeURIComponent(id)}/principals`, undefined, 'design-systems'),
     rollback: (id, input) => request("POST", `/${encodeURIComponent(id)}/rollback`, input, 'design-systems'),
-    activeWork: (id) => request("GET", `/${encodeURIComponent(id)}/active-work`, undefined, 'design-systems'),
+    async activeWork(id, { brief = false } = {}) {
+      const work = await request("GET", `/${encodeURIComponent(id)}/active-work${brief ? "?includeSubmissions=false" : ""}`, undefined, 'design-systems');
+      return brief ? briefActiveWork(work) : work;
+    },
     submissions: (id) => request("GET", `/${encodeURIComponent(id)}/submissions?current=true`, undefined, 'design-systems'),
     claim: (id, input) => request("POST", `${sessionPath(id)}/claims`, input),
     join: (id, input = {}) => request("POST", `${sessionPath(id)}/join`, input),
@@ -329,26 +345,27 @@ function safeLinkTarget(name, target) {
 }
 
 function validateLinks(files) {
-  for (const [name, bytes] of files) {
-    if (bytes.mode !== "120000") continue;
-    let target = safeLinkTarget(name, bytes.toString("utf8"));
-    const visited = new Set([name]);
-    while (true) {
-      const parts = target.split("/");
-      let linked = false;
-      for (let index = 1; index <= parts.length; index++) {
-        const candidate = parts.slice(0, index).join("/");
-        const entry = files.get(candidate);
-        if (entry?.mode !== "120000") continue;
-        if (visited.has(candidate)) throw new Error(`Cyclic session symlink: ${name}`);
-        visited.add(candidate);
-        target = path.posix.join(safeLinkTarget(candidate, entry.toString("utf8")), ...parts.slice(index));
-        hostedPath(target);
-        linked = true;
-        break;
-      }
-      if (!linked) break;
+  for (const [name, bytes] of files) if (bytes.mode === "120000") resolveSnapshotPath(files, name);
+}
+
+function resolveSnapshotPath(files, name) {
+  let target = name;
+  const visited = new Set();
+  while (true) {
+    const parts = target.split("/");
+    let linked = false;
+    for (let index = 1; index <= parts.length; index++) {
+      const candidate = parts.slice(0, index).join("/");
+      const entry = files.get(candidate);
+      if (entry?.mode !== "120000") continue;
+      if (visited.has(candidate)) throw new Error(`Cyclic session symlink: ${name}`);
+      visited.add(candidate);
+      target = path.posix.join(safeLinkTarget(candidate, entry.toString("utf8")), ...parts.slice(index));
+      hostedPath(target);
+      linked = true;
+      break;
     }
+    if (!linked) return target;
   }
 }
 
@@ -442,6 +459,10 @@ async function localFiles(root, base) {
 export async function sessionChanges(root, state, note) {
   const base = decodeFiles(state.files);
   const files = await localFiles(root, base);
+  return { files, changes: changesBetween(base, files, state.session, note) };
+}
+
+function changesBetween(base, files, session, note) {
   const grouped = files.has(".timds/contract-layout.json");
   const changed = new Map([...files].filter(([name, bytes]) => !(grouped && ["tokens.json", "media.json"].includes(name)) && !same(base.get(name), bytes)));
   // A session may receive the immutable ancestry in its source snapshot, but
@@ -450,7 +471,7 @@ export async function sessionChanges(root, state, note) {
   const lineagePaths = new Set([...base.keys(), ...files.keys()].filter(isLineagePath));
   if ([...lineagePaths].some(name => !same(base.get(name), files.get(name)))) throw new Error('.timds/parent.json is protected lineage; sessions cannot create, edit or delete it');
   if ([...changed.values()].reduce((total, bytes) => total + bytes.length, 0) > MAX_CHANGESET_BYTES) throw new Error("Change set exceeds 10 MiB; upload media to the asset store");
-  return { files, changes: { baseRevision: state.session.baseRevision, lastUpdateHash: state.session.lastUpdateHash ?? state.session.baseRevision, changedFiles: encodeFiles(changed), deletedPaths: [...base.keys()].filter((name) => !files.has(name)).sort(), ...(note ? { note } : {}) } };
+  return { baseRevision: session.baseRevision, lastUpdateHash: session.lastUpdateHash ?? session.baseRevision, changedFiles: encodeFiles(changed), deletedPaths: [...base.keys()].filter((name) => !files.has(name)).sort(), ...(note ? { note } : {}) };
 }
 
 async function writeState(root, state) {
@@ -488,18 +509,39 @@ function validateSession(session) {
   return session;
 }
 
-async function applySnapshot(root, snapshot, previous, provider, replace = false) {
+async function applySnapshot(root, snapshot, previous, provider, { sent, baseline = snapshot.files } = {}) {
   const session = validateSession(snapshot.session);
   const remote = decodeFiles(snapshot.files);
-  const base = previous ? decodeFiles(previous.files) : new Map();
-  const local = previous ? await localFiles(root, base) : new Map();
+  try {
+    return await syncWorkspace(root, snapshot, previous, provider, { sent, baseline, session, remote });
+  } catch (error) {
+    // The host has already accepted this write. Preserve the receipt even
+    // when a later filesystem change makes local synchronization unsafe.
+    if (!sent || snapshot.stale) throw error;
+    return { ...snapshot, applied: false, localSyncError: error.message };
+  }
+}
+
+async function syncWorkspace(root, snapshot, previous, provider, { sent, baseline, session, remote }) {
+  // For a write the common ancestor is what we sent. Only a later edit can
+  // conflict with the host's merge. Include new tracked paths even if ignored.
+  const base = sent ?? (previous ? decodeFiles(previous.files) : new Map());
+  // An unchanged response needs no disk writes or second workspace scan.
+  const unchanged = sent && remote.size === sent.size && [...sent].every(([name, bytes]) => same(bytes, remote.get(name)));
+  let local = base;
+  if (previous && !unchanged) local = await localFiles(root, sent ? new Set([...base.keys(), ...remote.keys()]) : base);
   const conflicts = new Map((snapshot.conflicts || []).map(value => [typeof value === "string" ? value : `${value.path}#${value.key || ""}`, value]));
   const writes = [];
   for (const name of new Set([...base.keys(), ...remote.keys(), ...local.keys()])) {
     const before = base.get(name), ours = local.get(name), theirs = remote.get(name);
-    if (!replace && !same(ours, before) && !same(theirs, before) && !same(ours, theirs)) { conflicts.set(name, { path: name, base: before?.toString("utf8") ?? null, mine: ours?.toString("utf8") ?? null, theirs: theirs?.toString("utf8") ?? null }); continue; }
-    if ((replace || same(ours, before)) && !same(ours, theirs)) writes.push([name, theirs]);
+    if (same(ours, theirs)) continue;
+    if (same(ours, before)) writes.push([name, theirs]);
+    else if (!same(theirs, before)) conflicts.set(name, sent ? name : { path: name, base: before?.toString("utf8") ?? null, mine: ours?.toString("utf8") ?? null, theirs: theirs?.toString("utf8") ?? null });
   }
+  // A local collision is not a rejected host operation. Keep its receipt and
+  // the original workspace baseline so a later save cannot undo remote edits.
+  const localConflict = paths => ({ ...snapshot, localConflicts: paths, applied: false });
+  if (sent && conflicts.size) return localConflict([...conflicts.keys()]);
   if (conflicts.size) return { ...snapshot, conflicts: [...conflicts.values()], applied: false };
   // Validate the complete transition before changing any file. Never remove an
   // untracked file to make room for a directory/file shape change.
@@ -508,16 +550,31 @@ async function applySnapshot(root, snapshot, previous, provider, replace = false
   async function removableDirectory(directory) {
     for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
       const absolute = path.join(directory, entry.name);
-      if (entry.isDirectory()) await removableDirectory(absolute);
-      else if (!removing.has(path.relative(root, absolute).split(path.sep).join("/"))) throw new Error(`Snapshot would overwrite a local path: ${path.relative(root, absolute)}`);
+      if (entry.isDirectory()) { if (!await removableDirectory(absolute)) return false; }
+      else if (!removing.has(path.relative(root, absolute).split(path.sep).join("/"))) {
+        if (sent) return false;
+        throw new Error(`Snapshot would overwrite a local path: ${path.relative(root, absolute)}`);
+      }
     }
     emptyDirectories.push(directory);
+    return true;
   }
   for (const [name, bytes] of writes) {
+    // A local addition can block an incoming directory or replace a path
+    // through a case alias even when no exact file name collided above.
+    if (sent && !base.has(name)) {
+      let parent = path.posix.dirname(name);
+      while (parent !== ".") {
+        if (local.has(parent) && !removing.has(parent)) return localConflict([name]);
+        parent = path.posix.dirname(parent);
+      }
+    }
     await safeDestination(root, name, base.get(name)?.mode === "120000" || local.get(name)?.mode === "120000", removing);
     if (bytes !== undefined) {
       const info = await fs.lstat(path.join(root, name)).catch((error) => { if (["ENOENT", "ENOTDIR"].includes(error.code)) return null; throw error; });
-      if (info?.isDirectory()) await removableDirectory(path.join(root, name));
+      if (info?.isDirectory()) {
+        if (!await removableDirectory(path.join(root, name))) return localConflict([name]);
+      } else if (sent && info && !base.has(name)) return localConflict([name]);
     }
   }
   await safeDestination(root, ".timds/session-check");
@@ -530,7 +587,7 @@ async function applySnapshot(root, snapshot, previous, provider, replace = false
     if (bytes.mode === "120000") { await fs.rm(destination, { force: true }); await fs.symlink(bytes.toString("utf8"), destination); }
     else { await fs.writeFile(destination, bytes); await fs.chmod(destination, bytes.mode === "100755" ? 0o755 : 0o644); }
   }
-  await writeState(root, { apiVersion: HOST_API_VERSION, provider, session, files: snapshot.files });
+  await writeState(root, { apiVersion: HOST_API_VERSION, provider, session, files: baseline });
   return { ...snapshot, conflicts: [], applied: true };
 }
 
@@ -772,7 +829,7 @@ function authenticatedHost(url, { token, credentialsPath, fetchImpl }) {
 }
 
 /** The same implementation is called by the CLI and the editing MCP server. */
-export async function runHostedCommand(command, { root = process.cwd(), fixedRoot = false, systemId, sourceId, note, autoPublish, on, patterns, draft, name, from = "main", version, expectedCurrentVersionId, sessionId, principalId, portalUrl, token, fetchImpl, credentialsPath, dryRun = false, resolve = [], idempotencyKey, submission, kitApprovalId, yes = false, noWait = false, publicationId, confirm, onSummary, onAccepted, onPublished, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), pollIntervalMs = 2000, timeoutMs = 30 * 60_000, staleRetries = 1, reportSite = false, waitSite = false, siteTimeoutMs, siteCommit, siteContent, agent = {} } = {}) {
+export async function runHostedCommand(command, { root = process.cwd(), fixedRoot = false, systemId, sourceId, note, autoPublish, on, patterns, brief, draft, name, from = "main", version, expectedCurrentVersionId, sessionId, principalId, portalUrl, token, fetchImpl, credentialsPath, dryRun = false, resolve = [], idempotencyKey, submission, kitApprovalId, yes = false, noWait = false, publicationId, confirm, onSummary, onAccepted, onPublished, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), pollIntervalMs = 2000, timeoutMs = 30 * 60_000, staleRetries = 1, reportSite = false, waitSite = false, siteTimeoutMs, siteCommit, siteContent, agent = {} } = {}) {
   if (autoPublish !== undefined && command !== "submit") throw new Error("autoPublish applies only to submit.");
   validateAutoPublish(autoPublish);
   // An empty shell variable must not direct an agent grant to a saved login
@@ -862,7 +919,7 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   }
   if (["active-work", "submissions", "principals", "draft-create", "draft-list", "draft-close"].includes(command)) {
     if (!selectedSystem) throw new Error("Provide --system-id or run inside a hosted design system");
-    if (command === "active-work") return host.activeWork(selectedSystem);
+    if (command === "active-work") return host.activeWork(selectedSystem, { brief });
     if (command === "submissions") {
       const { apiVersion, canPublish, rollingPublish, rollingPublishDefault, rollingPublishOverride, submissions } = await host.submissions(selectedSystem);
       // Keep diffs and publication logs out of the CLI and MCP status check.
@@ -967,40 +1024,11 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   }
   if (state.session.status === "closed") throw new Error("This TimDS session is closed; start a new session.");
   if (command === "pull") return applySnapshot(selected, await host.pull(state.session.id), state, provider);
-  const { files, changes } = await sessionChanges(selected, state, note);
+  let { files, changes } = await sessionChanges(selected, state, note);
   if (!dryRun) {
     // Remember what this workspace sends before the base moves past it.
     const touched = [...new Set([...(Array.isArray(state.touched) ? state.touched : []), ...changedPaths(changes)])].slice(-MAX_TOUCHED_PATHS);
     if (touched.length !== (state.touched?.length ?? 0)) { state.touched = touched; await writeState(selected, state); }
-  }
-  async function retryRebased(result) {
-    if (!result.stale || !result.rebasedChanges || staleRetries <= 0) return null;
-    const remote = decodeFiles(result.files), desired = new Map(remote);
-    for (const [name, bytes] of decodeFiles(result.rebasedChanges.changedFiles || [])) desired.set(name, bytes);
-    for (const name of result.rebasedChanges.deletedPaths || []) desired.delete(hostedPath(name));
-    validateLinks(desired);
-    await applySnapshot(selected, { ...result, conflicts: [], files: encodeFiles(desired) }, state, provider, true);
-    await writeState(selected, { apiVersion: HOST_API_VERSION, provider, session: validateSession(result.session), files: result.files });
-    return runHostedCommand(command, { root: selected, note, autoPublish, portalUrl: provider.url, token, fetchImpl, credentialsPath, dryRun, resolve: [], staleRetries: staleRetries - 1 });
-  }
-  if (command === "submit") {
-    const unreleased = await readUnreleasedNotes(selected);
-    if (unreleased !== null && !unreleased.length) {
-      throw new Error("CHANGELOG.md has no note under ## Unreleased. Add one line saying what changed and where, then submit again.");
-    }
-    if (autoPublish !== undefined) changes.autoPublish = autoPublish;
-    if (dryRun) return { apiVersion: HOST_API_VERSION, dryRun: true, ...changes };
-    const result = await host.submit(state.session.id, changes);
-    const retried = await retryRebased(result); if (retried) return retried;
-    if (result.conflicts?.length || result.stale) {
-      await writeState(selected, { ...state, pendingConflicts: { paths: result.conflicts || [], mainRevision: result.mainRevision, session: result.session, files: result.files } });
-      return { ...result, applied: false };
-    }
-    validateSession(result.session);
-    if (result.files) decodeFiles(result.files);
-    await writeState(selected, { apiVersion: HOST_API_VERSION, provider, session: result.session, files: result.files || encodeFiles(files) });
-    const id = result.submission?.publicationId;
-    return id ? { ...result, checkCommand: publicationCheckCommand(hostedCliCommand(), id, provider.url) } : result;
   }
   if (command === "update") {
     const resolvedPaths = typeof resolve === "string" ? [resolve] : resolve;
@@ -1014,16 +1042,56 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
       changes.resolvedPaths = resolvedPaths;
       changes.mainRevision = state.pendingConflicts.mainRevision;
     }
-    const result = await host.update(state.session.id, changes);
-    const retried = await retryRebased(result); if (retried) return retried;
-    if (result.conflicts?.length || result.stale) {
-      for (const conflict of result.conflicts || []) hostedPath(typeof conflict === "string" ? conflict : conflict.path);
-      await writeState(selected, { ...state, pendingConflicts: { paths: result.conflicts || [], mainRevision: result.mainRevision, session: result.session, files: result.files } });
-      return { ...result, applied: false };
+  } else if (command !== "submit") throw new Error(`Unknown hosted command: ${command}`);
+  let result;
+  for (;;) {
+    if (command === "submit") {
+      // Validate the exact snapshot being submitted, including on a retry.
+      // Keep the initial check for an ignored local changelog.
+      const log = files.get(resolveSnapshotPath(files, CHANGELOG_FILE));
+      let unreleased = null;
+      if (log) unreleased = parseChangelog(log.toString("utf8")).unreleased;
+      else if (files.has(CHANGELOG_FILE)) throw new Error("The CHANGELOG.md link target is missing from the session.");
+      else if (!result) unreleased = await readUnreleasedNotes(selected);
+      if (unreleased !== null && !unreleased.length) {
+        throw new Error("CHANGELOG.md has no note under ## Unreleased. Add one line saying what changed and where, then submit again.");
+      }
+      if (autoPublish !== undefined) changes.autoPublish = autoPublish;
+      if (dryRun) return { apiVersion: HOST_API_VERSION, dryRun: true, ...changes };
     }
-    return applySnapshot(selected, result, state, provider, true);
+    result = await host[command](state.session.id, changes);
+    if (result.session && validateSession(result.session).id !== state.session.id) throw new Error("TimDS host returned a different session");
+    if (!result.stale || result.conflicts?.length || !result.rebasedChanges || staleRetries <= 0) break;
+    staleRetries--;
+
+    // Reconstruct only the host's rebase of the original request. Rescanning
+    // the working tree for a retry could submit new, unreviewed edits.
+    const remote = decodeFiles(result.files), desired = new Map(remote);
+    for (const [name, bytes] of decodeFiles(result.rebasedChanges.changedFiles || [])) desired.set(name, bytes);
+    for (const name of result.rebasedChanges.deletedPaths || []) desired.delete(hostedPath(name));
+    changes = changesBetween(remote, desired, validateSession(result.session), note);
+    const applied = await applySnapshot(selected, { ...result, files: encodeFiles(desired) }, state, provider, { sent: files, baseline: result.files });
+    if (!applied.applied) return { ...result, applied: false, localConflicts: applied.localConflicts };
+    if (desired.has("timds.json")) await assertBinaryInstallation(selected);
+    state.session = result.session;
+    state.files = result.files;
+    files = desired;
   }
-  throw new Error(`Unknown hosted command: ${command}`);
+  if (result.conflicts?.length || result.stale) {
+    for (const conflict of result.conflicts || []) hostedPath(typeof conflict === "string" ? conflict : conflict.path);
+    await writeState(selected, { ...state, pendingConflicts: { paths: result.conflicts || [], mainRevision: result.mainRevision, session: result.session, files: result.files } });
+    return { ...result, applied: false };
+  }
+  if (command === "submit" && !result.files) {
+    // A recovered receipt can name a newer fork without returning its files.
+    // Never pair that revision with our old tree, which could revert a peer.
+    if (validateSession(result.session).status === "closed") await writeState(selected, { ...state, session: { ...state.session, status: "closed" } });
+    result = { ...result, applied: false };
+  } else {
+    result = await applySnapshot(selected, result, state, provider, { sent: files });
+  }
+  const id = result.submission?.publicationId;
+  return id ? { ...result, checkCommand: publicationCheckCommand(hostedCliCommand(), id, provider.url) } : result;
 }
 
 /** Public snapshot materializer reused by the read-only draft consumer. */

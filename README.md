@@ -1472,6 +1472,15 @@ npx --yes @dtconcepts/timds@latest check
 npx --yes @dtconcepts/timds@latest submissions
 ```
 
+For parallel edits, check `timds active-work --brief` in the session folder.
+Use separate sessions for independent releases or start one child session
+per contributor with `--draft NAME` for a combined review. Declare paths
+with `start --on` or `claim --on`. Supporting hosts warn about overlaps even
+when agents share a login. A save applies the host's merged snapshot while
+preserving later local edits. If `localConflicts` is present, keep any
+submission receipt and reconcile before continuing. See
+[parallel editing](docs/timds-cloud.md#parallel-editing).
+
 For review, run
 `npx --yes @dtconcepts/timds@latest submit --no-auto-publish --note "Describe the change" --json`.
 For an authorized automatic release, replace `--no-auto-publish` with `--auto-publish`.

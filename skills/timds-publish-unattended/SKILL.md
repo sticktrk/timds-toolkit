@@ -44,6 +44,10 @@ If you already have a submission, check its receipt before doing anything
 else. **A `submission.publicationId` means the host accepted the release.**
 Record both IDs, skip `timds publish` and [check that publication](#check-a-publication)
 when assigned. This applies even if the setting has changed since submission.
+An `applied: false` reply with a submission ID still counts. Check
+`localConflicts` or `localSyncError`, preserve unsent changes and compare
+the folder with the saved session before further editing. Never resubmit
+accepted work to refresh the folder.
 If the reply was lost, [find the publication](#when-the-publication-id-is-lost)
 before trying again.
 
