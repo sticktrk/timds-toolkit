@@ -459,7 +459,9 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   `delete` only for the exact action requested.
 - `timds agent model` and `timds agent effort` show configured choices.
   A value sets an override and `--clear` restores inheritance. Neither
-  schedules a run. A timer wake can use a cheaper model. Check
+  schedules a run. On hosts with Google support, prefix Gemini IDs with
+  `google:`, for example `google:gemini-4-neon`. A timer wake can use
+  a cheaper model. Check
   `wake_ended.data.model` in the JSON log to see which model ran.
 - On supporting hosts, read `wake.spend` and `lastWake.spend` in
   `timds agent status --json`. The estimate includes temporary workers

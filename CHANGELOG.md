@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Explain how to select Gemini models and check [timer routing and temporary
+  workers](docs/timds-cloud.md#timer-models-and-temporary-workers) on TimDS
+  Cloud hosts that support Google.
+
 - Explain how to [trace a delegated task](docs/timds-cloud.md#follow-one-task)
   across agents and recognize an optional wake request when a result returns.
 

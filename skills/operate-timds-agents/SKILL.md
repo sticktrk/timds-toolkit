@@ -695,6 +695,9 @@ suits design work. Change them only when the owner asks.
   `timds agent model` and `timds agent effort` alone print the agent's own
   choice and what is in effect. `--clear` removes only that choice. Check
   `status` for the resulting model and effort.
+- On hosts with Google support, prefix Gemini model IDs with `google:`,
+  for example `google:gemini-4-neon`. Known Gemini reasoning models
+  default to `medium` when no effort is set.
 - Without a species, each cleared choice falls back to the host setting.
   With a species, the agent's model takes priority, followed by its species'
   model and then the host model. The agent's own effort always wins.
@@ -712,6 +715,8 @@ On supporting hosts, `model.effective` is the configuration before timer
 routing. A `time` wake uses Sonnet 5.5 for Fable 5.2 or Opus 5.5, and
 GPT-6.2 Sol for GPT-6.2 Astra. Hosts with GPT-6.3 Astra routing also use
 GPT-6.2 Sol for `gpt-6.3-astra` and `openai:gpt-6.3-astra`.
+On hosts with Google support, a timer for `google:gemini-4-neon` or
+`google:gemini-4-carbon` runs `google:gemini-4-hydrogen`.
 Other models and effort stay unchanged.
 An immediate owner entry takes priority over a timer. A deferred note can
 arrive on a timer. Both `event` and `stream` keep the configured model.
@@ -732,9 +737,11 @@ by default, Haiku 5.5 for simple checks or Opus 5.5 for harder work.
 Opus can use Sonnet or Haiku, and Sonnet can use Haiku. On supporting
 hosts, GPT-6.2 Astra and GPT-6.3 Astra can use GPT-6.2 Sol by default
 or GPT-6 Luna. GPT-6, 6.1 and 6.2 Sol can use only Luna, including
-when a timer routes Astra to Sol.
+when a timer routes Astra to Sol. On hosts with Google support, Gemini
+4 Neon and Carbon can delegate to Gemini 4 Hydrogen. Hydrogen cannot
+delegate, including when it runs on a timer.
 The parent picks from the offered models for each assignment. Workers
-use `medium` on known OpenAI reasoning models and the provider default
+use `medium` on known OpenAI and Google reasoning models and the provider default
 on Claude.
 
 Leave time for the parent to review. By default each worker can use all
