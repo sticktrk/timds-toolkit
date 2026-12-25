@@ -17,12 +17,13 @@ source content.
 writers. Humans direct work and use login, status and history in the CLI or
 Studio. A person or agent with the publisher's right can publish and roll
 back in Studio or with the CLI. Drive hosted sessions with the TimDS CLI
-only. In a hosted workspace with `.timds/session.json`, run session and
-publication commands with `npx --yes @dtconcepts/timds@latest <command>`
-or an up-to-date global `timds`. This applies even when the folder has
-an older npm script. Keep the workspace's pinned `npm run timds -- <command>`
-for its local build and checks. Never change the workspace lockfile just to
-update the hosted client. Below, `timds` stands for whichever applies. The session commands
+only. Keep `npm run timds -- <command>` for a Design System repository's
+local build and checks. A hosted workspace, or any folder without that
+npm script, runs session and publication commands with
+`npx --yes @dtconcepts/timds@latest <command>` or an up-to-date global
+`timds`. This applies even when a folder with `.timds/session.json` has
+an older npm script. Leave the workspace lockfile at its selected build
+version. Below, `timds` stands for whichever applies. The session commands
 are `timds start`, `join`, `pull`, `update`, `submit`, `claim`,
 `active-work`, `submissions`, `whoami`, `systems`, `principals`, `draft create|list|close`,
 and `sessions close`. When the human names a design system you have no id
