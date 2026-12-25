@@ -6,6 +6,7 @@
 #   ./scripts/release.sh 0.2.0        # release an explicit version
 #   ./scripts/release.sh --dry-run    # run every check, change nothing
 #   ./scripts/release.sh --yes        # skip the confirmation prompt
+#   ./scripts/release.sh --yes --test-release-commit  # disposable CI checkout only
 #
 # This script deliberately stops at `gh release create`. Publishing to npm is
 # the job of .github/workflows/release.yml, which authenticates through the
@@ -23,11 +24,13 @@ cd "$(dirname "$0")/.."
 version=""
 dry_run=false
 assume_yes=false
+test_release_commit=false
 
 for arg in "$@"; do
   case "$arg" in
     --dry-run) dry_run=true ;;
     --yes|-y) assume_yes=true ;;
+    --test-release-commit) test_release_commit=true ;;
     -h|--help) sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "Unknown option: ${arg}" >&2; exit 1 ;;
     *)
@@ -41,6 +44,10 @@ for arg in "$@"; do
 done
 
 fail() { echo "error: $*" >&2; exit 1; }
+
+if [ "$test_release_commit" = true ] && { [ "$assume_yes" != true ] || [ "$dry_run" = true ]; }; then
+  fail "--test-release-commit requires --yes in a disposable checkout and cannot be used with --dry-run."
+fi
 
 for tool in git gh node npm; do
   command -v "$tool" >/dev/null 2>&1 || fail "${tool} is required but not installed."
@@ -61,8 +68,8 @@ fi
 tag="v${version}"
 
 # --- Preflight -------------------------------------------------------------
-# Everything below is read-only. The first mutation is `npm version`, well
-# after the last check, so a failure here leaves the tree untouched.
+# Preflight is read-only. Only the disposable Actions checkout creates its
+# local release commit before validation. No ref is pushed until checks pass.
 
 branch="$(git rev-parse --abbrev-ref HEAD)"
 [ "$branch" = "$RELEASE_BRANCH" ] \
@@ -84,6 +91,16 @@ git rev-parse --verify --quiet "refs/tags/${tag}" >/dev/null \
 # rather than letting CI fail after the tag and release are public.
 if npm view "${PACKAGE_NAME}@${version}" version >/dev/null 2>&1; then
   fail "${PACKAGE_NAME}@${version} is already published to npm."
+fi
+
+make_release_commit() {
+  echo "==> Bumping package.json and tagging"
+  npm version "$version" -m "Release TimDS %s" >/dev/null
+}
+
+if [ "$test_release_commit" = true ]; then
+  make_release_commit
+  tested_sha="$(git rev-parse HEAD)"
 fi
 
 echo "==> Running tests"
@@ -117,8 +134,14 @@ fi
 
 # --- Release ---------------------------------------------------------------
 
-echo "==> Bumping package.json and tagging"
-npm version "$version" -m "Release TimDS %s" >/dev/null
+if [ "$test_release_commit" = true ]; then
+  [ -z "$(git status --porcelain)" ] && [ "$(git rev-parse HEAD)" = "$tested_sha" ] &&
+    [ "$(git rev-parse "refs/heads/$RELEASE_BRANCH")" = "$tested_sha" ] &&
+    [ "$(git rev-parse "refs/tags/$tag^{}")" = "$tested_sha" ] ||
+    fail "Release checkout or tag changed during validation."
+else
+  make_release_commit
+fi
 
 # Push the branch and this tag together. If master advances during the tests,
 # neither ref should be published from the stale checkout.

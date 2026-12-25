@@ -54,9 +54,11 @@ changing one, run
 Releases: `npm run release` (or `-- 0.2.0`, `-- --dry-run`; `release.sh`
 also takes `--yes`) bumps, tags `v<version>`, pushes, and creates a GitHub
 Release. `.github/workflows/release.yml` also cuts a release itself on
-`workflow_dispatch` from master (`npm run release -- --yes`; its `dry_run`
-input only probes npm trusted publishing) and publishes to npm via the
-trusted publisher. It then checks the six Apple signing secrets, builds and
+`workflow_dispatch` from master (`npm run release -- --yes --test-release-commit`
+in a disposable checkout). It validates the bumped commit before pushing.
+The trusted publisher checks that exact SHA and runs the full tests itself
+only for an independently created release. The `dry_run` input only probes
+npm trusted publishing. It then checks the six Apple signing secrets, builds and
 verifies both executables through `binary.yml` with signing and notarization
 on macOS, and attaches them with `SHA256SUMS` to the release. Never
 `npm publish` by hand.

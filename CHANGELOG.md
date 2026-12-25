@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- GitHub's manual release workflow tests the exact patch commit once
+  before pushing it. The npm publisher verifies that commit and the package
+  contents so the release is available sooner.
+
 - Hosted editors can [coordinate parallel work](docs/timds-cloud.md#parallel-editing)
   with `active-work --brief` and overlap warnings on `start --on`. Saves
   bring merged changes back into the local folder. Edits made during a

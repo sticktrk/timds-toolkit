@@ -98,6 +98,28 @@ test("release bumps the manifest and lockfile, pushes the exact tag, and creates
   assert.deepEqual(calls.at(-1), ["gh", "release", "create", "v0.1.8", "--verify-tag", "--title", "TimDS 0.1.8", "--generate-notes"]);
 });
 
+test("the disposable checkout validates the exact bumped release before pushing either ref", async (t) => {
+  const f = await fixture(t);
+  const result = f.run(["--yes", "--test-release-commit"]);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const calls = await f.calls();
+  assert.deepEqual(calls.slice(1, 4).map(call => call.slice(0, 3)), [
+    ["npm", "version", "0.1.8"], ["npm", "test"], ["npm", "run", "pack:check"],
+  ]);
+  assert.equal(f.git(["rev-parse", "master"], f.remote), f.git(["rev-parse", "v0.1.8^{}"]));
+  assert.equal(f.git(["rev-parse", "v0.1.8^{}"], f.remote), f.git(["rev-parse", "HEAD"]));
+});
+
+test("failed release commit validation leaves remote master and tags untouched", async (t) => {
+  const f = await fixture(t);
+  const before = f.git(["rev-parse", "HEAD"]);
+  const result = f.run(["--yes", "--test-release-commit"], { RELEASE_TEST_FAIL: "test" });
+  assert.notEqual(result.status, 0);
+  assert.equal(f.git(["rev-parse", "master"], f.remote), before);
+  assert.equal(f.git(["tag", "--list"], f.remote), "");
+  assert.ok(!(await f.calls()).some(([tool]) => tool === "gh"));
+});
+
 for (const mode of ["dry-run", "test", "pack"]) {
   test(`release leaves both repositories unchanged after ${mode}`, async (t) => {
     const f = await fixture(t);
