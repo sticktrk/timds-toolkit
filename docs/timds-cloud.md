@@ -339,8 +339,11 @@ coordinator message cannot set the allowance. With `--later` the policy
 applies at the next admission without requesting an immediate wake.
 
 The system shares the allowance across agents and temporary assignments.
-The budget includes earlier runs started on the same Eastern calendar day,
-resets at midnight in America/New_York and does not carry forward. Pending
+The default reset is midnight in America/New_York. On hosts with a morning
+reset option, add the exact second line `Daily reset: 10:00 America/New_York`
+to the same instruction for 10 AM Eastern. This shifts the accounting day
+and leaves overnight work available. The allowance includes earlier runs
+started since the last reset and does not carry forward. Pending
 work, including client messages, can wait until reset. Check `nextWake`
 in agent status. A call already admitted can exceed the remaining balance.
 Deleted agents, provider pricing differences and outside fees can affect

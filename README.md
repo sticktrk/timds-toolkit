@@ -1560,7 +1560,8 @@ read the shared text.
 
 On hosts with [daily model budgets](docs/timds-cloud.md#daily-model-budget),
 a direct owner standing instruction like `Daily model budget: USD 15` on
-a team manager gives the system one allowance per Eastern calendar day.
+a team manager gives the system one allowance per day. The default reset
+is midnight Eastern. Supporting hosts also offer 10 AM Eastern.
 Pending work waits for the reset once measured usage reaches the limit.
 
 On supporting hosts, the owner can set a [weekly model budget](docs/timds-cloud.md#weekly-model-budget)

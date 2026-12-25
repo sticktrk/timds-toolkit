@@ -879,8 +879,10 @@ Confirm support, the owner's amount and `team.management: true`. Check
 today's spend first. Use a direct owner instruction such as
 `timds agent standing 'Daily model budget: USD 15' --agent lead --system-id ID --later`.
 Use the selected portal. The amount covers the whole team including
-temporary workers and earlier wakes started today. It resets at midnight
-Eastern without rollover. Daily limits supersede weekly guidance. A call
+temporary workers and earlier wakes started since the last reset. It resets
+at midnight Eastern by default, without rollover. On supporting hosts
+use the exact second line `Daily reset: 10:00 America/New_York` to reset
+at 10 AM Eastern. This leaves overnight work available. Daily limits supersede weekly guidance. A call
 already admitted can take spending over the limit. Check `nextWake` for
 budget waits. Incoming requests can also wait. Check existing effects
 before retrying interrupted work. The manager has recent cost summaries
