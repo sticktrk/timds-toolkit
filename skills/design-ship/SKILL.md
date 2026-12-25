@@ -162,6 +162,10 @@ without the Git `--base` option.
   draft itself to choose review or release for its combined changes.
   For a frozen submission, give the designer its ID and the changed-page
   links once its Preview is ready.
+- If `localConflicts` lists edits made during the command, preserve them.
+  Keep any accepted submission or publication ID. When `applied: false`,
+  reconcile the folder with the saved session before further edits. Never
+  submit again just to refresh the folder.
 - If `submission.publicationId` is present, report both IDs and skip manual
   publication. Check the outcome with `timds publication show PUBLICATION_ID`.
   Inside a system agent wake, follow `TOOLS.md` on when to stop. If the

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- GitHub's manual release workflow tests the exact patch commit once
+  before pushing it. The npm publisher verifies that commit and the package
+  contents so the release is available sooner.
+
+- Hosted editors can [coordinate parallel work](docs/timds-cloud.md#parallel-editing)
+  with `active-work --brief` and overlap warnings on `start --on`. Saves
+  bring merged changes back into the local folder. Edits made during a
+  request stay local, including during an automatic retry.
+
 - Workspace site template 16 can [store custom contact answers](docs/emdash.md#contact-forms-and-tracking)
   in D1 by form ID. The stock email, tracking events and webhook keep their
   current fields. Existing sites stay unchanged during toolkit upgrades.

@@ -890,6 +890,7 @@ export function registerHostedSessionTools(server, { root = process.cwd() } = {}
       title: `TimDS session ${command}`,
       description: command === "whoami" ? "Report the signed-in TimDS principal (id, name, type) on this host; a session owner invites that id with timds_join."
         : command === "systems" ? "List every hosted TimDS design system the signed-in principal can see, with its id, name and lifecycle stage when the host supplies it."
+        : command === "active-work" ? "List sessions, drafts, members and path claims. Use brief:true to check for parallel edits without submission histories, diffs or events."
         : command === "submissions" ? "Read rollingPublish, the effective default for submissions to main, plus the host default and system override when available. canPublish describes manual publish rights. Lists current submissions and publication IDs."
         : command === "update" ? "Save changes in the hosted session without publishing. Share the live preview for feedback."
         : command === "submit" ? "Check rollingPublish with timds_submissions first. Set autoPublish false for frozen review or true to request release of the whole eligible session to main. Omit to inherit. Never drop the choice on retry. Submitting into a draft stays in the draft. If submission.publicationId is present, follow checkCommand and skip timds_publish."
@@ -905,6 +906,7 @@ export function registerHostedSessionTools(server, { root = process.cwd() } = {}
         ...(command === "start" ? { systemId: z.string().min(1), note: z.string().max(2000).optional(), on: z.array(z.string().min(1)).optional(), draft: z.string().min(1).optional(), idempotencyKey: z.string().min(1).max(200).optional(), portalUrl: z.string().url().optional() } : {}),
         ...(command === "update" ? { note: z.string().max(2000).optional(), resolve: z.array(z.string().min(1)).optional().describe("PATH keeps local content; PATH#KEY=mine|theirs resolves exactly one key") } : {}),
         ...(["active-work", "submissions", "principals", "draft-create", "draft-list", "draft-close"].includes(command) ? { systemId: z.string().min(1).optional(), portalUrl: z.string().url().optional() } : {}),
+        ...(command === "active-work" ? { brief: z.boolean().optional() } : {}),
         ...(["whoami", "systems"].includes(command) ? { portalUrl: z.string().url().optional() } : {}),
         ...(command === "claim" ? { patterns: z.array(z.string().min(1)).min(1), note: z.string().max(2000).optional() } : {}),
         ...(command === "join" ? { sessionId: z.string().min(1), principalId: z.string().min(1).optional(), portalUrl: z.string().url().optional() } : {}),

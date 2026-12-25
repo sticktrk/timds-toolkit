@@ -74,6 +74,10 @@ export interface HostedChangeResult extends HostResponse {
   mainRevision?: string;
   stale?: boolean;
   applied?: boolean;
+  /** Paths edited locally while the host processed the request. A returned submission still stands. */
+  localConflicts?: string[];
+  /** An accepted save could not be fully applied to the local folder. */
+  localSyncError?: string;
 }
 
 export interface HostPrincipal {
@@ -310,7 +314,7 @@ export interface HostProvider {
   releaseSource(id: string, version?: string): Promise<HostResponse & { parent: { systemId: string; sourceId: string; version: string; commit: string }; files: HostedFile[] }>;
   principals(id: string): Promise<HostResponse & { principals: HostPrincipal[] }>;
   rollback(id: string, input: { version: string; dryRun?: boolean; expectedCurrentVersionId?: string }): Promise<HostResponse>;
-  activeWork(id: string): Promise<HostResponse>;
+  activeWork(id: string, options?: { brief?: boolean }): Promise<HostResponse>;
   submissions(id: string): Promise<CurrentSubmissions>;
   claim(id: string, input: { patterns: string[]; note?: string }): Promise<HostResponse>;
   join(id: string, input?: { principalId?: string }): Promise<HostResponse & { session?: HostedSession; files?: HostedFile[] }>;
@@ -404,6 +408,8 @@ export interface HostedCommandOptions {
   autoPublish?: boolean;
   on?: string | string[];
   patterns?: string[];
+  /** Active work only. Omit submission histories, diffs and event logs. */
+  brief?: boolean;
   draft?: string;
   name?: string;
   from?: string;

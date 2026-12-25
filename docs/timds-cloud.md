@@ -127,6 +127,11 @@ kit is published. To publish a finished kit from a manual session, use
 Older hosts show **Stage unavailable**. Use
 `timds systems --json` to read the host's `stage` field (`concept` or
 `design-system`) across the whole list in one request.
+For hosted commands inside an existing session use a current global CLI
+or `npx --yes @dtconcepts/timds@latest`. The workspace's npm script may
+still select an older toolkit. Keep that version for local build checks
+until the system upgrades. Leave its manifest and lockfile intact.
+
 After the initial installation, session commands, hosted `submit` and
 `publish`, and the `publication`, `site`, `agent` and `stream` commands
 refresh installed skills on success. Help, dry runs and failed commands skip
@@ -1580,11 +1585,46 @@ operation's receipt without duplicating its changes. CLI and MCP share this
 behavior. Key conflicts, stale revisions, publication conflicts, and other
 commands are not transport retries; they retain their normal resolution flow.
 
-A session started alone needs no claim and no update: `submit` sends the
-work. Claims and updates are for a shared session (a joined one, a draft, or
-one with a second member), where `active-work` shows who is editing what,
-`claim` says which paths are whose, and `update` sends work in progress to
-the other members and to the session's hosted copy.
+### Parallel editing
+
+Run `timds active-work --brief --system-id example/core --json` before
+choosing a session. Inside a workspace, omit `--system-id`. The MCP
+equivalent is `timds_active_work` with `brief: true`. Both show sessions,
+drafts, members, claims and review state, including runner and queue status
+when available. The client asks the host to skip submission history and
+leaves out diffs and event logs even on older hosts. Omit `--brief` when
+looking for a lost publication receipt.
+
+| Goal | How to work |
+| --- | --- |
+| Release independent changes | Give each task its own session and empty folder. Each can submit while the other is editing. |
+| Review several changes together | Create one named draft. Start a separate session with `--draft NAME` for each part. Submit into the draft, then check its combined contents before submitting the draft itself. |
+| Continue the same task | Join the specified session in a fresh folder. All members share one revision and one review candidate. |
+
+Declare paths early, even when agents use the same sign-in.
+
+```sh
+timds start example/core --root ./guide --on 'site/src/website/pages/guide.html,site/src/layouts/Page.astro' --note 'Add a guide and link it from the header'
+cd guide
+timds active-work --brief --json
+```
+
+On supporting hosts, `start --on` and `claim --on` report `overlaps` across
+sessions under the same login. Plain `start` warns when overlaps are present.
+Check the session IDs, patterns and notes. Coordinate shared sections and
+continue independent work. Claims last up to 24 hours. Supporting hosts
+release a designer Request's claims when it finishes. If an older claim
+remains, check the runner and submission before waiting. Repeat `claim`
+with your complete current list to replace it. With an older CLI, use
+`active-work` without `--brief`.
+
+Use `update --note INTENT` to share a coherent edit or reconcile it with
+the latest target before checking. `pull` reads the session's saved copy.
+Unsent edits stay local. `submit` also sends changes directly. Supporting
+hosts combine clean edits to separate lines of many source files and
+different page routes in `design.json`. Review the merged files and rerun
+checks when a shared layout, route or dependency changed. Competing edits
+can still need a decision, including at publication if the target moved.
 
 ### Where the work is looked at
 
@@ -1621,8 +1661,8 @@ server writes under the user's temporary directory, trusted only while that
 process is alive and its address answers with the record's token, so another
 workspace's server on the same port is never named.
 
-Claims are advisory: overlapping work is visible, never blocked. A claim
-lapses 24 hours after it is written, whatever the state of its session.
+Claims are advisory. Overlap never blocks a write. Each claim expires
+within 24 hours, independently of its session.
 `status` and `active-work` expose members, claims, submissions and live URLs. With write
 scope and write access to the system you may join an open session yourself
 with `join`, attaching to the same fork. An owner or publisher
@@ -1652,11 +1692,26 @@ publication path.
 Each change set carries `baseRevision` and `lastUpdateHash`. A stale shared
 fork response preserves the agent’s changes and returns current files,
 `stale:true`, and key conflicts. When the host returns `rebasedChanges`, the
-client adopts the current baseline, reapplies that patch and retries once.
-Further changes require another explicit call. Conflicts have
+client applies the patch and retries only that rebased work once. New
+edits made while waiting stay local. Further changes require another
+explicit call. Conflicts have
 `{path,key?,base,mine,theirs}`. `update --resolve PATH` retains the local file;
 `--resolve PATH#KEY=mine|theirs` resolves only that key. The host verifies
 `mainRevision` so a resolution cannot silently overwrite newer work.
+
+After a successful `update` or `submit`, the client applies the returned
+snapshot to the workspace and records it as the base of the next edit.
+If local work changed the same file while the request was in flight,
+`localConflicts` lists the affected paths and `applied: false` means the
+folder and baseline were preserved. A stale response with this flag stops
+before retry. A `localSyncError` means a filesystem problem interrupted
+the local refresh. Inspect the folder for partial changes. A successful
+host save or submission still counts. Keep its
+receipt, including any publication ID. A replay can also return a receipt
+without files and `applied: false`. For an open session, preserve unsent
+edits, pull and reconcile before sending more work. For a closed one, carry
+only the remaining edits to a fresh session. Never repeat an accepted
+submission just to refresh the folder.
 
 Hosted `submit` freezes a submission and preview and can [queue a
 release](#hosted-publication-and-session-recovery). For manual publication,

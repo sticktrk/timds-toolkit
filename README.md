@@ -1360,9 +1360,13 @@ To release the latest `master` from GitHub, open
 [Actions → Publish TimDS package and executables](https://github.com/sticktrk/timds-toolkit/actions/workflows/release.yml),
 click **Run workflow**, leave the branch set to **master**, and click **Run workflow**
 again. No version input is needed: the workflow checks out the latest `master`,
-runs the checks above, bumps the patch version in `package.json` and the lockfile,
-pushes the release commit and matching tag, creates a GitHub Release with generated
-notes, and publishes to npm. After npm publishes successfully, `binary.yml`
+bumps the patch version and creates the release commit and tag in its disposable
+checkout. It runs the checks above on that exact commit before pushing either
+ref and creating the GitHub Release. The trusted publisher checks out the
+tested commit by SHA, verifies its identity, package contents and version,
+and publishes to npm. Releases created independently run the full validation
+in the publisher. Consumers can pin the npm package as soon as it appears.
+After npm publishes successfully, `binary.yml`
 builds and verifies the native macOS arm64 and Linux x64 executables, including
 signing and notarizing the macOS build. The release workflow uploads the
 executables to the public download host and attaches them with their
@@ -1471,6 +1475,15 @@ npx --yes @dtconcepts/timds@latest check
 # Check what submitting to main without a flag would do.
 npx --yes @dtconcepts/timds@latest submissions
 ```
+
+For parallel edits, check `timds active-work --brief` in the session folder.
+Use separate sessions for independent releases or start one child session
+per contributor with `--draft NAME` for a combined review. Declare paths
+with `start --on` or `claim --on`. Supporting hosts warn about overlaps even
+when agents share a login. A save applies the host's merged snapshot while
+preserving later local edits. If `localConflicts` is present, keep any
+submission receipt and reconcile before continuing. See
+[parallel editing](docs/timds-cloud.md#parallel-editing).
 
 For review, run
 `npx --yes @dtconcepts/timds@latest submit --no-auto-publish --note "Describe the change" --json`.
