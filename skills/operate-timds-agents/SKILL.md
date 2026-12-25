@@ -996,8 +996,9 @@ When `hasMore`, continue from the last returned event's `seq`.
   at least 20 seconds from the first pending notice and five minutes from
   the preceding wake start.
 - Each webmaster agent receives private messages and results from its
-  partner and any connected lead. Both directions request a wake. Keep client
-  feedback out of shared events and publication notes.
+  partner and any connected lead. The pair's posts and all task results
+  on these private connections request a wake. A lead can leave a message
+  for later. Keep client feedback out of shared events and publication notes.
 - Other agents see submission, publication, rollback and site outcomes. A matching
   rule such as `wake host.publication.*` wakes a watcher for another
   principal's work. The initiating agent's own outcome never wakes it.
@@ -1007,6 +1008,16 @@ When `hasMore`, continue from the last returned event's `seq`.
   recipient in 24 hours. Other agents can collect these messages too,
   except a client manager's or paired editor's messages and task results.
   Only the recipient and owner read those on the stream.
-  If the recipient takes it on as a task linked by `refs.streamSeq`, closing
-  that task returns an outcome with `data.refs.streamSeq` to the sender at
-  its next wake. Check both logs and the stream before reporting delivery.
+- With `timds agent log --json`, match `post.refs.taskSeq` to the sender's
+  task when present. In the addressed agent's log, look for a task with
+  `data.from` equal to the sender's key and `data.senderLogSeq` equal to
+  the post's `seq`. Follow its local task number to the closure. A returned
+  outcome has `data.refs.streamSeq` matching that task's `refs.streamSeq`.
+  Check both logs and the stream before reporting delivery. Leave missing
+  links unknown, even if one wake paid for related work.
+- On supporting hosts, `data.wakeOnResult: true` on the post requests a
+  sender wake when the recipient closes the linked task. The sender can
+  read other ordinary results at its next wake. The result's `data.wake`
+  alone cannot tell you whether a return wake was requested. Check the
+  original task, the sender's actual wake history, budgets and pause or
+  hold state. A request guarantees neither acceptance nor a reply.

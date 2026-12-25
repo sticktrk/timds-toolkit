@@ -303,6 +303,14 @@ and add `timds:write` for writes.
    `dropped` or `withdrawn`. Check the body for results. A successful wake
    may leave a task open. If it queued a publication,
    [verify the release separately](#hosted-publication-and-session-recovery).
+4. For delegated work on a supporting host, look for a `post` with
+   `refs.taskSeq: 14` in that agent's log. Use `data.to` to select the
+   recipient on the same system. A task there with `data.from` matching
+   the sender's key and `data.senderLogSeq` matching the post's `seq`
+   shows acceptance. Follow that task's own number to its closure. A
+   result leaves the original task open until the sender or owner closes
+   it. If a link is missing, leave it unknown. One wake can handle several
+   tasks, and its cost can be attributed to a different one.
 
 | Observation in `status --json` | What to check |
 | --- | --- |
@@ -1514,11 +1522,26 @@ whose data line names `to` and `wake`. The host keeps the sender key `agent`
 for these messages, so `add agent` is refused. A wake request is subject
 to the recipient's pause, hold and rate limits. If a peer opens a task
 linked to the message's stream sequence, closing that task sends the outcome
-back with `data.refs.streamSeq` for the original sender's next wake.
+back with `data.refs.streamSeq`. When present, `data.refs.senderLogSeq`
+identifies the originating post. The sender's own task number stays
+private to its log and wake.
+
+On [supporting hosts](https://github.com/sticktrk/timds-host/pull/365),
+a sender can [link a task](#follow-one-task) and
+request a wake when the peer closes the task it accepted. Check the
+original post in `timds agent log --json` for `data.wakeOnResult: true`.
+The post's `data.wake` concerns only the recipient. Outside a website
+pair, the result keeps `data.wake: false` even when the sender requested
+a separate notification. A wake can be delayed by a budget, pause, hold
+or rate limit. Without a return request, the sender reads an ordinary
+result at its next wake. A peer can decline to take the work, so arrange
+a follow-up if a decision is time-sensitive.
+
 Each member of the [webmaster pair](#website-only-webmaster) receives
 only private messages and results from its partner and any connected lead.
-Each exchange is private to its participants and the owner. Both directions
-request a wake. Shared host facts and outside events
+Each exchange is private to its participants and the owner. Posts from the
+pair and task results on these private connections request a wake. A lead
+can leave a message for later. Shared host facts and outside events
 stay out of this conversation.
 `--json` prints the host's answer. A host with the feature off
 answers as it does for `agent`, and one without the stream routes "This host

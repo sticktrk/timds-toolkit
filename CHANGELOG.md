@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Explain how to [trace a delegated task](docs/timds-cloud.md#follow-one-task)
+  across agents and recognize an optional wake request when a result returns.
+
 - Explain the optional 10 AM Eastern reset for daily team budgets.
 
 - Document [daily model budgets](docs/timds-cloud.md#daily-model-budget)
