@@ -14,8 +14,9 @@ these owner commands.
 For an existing agent, start with `status --json` and the recent log. For
 new work, decide with the owner's request whether success means a review,
 a submission, an accepted publication or a verified live release. An ordinary
-agent can publish and roll back its own system. A client manager has read-only
-access. If status includes `webmaster`, follow [the website procedure](#operate-a-website-only-webmaster)
+agent can publish and roll back its own system. A client manager has
+read-only access to the system. If status includes `webmaster`, follow
+[the website procedure](#operate-a-website-only-webmaster)
 instead of the ordinary editing, team, tool and release instructions.
 Before an ordinary agent's first resume, check `agent tools --json` for Executor access
 that may come with the assigned species.
@@ -167,8 +168,8 @@ An owner can connect a separate company lead to direct site changes.
    Website rules take priority over inherited routines, including fixed
    sections. Check each agent's model, effort and `lastWake.treeVersion`
    after a wake. Neither member has team controls, contact totals, outside
-   subscriptions, gateway or app tools. Only the manager can receive a
-   separate read-only Search Console grant.
+   subscriptions, gateway or app tools. Check each member's individual
+   [Studio Connections](#studio-connections) grants separately.
    Wait for `editor.ready` in the system's webmaster status. Leave a
    new manager paused until the client joins.
 
@@ -257,8 +258,8 @@ On supporting hosts the lead's `AGENT.md` lists the editor as webmaster.
 The lead sends it one private request per change with the page, desired
 result and source. This works before a client joins or during a manager
 pause. The editor links a task, follows `TOOLS.md` and can publish a site
-or CMS change without asking the client. No rollback, media upload or
-outside tools. Check for the verified result and have the lead inspect
+or CMS change without asking the client. No rollback or media upload.
+Check for the verified result and have the lead inspect
 the live pages. Send defects back to the editor. Avoid duplicate edits.
 Without a listed webmaster the lead can make its own authorized changes.
 
@@ -344,9 +345,8 @@ Leave the manager paused until the client joins. Existing standalone
 connections continue, but new standalone invites are disabled.
 
 A legacy standalone manager reads the system and talks to its
-agents. It cannot publish, edit or use the gateway or app tools. Its only
-possible outside tool is a read-only Search Console query for the selected
-property, granted to that manager individually. Its charter comes
+agents. It cannot publish, edit or use the gateway or app tools. Check its
+individual [Studio Connections](#studio-connections) grants. Its charter comes
 from the host unless the owner overrides it or it has a species (see
 above). Read the host default with
 `timds agent settings`. Check `charter.source` in `status --json` for
@@ -504,6 +504,26 @@ unusable and the grant active at its issuer.
 - `timds agent key remove NAME` removes the key from the host. `agent tools`
   then no longer lists it among the key names, and every server entry that
   still names it stops working until the key is set again.
+
+## Studio Connections
+
+On supporting hosts the owner can grant any active agent access to Google
+Search Console, Google Ads or Facebook Ads on the selected Design System.
+Client managers and website editors can use only these outside services.
+Their website roles and review rules stay in effect.
+
+- Match the Design System, property or ad account, agent and access
+  level to the owner's instructions. Each service needs an explicit
+  grant for each agent. Use Studio Connections for grants and revocation.
+  Keep provider credentials out of chat and agent keys.
+- Search Console is read-only. Ad grants default to read-only for reports
+  and ad listings. **Management** can activate or pause campaigns and ads
+  and change daily campaign budgets. It can incur real charges without
+  further approval. Use it only when the owner requests that access.
+- Check `timds agent tool list SERVER --agent KEY` with the same host and
+  system. Use `search-console`, `google-ads` or `facebook-ads` for SERVER.
+  Owner calls can change live accounts even while an agent is paused.
+  Verify access with an authorized read.
 
 ## Connect company tools
 

@@ -78,13 +78,12 @@ ${AGENT_USAGE}
 
   create --role client stages one paused, read-only manager for a website
   pair on a system that already has an agent. Its key defaults to client.
-  Before assignment only its charter, model and effort can be set. Assign
+  Before assignment you can set its charter, model and effort. Assign
   the pair before inviting, and leave the manager paused until the client
   joins. Standalone invites are disabled. Existing connections continue.
-  A manager can use only an individually granted read-only Search Console
-  query as an outside tool. On supporting hosts, every client
-  manager automatically inherits client-manager when the active tree
-  includes it, even before pairing. You cannot clear or switch that species.
+  On supporting hosts, every client manager automatically inherits
+  client-manager when the active tree includes it, even before pairing.
+  You cannot clear or switch that species.
   Pass --agent KEY explicitly for this role. list and inbox count owner
   questions only. status shows who should answer each question.
   For an external Messages relay, use --as client on note and answer
@@ -229,6 +228,12 @@ ${AGENT_USAGE}
   entries and key names. servers replaces its entire list with a JSON array.
   key set reads a hidden value or a pipe. tool call accepts a JSON arguments
   object (default {}). Its result is data from the outside service.
+
+  On supporting hosts, owners can grant any agent, including a client
+  manager or website editor, access to Google Search Console, Google Ads
+  or Facebook Ads in Studio Connections. Each service needs a separate
+  grant for each agent. Search Console is read-only. Ad grants default to
+  read-only. Management can incur charges without further approval.
 
   company connect installs a direct server named company with just call,
   or rotates its key at the same public HTTPS URL. Use the hidden prompt

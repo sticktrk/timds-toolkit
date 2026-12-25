@@ -1566,8 +1566,7 @@ Check `status` for questions and delivery. For an external relay use `note` or `
 with `--as client` for the client's words and `note --as client --ask SEQ`
 for a late reply. After delivery, `timds agent sent MESSAGE_SEQ --agent KEY`
 records a receipt without sending a message or waking the manager. Client
-messages and receipts never clear a failure hold. A manager's only possible
-outside tool is an individually granted read-only Search Console query.
+messages and receipts never clear a failure hold.
 On supporting hosts, `--agent` also accepts the permanent `handle` from
 `timds agent list --json`. `timds agent settings` shows the ordinary manager's default charter.
 
@@ -1607,8 +1606,16 @@ the named address without pairing. Replies go
 only to that sender. Only the linked client can approve changes in Messages.
 
 Use `timds agent fleet` for up to 200 agents by default, 500 with
-`--limit 500`. Check `incomplete` and `hasMore` for gaps. Manage one agent's
-outside connections with `timds agent tools`, `servers` and `key set|remove`.
+`--limit 500`. Check `incomplete` and `hasMore` for gaps.
+
+On supporting hosts, owners use [Studio Connections](docs/timds-cloud.md#studio-connections)
+to grant Google Search Console, Google Ads or Facebook Ads access to any
+agent, including client managers and website editors. Each agent needs
+its own grant for each service. Search Console is read-only. Ad grants
+default to read-only, and enabling management can incur real charges.
+
+Manage an ordinary agent's other outside servers with `timds agent tools`,
+`servers` and `key set|remove`.
 With toolkit 0.1.539 or later on a supporting host,
 `timds agent company connect --url URL --agent KEY` adds a
 [company server](docs/timds-cloud.md#company-tools) and its grant together.

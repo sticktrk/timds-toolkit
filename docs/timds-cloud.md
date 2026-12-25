@@ -270,8 +270,8 @@ timds draft close spring-refresh
 
 A system agent works in runs called wakes. Each agent has a private log.
 Ordinary agents can act on their own Design System, including publishing.
-A [client manager](#client-managers) has read-only access. A
-[website editor](#website-only-webmaster) follows the client's exact review
+A [client manager](#client-managers) has read-only access to the system.
+A [website editor](#website-only-webmaster) follows the client's exact review
 process or publishes for a [connected lead](#connect-a-lead).
 Host administrators operate agents. A charter describes the work and leaves
 the agent's permissions intact. An agent can also inherit shared
@@ -549,6 +549,32 @@ Preserve trailing slashes. Missing attribution cannot match a landing filter.
 Count saved submissions separately from webhook deliveries. The permission
 provides neither contact details nor delivery controls.
 
+### Studio Connections
+
+On supporting hosts, the owner can grant access to any active agent on
+the selected Design System, including a [client manager](#client-managers)
+or [website editor](#website-only-webmaster). Connecting a service gives
+no agent access automatically. Choose each agent and service separately
+in Studio Connections.
+
+- **Google Search Console** (`search-console`) allows read-only queries
+  about search performance on the selected property.
+- **Google Ads** (`google-ads`) and **Facebook Ads** (`facebook-ads`)
+  default to **Read only** for a new grant. This covers performance and
+  spend reports and ad listings for the selected account. **Management**
+  also lets the agent pause or activate campaigns and ads and change daily
+  campaign budgets. **These changes can spend real money without further approval.**
+
+Use `timds agent tool list SERVER --agent KEY --system-id ID` to check the
+tools available through a grant. An owner can call them even while the
+agent is paused. Revoke access in Studio Connections. Replacing or
+disconnecting a service clears its grants for that Design System.
+
+A grant leaves each agent's Design System permissions and website review
+rules unchanged. These three services are the only outside servers available
+to client managers and designated website editors. They still cannot use
+the [company server](#company-tools) or the shared tool gateway.
+
 ### Company tools
 
 With toolkit 0.1.539 or later and a host with the
@@ -752,7 +778,7 @@ is retried on its own with a growing delay and never holds the agent.
 An administrator can stage one read-only manager on a system that already
 has an agent. A new manager requires a [website-only webmaster](#website-only-webmaster)
 assignment before it can invite a client or start work. Before assignment,
-only a personal charter, model and effort can be set. Leave the manager
+you can set a personal charter, model and effort. Leave the manager
 paused until the client joins. Only the host handles email, including
 client events and receipts. The external relay handles Messages.
 
@@ -770,12 +796,10 @@ The pair has separate charters and peer rules.
 
 A legacy standalone manager can read the Design System and communicate
 with its agents. It cannot edit, publish or use gateway or app tools.
-On supporting hosts a manager’s only outside tool is a read-only Search
-Console query for the selected property. Each manager needs its own
-grant. The website editor is ineligible. Read the default charter with
-`timds agent settings`
-or `settings.clientCharter.effective` in its JSON output. A charter
-written on the manager takes precedence. A manager with a
+Standalone and paired managers can receive individual grants through
+[Studio Connections](#studio-connections). Read the default charter with
+`timds agent settings` or `settings.clientCharter.effective` in its JSON
+output. A charter written on the manager takes precedence. A manager with a
 [species](#agent-family-tree) gets its inherited sections instead of the
 default. Check `charter.source` in
 `status --json` for `default` or `own`. If `hostSettingsUnavailable` is
@@ -967,7 +991,8 @@ paused. The lead decides what needs to change and checks the result.
    It can change `site/` and add a release note to `CHANGELOG.md` in its
    own main session or update CMS entries without client approval. One
    change can cover new pages, templates and structured data. The editor
-   cannot roll back, upload media or use outside tools.
+   cannot roll back or upload media. Access to [outside services](#studio-connections)
+   requires a separate owner grant.
 3. The host checks the release and fetches the public pages. The editor
    checks the content and returns the result to the lead. No message goes to
    the client. The lead reviews the live pages and sends corrections back
@@ -1102,7 +1127,8 @@ client contact the manager uses a tell or a client question. The pair's
 addressed messages and results request wakes in both directions, subject to
 pauses, holds and rate limits. Only the pair and authorized owner can follow
 that exchange. Neither agent gets team controls, contact totals, outside
-subscriptions, servers, gateway or app tools.
+subscriptions, gateway or app tools. Each can use the services the owner
+grants it through [Studio Connections](#studio-connections).
 
 When the editor needs a fact, the manager links a task to the editor's
 `streamSeq` and opens a same-label client question in the same wake.
