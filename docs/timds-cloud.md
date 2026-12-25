@@ -468,11 +468,17 @@ configured model. A deferred note can reach the agent on a timer.
 Read `wake.model` once selected. After the wake, check
 `wake_ended.data.model` or, when a receipt is available, `lastWake.model`.
 
+On hosts that support Google, use the `google:` prefix for Gemini models,
+for example `google:gemini-4-neon`. Confirm the host supports both the
+configured model and the model used for timers and assignments.
+
 | Model | Timer uses | Worker choices when this model runs, default first |
 | --- | --- | --- |
 | `anthropic:claude-fable-5-2` | Sonnet 5.5 | Sonnet 5.5, Haiku 5.5, Opus 5.5 |
 | `anthropic:claude-opus-5-5` | Sonnet 5.5 | Sonnet 5.5, Haiku 5.5 |
 | `anthropic:claude-sonnet-5-5` | Same model | Haiku 5.5 |
+| `google:gemini-4-neon`, `google:gemini-4-carbon` | Gemini 4 Hydrogen | Gemini 4 Hydrogen |
+| `google:gemini-4-hydrogen` | Same model | None |
 | `gpt-6.2-astra`, `gpt-6.3-astra` | GPT-6.2 Sol | GPT-6.2 Sol, GPT-6 Luna |
 | `gpt-6-sol`, `gpt-6.1-sol`, `gpt-6.2-sol` | Same model | GPT-6 Luna |
 | Other models | Same model | None |
@@ -481,11 +487,12 @@ The OpenAI names also accept an `openai:` prefix. Apply the timer column
 first. On hosts with GPT-6.3 Astra routing, a timer for
 `openai:gpt-6.3-astra` runs `openai:gpt-6.2-sol`, so the only worker
 choice on that wake is GPT-6 Luna. A Fable agent on a timer runs
-Sonnet, so it can use Haiku.
+Sonnet, so it can use Haiku. A Neon or Carbon agent on a timer runs
+Hydrogen, so it cannot delegate during that wake.
 The agent chooses an offered model for each `delegate` assignment
 (`inspect`, `edit`, `verify` or `summarize`) or accepts the default.
 The worker starts with fresh context and no effort override. On these
-hosts the default is `medium` for known OpenAI reasoning models and the
+hosts the default is `medium` for known OpenAI and Google reasoning models and the
 provider default for Claude.
 
 Up to four workers run one at a time during a wake. The parent waits,
@@ -1327,7 +1334,9 @@ for example `Model: gpt-example (this agent's own,
 #12 2026-12-01T12:00:00.000Z)`, `Model: gpt-example (host default)` or
 `Effort: CLI default`, which means the host has no explicit effort for
 this agent. On hosts with timer routing this selects `medium` for known
-OpenAI reasoning models and the provider default for Claude. On a host with the agent family tree the
+OpenAI reasoning models and the provider default for Claude. Hosts with
+Google support also use `medium` for known Gemini reasoning models.
+On a host with the agent family tree the
 source can also be the agent's species, and a `Species:` line gives the line of
 species from the root and the tree version, or says the species could not
 be read. A `Last wake ran with` line then gives the tree version that wake
