@@ -1366,6 +1366,11 @@ ref and creating the GitHub Release. The trusted publisher checks out the
 tested commit by SHA, verifies its identity, package contents and version,
 and publishes to npm. Releases created independently run the full validation
 in the publisher. Consumers can pin the npm package as soon as it appears.
+While the registry download propagates, the workflow also offers a
+[verified copy of the published tarball](docs/release-metadata.md#published-npm-tarball)
+as an Actions artifact. If that copy is unavailable, wait for the registry
+download. Never rerun publication to recover the artifact.
+
 After npm publishes successfully, `binary.yml`
 builds and verifies the native macOS arm64 and Linux x64 executables, including
 signing and notarizing the macOS build. The release workflow uploads the
