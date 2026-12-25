@@ -41,7 +41,10 @@ its HTML and reads the system's stylesheets and tokens directly.
   that address (`src/forms/contact.ts` for `/contact`) that exports a `POST`
   function.
   `DESIGN_SYSTEM.md`, "Forms", has the steps. Never add a handler that
-  pretends to deliver what it does not.
+  pretends to deliver what it does not. For a marked `POST /contact` form
+  use a stable `data-timds-contact-id`. Register private text answers in
+  `src/lib/contact/config.ts` under `answersByForm` and check the selected
+  delivery mode before launch. Follow `docs/emdash-handover.md`.
 - The `timds-consume-design-system` and `timds-update-design-system` skills
   in the repository root's `.agents/skills/` walk through a design change
   and the article routes the system does not style yet.

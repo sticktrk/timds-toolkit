@@ -64,7 +64,14 @@ says it is not connected yet. A POST to the address answers 405, so nothing
 is taken in and dropped. Forms that read with GET (a search box) and forms
 that post to another origin are left as the design wrote them.
 
-To wire a form up:
+For a contact form, use the shared handler in `src/forms/contact.ts`.
+Set `data-timds-contact`, a stable `data-timds-contact-id` and
+`action="/contact"` with `method="post"`. The page owns the markup.
+Declare custom text fields in `src/lib/contact/config.ts` under
+`answersByForm`. See [contact setup](docs/emdash-handover.md#contact-forms-and-browser-tags)
+for the fields, delivery modes and database migration.
+
+For other workflows, wire a custom handler as follows.
 
 1. Find the address it posts to: its `action` (`/contact`), or the page's
    own address when it has none.

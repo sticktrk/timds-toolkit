@@ -41,7 +41,8 @@ test("marked contact forms preserve consent and share site-owned provider queues
       response.writeHead(200, { "Content-Type": "text/html", "Content-Security-Policy": "script-src 'self' 'unsafe-inline'; connect-src 'self'" }).end(`
         ${existing}
         <div data-timds-tracking='${JSON.stringify(tags)}' data-timds-attribution="true" data-timds-consent-required="${searchParams.has("required")}"></div>
-        <form method="post" action="/contact" data-timds-contact>
+        <form method="post" action="/contact" data-timds-contact data-timds-contact-id="estimate.v1">
+          <input name="service" value="Repair">
           <input name="name" value="Example"><input name="email" value="visitor@example.com">
           <input name="analytics_consent" value="yes"><input name="marketing_consent" value="no">
         </form><script type="module" src="/timds-contact.js"></script>`);
@@ -137,9 +138,17 @@ test("marked contact forms preserve consent and share site-owned provider queues
     const retry = submissions.at(-1);
     assert.equal(retry.get("submission_id"), first.get("submission_id"));
     assert.equal(retry.get("analytics_consent"), "yes");
+    assert.equal(retry.get("form_id"), "estimate.v1");
+    assert.equal(retry.get("service"), "Repair");
+    await page.evaluate(() => { document.querySelector("[name=service]").value = "Installation"; });
+    failNext = true;
+    assert.equal(await submit(), false);
+    const edited = submissions.at(-1);
+    assert.equal(edited.get("service"), "Installation");
+    assert.notEqual(edited.get("submission_id"), first.get("submission_id"));
     await page.evaluate(() => { document.querySelector("[name=analytics_consent]").value = "no"; });
     assert.equal(await submit(), true);
-    assert.notEqual(submissions.at(-1).get("submission_id"), first.get("submission_id"));
+    assert.notEqual(submissions.at(-1).get("submission_id"), edited.get("submission_id"));
     assert.equal(submissions.at(-1).get("analytics_consent"), "no");
   } finally {
     await browser.close({ silent: true });

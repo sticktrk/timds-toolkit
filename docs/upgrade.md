@@ -200,6 +200,16 @@ Review the plan without `--apply` first. The explicit migration preserves
 the site's template number, handles its own recorded guidance and never
 installs dependencies or changes EmDash data.
 
+Template 16 adds [private answers for contact forms](emdash.md#contact-forms-and-tracking).
+For an existing site on tracking contract 2 with site-owned pages, review
+and port the changes to `src/lib/contact/{config,handler,runtime}.ts`,
+`src/integrations/design-system.mjs` and `migrations/0002_timds_contact_answers.sql`
+together. Preserve custom handlers and the site's existing registration,
+consent and delivery settings. Apply the new migration before serving any
+opted-in forms. Deploy each form's markup and registration together. Leave
+the answers table in place during code rollback. Earlier schemas need a
+separate database plan before adopting the tracking contract.
+
 The managed editing skill can bring updated
 [page ownership guidance](emdash.md#where-to-edit-a-page) to existing
 workspaces. Older scaffold notes may describe every page as a design.

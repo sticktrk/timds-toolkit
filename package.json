@@ -9,7 +9,7 @@
   },
   "appWorkspaceContract": 1,
   "emdashTemplate": {
-    "version": 15,
+    "version": 16,
     "history": [
       {
         "version": 1,
@@ -109,6 +109,12 @@
         "version": 15,
         "changes": [
           "Workspace sites own their pages, layout and design.json in site/src/website/. They still read shared tokens, stylesheets, scripts and assets from the Design System. Existing sites need an explicit migration."
+        ]
+      },
+      {
+        "version": 16,
+        "changes": [
+          "Allows workspace contact forms to declare extra text answers by form ID. A separate D1 migration stores them with the receipt while tracking, delivery and webhook formats stay unchanged."
         ]
       }
     ]
