@@ -698,7 +698,7 @@ must be captured from the original configuration. A hosted discovery integration
 must acknowledge the installed template, workspace, sections, composition and
 tracking capabilities, through
 `api.acknowledgeHostedSections({ template: 7, workspace: 3, sections: 2, composition: 1, tracking: 2 })`
-before configuration resolves. Templates 8 through 15 use template 7's
+before configuration resolves. Templates 8 through 16 use template 7's
 capabilities, so their integration accepts `template: 7` while the site's
 record keeps its own version. A hosted build without that acknowledgement
 fails; standalone builds do not need it.
@@ -722,7 +722,8 @@ file events are missed during rapid edits, run the check with
 `CHOKIDAR_USEPOLLING=1`. The disposable local check exercises nested section
 addition and removal, ordinary parent and sibling pages, shared schema changes,
 nonroutable seed refusal and sync recovery, duplicate form correction,
-foreign injected-route refusal, feeds, invalid JSON, native/public/symlink
+foreign injected-route refusal, custom answer retries and conflicts,
+legacy form retries, feeds, invalid JSON, native/public/symlink
 conflict recovery, and explicit form
 precedence under `/` and `/site`. Feeds explicitly handle HEAD and return 405
 with `Allow: GET, HEAD` for other methods. Vite handles development OPTIONS
@@ -758,6 +759,19 @@ Template 7 adds per-site webhook delivery and attribution through tracking
 contract 2. Set up that contact schema with a fresh site database. The
 [workspace handover](../templates/emdash/site-workspace/docs/emdash-handover.md#contact-forms-and-browser-tags)
 covers configuration and deployment.
+
+In template 16, use `data-timds-contact-id="estimate.v1"` on a marked form
+and set `answersByForm: { "estimate.v1": ["service", "town"] }` in
+`site/src/lib/contact/config.ts` to keep those two text fields. The stock
+handler stores them in the site's D1 with the receipt and keeps them out
+of provider payloads. It rejects undeclared extras on a registered form.
+Each form supports up to 16 names and 500 characters per answer within
+the existing 24 KiB request limit. The build checks static markup, warns
+on test delivery and exposes `api.getContactAnswersContract()` after
+`astro:config:setup`. It returns `1` with any registrations and `undefined`
+otherwise. Keep tracking contract 2. The new table requires
+`0002_timds_contact_answers.sql`. See the [upgrade guide](upgrade.md) for
+the manual adoption steps.
 
 ### Optional division designs
 
@@ -799,7 +813,7 @@ division `prefix`, Astro `base`, and selected `system`, `design` and
 the selected design as a reference. The division selects the design's
 stylesheet links from its layout or, if absent, its default home page. A
 local division using the main site's design id takes these links from the
-site-owned shell on template 15 and migrated sites. The layout should pass both slots through and leave stylesheet selection to the
+site-owned shell on template 15 and later and on migrated sites. The layout should pass both slots through and leave stylesheet selection to the
 integration.
 
 An absolute in-site link in a division fragment such as `/about/` resolves
@@ -851,7 +865,7 @@ The generated canonical link and discovery entry assume division pages
 are public and indexable. Sites can use the template without adding a
 divisions declaration.
 
-The scaffold writes the current template, 15, for a new workspace site. For an existing
+The scaffold writes the current template, 16, for a new workspace site. For an existing
 site, generate a comparison scaffold in a disposable workspace and port
 the composition integration, virtual module types, catch-all page, article
 routes and layout wrappers into the existing site while preserving local

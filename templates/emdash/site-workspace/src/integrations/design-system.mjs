@@ -576,6 +576,38 @@ export function contactFormTargets(html, route = null) {
   return targets;
 }
 
+// Check static markup once at build time. Dynamic forms and custom clients
+// use the same registration and receive the handler's field validation.
+function checkContactForms(pages, handlers, { contact, contactFields, registeredAnswers }, base, logger) {
+  const target = basePrefix(base) + "/contact";
+  let usesContact = registeredAnswers.size > 0;
+  for (const { route, body } of pages) {
+    for (const form of postingForms(body, route)) {
+      if (attributeValue(form.tag, "data-timds-contact") === undefined) continue;
+      const id = attributeValue(form.tag, "data-timds-contact-id") || attributeValue(form.tag, "id");
+      const names = registeredAnswers.get(id);
+      if (!form.posts.includes(target)) {
+        if (names) throw new Error(`The registered contact form ${id} on ${route} requires POST /contact.`);
+        continue;
+      }
+      usesContact = true;
+      const controls = form.controls.filter(tag => tag.name !== "fieldset").map(tag => attributeValue(tag, "name")).filter(Boolean);
+      const unknown = controls.filter(field => !contactFields.has(field) && !names?.includes(field));
+      if (names && unknown.length) throw new Error(`The fields on ${route} disagree with answersByForm for ${id}. Check the input names and form ID.`);
+      // Additional controls can be associated by form ID or inserted by script.
+      if (names?.some(name => !controls.includes(name))) logger.warn(`The ${id} form on ${route} omits a registered input. Check dynamic fields and answersByForm.`);
+      if (unknown.length) logger.warn(`The contact form on ${route} has unregistered fields. The stock handler discards them. Check answersByForm.`);
+    }
+  }
+  if (!usesContact) return;
+  if (!handlers.has("/contact")) {
+    const message = "Add src/forms/contact.ts with a POST export before launching this contact form.";
+    if (registeredAnswers.size) throw new Error(message);
+    logger.warn(message);
+  }
+  if (contact.delivery === "test") logger.warn("Contact delivery is in test mode. Review src/lib/contact/config.ts before launch.");
+}
+
 /** The note a disabled contact form shows in a static reference, unless the form sets `data-timds-contact-preview`. */
 export const CONTACT_FORM_PREVIEW = "Preview only. This form sends messages from the live website.";
 
@@ -983,6 +1015,7 @@ export default function designSystem({ design }) {
   let logger;
   let development = false;
   let hostAcknowledged = false;
+  let contactAnswersContract;
   let routeFilesOptions;
   let resolvedRoutes = [];
   let lastRendered;
@@ -996,6 +1029,7 @@ export default function designSystem({ design }) {
   // call it after setup to read the populated inventory.
   const publicApi = {
     getSections: () => api,
+    getContactAnswersContract: () => contactAnswersContract,
     getComposition: () => lastRendered?.composition ?? null,
     acknowledgeHostedSections(contract) {
       if (contract?.template !== 7 || contract?.tracking !== 2 || contract?.workspace !== 3 || contract?.sections !== 2 || contract?.composition !== COMPOSITION_CONTRACT) throw new Error("Hosted discovery must support template 7, workspace 3, sections 2, composition 1 and tracking 2.");
@@ -1079,7 +1113,12 @@ export default function designSystem({ design }) {
         injectScript("head-inline", `import(${contactScript});`);
         if (config.trailingSlash === "never" && existsSync(path.join(siteRoot, "divisions.json"))) throw new Error("Site divisions require trailing slash support.");
         tokensCss = runsStarterBuild(readJson(path.join(systemRoot, "timds.json")));
-        render();
+        const site = render();
+        if (command === "build") {
+          const contactConfig = await import("../lib/contact/config.ts");
+          checkContactForms(site.pages, lastHandlers, contactConfig, base, logger);
+          contactAnswersContract = contactConfig.registeredAnswers.size ? 1 : undefined;
+        }
         // Ahead of page routing, after EmDash's own middleware (registered
         // earlier, also "pre"), so a handler sees the request as a page would.
         addMiddleware({ entrypoint: new URL("./forms-middleware.mjs", import.meta.url), order: "pre" });

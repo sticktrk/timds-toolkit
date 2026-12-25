@@ -144,11 +144,11 @@ export async function runSiteMigration(args, { output }) {
   if (record.mode !== "workspace" || !designSystem.workspace || designSystem.systemId !== system.systemId || manifest.apps.site?.cwd !== ".") {
     throw new Error("Expected a workspace EmDash site for this Design System.");
   }
-  if (!Number.isInteger(record.template) || record.template < 3 || record.template > 15) throw new Error("Review this unsupported site template manually.");
+  if (!Number.isInteger(record.template) || record.template < 3 || record.template > 16) throw new Error("Review this unsupported site template manually.");
   await regular(siteRoot, "src", true);
   await regular(siteRoot, "astro.config.mjs");
   await regular(siteRoot, "sections.json");
-  if (record.template === 15 || record.website === WEBSITE) {
+  if (record.template >= 15 || record.website === WEBSITE) {
     const selected = await selectWorkspaceDesign({ siteRoot, designSystemRoot: root });
     if (!selected.entry.local) throw new Error("Incomplete site migration.");
     return output("This site already reads src/website/. Nothing changed.");

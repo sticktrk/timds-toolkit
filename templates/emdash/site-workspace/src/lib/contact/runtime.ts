@@ -1,5 +1,6 @@
-import { contact } from "./config";
+import { contact, registeredAnswers } from "./config";
 import migration from "../../../migrations/0001_timds_contact.sql?raw";
+import answersMigration from "../../../migrations/0002_timds_contact_answers.sql?raw";
 
 export type ContactEnv = {
   DB: D1Database;
@@ -28,7 +29,8 @@ export function providerDelivery(env: ContactEnv, origin: string) {
 }
 
 export function migrateContact(env: ContactEnv) {
-  return env.DB.batch(migration.split(";").filter((sql) => sql.trim()).map((sql) => env.DB.prepare(sql)));
+  const sql = registeredAnswers.size ? migration + "\n" + answersMigration : migration;
+  return env.DB.batch(sql.split(";").filter((sql) => sql.trim()).map((sql) => env.DB.prepare(sql)));
 }
 
 export const contactDelivery = (env: ContactEnv, origin: string) =>

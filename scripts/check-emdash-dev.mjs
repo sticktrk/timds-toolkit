@@ -85,6 +85,9 @@ async function fixture(name, dependencies) {
   await writeFile(path.join(pages, "index.html"), "<html><head><title>Example home</title></head><body><main>Example home</main></body></html>");
   await writeFile(path.join(pages, "commercial-division.html"), '<html><head><title>Commercial division</title></head><body><main><h1>Commercial division</h1><a href="/commercial-division/about/">About</a><a href="/commercial-division/lease-faq/">Lease FAQ</a></main></body></html>');
   await writeFile(path.join(pages, "commercial-division/about.html"), "<html><head><title>About commercial division</title></head><body><main><h1>About commercial division</h1></main></body></html>");
+  await cp(path.join(site, "src/forms/contact.ts.example"), path.join(site, "src/forms/contact.ts"));
+  const contact = path.join(site, "src/lib/contact/config.ts");
+  await writeFile(contact, (await readFile(contact, "utf8")).replace("answersByForm: {}", 'answersByForm: { "estimate.v1": ["service", "town"] }'));
   await mkdir(path.join(site, "src/forms/commercial-division"), { recursive: true });
   await writeFile(path.join(site, "src/forms/commercial-division/lease-faq.ts"), 'export const POST = () => new Response("lease-form-handled", { status: 201, headers: { "Content-Type": "text/plain" } });\n');
   // Seed only local synthetic content: the stock sample includes remote media.
@@ -149,6 +152,22 @@ try {
     assert.ok((await read("/docs/example")).includes("Independent documentation route"));
     assert.ok((await read(division)).includes("<h1>Commercial division</h1>"));
     assert.ok((await read(`${division}about/`)).includes("<h1>About commercial division</h1>"));
+
+    const lead = { submission_id: crypto.randomUUID(), name: "Example", email: "test@example.com", form_id: "estimate.v1" };
+    const submit = (fields, send = request) => send("/contact", { ...post, body: new URLSearchParams(fields) });
+    const first = await submit({ ...lead, service: "Repairs", town: " Springfield " });
+    assert.equal(first.status, 200);
+    const receipt = await first.json();
+    assert.ok(receipt.receipt);
+    assert.deepEqual(await (await submit({ ...lead, town: "Springfield", service: "Repairs" })).json(), receipt);
+    assert.equal(await submit({ ...lead, service: "Replacement", town: "Springfield" }, status), 409);
+    assert.equal(await submit({ ...lead, undeclared: "Example" }, status), 400);
+    assert.equal(await submit({ ...lead, town: "x".repeat(501) }, status), 400);
+    assert.equal(await submit([...Object.entries(lead), ["service", "a"], ["service", "b"]], status), 400);
+    const legacy = { ...lead, form_id: "legacy", submission_id: crypto.randomUUID() };
+    const previous = await submit({ ...legacy, ignored: "Example" });
+    assert.equal(previous.status, 200);
+    assert.deepEqual(await (await submit(legacy)).json(), await previous.json());
 
     declaration.sections.push({ collection: "lease_faq", prefix, label: "Lease FAQ", singularLabel: "Lease answer", feed: true });
     output = "";

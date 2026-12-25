@@ -159,6 +159,51 @@ uncertain response. A 200 response includes the committed receipt. For Meta
 CAPI, the source URL uses the referring page when it is on the same origin,
 with query parameters and fragments omitted.
 
+To keep extra answers with an inquiry, give each form a stable ID and
+add the input names to `answersByForm` in `src/lib/contact/config.ts`.
+Multiple forms share the existing endpoint.
+
+```html
+<form method="post" action="/contact" data-timds-contact
+      data-timds-contact-id="estimate.v1"
+      data-timds-contact-pending="Saving…"
+      data-timds-contact-success="We received your request."
+      data-timds-contact-error="Please try again.">
+  <label>Name <input name="name" required></label>
+  <label>Email <input name="email" type="email" required></label>
+  <label>Service <input name="service" maxlength="500" required></label>
+  <button>Request an estimate</button>
+  <p role="status" data-timds-contact-status></p>
+</form>
+```
+
+```ts
+answersByForm: { "estimate.v1": ["service"] },
+```
+
+- IDs are case-sensitive, up to 128 characters, and start with a letter or
+  digit. Subsequent characters can also include `.`, `_`, `:` and `-`.
+  Register 1–16 different answer names per form. Each starts with a letter
+  and uses up to 64 ASCII letters, digits, underscores or hyphens. Keep core
+  fields, consent, submission IDs, page and attribution fields, Turnstile
+  and JavaScript prototype names out of this list.
+- Submit one text value per name. The server trims outer whitespace, drops
+  blank answers and accepts up to 500 UTF-16 code units per answer inside
+  the 24 KiB URL-encoded request. Repeated names and undeclared extras on
+  registered forms return 400. Unregistered forms still discard extras.
+  Product code owns required questions and any further validation.
+- The handler stores the nonempty answers together in
+  `timds_contact_answers.answers_json`, keyed by the receipt's `lead_id`
+  reference, in the same transaction as the receipt and jobs. A retry with
+  the same key and normalized fields returns the receipt. Changing an answer
+  under that key returns 409. Deleting the lead cascades to its answers.
+  The stock handler keeps the answers out of email, advertising, browser
+  conversion events and the webhook. Treat all submitted text as untrusted.
+- The build checks registered static forms against their handler and field
+  names. Check dynamic forms separately. Test a valid submission, retry,
+  changed answer and invalid field in a disposable database. Review test
+  delivery warnings and deploy markup, handler and registration together.
+
 Configure public IDs and the notification sender and recipient in
 `src/lib/contact/config.ts`. Connect your consent UI by setting
 `window.timdsConsent = { analytics, marketing }` to explicit booleans and
@@ -201,7 +246,9 @@ staging. Use a sending-only Resend API key for a verified sending domain and a
 Meta CAPI access token for the same event source as the pixel.
 
 For standalone deployment, attach the site's D1 database and apply the
-initial contact schema for a new site before routing traffic or starting cron:
+initial contact schema for a new site before routing traffic or starting cron.
+Apply `0002_timds_contact_answers.sql` before enabling `answersByForm` on
+an existing tracking contract 2 site. Keep that table if reverting the code.
 
 ```sh
 npx wrangler d1 migrations apply DB --remote

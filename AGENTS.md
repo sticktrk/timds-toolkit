@@ -323,7 +323,11 @@ consent settings. Template 12 adds site-rendered HTML article blocks and
 approved photographs from the system media catalog. Template 13 adds field
 references in signed previews. Template 14 pins EmDash and its Cloudflare
 adapter to 1.8.0. Template 15 moves website HTML into the site's own
-source. All still use template 7’s host capabilities.
+source. Template 16 adds optional `answersByForm` under tracking contract 2.
+Keep form registrations, migration `0002_timds_contact_answers.sql`, handler,
+build check and the optional `getContactAnswersContract()` integration API
+together. Preserve the original contact receipt and delivery formats. All
+still use template 7’s host handshake. Each site owns its files after creation.
 Keep package `emdashWorkspaceContract: 3`, `emdashSectionsContract: 2`,
 `emdashCompositionContract: 1` and `emdashTrackingContract: 2` in step
 with these exports. See

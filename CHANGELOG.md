@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Workspace site template 16 can [store custom contact answers](docs/emdash.md#contact-forms-and-tracking)
+  in D1 by form ID. The stock email, tracking events and webhook keep their
+  current fields. Existing sites stay unchanged during toolkit upgrades.
+
 - On supporting TimDS Cloud hosts, use an agent's permanent handle from
   `timds agent list --json` with `--agent`. Client managers can receive
   individual read-only Search Console access to the selected property.

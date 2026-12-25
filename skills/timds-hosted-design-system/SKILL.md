@@ -207,7 +207,7 @@ status to detect failure and preserve any conflict details before retrying.
 When `site/timds.consumer.json` sets `designSystem.workspace` to true, keep
 one authored source per page. Read `site/.timds/emdash.json` first.
 
-- With template 15 or `website: "src/website"`, edit HTML in
+- With template 15 or later or `website: "src/website"`, edit HTML in
   `site/src/website/pages/`, titles in `site/src/website/design.json`
   and the shared shell in `site/src/website/layout.html` (or the home
   page when there is no layout).
@@ -219,6 +219,11 @@ one authored source per page. Read `site/.timds/emdash.json` first.
   Follow `site/divisions.json` for division pages and layouts. EmDash owns
   entries, topics and their media. Keep intentional reference designs
   separate and check their consumers before removing them.
+- On template 16 use `POST /contact` with `data-timds-contact` and a stable
+  `data-timds-contact-id`. Declare extra text fields under `answersByForm`
+  in `site/src/lib/contact/config.ts`. Check the handler, migration,
+  delivery mode and an actual save in a disposable site. Keep existing
+  destinations. See `site/docs/emdash-handover.md`.
 
 Keep reusable component, voice and compliance rules in Design System
 guidance pages (starter `src/pages/`, listed in `src/site.json`). Use stable

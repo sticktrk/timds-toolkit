@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import { contactUrl, readTouch } from "./attribution";
-import { browserTags, consentAllows, contact } from "./config";
+import { browserTags, consentAllows, contact, contactFields, contactFormId, registeredAnswers } from "./config";
 import { contactDelivery, migrateContact, providerDelivery, publicContactOrigin, type ContactEnv } from "./runtime";
 import { UNBOUND_WEBHOOK_DESTINATION, webhookDestination } from "./webhook";
 
@@ -36,6 +36,23 @@ async function readFields(request: Request) {
   } finally {
     await reader.cancel().catch(() => {});
   }
+}
+
+// Legacy forms ignore unknown fields. Registered forms fail on a typo instead
+// of reporting a successful save with a missing answer. Canonical key order
+// keeps the retry fingerprint stable across form and registration reordering.
+function readAnswers(fields: URLSearchParams, formId: string) {
+  const names = registeredAnswers.get(formId);
+  if (!names) return null;
+  for (const field of fields.keys()) if (!contactFields.has(field) && !names.includes(field)) return false;
+  const answers: Record<string, string> = {};
+  for (const name of names) {
+    const value = fields.get(name)?.trim();
+    if (!value) continue;
+    if (value.length > 500 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value)) return false;
+    answers[name] = value;
+  }
+  return Object.keys(answers).length ? JSON.stringify(answers) : null;
 }
 
 async function verifyTurnstile(runtime: ContactEnv, token: string, request: Request, ip: string, key: string) {
@@ -134,16 +151,20 @@ export const contactPost: APIRoute = async ({ request }) => {
     return response(400, { error: "invalid_fields" });
   }
 
+  const submittedForm = fields.get("form_id");
+  const formId = submittedForm && contactFormId.test(submittedForm) ? submittedForm : url.pathname;
+  const answers = readAnswers(fields, formId);
+  if (answers === false) return response(400, { error: "invalid_fields" });
+
   const db = runtime.DB;
   try {
     if (import.meta.env.DEV) await migrateContact(runtime);
     const now = Date.now();
-    const submittedForm = fields.get("form_id");
-    const formId = submittedForm && /^[a-z0-9][a-z0-9._:-]{0,127}$/i.test(submittedForm) ? submittedForm : url.pathname;
     const mode = contactDelivery(runtime, requestOrigin);
     const attribution = mode === "production" && analytics && contact.attribution;
     const article = attribution ? readArticleContext(fields.get("article_context"), origin) : null;
-    const fingerprint = await digest(JSON.stringify([name, email, phone, message, analytics, marketing, formId, ...(article ? [article] : [])]));
+    const fingerprint = await digest(JSON.stringify([name, email, phone, message, analytics, marketing, formId,
+      ...(article ? [article] : []), ...(answers ? [answers] : [])]));
     const receipt = db.prepare("SELECT id, fingerprint, analytics, marketing FROM timds_contact_leads WHERE request_key = ?").bind(key);
     const existing = await receipt.first<Receipt>();
     if (existing) return saved(existing, fingerprint, article);
@@ -186,6 +207,9 @@ export const contactPost: APIRoute = async ({ request }) => {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(request_key) DO NOTHING`)
       .bind(id, key, fingerprint, name, email, phone, message, analytics, marketing, now, pageUrl, formId, referrer,
         firstTouch && JSON.stringify(firstTouch), lastTouch && JSON.stringify(lastTouch))];
+    // Only the winner of the request_key insert owns this newly generated id.
+    if (answers) statements.push(db.prepare(`INSERT INTO timds_contact_answers (lead_id, answers_json)
+      SELECT id, ? FROM timds_contact_leads WHERE id = ?`).bind(answers, id));
     if (mode === "production") {
       const destination = await webhookDestination(runtime);
       const webhookConfigured = runtime.TIMDS_CONTACT_WEBHOOK_URL || runtime.TIMDS_CONTACT_WEBHOOK_HEADER
