@@ -119,7 +119,8 @@ for a late reply and `sent SEQ` for a delivery receipt. Each requires
 `team_limit` and `team_management`.
 `status --json` and `log --json` include [estimated model spend](docs/timds-cloud.md#estimated-model-spend)
 for the parent and its temporary workers. See [daily model budget](docs/timds-cloud.md#daily-model-budget) and [weekly model budget](docs/timds-cloud.md#weekly-model-budget)
-for the owner standing instruction and the team management requirement),
+for the owner standing instruction, the optional 10 AM Eastern reset
+and the team management requirement),
 `agent webmaster`, `agent webmaster configure (--file PATH|--stdin)`
 (system-level [website-only webmaster](docs/timds-cloud.md#website-only-webmaster)
 status and JSON actions, including [upgrading a connected Messages manager](docs/timds-cloud.md#upgrade-a-connected-messages-manager)

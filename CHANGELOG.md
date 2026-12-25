@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Explain the optional 10 AM Eastern reset for daily team budgets.
+
 - Document [daily model budgets](docs/timds-cloud.md#daily-model-budget)
   for company leads on supporting hosts, including reset and cost reporting.
 
