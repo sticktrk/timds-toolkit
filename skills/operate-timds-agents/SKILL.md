@@ -957,6 +957,12 @@ Tool counts alone cannot price a command.
   The agent requests its own timer. The host normally bounds it to one
   hour through 30 days. For recurring work, specify the cadence, time zone
   and completion criteria, then verify `nextWake.at` after a wake.
+- On supporting hosts, an assigned Company Lead can also wake for
+  discovery or a due experiment review independently of `nextWake.at`.
+  Check `wake_started.data.experiments` for a reminder picked up by a
+  timed or owner-triggered wake. A reminder confirms neither execution
+  nor a qualified outcome. Verify the evidence before reporting progress.
+  Existing permissions, pauses, holds and budget limits still apply.
 - Read `lastWake`, `failures.retryAt` and the `wake_ended` event for that
   `wakeId`. Failed, timed-out and refused runs count toward a hold after
   three, with 60 then 120 seconds of backoff. A lost wake does not count.

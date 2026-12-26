@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Explain how to identify [experiment reviews](docs/timds-cloud.md#experiment-reviews)
+  in the Company Lead’s wake history on supporting hosts.
+
 - Explain how to [trace a delegated task](docs/timds-cloud.md#follow-one-task)
   across agents and recognize an optional wake request when a result returns.
 

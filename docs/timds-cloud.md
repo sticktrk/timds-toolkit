@@ -321,7 +321,7 @@ and add `timds:write` for writes.
 | `team.used`, `team.limit` | Count pending and successful recruits against this agent's lifetime limit. Client managers, webmaster editors and older hosts omit `team`. |
 | `wake` | A non-null value means a run is in flight. `wake.progress` is temporary. The plain status line “State: running” means unpaused. |
 | `wake.spend`, `lastWake.spend` | [Estimated model spend](#estimated-model-spend) so far and for the last finished wake, when available. |
-| `tasksWithoutNextWake` | Open work has no timer. Check the current wake, asks, pending owner entries and `listen` rules before requesting follow-up. |
+| `tasksWithoutNextWake` | Open work has no timer. Check the current wake, asks, pending owner entries, [experiment reviews](#experiment-reviews) and `listen` rules before requesting follow-up. |
 | `held` | Three counted failures stopped retries, or one wake whose last parent model call failed with an `auth` or `not_found` model error (`lastWake.modelError`). Inspect `lastWake`, `failures.retryAt` and `wake_ended`. Fix the cause and add an authorized owner note without `--later` (with `--as coordinator`, add `--now`). Client messages, delivery receipts and changes to keys or host settings leave the hold in place. |
 | `snapshotNotSaved` | The host rejected a replacement. Inspect the last saved snapshot and the wake receipt. Check for lost work before repeating an action. |
 
@@ -457,6 +457,19 @@ lack this marker. The optional filter
 time. Keep it fixed across pages. Use `limit` from 1 to 500 (default 100).
 While `hasMore`, set `after` to the last row's `seq`. Jumping to
 `latestSeq` can skip wakes.
+
+### Experiment reviews
+
+On hosts with acquisition experiments, an owner can assign the Company
+Lead a separate discovery schedule. Each launched experiment also has a
+review time. The host can request a timed wake for either even when
+`nextWake` is empty. A pending owner message can bring the review into an
+`event` wake. Look for `data.experiments: true` on `wake_started` in
+`timds agent log --json`. The usual pause, hold and budget checks apply.
+
+The marker says the wake picked up a reminder. Check the result before
+reporting a launch or a qualified outcome. A review grants no authority
+to spend, contact people or change tool access.
 
 ### Timer models and temporary workers
 
