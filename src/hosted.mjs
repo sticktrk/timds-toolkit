@@ -264,7 +264,7 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     },
     createAgent: async (id, input) => {
       const result = await request("POST", `/${encodeURIComponent(id)}/agents`, input, 'design-systems');
-      if (input.role === "client" && result.agent?.role !== "client") throw new Error("The host did not confirm the client role. Check the agent list before resuming anyone.");
+      if (input.role && result.agent?.role !== input.role) throw new Error(`The host did not confirm the ${input.role} role. Check the agent list before resuming anyone.`);
       return result;
     },
     deleteAgent: (id, key) => request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/deletion`, {}, 'design-systems'),
@@ -721,11 +721,10 @@ function soleAgent({ agents }) {
   if (!Array.isArray(agents)) throw new Error("The host returned no agent list.");
   if (!agents.length) throw new Error("This design system has no agents. Create one with timds agent create KEY --name NAME.");
   if (agents.some(agent => typeof agent?.key !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(agent.key))) throw new Error("The host returned an invalid agent key.");
-  // A client manager always needs an explicit key. Its presence leaves
-  // existing commands against the system's sole ordinary agent unchanged.
-  const ordinary = agents.filter(agent => agent.role !== "client");
+  // Roles require an explicit key so they never take over ordinary work.
+  const ordinary = agents.filter(agent => !agent.role);
   if (ordinary.length === 1) return ordinary[0].key;
-  if (!ordinary.length) throw new Error(`This system has only a client manager. Pass --agent ${agents[0].key} to select it.`);
+  if (agents.length === 1) throw new Error(`Pass --agent ${agents[0].key} to select this agent.`);
   throw new Error([`This design system has ${agents.length} agents. Pass --agent KEY to choose one:`,
     ...agents.map(agent => `  ${terminalText(agent.key)}  ${terminalText(agent.name)}`)].join("\n"));
 }
@@ -767,6 +766,7 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
     }
     // Discovery selects an ordinary agent. Never send client text or receipts there.
     const clientEvent = event?.voice === "client" || event?.kind === "sent" || (event?.kind === "paused" && event.body === "Client opted out");
+    if (key === undefined && role === "advisor") throw new Error("Provide agent.key to select the advisor.");
     if (key === undefined && (role === "client" || (command === "agent-append" && clientEvent))) {
       throw new Error("Provide agent.key to select the client manager.");
     }
@@ -816,7 +816,7 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
       "agent-inbox": "the agent inbox", "agent-fleet": "the cross-system agent list", "agent-rename": "agent renaming",
       "agent-tools": "outside agent servers", "agent-servers": "outside agent servers", "agent-key-remove": "outside agent keys",
       "agent-gateway": "the tool gateway",
-      "agent-proposals": "experiment proposals",
+      "agent-proposals": "private proposals",
       "agent-webmaster": "website-only webmasters", "agent-webmaster-configure": "website-only webmasters",
       "agent-tool-list": "listing an outside server's tools", "agent-tool-call": "calling an outside server's tools",
     }[command] ?? (command.startsWith("stream-") ? "the system event stream" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents");

@@ -63,6 +63,9 @@ export async function addManager(portalUrl: string, systemId: string, token: str
   const { agent } = await host.createAgent(systemId, { name: "Manager", role: "client" });
   const paused: boolean | undefined = agent.paused;
   const result = await runHostedCommand("agent-create", { portalUrl, systemId, agent: { name: "Manager", role: "client" } });
+  await host.createAgent(systemId, { key: "ideas", name: "Ideas", role: "advisor" });
+  // @ts-expect-error Advisors require a key.
+  await runHostedCommand("agent-create", { portalUrl, systemId, agent: { name: "Ideas", role: "advisor" } });
   // @ts-expect-error Ordinary agents still require a key.
   await host.createAgent(systemId, { name: "Writer" });
   // @ts-expect-error The same rule applies to the command adapter.

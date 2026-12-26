@@ -431,6 +431,19 @@ test("client manager commands keep the ordinary agent selected and relay words a
   assert.deepEqual(only.requests.map(entry => entry.method), ["GET"]);
 });
 
+test("advisor creation requires a key and preserves the ordinary agent as the default", async t => {
+  const args = ["--role", "advisor", "--name", "Ideas"];
+  const { run, requests } = await fixture(t);
+  await run(["create", ...args], { code: 1 });
+  assert.equal(requests.length, 0);
+  await run(["create", "ideas", ...args]);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, key: "ideas", name: "Ideas", role: "advisor" });
+  await run(["log"]);
+  assert.equal(requests.at(-1).path, `${base}/agents/main/events`);
+  const old = await fixture(t, { outside: () => ({ agent: { ...main, key: "ideas" } }) });
+  await old.run(["create", "ideas", ...args], { code: 1 });
+});
+
 test("agent proposals reads only the selected system's proposal page", async t => {
   const items = [{ id: randomUUID(), clientQuestion: "Can we offer weekend visits?", feedback: "later" }];
   const { run, requests } = await fixture(t, { outside: entry => entry.path === `${base}/experiments` && { items, total: 21, config: { leadId: main.id } } });

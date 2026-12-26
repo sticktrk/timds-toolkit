@@ -1558,15 +1558,13 @@ agent's own charter and describes inheritance on standard error. A missing
 or redacted charter leaves standard output empty. Use `--inherited` to
 read the shared text.
 
-On hosts with [on-demand research](docs/timds-cloud.md#experiment-reviews),
-a separate Experiment Agent can propose ideas for private review. Its
-Customer Acquisition specialization looks for new ways to reach customers.
-The assignment is permanent and grants read-only source access. After the
-owner selects the advisor, send an explicit `timds agent task` or ask the
-connected lead to request ideas. Use
-`timds agent proposals --system-id example/core` to read the private
-inbox as JSON. Add `--offset 20` for the next page. The advisor cannot
-launch a trial, publish or send a client question.
+On hosts with [private proposals](docs/timds-cloud.md#private-proposals),
+`timds agent create ideas --role advisor --name Ideas` creates a paused
+advisor. Choose a suitable species, select the advisor in Studio and
+resume it. Send an owner task with evidence or ask the connected lead
+to request ideas. Read the private inbox with
+`timds agent proposals --system-id example/core`. Add `--offset 20`
+for the next page. Owner feedback stays private and starts no work.
 
 On hosts with [daily model budgets](docs/timds-cloud.md#daily-model-budget),
 a direct owner standing instruction like `Daily model budget: USD 15` on
@@ -1643,8 +1641,8 @@ Use `timds agent fleet` for up to 200 agents by default, 500 with
 `--limit 500`. Check `incomplete` and `hasMore` for gaps.
 
 On supporting hosts, owners use [Studio Connections](docs/timds-cloud.md#studio-connections)
-to grant Google Search Console, Google Ads or Facebook Ads access to any
-agent, including client managers and website editors. Each agent needs
+to grant Google Search Console, Google Ads or Facebook Ads access to
+ordinary agents, client managers and website editors. Each agent needs
 its own grant for each service. Search Console is read-only. Ad grants
 default to read-only, and enabling management can incur real charges.
 

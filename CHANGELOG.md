@@ -2,13 +2,9 @@
 
 ## Unreleased
 
-- Read the [private proposal inbox](docs/timds-cloud.md#experiment-reviews)
-  with `timds agent proposals [--offset N]`. Document on-demand research
-  with an Experiment Agent and its Customer Acquisition specialization on
-  supporting hosts.
-
-- Explain how to identify [experiment reviews](docs/timds-cloud.md#experiment-reviews)
-  in the Company Lead’s wake history on supporting hosts.
+- Create a [private advisor](docs/timds-cloud.md#private-proposals) with
+  `timds agent create KEY --role advisor --name NAME` on supporting hosts.
+  Read proposals with `timds agent proposals [--offset N]`.
 
 - Explain how to [trace a delegated task](docs/timds-cloud.md#follow-one-task)
   across agents and recognize an optional wake request when a result returns.

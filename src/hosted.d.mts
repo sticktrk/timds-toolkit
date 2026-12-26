@@ -135,9 +135,10 @@ type SessionDiagnostics = HostResponse & {
   wakeStartedAt?: string | null;
   wakePhases?: Record<string, number> | null;
 };
-type HostAgent = { id: string; key: string; handle?: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
+type AgentRole = "client" | "advisor";
+type HostAgent = { id: string; key: string; handle?: string; name: string; role?: AgentRole | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
 /** A new client manager stays paused until assigned to a webmaster pair and connected. */
-type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
+type AgentCreateInput = { name: string } & ({ key: string; role?: AgentRole } | { key?: string; role: "client" });
 type AgentSpendRange = { low: number; high: number };
 type AgentModelSpend = {
   inputTokens: number;
@@ -258,7 +259,7 @@ type AgentStatus = HostResponse & {
   latestSeq: number;
   charter?: { source?: "own" | "default"; seq: number | null; at: string | null; text: string | null; webmaster?: string } | null;
   openAsks?: Array<{ seq: number; at: string; body: string | null; to?: "owner" | "client"; delivery?: ClientDelivery; sentAt?: string | null }>;
-  /** Lifetime recruitment allowance. Usage includes pending requests and all successful recruits. Absent for client managers, webmaster editors and older hosts. */
+  /** Lifetime recruitment allowance. Usage includes pending requests and all successful recruits. Absent for advisors, client managers, webmaster editors and older hosts. */
   team?: { used: number; limit: number; management?: boolean };
   model?: AgentChoice;
   effort?: AgentChoice;
@@ -440,8 +441,8 @@ export interface HostedCommandOptions {
   agent?: {
     key?: string;
     name?: string;
-    /** Selects a role on creation. To address a manager, pass its key. */
-    role?: "client";
+    /** Selects a role on creation. To address a manager or advisor, pass its key. */
+    role?: AgentRole;
     servers?: AgentServer[];
     company?: AgentCompanyChange;
     gateway?: AgentGatewayPolicy;
@@ -457,7 +458,7 @@ export interface HostedCommandOptions {
     seq?: number;
     event?: AgentEventInput;
     settings?: AgentSettings;
-    /** Number of open proposals to skip. */
+    /** Number of proposals to skip. */
     offset?: number;
     webmaster?: WebmasterCommand;
     /** agent-species: a species key, or null to clear it. */

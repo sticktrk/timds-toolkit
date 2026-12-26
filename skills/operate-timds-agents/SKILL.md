@@ -71,8 +71,9 @@ session workspace, or with `--root PATH` pointing at one, the CLI can read
 the system and host from the workspace. Pass `--agent KEY` on commands for
 one agent. Use `list` at system scope and pass the key positionally to
 `create`, `rename` and `delete`. The CLI can infer a sole ordinary agent,
-excluding the client manager. Always supply `--agent KEY` for `team-limit`,
-`company connect`, `company disconnect`, client manager commands and retries.
+excluding client managers and advisors. Always supply `--agent KEY` for
+`team-limit`, `company connect`, `company disconnect`, client manager
+and advisor commands and retries.
 `fleet`, `inbox` and `settings` take only the host
 selector, without a system or agent. The agent key
 identifies the agent and can appear in commands. Outside server credentials
@@ -120,13 +121,7 @@ the species' soul, model and effort, so show the person what
 `charter --inherited` prints first. For ordinary agents outside the website
 pair, check `agent tools --json` before and after the change. Default
 Executor access can change immediately.
-For ordinary species, roles, publishing grants, direct servers and keys
-stay the same. On supporting hosts the Experiment Agent family
-(`experiment-agent` and descendants prefixed `experiment-agent-`) has
-read-only source access. Assign the Customer Acquisition specialization
-(`experiment-agent-acquisition`) directly to a new paused agent outside
-the website pair. This assignment cannot be cleared or changed. Check
-which public research operations are available before requesting work.
+Roles, publishing grants, direct servers and keys stay the same.
 
 On supporting hosts, every agent with `role: "client"` automatically
 inherits `client-manager` whenever the active tree includes it, even before
@@ -383,6 +378,21 @@ above). Read the host default with
 - On a stop request, block delivery and clear the relay's queue before
   pausing the manager. A pause alone cannot cancel queued sends.
 
+## Request private proposals
+
+On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
+create a paused advisor with `timds agent create KEY --role advisor --name NAME`.
+Assign and verify a suitable species while paused. You can change it later.
+Confirm the owner selected this advisor in Studio. Leave the lead
+unassigned for owner-only work.
+
+Supply evidence in an explicit owner task or a connected lead’s private
+request. The advisor can read its own log and the private archive. It has no
+outside tools, client contact or schedule. Use
+`timds agent proposals --system-id "$system"` to read the private inbox.
+Page by 20 with `--offset N` until you reach `total`. Review the evidence
+and draft question. Owner feedback, including `prepare`, starts no work.
+
 ## Set up an ordinary agent
 
 1. `timds agent list` shows the system's agents with their keys and names.
@@ -438,7 +448,7 @@ Client managers cannot recruit or be recruited.
 1. Check the lead's `status --json` and recent log. `team.used` counts its
    pending request and every successful recruit, even after deletion.
    `team.limit` is the lifetime total allowed, initially zero. Older hosts
-   omit `team`, as do client managers and webmaster editors. Check `agent list`
+   omit `team`, as do advisors, client managers and webmaster editors. Check `agent list`
    for room under the system's separate 25-agent cap, including paused agents.
 2. Run `timds agent team-limit N --agent KEY` with the same system and host.
    Use 0 through 24 with no leading zeros. Omit `--as`, `--now` and `--later`.
@@ -513,8 +523,8 @@ unusable and the grant active at its issuer.
 
 ## Studio Connections
 
-On supporting hosts the owner can grant any active agent access to Google
-Search Console, Google Ads or Facebook Ads on the selected Design System.
+On supporting hosts the owner can grant ordinary agents, client managers
+and website editors access to Google Search Console, Google Ads or Facebook Ads.
 Client managers and website editors can use only these outside services.
 Their website roles and review rules stay in effect.
 
@@ -572,7 +582,7 @@ Executor access to all connected apps, including writes. It excludes
 management and code execution. Check top-level `gatewayDefault: true`
 and the effective `gateway` policy. Preserve saved restrictions and
 opt-outs. A direct server called `tools` also suppresses the default.
-The default excludes the website pair and client managers.
+The default excludes advisors, the website pair and client managers.
 Prefer the gateway when the
 services the agent needs are already apps there, when one needs a sign-in
 other than a bearer key, or when the agent would need more than four
@@ -963,24 +973,6 @@ Tool counts alone cannot price a command.
   The agent requests its own timer. The host normally bounds it to one
   hour through 30 days. For recurring work, specify the cadence, time zone
   and completion criteria, then verify `nextWake.at` after a wake.
-- For on-demand proposals on a supporting host, choose the Experiment
-  Agent species or its Customer Acquisition child in the active tree.
-  Assign it to an unused, paused agent without a species before other
-  setup. The assignment is permanent. Verify it before resume. Confirm
-  the owner selected this advisor and check its research grants. Leave
-  the lead unassigned for owner-only work. Request ideas with an explicit
-  owner task or a private request from the connected lead. Setup and
-  resume alone make no model call. Read private JSON with
-  `timds agent proposals --system-id "$system"` and page by 20 with
-  `--offset N` until you reach `total`. Review the evidence and record
-  feedback in the host inbox. Leave client questions unsent. Reviewing
-  an idea grants no permission to spend or run a trial.
-- On supporting hosts, an assigned Company Lead can also wake for
-  discovery or a due experiment review independently of `nextWake.at`.
-  Check `wake_started.data.experiments` for a reminder picked up by a
-  timed or owner-triggered wake. A reminder confirms neither execution
-  nor a qualified outcome. Verify the evidence before reporting progress.
-  Existing permissions, pauses, holds and budget limits still apply.
 - Read `lastWake`, `failures.retryAt` and the `wake_ended` event for that
   `wakeId`. Failed, timed-out and refused runs count toward a hold after
   three, with 60 then 120 seconds of backoff. A lost wake does not count.
