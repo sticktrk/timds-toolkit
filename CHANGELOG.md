@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Read the [private proposal inbox](docs/timds-cloud.md#experiment-reviews)
+  with `timds agent proposals [--offset N]`. Document on-demand research
+  with an Experiment Agent and its Customer Acquisition specialization on
+  supporting hosts.
+
 - Explain how to identify [experiment reviews](docs/timds-cloud.md#experiment-reviews)
   in the Company Lead’s wake history on supporting hosts.
 

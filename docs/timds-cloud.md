@@ -460,6 +460,44 @@ While `hasMore`, set `after` to the last row's `seq`. Jumping to
 
 ### Experiment reviews
 
+For private ideas on a supporting host, choose an Experiment Agent
+species in the active tree. Customer Acquisition
+(`experiment-agent-acquisition`) is a specialization of `experiment-agent`.
+Assign it to a new, paused agent without a species before writing to its
+log. The assignment is permanent. Verify it before the first resume.
+An owner must select the advisor for on-demand research separately.
+
+Give the advisor an explicit task describing the outcome, stage and
+routes already in use. An optional connected lead can request ideas
+privately. Setup and resume alone require no model call. Review the
+evidence and proposed client question in the private proposal inbox.
+Feedback informs the next request. The advisor cannot start trials,
+contact clients, publish or set its own schedule. Model and authorized
+research charges can still apply.
+
+For example, once the owner has selected the advisor and authorized a
+request, use its key for the task and the system for the results.
+
+```sh
+timds agent task 'Find three ways to get our first ten bookings. Exclude directories. Cite evidence and draft one question for each.' --agent ideas --system-id example/core
+timds agent proposals --system-id example/core
+timds agent proposals --system-id example/core --offset 20
+```
+
+`agent proposals` reads the private inbox without waking anyone. It
+prints JSON with `items`, `offset` and `total`. Pages contain up to 20
+open advisor proposals, newest first, including those already reviewed.
+Keep this output private. Read the proposed mechanism, evidence and
+`clientQuestion`, then record the owner's assessment and reason in the
+host's inbox. Marking an idea for preparation leaves it unlaunched.
+
+In `@dtconcepts/timds/hosted` use `agentProposals(systemId, offset)`
+on the provider or `runHostedCommand("agent-proposals", { systemId, agent: { offset } })`.
+The read uses API v1 GET on
+`/api/timds/design-systems/:id/experiments?inbox=1` with an optional
+zero-based `offset`. Encode the system ID as one path segment. Omit
+the agent key. Both calls return the same page as the CLI.
+
 On hosts with acquisition experiments, an owner can assign the Company
 Lead a separate discovery schedule. Each launched experiment also has a
 review time. The host can request a timed wake for either even when
@@ -718,6 +756,7 @@ timds agent tool call library search --file arguments.json --agent writer --syst
 timds agent key remove library --agent writer --system-id example/core
 timds agent inbox
 timds agent list --system-id example/core
+timds agent proposals --system-id example/core
 timds agent create tokens --name 'Token keeper' --system-id example/core
 timds agent rename tokens --name 'Token steward' --system-id example/core
 timds agent status --agent tokens --system-id example/core
@@ -1455,7 +1494,13 @@ charter holds the inherited sections first and the agent's own charter
 after them; the agent's own part wins where they disagree, except in fixed
 sections. An agent without a species reads what it did before.
 
-Changing species can change Executor access on the next gateway request.
+On supporting hosts, `experiment-agent` and its descendants are reserved
+for [on-demand research](#experiment-reviews). Descendant keys must begin
+with `experiment-agent-`. These assignments are fixed, have read-only
+source access and restrict wake tools to authorized research. A website
+pair and its connected lead cannot take this assignment.
+
+Changing an ordinary agent's species can change Executor access on the next gateway request.
 Check `agent tools --json` for the effective policy. Roles, publishing
 grants, direct servers and keys stay the same. Text shared by every agent of a species
 belongs in the tree. Text about one agent, its system or its client belongs
@@ -1465,7 +1510,8 @@ sections.
 `species` without a value prints the agent's species, its line of
 ancestors and the tree version. `species KEY` assigns a species of the
 active tree and `species --clear` removes it. An automatically inherited
-[`client-manager` species](#client-managers) is fixed. Inheritance changes at the
+[`client-manager` species](#client-managers) and an assigned Experiment Agent
+species are fixed. Inheritance changes at the
 next wake. Neither command schedules a wake. The host refuses a
 species that the active tree lacks, and any assignment while no tree is
 active.

@@ -128,6 +128,13 @@ export async function answerClient(portalUrl: string, systemId: string, key: str
   await runHostedCommand("agent-append", { portalUrl, systemId, agent: { event: { eventId, kind: "paused", body: "Client opted out" } } });
 }
 
+export async function readProposals(portalUrl: string, systemId: string, token: string) {
+  const host = createHostProvider({ url: portalUrl, token });
+  const page = await host.agentProposals(systemId);
+  const offset: number = page.offset + page.items.length;
+  if (offset < page.total) return runHostedCommand("agent-proposals", { portalUrl, systemId, token, agent: { offset } });
+}
+
 export async function connectWebmaster(portalUrl: string, systemId: string, token: string, email: string) {
   const host = createHostProvider({ url: portalUrl, token });
   const { assignment } = await host.webmaster(systemId);

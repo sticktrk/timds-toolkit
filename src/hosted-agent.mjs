@@ -30,6 +30,7 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent delete KEY [--yes] ${common}
   timds agent rename KEY --name NAME ${common}
   timds agent status ${one}
+  timds agent proposals [--offset N] ${common}
   timds agent webmaster ${common}
   timds agent webmaster configure (--file PATH|--stdin) ${common}
   timds agent team-limit N --agent KEY [--event-id UUID] ${common}
@@ -94,6 +95,16 @@ ${AGENT_USAGE}
   closed question's number and a fresh event ID. After delivering an ask,
   tell or reply to the client, use sent MESSAGE_SEQ to record delivery
   without waking the manager or lifting a hold.
+
+  On supporting hosts, assign experiment-agent or a specialization like
+  experiment-agent-acquisition to a new paused agent without a species.
+  This assignment is permanent and limits the agent to private research.
+  Once selected as advisor, it runs on an owner task or a connected
+  lead's request. Resume alone starts no model call.
+
+  proposals reads the selected system's open experiment proposals as JSON
+  (items, total, offset). It includes reviewed proposals. Use --offset N
+  to skip N records, starting at 0. This read never wakes an agent.
 
   webmaster reads a system's website-only assignment as JSON. webmaster
   configure takes one private JSON object and returns the updated status.
@@ -692,7 +703,7 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
     json: { type: "boolean" }, file: { type: "string" }, stdin: { type: "boolean" }, after: { type: "string" }, limit: { type: "string" },
     reason: { type: "string" }, yes: { type: "boolean" }, agent: { type: "string" }, name: { type: "string" }, help: { type: "boolean", short: "h" },
     "event-id": { type: "string" }, out: { type: "string" }, "soul-file": { type: "string" }, "soul-stdin": { type: "boolean" },
-    "one-page": { type: "boolean" },
+    "one-page": { type: "boolean" }, offset: { type: "string" },
     model: { type: "string" }, "wake-min": { type: "string" }, "wake-max": { type: "string" },
     effort: { type: "string" }, "clear-effort": { type: "boolean" }, clear: { type: "boolean" },
     execute: { type: "boolean" }, paths: { type: "string" }, url: { type: "string" },
@@ -700,6 +711,7 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
     inherited: { type: "boolean" }, note: { type: "string" }, version: { type: "string" }, expect: { type: "string" },
   } });
   if (values.help || !positionals[0] || positionals[0] === "help") return output(help);
+  if (positionals[0] !== "proposals" && values.offset !== undefined) throw new Error(help);
   if (positionals[0] !== "company" && values.url !== undefined) throw new Error(help);
   if (positionals[0] === "company" && tokens.some(token => token.kind === "option" && token.value !== undefined &&
     (!token.value.trim() || token.value !== values[token.name]))) {
@@ -720,6 +732,12 @@ async function runAgentAction(positionals, values, output) {
     root: values.root, systemId: values["system-id"], portalUrl: values["portal-url"], credentialsPath: values["credentials-path"], agent: { key, ...agent },
   });
   const print = result => { output(terminalJson(result)); return result; };
+  if (action === "proposals") {
+    const allowed = ["system-id", "portal-url", "root", "credentials-path", "json", "offset"];
+    if (rest.length || Object.keys(values).some(key => !allowed.includes(key))) throw new Error(help);
+    if (values.offset !== undefined && !/^\d{1,9}$/.test(values.offset)) throw new Error("Use --offset with an integer from 0 to 999999999.");
+    return print(await run("agent-proposals", { offset: Number(values.offset ?? 0) }));
+  }
   if (action === "webmaster") {
     const configure = rest[0] === "configure";
     const allowed = ["system-id", "portal-url", "root", "credentials-path", "json"];

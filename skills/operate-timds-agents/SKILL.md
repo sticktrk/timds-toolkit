@@ -120,7 +120,13 @@ the species' soul, model and effort, so show the person what
 `charter --inherited` prints first. For ordinary agents outside the website
 pair, check `agent tools --json` before and after the change. Default
 Executor access can change immediately.
-Roles, publishing grants, direct servers and keys stay the same.
+For ordinary species, roles, publishing grants, direct servers and keys
+stay the same. On supporting hosts the Experiment Agent family
+(`experiment-agent` and descendants prefixed `experiment-agent-`) has
+read-only source access. Assign the Customer Acquisition specialization
+(`experiment-agent-acquisition`) directly to a new paused agent outside
+the website pair. This assignment cannot be cleared or changed. Check
+which public research operations are available before requesting work.
 
 On supporting hosts, every agent with `role: "client"` automatically
 inherits `client-manager` whenever the active tree includes it, even before
@@ -957,6 +963,18 @@ Tool counts alone cannot price a command.
   The agent requests its own timer. The host normally bounds it to one
   hour through 30 days. For recurring work, specify the cadence, time zone
   and completion criteria, then verify `nextWake.at` after a wake.
+- For on-demand proposals on a supporting host, choose the Experiment
+  Agent species or its Customer Acquisition child in the active tree.
+  Assign it to an unused, paused agent without a species before other
+  setup. The assignment is permanent. Verify it before resume. Confirm
+  the owner selected this advisor and check its research grants. Leave
+  the lead unassigned for owner-only work. Request ideas with an explicit
+  owner task or a private request from the connected lead. Setup and
+  resume alone make no model call. Read private JSON with
+  `timds agent proposals --system-id "$system"` and page by 20 with
+  `--offset N` until you reach `total`. Review the evidence and record
+  feedback in the host inbox. Leave client questions unsent. Reviewing
+  an idea grants no permission to spend or run a trial.
 - On supporting hosts, an assigned Company Lead can also wake for
   discovery or a due experiment review independently of `nextWake.at`.
   Check `wake_started.data.experiments` for a reminder picked up by a

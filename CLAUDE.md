@@ -129,6 +129,10 @@ Client requests require exact review. The editor can publish a lead's
 request directly. The host handles email. Messages opt-out uses `agent pause --agent KEY --reason 'Client opted out'`.
 Keep the key explicit. Per-agent status reports `webmaster`, `charter.webmaster`
 and client question delivery on supporting hosts),
+`agent proposals [--offset N]` (read the system's private
+[proposal inbox](docs/timds-cloud.md#experiment-reviews) as JSON, up to
+20 open ideas per page, including reviewed proposals. It takes no agent
+selector and makes no changes),
 `agent team-limit N --agent KEY` (sets an ordinary agent's lifetime
 recruitment limit from 0 to 24 without waking it. See
 [teammate creation](docs/timds-cloud.md#delegating-teammate-creation)),

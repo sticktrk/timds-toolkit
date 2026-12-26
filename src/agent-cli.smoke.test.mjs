@@ -431,6 +431,18 @@ test("client manager commands keep the ordinary agent selected and relay words a
   assert.deepEqual(only.requests.map(entry => entry.method), ["GET"]);
 });
 
+test("agent proposals reads only the selected system's proposal page", async t => {
+  const items = [{ id: randomUUID(), clientQuestion: "Can we offer weekend visits?", feedback: "later" }];
+  const { run, requests } = await fixture(t, { outside: entry => entry.path === `${base}/experiments` && { items, total: 21, config: { leadId: main.id } } });
+  await run(["proposals", "--agent", "main"], { code: 1 });
+  await run(["proposals", "--offset", "1.5"], { code: 1 });
+  assert.deepEqual(JSON.parse((await run(["proposals"])).stdout), { items, total: 21, offset: 0 });
+  assert.deepEqual(JSON.parse((await run(["proposals", "--offset", "20", "--json"])).stdout), { items, total: 21, offset: 20 });
+  assert.deepEqual(requests.map(({ method, query }) => [method, Object.fromEntries(query)]), [
+    ["GET", { inbox: "1" }], ["GET", { inbox: "1", offset: "20" }],
+  ]);
+});
+
 test("webmaster controls use the selected system and preserve assignment, review and mail status", async t => {
   const endpoint = `${base}/webmaster`;
   let reply = { assignment: null };
