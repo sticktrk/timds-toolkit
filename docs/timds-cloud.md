@@ -318,7 +318,7 @@ and add `timds:write` for writes.
 | `pausedBy: "agent"` | For an archive, `archivedBy` names the managing agent. Without that key the agent paused itself. |
 | `team.management` | Whether the owner has [delegated team management](#delegating-team-management). Older hosts omit this field. |
 | `webmaster` | Check the assignment's role, channel, generation and enabled state. A disabled assignment can report `pausedBy: "webmaster"` or keep an existing pause. |
-| `team.used`, `team.limit` | Count pending and successful recruits against this agent's lifetime limit. Advisors, client managers, webmaster editors and older hosts omit `team`. |
+| `team.used`, `team.limit` | Count pending and successful recruits against this agent's lifetime limit. Client managers, webmaster editors and older hosts omit `team`. |
 | `wake` | A non-null value means a run is in flight. `wake.progress` is temporary. The plain status line “State: running” means unpaused. |
 | `wake.spend`, `lastWake.spend` | [Estimated model spend](#estimated-model-spend) so far and for the last finished wake, when available. |
 | `tasksWithoutNextWake` | Open work has no timer. Check the current wake, asks, pending owner entries and `listen` rules before requesting follow-up. |
@@ -461,17 +461,14 @@ While `hasMore`, set `after` to the last row's `seq`. Jumping to
 ### Private proposals
 
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
-proposals are off by default. Create a paused advisor with
-`timds agent create ideas --role advisor --name Ideas`, choose **Advisor**
-in Studio’s **New agent** form or pass `role: "advisor"` with the key and
-name via REST or MCP. Assign and verify a suitable species while paused.
-The species supplies instructions and can change without changing the role.
+the owner can select an ordinary agent in **Proposals** to save ideas.
+A separate lead can optionally read the inbox and request ideas. Leave the
+lead unassigned to share the archive only with the selected agent.
 
-Select the advisor in **Proposals** and resume it. Give it an owner task
-or connect a lead who can request ideas privately. Include evidence with
-each request. The advisor can read its own log and the private archive. It
-cannot use outside tools, schedule itself, contact clients, publish,
-spend money or start a trial. Model usage can incur charges.
+The agent keeps its usual TimDS tools, company grants and schedule.
+Its species can supply the research method. The inbox requires no
+particular species. Give the agent a goal, relevant evidence and limits
+on what it may do. Saving an idea gives no permission to act on it.
 
 ```sh
 timds agent task 'Three people asked about weekend visits. Suggest an idea to get more bookings and draft one client question.' --agent ideas --system-id example/core
@@ -483,13 +480,13 @@ timds agent proposals --system-id example/core --offset 20
 prints JSON with `items`, `offset` and `total`. Pages contain up to 20
 proposals, newest first, including those already reviewed.
 Keep this output private. Review `idea`, `evidence` and `clientQuestion`.
-Record feedback and a reason in Studio for the next request. Even
-`prepare` only records feedback. It sends no question and starts no work.
+Record `prepare`, `later` or `decline` and a reason in Studio for the next
+request. Feedback sends no question and starts no work.
 
 In `@dtconcepts/timds/hosted` use `agentProposals(systemId, offset)`
 on the provider or `runHostedCommand("agent-proposals", { systemId, agent: { offset } })`.
 The read uses API v1 GET on
-`/api/timds/design-systems/:id/experiments?inbox=1` with an optional
+`/api/timds/design-systems/:id/experiments` with an optional
 zero-based `offset`. Encode the system ID as one path segment. Omit
 the agent key. Both calls return the same page as the CLI.
 
@@ -630,9 +627,9 @@ provides neither contact details nor delivery controls.
 
 ### Studio Connections
 
-On supporting hosts, the owner can grant access to an active ordinary
-agent, [client manager](#client-managers) or
-[website editor](#website-only-webmaster). Connecting a service gives
+On supporting hosts, the owner can grant access to any active agent on
+the selected Design System, including a [client manager](#client-managers)
+or [website editor](#website-only-webmaster). Connecting a service gives
 no agent access automatically. Choose each agent and service separately
 in Studio Connections.
 
@@ -814,7 +811,7 @@ return `result.isError: true` even when transport succeeded.
 On supporting hosts, an exact species assignment can give ordinary agents
 default Executor access to all connected apps, including write operations.
 This excludes the management app and code execution. Descendant species,
-advisors, client managers and designated website editors do not inherit that access.
+client managers and designated website editors do not inherit that access.
 Check `timds agent tools --agent KEY --json` before and after changing the
 species and before the first resume. Top-level `gatewayDefault: true`
 identifies the default. A saved policy, including an explicit opt-out,
@@ -1330,7 +1327,7 @@ On [supporting hosts](https://github.com/sticktrk/timds-host/pull/348),
 Keep the original routing key for existing relay connections.
 Supply `--agent` explicitly for
 `team-limit`, `company connect`, `company disconnect` and commands
-for a client manager or advisor. Where the key is optional,
+for a client manager. Where the key is optional,
 omitting it selects the system's sole ordinary agent. An
 empty list prompts you to create an agent. With several ordinary agents,
 the CLI lists the keys and names and asks you to choose one.
@@ -1478,7 +1475,7 @@ charter holds the inherited sections first and the agent's own charter
 after them; the agent's own part wins where they disagree, except in fixed
 sections. An agent without a species reads what it did before.
 
-Changing an ordinary agent's species can change Executor access on the next gateway request.
+Changing species can change Executor access on the next gateway request.
 Check `agent tools --json` for the effective policy. Roles, publishing
 grants, direct servers and keys stay the same. Text shared by every agent of a species
 belongs in the tree. Text about one agent, its system or its client belongs
@@ -2250,8 +2247,8 @@ and `X-TimDS-API-Version: 1`:
 | POST | `/api/timds/design-systems/:id/rollback` | `{version,dryRun?,expectedCurrentVersionId?}` |
 | GET | `/api/timds/agents?limit=` | Fleet summary, including `hasMore` and `incomplete` |
 | GET | `/api/timds/agent-inbox` | Agents with open questions for the owner across systems, with open counts and the oldest open question's time |
-| GET/POST | `/api/timds/design-systems/:id/agents` | List agents, create `{key,name}`, an advisor with `{key,name,role:"advisor"}` or a website manager with `{name,role:"client",key?}` |
-| GET | `/api/timds/design-systems/:id/experiments?inbox=1&offset=` | [Private proposals](#private-proposals) for the selected system |
+| GET/POST | `/api/timds/design-systems/:id/agents` | List agents, create `{key,name}` or stage a website manager with `{name,role:"client",key?}` |
+| GET | `/api/timds/design-systems/:id/experiments` | [Private proposals](#private-proposals) for the selected system, with optional `?offset=N` |
 | GET/POST | `/api/timds/design-systems/:id/webmaster` | [Website-only assignment](#website-only-webmaster) and actions to activate, upgrade, connect a lead, invite by email, reconcile or revoke |
 | GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Messages invite status or creation with `{timeZone,clientName?}` for an assigned Messages manager |
 | POST | `/api/timds/client-invites/lookup` | Authenticated Messages relay lookup with `{code,redemptionId}` via REST. Leaves an unused invite intact. |

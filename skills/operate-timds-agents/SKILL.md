@@ -71,9 +71,8 @@ session workspace, or with `--root PATH` pointing at one, the CLI can read
 the system and host from the workspace. Pass `--agent KEY` on commands for
 one agent. Use `list` at system scope and pass the key positionally to
 `create`, `rename` and `delete`. The CLI can infer a sole ordinary agent,
-excluding client managers and advisors. Always supply `--agent KEY` for
-`team-limit`, `company connect`, `company disconnect`, client manager
-and advisor commands and retries.
+excluding the client manager. Always supply `--agent KEY` for `team-limit`,
+`company connect`, `company disconnect`, client manager commands and retries.
 `fleet`, `inbox` and `settings` take only the host
 selector, without a system or agent. The agent key
 identifies the agent and can appear in commands. Outside server credentials
@@ -381,17 +380,16 @@ above). Read the host default with
 ## Request private proposals
 
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
-create a paused advisor with `timds agent create KEY --role advisor --name NAME`.
-Assign and verify a suitable species while paused. You can change it later.
-Confirm the owner selected this advisor in Studio. Leave the lead
-unassigned for owner-only work.
+confirm which ordinary agent the owner selected in **Proposals** and
+whether a separate lead may read the inbox and request ideas. The agent
+keeps its TimDS tools, granted company tools and schedule. Its species
+can supply a method. Give it an owner task with the outcome, evidence
+and limits on action.
 
-Supply evidence in an explicit owner task or a connected lead’s private
-request. The advisor can read its own log and the private archive. It has no
-outside tools, client contact or schedule. Use
-`timds agent proposals --system-id "$system"` to read the private inbox.
-Page by 20 with `--offset N` until you reach `total`. Review the evidence
-and draft question. Owner feedback, including `prepare`, starts no work.
+Use `timds agent proposals --system-id "$system"` to read the private
+inbox. Advance `--offset N` by the number of items returned until you
+reach `total`. Review the evidence and draft question. Recording feedback,
+including `prepare`, neither authorizes nor starts external work.
 
 ## Set up an ordinary agent
 
@@ -448,7 +446,7 @@ Client managers cannot recruit or be recruited.
 1. Check the lead's `status --json` and recent log. `team.used` counts its
    pending request and every successful recruit, even after deletion.
    `team.limit` is the lifetime total allowed, initially zero. Older hosts
-   omit `team`, as do advisors, client managers and webmaster editors. Check `agent list`
+   omit `team`, as do client managers and webmaster editors. Check `agent list`
    for room under the system's separate 25-agent cap, including paused agents.
 2. Run `timds agent team-limit N --agent KEY` with the same system and host.
    Use 0 through 24 with no leading zeros. Omit `--as`, `--now` and `--later`.
@@ -523,8 +521,8 @@ unusable and the grant active at its issuer.
 
 ## Studio Connections
 
-On supporting hosts the owner can grant ordinary agents, client managers
-and website editors access to Google Search Console, Google Ads or Facebook Ads.
+On supporting hosts the owner can grant any active agent access to Google
+Search Console, Google Ads or Facebook Ads on the selected Design System.
 Client managers and website editors can use only these outside services.
 Their website roles and review rules stay in effect.
 
@@ -582,7 +580,7 @@ Executor access to all connected apps, including writes. It excludes
 management and code execution. Check top-level `gatewayDefault: true`
 and the effective `gateway` policy. Preserve saved restrictions and
 opt-outs. A direct server called `tools` also suppresses the default.
-The default excludes advisors, the website pair and client managers.
+The default excludes the website pair and client managers.
 Prefer the gateway when the
 services the agent needs are already apps there, when one needs a sign-in
 other than a bearer key, or when the agent would need more than four

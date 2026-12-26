@@ -421,11 +421,10 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   totals to one submission page.
   See `operate-timds-agents` for permissions and verification.
 - On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
-  send evidence to the selected advisor in an owner task or through the
-  connected lead. Follow `operate-timds-agents` for advisor setup.
-  Read the private inbox with
+  ask the ordinary agent selected in **Proposals** to save ideas.
+  Its current tool grants still apply. Read the private inbox with
   `timds agent proposals --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"`.
-  Leave questions unsent. Owner feedback starts no work.
+  Keep questions as drafts. Feedback starts no work.
 - Stage a new client manager (`agent.role: "client"` in status) only for a
   website pair. On supporting hosts, every manager automatically inherits
   `client-manager` whenever the active tree includes it, even before pairing.
@@ -473,8 +472,7 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   `operate-timds-agents` for per-assignment estimates, task totals and
   setting a daily or weekly model budget for a lead with team management.
 - On supporting hosts the owner can use Studio Connections to grant
-  ordinary agents, client managers and website editors access to Google
-  Search Console, Google Ads or Facebook Ads.
+  any agent access to Google Search Console, Google Ads or Facebook Ads.
   These are the only outside services available to client managers and
   website editors. Each agent needs its own grant for each service.
   Search Console is read-only. Ad grants default to read-only. Management

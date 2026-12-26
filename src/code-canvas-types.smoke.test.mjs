@@ -63,9 +63,6 @@ export async function addManager(portalUrl: string, systemId: string, token: str
   const { agent } = await host.createAgent(systemId, { name: "Manager", role: "client" });
   const paused: boolean | undefined = agent.paused;
   const result = await runHostedCommand("agent-create", { portalUrl, systemId, agent: { name: "Manager", role: "client" } });
-  await host.createAgent(systemId, { key: "ideas", name: "Ideas", role: "advisor" });
-  // @ts-expect-error Advisors require a key.
-  await runHostedCommand("agent-create", { portalUrl, systemId, agent: { name: "Ideas", role: "advisor" } });
   // @ts-expect-error Ordinary agents still require a key.
   await host.createAgent(systemId, { name: "Writer" });
   // @ts-expect-error The same rule applies to the command adapter.
@@ -134,8 +131,13 @@ export async function answerClient(portalUrl: string, systemId: string, key: str
 export async function readProposals(portalUrl: string, systemId: string, token: string) {
   const host = createHostProvider({ url: portalUrl, token });
   const page = await host.agentProposals(systemId);
+  const questions: string[] = page.items.map(item => item.clientQuestion);
   const offset: number = page.offset + page.items.length;
-  if (offset < page.total) return runHostedCommand("agent-proposals", { portalUrl, systemId, token, agent: { offset } });
+  if (offset < page.total) {
+    const next = await runHostedCommand("agent-proposals", { portalUrl, systemId, token, agent: { offset } });
+    questions.push(...next.items.map(item => item.clientQuestion));
+  }
+  return questions;
 }
 
 export async function connectWebmaster(portalUrl: string, systemId: string, token: string, email: string) {

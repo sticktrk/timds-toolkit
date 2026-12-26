@@ -102,8 +102,8 @@ branch: `version`, `run`, `init`, the hosted session set (`start`, `pull`,
 `agent list|fleet|inbox|create|delete|rename|status|snapshot|log|note|task|withdraw|standing|lift|answer|sent|charter|model|effort|species|pause|resume|redact|settings`
 (`create --role client` stages a paused client manager, selected explicitly with `--agent`.
 Supporting hosts also accept the permanent handle from `list --json`.
-On supporting hosts, owners can grant ordinary agents, client managers
-and website editors individual [Studio Connections](docs/timds-cloud.md#studio-connections)
+On supporting hosts, owners can grant any agent, including client managers
+and website editors, individual [Studio Connections](docs/timds-cloud.md#studio-connections)
 access to Google Search Console, Google Ads and Facebook Ads. Ad management
 requires an explicit grant and can incur charges.
 On supporting hosts the role automatically inherits `client-manager`
@@ -129,8 +129,6 @@ Client requests require exact review. The editor can publish a lead's
 request directly. The host handles email. Messages opt-out uses `agent pause --agent KEY --reason 'Client opted out'`.
 Keep the key explicit. Per-agent status reports `webmaster`, `charter.webmaster`
 and client question delivery on supporting hosts),
-`agent create KEY --role advisor --name NAME` (stage a paused advisor for
-private proposals, selected explicitly with `--agent`),
 `agent proposals [--offset N]` (read the system's private
 [proposal inbox](docs/timds-cloud.md#private-proposals) as JSON, up to
 20 ideas per page, including reviewed proposals. It takes no agent

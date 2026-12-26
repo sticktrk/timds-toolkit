@@ -25,7 +25,7 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent tool list SERVER ${one}
   timds agent tool call SERVER TOOL [--file PATH|--stdin] ${one}
   timds agent inbox [--root PATH] [--portal-url URL] [--json]
-  timds agent create KEY [--role advisor] --name NAME ${common}
+  timds agent create KEY --name NAME ${common}
   timds agent create [KEY] --role client --name NAME ${common}
   timds agent delete KEY [--yes] ${common}
   timds agent rename KEY --name NAME ${common}
@@ -65,7 +65,7 @@ ${AGENT_USAGE}
   answer asks, set a charter, and pause or resume them. --agent KEY
   selects the agent a command acts on. Supporting hosts also accept the
   permanent handle from list --json. When optional, omitting it selects
-  the sole ordinary agent, ignoring client managers and advisors. Otherwise it
+  the sole ordinary agent, ignoring a client manager. Otherwise the command
   asks for a key or tells you there are no agents. Agents you
   create start paused. Rename changes only the name. Deleted keys stay reserved.
 
@@ -95,12 +95,6 @@ ${AGENT_USAGE}
   closed question's number and a fresh event ID. After delivering an ask,
   tell or reply to the client, use sent MESSAGE_SEQ to record delivery
   without waking the manager or lifting a hold.
-
-  create KEY --role advisor stages a paused advisor on supporting hosts.
-  Choose a suitable species, select the advisor in Studio and resume it.
-  Use --agent KEY to send an owner task with evidence. A connected lead
-  can also request proposals. Advisors have read-only source access,
-  no outside tools, no client contact and no schedule.
 
   proposals reads the selected system's private proposal inbox as JSON
   (items, total, offset). It includes reviewed proposals. Use --offset N
@@ -245,8 +239,8 @@ ${AGENT_USAGE}
   key set reads a hidden value or a pipe. tool call accepts a JSON arguments
   object (default {}). Its result is data from the outside service.
 
-  On supporting hosts, owners can grant ordinary agents, client
-  managers and website editors access to Google Search Console, Google Ads
+  On supporting hosts, owners can grant any agent, including a client
+  manager or website editor, access to Google Search Console, Google Ads
   or Facebook Ads in Studio Connections. Each service needs a separate
   grant for each agent. Search Console is read-only. Ad grants default to
   read-only. Management can incur charges without further approval.
@@ -352,7 +346,6 @@ const gatewayFailures = {
 function describeStatus(status) {
   const agent = status.agent ? [`Agent ${terminalText(status.agent.name)} (${terminalText(status.agent.key)})`] : [];
   if (status.agent?.role === "client") agent.push("Role: client manager");
-  else if (status.agent?.role === "advisor") agent.push("Role: advisor");
   else if (status.team) agent.push(terminalText(`Teammate creation: ${status.team.used} used, lifetime limit ${status.team.limit}`));
   const pair = status.webmaster;
   if (pair) agent.push(terminalText(`Webmaster: ${pair.role} via ${pair.channel} (${pair.enabled ? "enabled" : "disabled"}, generation ${pair.generation})`));
@@ -429,7 +422,6 @@ function describeAgentCounts(agent) {
   const ask = manager ? "owner ask" : "ask";
   const counts = [
     manager && "client manager",
-    agent.role === "advisor" && "advisor",
     agent.species && `species ${agent.species}`,
     agent.openAskCount !== undefined && `open ${ask}s: ${agent.openAskCount}`,
     agent.openTaskCount !== undefined && `open tasks: ${agent.openTaskCount}`,
@@ -778,7 +770,7 @@ async function runAgentAction(positionals, values, output) {
     || (["create", "rename"].includes(action) !== (values.name !== undefined))
     || (values["event-id"] !== undefined && (!writing || !uuid.test(values["event-id"])))
     || (!deliverable && (values.later || values.now || values.as !== undefined))
-    || (values.role !== undefined && (action !== "create" || !["client", "advisor"].includes(values.role)))
+    || (values.role !== undefined && (action !== "create" || values.role !== "client"))
     || (values.inherited && (action !== "charter" || writing)) || [values.note, values.version, values.expect].some(value => value !== undefined)
     || (values.later && values.now) || (values.as !== undefined && !["coordinator", "client"].includes(values.as))
     || (values.as === "client" && !["note", "answer"].includes(action))
@@ -821,9 +813,7 @@ async function runAgentAction(positionals, values, output) {
     if (values.json) return print(result);
     const guidance = result.agent?.role === "client"
       ? "Assign a website editor with timds agent webmaster configure before inviting the client. Leave the manager paused until the client joins."
-      : result.agent?.role === "advisor"
-        ? "It starts paused. Choose a suitable species and select this advisor in Studio before resuming it."
-        : `It starts paused. Leave a webmaster editor paused for activation. Otherwise run timds agent resume --agent ${key} to start it.`;
+      : `It starts paused. Leave a webmaster editor paused for activation. Otherwise run timds agent resume --agent ${key} to start it.`;
     output(`Created agent ${terminalText(result.agent?.name ?? name)} (${terminalText(result.agent?.key ?? key)}). ${guidance}`);
     return result;
   }
