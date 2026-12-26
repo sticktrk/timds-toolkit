@@ -138,6 +138,11 @@ type SessionDiagnostics = HostResponse & {
 type HostAgent = { id: string; key: string; handle?: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
 /** A new client manager stays paused until assigned to a webmaster pair and connected. */
 type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
+type AgentProposal = {
+  id: string; revision: number; createdAt: string;
+  idea: string; evidence: string; clientQuestion: string;
+  feedback: "prepare" | "later" | "decline" | null; reason: string | null; feedbackAt: string | null;
+};
 type AgentSpendRange = { low: number; high: number };
 type AgentModelSpend = {
   inputTokens: number;
@@ -333,6 +338,7 @@ export interface HostProvider {
   callAgentTool(id: string, key: string, server: string, tool: string, args: HostObject): Promise<HostResponse & { result: HostObject }>;
   agentInbox(): Promise<HostResponse & { agents: Array<HostAgent & { sourceId: string; systemId: string }>; incomplete?: true }>;
   agents(id: string): Promise<HostResponse & { sourceId: string; agents: HostAgent[] }>;
+  agentProposals(id: string, offset?: number): Promise<{ items: AgentProposal[]; total: number; offset: number }>;
   webmaster(id: string): Promise<WebmasterStatus>;
   configureWebmaster(id: string, input: WebmasterCommand): Promise<WebmasterStatus>;
   createAgent(id: string, input: AgentCreateInput): Promise<AgentResponse>;
@@ -456,6 +462,8 @@ export interface HostedCommandOptions {
     seq?: number;
     event?: AgentEventInput;
     settings?: AgentSettings;
+    /** Number of proposals to skip. */
+    offset?: number;
     webmaster?: WebmasterCommand;
     /** agent-species: a species key, or null to clear it. */
     species?: string | null;
@@ -483,6 +491,7 @@ export function runHostedCommand(command: "whoami", options?: HostedCommandOptio
 export function runHostedCommand(command: "submit", options: HostedCommandOptions & { dryRun: true }): Promise<HostResponse & { dryRun: true } & HostedSubmitInput>;
 export function runHostedCommand(command: "submit" | "update", options?: HostedCommandOptions): Promise<HostedChangeResult>;
 export function runHostedCommand(command: "agent-status", options?: HostedCommandOptions): Promise<AgentStatus>;
+export function runHostedCommand(command: "agent-proposals", options?: HostedCommandOptions): ReturnType<HostProvider["agentProposals"]>;
 export function runHostedCommand(command: "agent-webmaster", options?: HostedCommandOptions): Promise<WebmasterStatus>;
 export function runHostedCommand(command: "agent-webmaster-configure", options: HostedCommandOptions & { agent: { webmaster: WebmasterCommand; key?: never } }): Promise<WebmasterStatus>;
 export function runHostedCommand(command: "agent-tools", options?: HostedCommandOptions): Promise<AgentToolsResponse>;

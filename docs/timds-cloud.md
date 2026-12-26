@@ -458,6 +458,38 @@ time. Keep it fixed across pages. Use `limit` from 1 to 500 (default 100).
 While `hasMore`, set `after` to the last row's `seq`. Jumping to
 `latestSeq` can skip wakes.
 
+### Private proposals
+
+On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
+the owner can select an ordinary agent in **Proposals** to save ideas.
+A separate lead can optionally read the inbox and request ideas. Leave the
+lead unassigned to share the archive only with the selected agent.
+
+The agent keeps its usual TimDS tools, company grants and schedule.
+Its species can supply the research method. The inbox requires no
+particular species. Give the agent a goal, relevant evidence and limits
+on what it may do. Saving an idea gives no permission to act on it.
+
+```sh
+timds agent task 'Three people asked about weekend visits. Suggest an idea to get more bookings and draft one client question.' --agent ideas --system-id example/core
+timds agent proposals --system-id example/core
+timds agent proposals --system-id example/core --offset 20
+```
+
+`agent proposals` reads the private inbox without waking anyone. It
+prints JSON with `items`, `offset` and `total`. Pages contain up to 20
+proposals, newest first, including those already reviewed.
+Keep this output private. Review `idea`, `evidence` and `clientQuestion`.
+Record `prepare`, `later` or `decline` and a reason in Studio for the next
+request. Feedback sends no question and starts no work.
+
+In `@dtconcepts/timds/hosted` use `agentProposals(systemId, offset)`
+on the provider or `runHostedCommand("agent-proposals", { systemId, agent: { offset } })`.
+The read uses API v1 GET on
+`/api/timds/design-systems/:id/experiments` with an optional
+zero-based `offset`. Encode the system ID as one path segment. Omit
+the agent key. Both calls return the same page as the CLI.
+
 ### Timer models and temporary workers
 
 On supporting hosts, `status --json` shows the configured `model.effective`
@@ -705,6 +737,7 @@ timds agent tool call library search --file arguments.json --agent writer --syst
 timds agent key remove library --agent writer --system-id example/core
 timds agent inbox
 timds agent list --system-id example/core
+timds agent proposals --system-id example/core
 timds agent create tokens --name 'Token keeper' --system-id example/core
 timds agent rename tokens --name 'Token steward' --system-id example/core
 timds agent status --agent tokens --system-id example/core
@@ -2215,6 +2248,7 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/agents?limit=` | Fleet summary, including `hasMore` and `incomplete` |
 | GET | `/api/timds/agent-inbox` | Agents with open questions for the owner across systems, with open counts and the oldest open question's time |
 | GET/POST | `/api/timds/design-systems/:id/agents` | List agents, create `{key,name}` or stage a website manager with `{name,role:"client",key?}` |
+| GET | `/api/timds/design-systems/:id/experiments` | [Private proposals](#private-proposals) for the selected system, with optional `?offset=N` |
 | GET/POST | `/api/timds/design-systems/:id/webmaster` | [Website-only assignment](#website-only-webmaster) and actions to activate, upgrade, connect a lead, invite by email, reconcile or revoke |
 | GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Messages invite status or creation with `{timeZone,clientName?}` for an assigned Messages manager |
 | POST | `/api/timds/client-invites/lookup` | Authenticated Messages relay lookup with `{code,redemptionId}` via REST. Leaves an unused invite intact. |

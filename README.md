@@ -1558,6 +1558,12 @@ agent's own charter and describes inheritance on standard error. A missing
 or redacted charter leaves standard output empty. Use `--inherited` to
 read the shared text.
 
+On hosts with [private proposals](docs/timds-cloud.md#private-proposals),
+use `timds agent proposals --system-id example/core` to read the inbox.
+Add `--offset 20` for the next page. The owner can select an ordinary
+agent in Studio to save ideas. That agent keeps its TimDS tools and
+existing company grants. Feedback stays private and starts no work.
+
 On hosts with [daily model budgets](docs/timds-cloud.md#daily-model-budget),
 a direct owner standing instruction like `Daily model budget: USD 15` on
 a team manager gives the system one allowance per day. The default reset

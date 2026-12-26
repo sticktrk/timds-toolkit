@@ -377,6 +377,20 @@ above). Read the host default with
 - On a stop request, block delivery and clear the relay's queue before
   pausing the manager. A pause alone cannot cancel queued sends.
 
+## Request private proposals
+
+On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
+confirm which ordinary agent the owner selected in **Proposals** and
+whether a separate lead may read the inbox and request ideas. The agent
+keeps its TimDS tools, granted company tools and schedule. Its species
+can supply a method. Give it an owner task with the outcome, evidence
+and limits on action.
+
+Use `timds agent proposals --system-id "$system"` to read the private
+inbox. Advance `--offset N` by the number of items returned until you
+reach `total`. Review the evidence and draft question. Recording feedback,
+including `prepare`, neither authorizes nor starts external work.
+
 ## Set up an ordinary agent
 
 1. `timds agent list` shows the system's agents with their keys and names.
