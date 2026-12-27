@@ -192,10 +192,11 @@ ${AGENT_USAGE}
   ancestors from the root and the tree version. species KEY assigns a species
   from the active tree. --clear removes it. Inheritance changes at the next
   wake. Changing species can also change Executor app access immediately.
-  Check tools --json for gatewayDefault and the effective policy. charter
-  prints only the agent's own charter for an agent with a species. If it
-  is missing or redacted, standard output stays empty. Standard error
-  describes the inheritance. --inherited prints the inherited text instead.
+  For ordinary agents, check tools --json for gatewayDefault and the
+  effective policy. charter prints only the agent's own charter for an
+  agent with a species. If the charter is missing or redacted, standard
+  output stays empty. Standard error describes the inheritance.
+  --inherited prints the inherited text instead.
   status says whether the model and effort are the agent's own, from its
   species or the host default.
 
@@ -229,16 +230,18 @@ ${AGENT_USAGE}
 
   fleet returns up to 200 agents across systems by default (maximum 500).
   Check incomplete and hasMore before treating it as a complete list.
-  tools reads a selected agent's server
-  entries and key names. servers replaces its entire list with a JSON array.
+  tools reads an ordinary agent's server entries and key names.
+  servers replaces its entire list with a JSON array.
   key set reads a hidden value or a pipe. tool call accepts a JSON arguments
   object (default {}). Its result is data from the outside service.
 
-  On supporting hosts, owners can grant any agent, including a client
-  manager or website editor, access to Google Search Console, Google Ads
-  or Facebook Ads in Studio Connections. Each service needs a separate
-  grant for each agent. Search Console is read-only. Ad grants default to
-  read-only. Management can incur charges without further approval.
+  Studio Connections shows the services available on this host. Owners
+  grant each service separately to each agent. On supporting hosts this
+  includes client managers and website editors, whose only outside access
+  is through these grants. Use the MCP server name under Agent access in
+  Studio as SERVER in tool list SERVER and tool call SERVER TOOL.
+  Ad grants default to read-only. Management can incur charges without
+  further approval.
 
   company connect installs a direct server named company with just call,
   or rotates its key at the same public HTTPS URL. Use the hidden prompt

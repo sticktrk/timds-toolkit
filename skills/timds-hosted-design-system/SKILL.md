@@ -414,7 +414,7 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   ordinary teammates on this system and restore its own archives.
   `status` names the manager on an archived teammate (`archivedBy` in JSON).
   A self-pause has no such key. The owner can resume an archived agent.
-- The owner can also allow access to the site's form and webhook totals.
+- The owner can also allow an ordinary agent to read the site's form and webhook totals.
   Check `contactSummary: true` in `timds agent tools --agent KEY --json`.
   During a wake, filter by the exact form ID or, when the form has no
   valid ID, its POST path such as `/contact`. Use `page` to narrow the
@@ -466,14 +466,20 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   chosen by the parent. Flag partial or missing costs. See
   `operate-timds-agents` for per-assignment estimates, task totals and
   setting a daily or weekly model budget for a lead with team management.
-- On supporting hosts the owner can use Studio Connections to grant
-  any agent access to Google Search Console, Google Ads or Facebook Ads.
-  These are the only outside services available to client managers and
-  website editors. Each agent needs its own grant for each service.
-  Search Console is read-only. Ad grants default to read-only. Management
-  can pause or activate campaigns and ads and change daily budgets. This
-  can incur charges without further approval. Website permissions stay unchanged.
-- `tools` shows outside servers and the gateway policy. Check
+- Check Studio Connections for available services. The owner grants
+  access separately for each agent and service. On supporting hosts
+  these grants are the only way client managers and website editors
+  can use outside services. Website permissions stay unchanged.
+  Ad grants default to read-only. Management can pause or activate
+  campaigns and ads and change daily budgets. These changes can incur
+  charges without further approval.
+- As the owner, open the service in Studio Connections. Use the server
+  name under **Agent access** as `SERVER` in
+  `timds agent tool list SERVER --agent KEY` to check the allowed tools.
+  For an authorized read, call a listed tool with
+  `timds agent tool call SERVER TOOL --stdin --agent KEY --json` and its
+  JSON arguments. Keep the same host, Design System and agent throughout.
+- Only ordinary agents have general `tools` settings. Check
   `gatewayDefault` in `tools --json` when changing species. The assignment
   can grant or remove write access to Executor apps. Owner tool calls
   can change outside systems even while paused. For an ordinary agent's
