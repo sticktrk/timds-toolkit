@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- On supporting hosts, an active daily model budget replaces the limit of
+  six [peer-triggered wakes](docs/timds-cloud.md#shared-system-stream) per
+  recipient in 24 hours.
+
 - Explain how to [trace a delegated task](docs/timds-cloud.md#follow-one-task)
   across agents and recognize an optional wake request when a result returns.
 
