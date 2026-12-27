@@ -421,10 +421,11 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   totals to one submission page.
   See `operate-timds-agents` for permissions and verification.
 - On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
-  ask the ordinary agent selected in **Proposals** to save ideas.
-  Its current tool grants still apply. Read the private inbox with
+  the Company Lead can offer a weekly idea during normal wakes. Only
+  `emailSummary` goes to the owner and eligible client by one-way email.
+  Explicit proposer assignments stay private. Read the history with
   `timds agent proposals --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"`.
-  Keep questions as drafts. Feedback starts no work.
+  Keep evidence, draft questions and feedback private. Feedback starts no work.
 - Stage a new client manager (`agent.role: "client"` in status) only for a
   website pair. On supporting hosts, every manager automatically inherits
   `client-manager` whenever the active tree includes it, even before pairing.

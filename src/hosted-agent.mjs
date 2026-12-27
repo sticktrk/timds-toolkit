@@ -96,9 +96,10 @@ ${AGENT_USAGE}
   tell or reply to the client, use sent MESSAGE_SEQ to record delivery
   without waking the manager or lifting a hold.
 
-  proposals reads the selected system's private proposal inbox as JSON
-  (items, total, offset). It includes reviewed proposals. Use --offset N
-  to skip N records, starting at 0. This read never wakes an agent.
+  proposals reads the selected system's private proposal history as JSON
+  (items, total, offset). It includes reviewed and unreviewed ideas with
+  email delivery status when available. Use --offset N to skip N records,
+  starting at 0. This read never wakes an agent.
 
   webmaster reads a system's website-only assignment as JSON. webmaster
   configure takes one private JSON object and returns the updated status.

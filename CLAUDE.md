@@ -130,8 +130,8 @@ request directly. The host handles email. Messages opt-out uses `agent pause --a
 Keep the key explicit. Per-agent status reports `webmaster`, `charter.webmaster`
 and client question delivery on supporting hosts),
 `agent proposals [--offset N]` (read the system's private
-[proposal inbox](docs/timds-cloud.md#private-proposals) as JSON, up to
-20 ideas per page, including reviewed proposals. It takes no agent
+[proposal history](docs/timds-cloud.md#private-proposals) as JSON, up to
+20 ideas per page, including unreviewed proposals. It takes no agent
 selector and makes no changes),
 `agent team-limit N --agent KEY` (sets an ordinary agent's lifetime
 recruitment limit from 0 to 24 without waking it. See

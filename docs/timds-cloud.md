@@ -461,14 +461,19 @@ While `hasMore`, set `after` to the last row's `seq`. Jumping to
 ### Private proposals
 
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
-the owner can select an ordinary agent in **Proposals** to save ideas.
-A separate lead can optionally read the inbox and request ideas. Leave the
-lead unassigned to share the archive only with the selected agent.
+you can receive an idea by email without checking the proposal history.
+With automatic proposals enabled, a single matching Company Lead can
+offer a summary up to once a week during normal wakes. No extra wake
+is scheduled.
 
-The agent keeps its usual TimDS tools, company grants and schedule.
-Its species can supply the research method. The inbox requires no
-particular species. Give the agent a goal, relevant evidence and limits
-on what it may do. Saving an idea gives no permission to act on it.
+Only `emailSummary` goes to the owner and, through the client manager,
+to a linked client with verified email. These messages are one-way.
+Email replies and feedback cannot launch an experiment.
+
+An explicit selection of a proposing agent keeps its proposals private.
+The owner can give a separate lead read access. These agents retain their
+existing tools, grants and schedules. To request a private idea, give the
+selected agent a goal, relevant evidence and limits on what it may do.
 
 ```sh
 timds agent task 'Three people asked about weekend visits. Suggest an idea to get more bookings and draft one client question.' --agent ideas --system-id example/core
@@ -476,19 +481,22 @@ timds agent proposals --system-id example/core
 timds agent proposals --system-id example/core --offset 20
 ```
 
-`agent proposals` reads the private inbox without waking anyone. It
+`agent proposals` reads the private history without waking anyone. It
 prints JSON with `items`, `offset` and `total`. Pages contain up to 20
-proposals, newest first, including those already reviewed.
-Keep this output private. Review `idea`, `evidence` and `clientQuestion`.
-Record `prepare`, `later` or `decline` and a reason in Studio for the next
-request. Feedback sends no question and starts no work.
+proposals, newest first, including reviewed and unreviewed ideas.
+Keep `idea`, `evidence`, the draft `clientQuestion` and feedback private.
+An item may also include `emailSummary` and separate `delivery.owner` and
+`delivery.client` states. An `accepted` state means the provider accepted
+the message. It does not confirm receipt.
 
 In `@dtconcepts/timds/hosted` use `agentProposals(systemId, offset)`
 on the provider or `runHostedCommand("agent-proposals", { systemId, agent: { offset } })`.
 The read uses API v1 GET on
 `/api/timds/design-systems/:id/experiments` with an optional
 zero-based `offset`. Encode the system ID as one path segment. Omit
-the agent key. Both calls return the same page as the CLI.
+the agent key. Both calls return the same page as the CLI. The raw API
+can also indicate whether the system follows the host default in
+`config.useDefault`. The toolkit returns only the page.
 
 ### Timer models and temporary workers
 

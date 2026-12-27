@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Read the [private proposal inbox](docs/timds-cloud.md#private-proposals)
-  on supporting hosts with `timds agent proposals [--offset N]`.
+- Read [private proposal history](docs/timds-cloud.md#private-proposals)
+  and any email delivery status on supporting hosts with
+  `timds agent proposals [--offset N]`.
 
 - Explain how to [trace a delegated task](docs/timds-cloud.md#follow-one-task)
   across agents and recognize an optional wake request when a result returns.

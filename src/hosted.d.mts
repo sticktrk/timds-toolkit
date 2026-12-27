@@ -138,9 +138,12 @@ type SessionDiagnostics = HostResponse & {
 type HostAgent = { id: string; key: string; handle?: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
 /** A new client manager stays paused until assigned to a webmaster pair and connected. */
 type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
+type ProposalDelivery = "queued" | "sending" | "accepted" | "failed" | "uncertain" | "skipped";
 type AgentProposal = {
   id: string; revision: number; createdAt: string;
   idea: string; evidence: string; clientQuestion: string;
+  emailSummary?: string;
+  delivery?: { owner: ProposalDelivery; client: ProposalDelivery };
   feedback: "prepare" | "later" | "decline" | null; reason: string | null; feedbackAt: string | null;
 };
 type AgentSpendRange = { low: number; high: number };
