@@ -421,12 +421,16 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   totals to one submission page.
   See `operate-timds-agents` for permissions and verification.
 - On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
-  the Company Lead can offer a weekly idea during normal wakes. The host
-  sends only `emailSummary` in one email to the eligible client with the
-  owner on Cc, or to the owner alone if no client qualifies. Mail is one-way.
-  Explicit proposer assignments stay private. Read the history with
-  `timds agent proposals --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"`.
-  Keep evidence, draft questions and feedback private. Feedback starts no work.
+  the Company Lead can propose initiatives tied to an objective and
+  metric during normal wakes. Read the private history with
+  `timds agent initiatives --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"`.
+  The earlier `agent proposals` command remains available. Keep evidence,
+  draft questions and feedback private. Feedback starts no work.
+- The client manager can share a summary or an independent update over
+  a verified channel, wait or withhold it. Without a verified client route
+  only the owner sees the summary. The host copies the configured owner
+  on agent email and excludes transactional codes. A message or reply
+  does not authorize an initiative.
 - Stage a new client manager (`agent.role: "client"` in status) only for a
   website pair. On supporting hosts, every manager automatically inherits
   `client-manager` whenever the active tree includes it, even before pairing.

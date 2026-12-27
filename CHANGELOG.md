@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-- Read [private proposal history](docs/timds-cloud.md#private-proposals)
-  and any email delivery status on supporting hosts with
-  `timds agent proposals [--offset N]`.
+- Read [proposed initiatives](docs/timds-cloud.md#initiatives), their
+  objectives, metrics and delivery status with `timds agent initiatives
+  [--offset N]`. Keep `agent proposals` for the earlier route.
+- Explain how [client managers choose a channel](docs/timds-cloud.md#client-updates)
+  for updates and when outbound agent email copies the owner.
 
 - On supporting hosts, an active daily model budget replaces the limit of
   six [peer-triggered wakes](docs/timds-cloud.md#shared-system-stream) per

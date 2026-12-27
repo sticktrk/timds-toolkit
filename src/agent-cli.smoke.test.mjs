@@ -431,18 +431,22 @@ test("client manager commands keep the ordinary agent selected and relay words a
   assert.deepEqual(only.requests.map(entry => entry.method), ["GET"]);
 });
 
-test("agent proposals reads only the selected system's proposal page", async t => {
+test("agent initiatives and agent proposals read only the selected system's page", async t => {
   const items = [{ id: randomUUID(), revision: 2, createdAt: "2026-12-01T10:00:00Z", idea: "Weekend visits",
-    evidence: "Three weekend inquiries", clientQuestion: "Can we offer weekend visits?", feedback: "later",
+    status: "proposed", objective: "Increase bookings", metric: "Confirmed visits per week", baseline: "12", target: "15",
+    evidence: "Three weekend inquiries", clientQuestion: "", feedback: "later", summary: "Offer weekend visits",
+    channel: "messages", delivery: { owner: "accepted", client: "sent" },
     reason: "Check availability", feedbackAt: "2026-12-01T11:00:00Z" }];
-  const { run, requests } = await fixture(t, { outside: entry => entry.path === `${base}/experiments` && { items, total: 21, config: { leadId: main.id } } });
-  await run(["proposals", "--agent", "main"], { code: 1 });
-  await run(["proposals", "--offset", "1.5"], { code: 1 });
-  assert.deepEqual(JSON.parse((await run(["proposals"])).stdout), { items, total: 21, offset: 0 });
-  assert.deepEqual(JSON.parse((await run(["proposals", "--offset", "20", "--json"])).stdout), { items, total: 21, offset: 20 });
-  assert.deepEqual(requests.map(({ method, query }) => [method, Object.fromEntries(query)]), [
-    ["GET", {}], ["GET", { offset: "20" }],
-  ]);
+  for (const [command, route] of [["initiatives", "initiatives"], ["proposals", "experiments"]]) {
+    const { run, requests } = await fixture(t, { outside: entry => entry.path === `${base}/${route}` && { items, total: 21, config: { useDefault: true } } });
+    await run([command, "--agent", "main"], { code: 1 });
+    await run([command, "--offset", "1.5"], { code: 1 });
+    assert.deepEqual(JSON.parse((await run([command])).stdout), { items, total: 21, offset: 0 });
+    assert.deepEqual(JSON.parse((await run([command, "--offset", "20", "--json"])).stdout), { items, total: 21, offset: 20 });
+    assert.deepEqual(requests.map(({ method, query }) => [method, Object.fromEntries(query)]), [
+      ["GET", {}], ["GET", { offset: "20" }],
+    ]);
+  }
 });
 
 test("webmaster controls use the selected system and preserve assignment, review and mail status", async t => {

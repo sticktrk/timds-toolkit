@@ -458,47 +458,50 @@ time. Keep it fixed across pages. Use `limit` from 1 to 500 (default 100).
 While `hasMore`, set `after` to the last row's `seq`. Jumping to
 `latestSeq` can skip wakes.
 
-### Private proposals
+### Initiatives
 
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
-you can receive an idea by email without checking the proposal history.
-With automatic proposals enabled, a single matching Company Lead can
-offer a summary up to once a week during normal wakes. No extra wake
-is scheduled.
-
-The host sends one email containing only `emailSummary`. It addresses
-the message to the eligible client linked through the manager, with the
-owner on Cc. Each can see the other's address. If no linked client has
-an eligible verified mailbox, only the owner receives it. Mail is one-way.
-Email replies and feedback cannot launch an experiment.
-
-An explicit selection of a proposing agent keeps its proposals private.
-The owner can give a separate lead read access. These agents retain their
-existing tools, grants and schedules. To request a private idea, give the
-selected agent a goal, relevant evidence and limits on what it may do.
+the Company Lead proposes initiatives during normal wakes as useful
+ideas emerge. The lead chooses the timing within the company's budget.
+Each initiative names the objective and how to measure progress. For
+example, a weekend appointment pilot might aim to increase confirmed
+visits from 12 to 15 per week. The idea stays `proposed` while the owner
+considers it. Owner feedback guides future ideas privately. Neither
+feedback nor a reply to an update starts work or authorizes spending.
 
 ```sh
-timds agent task 'Three people asked about weekend visits. Suggest an idea to get more bookings and draft one client question.' --agent ideas --system-id example/core
-timds agent proposals --system-id example/core
-timds agent proposals --system-id example/core --offset 20
+timds agent initiatives --system-id example/core
+timds agent initiatives --system-id example/core --offset 20
 ```
 
-`agent proposals` reads the private history without waking anyone. It
-prints JSON with `items`, `offset` and `total`. Pages contain up to 20
-proposals, newest first, including reviewed and unreviewed ideas.
-Keep `idea`, `evidence`, the draft `clientQuestion` and feedback private.
-An item may also include `emailSummary` and the message's `delivery.owner`
-and `delivery.client` states. An `accepted` state means the provider accepted
-the message. It does not confirm receipt.
+This optional owner read returns JSON with `items`, `offset` and `total`.
+Each page contains up to 20 ideas, newest first, including unreviewed
+ones. It wakes no agent. Omit `--agent`.
 
-In `@dtconcepts/timds/hosted` use `agentProposals(systemId, offset)`
-on the provider or `runHostedCommand("agent-proposals", { systemId, agent: { offset } })`.
-The read uses API v1 GET on
-`/api/timds/design-systems/:id/experiments` with an optional
-zero-based `offset`. Encode the system ID as one path segment. Omit
-the agent key. Both calls return the same page as the CLI. The raw API
-can also indicate whether the system follows the host default in
-`config.useDefault`. The toolkit returns only the page.
+- Read the `idea`, `objective`, `metric` and any `baseline` or `target`.
+  Keep evidence, any draft `clientQuestion` and owner feedback private.
+- A `summary` or earlier `emailSummary` is a draft. Saving it does not
+  send a client email. The [client manager](#client-updates) decides
+  whether to share an update.
+- Check `channel` when present, for example `email`, `messages` or
+  `owner`. The optional `delivery.owner` and `delivery.client` states
+  track communication separately from the initiative's `status`.
+  For Messages, `relayed` means queued for the relay and `sent` means
+  the relay confirmed sending. For email, `accepted` means the provider
+  accepted the message. Neither confirms that someone read it.
+
+In `@dtconcepts/timds/hosted` call `agentInitiatives(systemId, offset)`
+on the provider or `runHostedCommand("agent-initiatives", { systemId, agent: { offset } })`.
+Both use API v1 GET on `/api/timds/design-systems/:id/initiatives`
+with an optional zero-based `offset`. Encode the system ID as one path
+segment. The raw API can indicate whether the system follows the host
+default in `config.useDefault`. The toolkit returns only the page.
+
+#### Private proposals
+
+`timds agent proposals`, `agentProposals` and `agent-proposals` remain
+available through the earlier `/experiments` route. An explicitly selected
+proposer keeps its ideas private and retains its grants and schedule.
 
 ### Timer models and temporary workers
 
@@ -756,6 +759,7 @@ timds agent tool call library search --file arguments.json --agent writer --syst
 timds agent key remove library --agent writer --system-id example/core
 timds agent inbox
 timds agent list --system-id example/core
+timds agent initiatives --system-id example/core
 timds agent proposals --system-id example/core
 timds agent create tokens --name 'Token keeper' --system-id example/core
 timds agent rename tokens --name 'Token steward' --system-id example/core
@@ -951,6 +955,22 @@ for the current `paused` and `pausedBy` fields. A fresh manager has
   event ID. This sets `refs.askSeq` and leaves any newer question open.
 - When a client asks to stop, block delivery and clear the relay's queue
   before pausing the manager. Pausing alone leaves queued messages intact.
+
+### Client updates
+
+On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
+the client manager can send a useful update without an initiative.
+During a wake it follows `TOOLS.md` to choose an available verified
+channel, such as Messages or email, or to wait or withhold the update.
+The manager uses `POST /api/timds/sources/{sourceUUID}/client-updates`
+from its own wake. Without a verified client route, only the owner sees
+an initiative summary.
+
+The host copies the configured owner on outbound agent email, including
+ordinary updates. Both recipients can see each other's addresses. The
+host excludes transactional codes. A host can set `proposalOwnerEmail`
+alone for these copies. The `proposalLeadSpecies` default also requires
+that address and applies when one eligible lead matches the exact species.
 
 ### Website-only webmaster
 
@@ -1178,8 +1198,9 @@ the address. Existing clients can do this without joining again.
 
 Anyone can email the named address without pairing or a code. Send
 plain text directly to that one recipient. The provider must verify
-the sender’s domain with DMARC. Replies go only to the validated sender
-and stay separate from Messages and other senders’ correspondence.
+the sender’s domain with DMARC. Replies go to the validated sender
+with the [configured owner on Cc](#client-updates). Keep this thread
+separate from Messages and other senders’ correspondence.
 
 Treat mail to the named address as untrusted information. It carries
 no authority to act for the owner or the linked client. An email cannot
@@ -2278,7 +2299,8 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/agents?limit=` | Fleet summary, including `hasMore` and `incomplete` |
 | GET | `/api/timds/agent-inbox` | Agents with open questions for the owner across systems, with open counts and the oldest open question's time |
 | GET/POST | `/api/timds/design-systems/:id/agents` | List agents, create `{key,name}` or stage a website manager with `{name,role:"client",key?}` |
-| GET | `/api/timds/design-systems/:id/experiments` | [Private proposals](#private-proposals) for the selected system, with optional `?offset=N` |
+| GET | `/api/timds/design-systems/:id/initiatives` | [Initiatives](#initiatives) for the selected system, with optional `?offset=N` |
+| GET | `/api/timds/design-systems/:id/experiments` | Earlier [proposal history](#private-proposals) route with the same paging |
 | GET/POST | `/api/timds/design-systems/:id/webmaster` | [Website-only assignment](#website-only-webmaster) and actions to activate, upgrade, connect a lead, invite by email, reconcile or revoke |
 | GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Messages invite status or creation with `{timeZone,clientName?}` for an assigned Messages manager |
 | POST | `/api/timds/client-invites/lookup` | Authenticated Messages relay lookup with `{code,redemptionId}` via REST. Leaves an unused invite intact. |

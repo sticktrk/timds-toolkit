@@ -1558,12 +1558,16 @@ agent's own charter and describes inheritance on standard error. A missing
 or redacted charter leaves standard output empty. Use `--inherited` to
 read the shared text.
 
-On hosts with [private proposals](docs/timds-cloud.md#private-proposals),
-a Company Lead can offer a weekly idea by one-way email. The summary
-goes to the eligible client with the owner on Cc, or to the owner alone
-if no client qualifies. Explicit proposer assignments
-keep ideas private. Use `timds agent proposals --system-id example/core`
-to read the history and `--offset 20` for the next page.
+On hosts with [initiatives](docs/timds-cloud.md#initiatives), the Company
+Lead can propose an idea tied to an objective and a metric. Use
+`timds agent initiatives --system-id example/core` to read the history
+and `--offset 20` for the next page. The earlier `agent proposals`
+command remains available. Feedback stays private and starts no work.
+
+The [client manager](docs/timds-cloud.md#client-updates) chooses whether,
+when and how to share an update using verified channels. Without an
+eligible client route, only the owner sees the summary. The host copies
+the configured owner on outgoing agent email and excludes transactional codes.
 
 On hosts with [daily model budgets](docs/timds-cloud.md#daily-model-budget),
 a direct owner standing instruction like `Daily model budget: USD 15` on
@@ -1633,8 +1637,9 @@ saved contact shows TimDS followed by the AI webmaster’s name, such as
 and the client’s public website when available. With a lead connected,
 the manager introduces itself to the client as the team's AI contact.
 Text `CARD` for another copy or `EMAIL` for the address. Anyone can email
-the named address without pairing. Replies go
-only to that sender. Only the linked client can approve changes in Messages.
+the named address without pairing. Replies go to the verified sender
+with the configured owner on Cc. Only the linked client can approve
+changes in Messages.
 
 Use `timds agent fleet` for up to 200 agents by default, 500 with
 `--limit 500`. Check `incomplete` and `hasMore` for gaps.

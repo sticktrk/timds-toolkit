@@ -138,14 +138,16 @@ type SessionDiagnostics = HostResponse & {
 type HostAgent = { id: string; key: string; handle?: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
 /** A new client manager stays paused until assigned to a webmaster pair and connected. */
 type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
-type ProposalDelivery = "queued" | "sending" | "accepted" | "failed" | "uncertain" | "skipped";
-type AgentProposal = {
+type InitiativeDelivery = "pending" | "withheld" | "queued" | "sending" | "relayed" | "sent" | "accepted" | "failed" | "uncertain" | "skipped";
+type AgentInitiative = {
   id: string; revision: number; createdAt: string;
+  status: "proposed"; objective: string; metric: string; baseline?: string; target?: string;
   idea: string; evidence: string; clientQuestion: string;
-  emailSummary?: string;
-  delivery?: { owner: ProposalDelivery; client: ProposalDelivery };
+  summary?: string; emailSummary?: string; channel?: string;
+  delivery?: { owner: InitiativeDelivery; client: InitiativeDelivery };
   feedback: "prepare" | "later" | "decline" | null; reason: string | null; feedbackAt: string | null;
 };
+type InitiativePage = { items: AgentInitiative[]; total: number; offset: number };
 type AgentSpendRange = { low: number; high: number };
 type AgentModelSpend = {
   inputTokens: number;
@@ -341,7 +343,8 @@ export interface HostProvider {
   callAgentTool(id: string, key: string, server: string, tool: string, args: HostObject): Promise<HostResponse & { result: HostObject }>;
   agentInbox(): Promise<HostResponse & { agents: Array<HostAgent & { sourceId: string; systemId: string }>; incomplete?: true }>;
   agents(id: string): Promise<HostResponse & { sourceId: string; agents: HostAgent[] }>;
-  agentProposals(id: string, offset?: number): Promise<{ items: AgentProposal[]; total: number; offset: number }>;
+  agentInitiatives(id: string, offset?: number): Promise<InitiativePage>;
+  agentProposals(id: string, offset?: number): Promise<InitiativePage>;
   webmaster(id: string): Promise<WebmasterStatus>;
   configureWebmaster(id: string, input: WebmasterCommand): Promise<WebmasterStatus>;
   createAgent(id: string, input: AgentCreateInput): Promise<AgentResponse>;
@@ -465,7 +468,7 @@ export interface HostedCommandOptions {
     seq?: number;
     event?: AgentEventInput;
     settings?: AgentSettings;
-    /** Number of proposals to skip. */
+    /** Number of initiatives to skip. */
     offset?: number;
     webmaster?: WebmasterCommand;
     /** agent-species: a species key, or null to clear it. */
@@ -494,7 +497,7 @@ export function runHostedCommand(command: "whoami", options?: HostedCommandOptio
 export function runHostedCommand(command: "submit", options: HostedCommandOptions & { dryRun: true }): Promise<HostResponse & { dryRun: true } & HostedSubmitInput>;
 export function runHostedCommand(command: "submit" | "update", options?: HostedCommandOptions): Promise<HostedChangeResult>;
 export function runHostedCommand(command: "agent-status", options?: HostedCommandOptions): Promise<AgentStatus>;
-export function runHostedCommand(command: "agent-proposals", options?: HostedCommandOptions): ReturnType<HostProvider["agentProposals"]>;
+export function runHostedCommand(command: "agent-initiatives" | "agent-proposals", options?: HostedCommandOptions): Promise<InitiativePage>;
 export function runHostedCommand(command: "agent-webmaster", options?: HostedCommandOptions): Promise<WebmasterStatus>;
 export function runHostedCommand(command: "agent-webmaster-configure", options: HostedCommandOptions & { agent: { webmaster: WebmasterCommand; key?: never } }): Promise<WebmasterStatus>;
 export function runHostedCommand(command: "agent-tools", options?: HostedCommandOptions): Promise<AgentToolsResponse>;

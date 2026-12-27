@@ -30,6 +30,7 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent delete KEY [--yes] ${common}
   timds agent rename KEY --name NAME ${common}
   timds agent status ${one}
+  timds agent initiatives [--offset N] ${common}
   timds agent proposals [--offset N] ${common}
   timds agent webmaster ${common}
   timds agent webmaster configure (--file PATH|--stdin) ${common}
@@ -96,10 +97,10 @@ ${AGENT_USAGE}
   tell or reply to the client, use sent MESSAGE_SEQ to record delivery
   without waking the manager or lifting a hold.
 
-  proposals reads the selected system's private proposal history as JSON
-  (items, total, offset). It includes reviewed and unreviewed ideas with
-  email delivery status when available. Use --offset N to skip N records,
-  starting at 0. This read never wakes an agent.
+  initiatives reads the selected system's private history as JSON
+  (items, total, offset). Check each idea's objective, metric and any
+  delivery status. Use --offset N to skip N records, starting at 0.
+  proposals keeps the older route. Neither read wakes an agent.
 
   webmaster reads a system's website-only assignment as JSON. webmaster
   configure takes one private JSON object and returns the updated status.
@@ -709,7 +710,7 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
     inherited: { type: "boolean" }, note: { type: "string" }, version: { type: "string" }, expect: { type: "string" },
   } });
   if (values.help || !positionals[0] || positionals[0] === "help") return output(help);
-  if (positionals[0] !== "proposals" && values.offset !== undefined) throw new Error(help);
+  if (!["initiatives", "proposals"].includes(positionals[0]) && values.offset !== undefined) throw new Error(help);
   if (positionals[0] !== "company" && values.url !== undefined) throw new Error(help);
   if (positionals[0] === "company" && tokens.some(token => token.kind === "option" && token.value !== undefined &&
     (!token.value.trim() || token.value !== values[token.name]))) {
@@ -730,11 +731,11 @@ async function runAgentAction(positionals, values, output) {
     root: values.root, systemId: values["system-id"], portalUrl: values["portal-url"], credentialsPath: values["credentials-path"], agent: { key, ...agent },
   });
   const print = result => { output(terminalJson(result)); return result; };
-  if (action === "proposals") {
+  if (action === "initiatives" || action === "proposals") {
     const allowed = ["system-id", "portal-url", "root", "credentials-path", "json", "offset"];
     if (rest.length || Object.keys(values).some(key => !allowed.includes(key))) throw new Error(help);
     if (values.offset !== undefined && !/^\d{1,9}$/.test(values.offset)) throw new Error("Use --offset with an integer from 0 to 999999999.");
-    return print(await run("agent-proposals", { offset: Number(values.offset ?? 0) }));
+    return print(await run(`agent-${action}`, { offset: Number(values.offset ?? 0) }));
   }
   if (action === "webmaster") {
     const configure = rest[0] === "configure";
