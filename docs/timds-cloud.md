@@ -637,29 +637,38 @@ provides neither contact details nor delivery controls.
 
 ### Studio Connections
 
-On supporting hosts, the owner can grant access to any active agent on
-the selected Design System, including a [client manager](#client-managers)
-or [website editor](#website-only-webmaster). Connecting a service gives
-no agent access automatically. Choose each agent and service separately
-in Studio Connections.
-
-- **Google Search Console** (`search-console`) allows read-only queries
-  about search performance on the selected property.
-- **Google Ads** (`google-ads`) and **Facebook Ads** (`facebook-ads`)
-  default to **Read only** for a new grant. This covers performance and
-  spend reports and ad listings for the selected account. **Management**
-  also lets the agent pause or activate campaigns and ads and change daily
-  campaign budgets. **These changes can spend real money without further approval.**
-
-Use `timds agent tool list SERVER --agent KEY --system-id ID` to check the
-tools available through a grant. An owner can call them even while the
-agent is paused. Revoke access in Studio Connections. Replacing or
-disconnecting a service clears its grants for that Design System.
-
-A grant leaves each agent's Design System permissions and website review
-rules unchanged. These three services are the only outside servers available
-to client managers and designated website editors. They still cannot use
+Check Studio Connections on the selected Design System to see which services
+the host offers. Connecting a service gives no agent access automatically.
+The owner grants access separately for each agent and service. On supporting
+hosts, [client managers](#client-managers) and [website editors](#website-only-webmaster)
+can also receive these grants. They cannot use other outside servers,
 the [company server](#company-tools) or the shared tool gateway.
+Website review rules and Design System permissions stay unchanged.
+
+Use the existing agent commands even for newly available services. Keep
+the same host, Design System and agent throughout.
+
+1. In Studio Connections, open the service and copy the **MCP server**
+   name under **Agent access**.
+2. Use that name as `SERVER` in
+   `timds agent tool list SERVER --agent KEY --system-id ID --json`.
+   Check the allowed tools and their inputs.
+3. For an authorized read, use a listed tool name as `TOOL` and pipe its
+   JSON arguments to `timds agent tool call SERVER TOOL --stdin --agent KEY --system-id ID --json`.
+   Check `result.isError` and the returned data. Owner calls reach live
+   services even while the agent is paused.
+
+This works for every eligible role. The general settings command
+`timds agent tools --agent KEY --json` is for ordinary agents only.
+For client managers and website editors, it returns 403 even with a grant.
+
+Ad grants default to **Read only** for reports and ad listings.
+**Management** also allows changes to daily budgets and lets the agent
+pause or activate campaigns and ads. **These changes can spend real money
+without further approval.**
+
+Revoke access in Studio Connections. Replacing or disconnecting a service
+clears its grants for that Design System.
 
 ### Company tools
 
@@ -798,7 +807,7 @@ timds stream remove deploys --system-id example/core
 or inspect individual systems. There is no fleet cursor. `incomplete: true`
 indicates gaps in reported state. Check individual agents before acting.
 
-`agent tools` reads one agent's outside servers and key names. An agent can
+`agent tools` reads an ordinary agent's outside servers and key names. An agent can
 have four direct servers and eight keys. Each server needs a key name, a
 unique name and a distinct public HTTPS URL in canonical form (no port,
 query, fragment or credentials). Give each server a `tools` list of 1–32
@@ -807,7 +816,8 @@ allowed tools. Omitting it allows every tool that server offers.
 [company server](#company-tools). Omitting that entry leaves its bound
 key in place. While bound, the key cannot be redirected, shared with
 another server or rotated with `agent key set`. Preserve the exact
-company entry when editing other servers. Supply a JSON array, for example
+company entry and all [Studio Connections](#studio-connections) entries
+when editing other servers. Supply a JSON array, for example
 `[{"name":"library","url":"https://tools.example.com/mcp","key":"library","tools":["search"]}]`.
 Send `[]` to clear it. The host sends an entry's key as
 `Authorization: Bearer <value>` and takes no other sign-in form; reach a
@@ -822,8 +832,8 @@ On supporting hosts, an exact species assignment can give ordinary agents
 default Executor access to all connected apps, including write operations.
 This excludes the management app and code execution. Descendant species,
 client managers and designated website editors do not inherit that access.
-Check `timds agent tools --agent KEY --json` before and after changing the
-species and before the first resume. Top-level `gatewayDefault: true`
+For ordinary agents, check `timds agent tools --agent KEY --json` before
+and after changing species and before the first resume. Top-level `gatewayDefault: true`
 identifies the default. A saved policy, including an explicit opt-out,
 takes precedence. A direct server named `tools` also suppresses the default.
 
@@ -1485,7 +1495,7 @@ charter holds the inherited sections first and the agent's own charter
 after them; the agent's own part wins where they disagree, except in fixed
 sections. An agent without a species reads what it did before.
 
-Changing species can change Executor access on the next gateway request.
+Changing an ordinary agent's species can change Executor access on the next gateway request.
 Check `agent tools --json` for the effective policy. Roles, publishing
 grants, direct servers and keys stay the same. Text shared by every agent of a species
 belongs in the tree. Text about one agent, its system or its client belongs
@@ -1568,6 +1578,16 @@ linked to the message's stream sequence, closing that task sends the outcome
 back with `data.refs.streamSeq`. When present, `data.refs.senderLogSeq`
 identifies the originating post. The sender's own task number stays
 private to its log and wake.
+
+By default, each agent can start up to six wakes in any 24 hours
+solely in response to peer messages or requested results. On
+[supporting hosts](https://github.com/sticktrk/timds-host/pull/370),
+an active [daily model budget](#daily-model-budget) replaces that limit
+for every agent on the system, including the [webmaster pair](#website-only-webmaster).
+When the team exhausts the budget, pending requests wait for the reset.
+Stream wakes still wait at least 20 seconds after the first pending
+notice and five minutes after the previous wake started. Pauses, holds
+and retry delays still apply.
 
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/365),
 a sender can [link a task](#follow-one-task) and
@@ -2271,7 +2291,7 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/design-systems/:id/agents/:key/spend?after=&limit=&since=` | [Estimated model spend](#estimated-model-spend) for ended wakes, `{wakes,latestSeq,hasMore}` via REST |
 | POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?,voice?,delivery?}` for an owner kind. [`team_limit`](#delegating-teammate-creation) takes a decimal string. [`team_management`](#delegating-team-management) takes `"on"` or `"off"`. `model` and `effort` take an empty body to clear. |
 | POST | `/api/timds/design-systems/:id/agents/:key/events/:seq/redaction` | `{apiVersion:1}`; blank one entry's body |
-| GET | `/api/timds/design-systems/:id/agents/:key/tools` | Server configuration, key names, gateway policy and `contactSummary` when granted |
+| GET | `/api/timds/design-systems/:id/agents/:key/tools` | Ordinary agents only. Server configuration, key names, gateway policy and `contactSummary` when granted |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/contact-summary` | [Site contact totals](#site-contact-totals), `{apiVersion:1,enabled:boolean}` via REST |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/servers` | Replace the list with `{servers}` |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/company` | [Company tools](#company-tools) with `{apiVersion:1,url,value}` or `{apiVersion:1,url,remove:true}`. Returns the tools view. |

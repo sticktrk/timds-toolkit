@@ -6,6 +6,10 @@
   and any email delivery status on supporting hosts with
   `timds agent proposals [--offset N]`.
 
+- On supporting hosts, an active daily model budget replaces the limit of
+  six [peer-triggered wakes](docs/timds-cloud.md#shared-system-stream) per
+  recipient in 24 hours.
+
 - Explain how to [trace a delegated task](docs/timds-cloud.md#follow-one-task)
   across agents and recognize an optional wake request when a result returns.
 
@@ -30,11 +34,12 @@
   in D1 by form ID. The stock email, tracking events and webhook keep their
   current fields. Existing sites stay unchanged during toolkit upgrades.
 
-- On supporting TimDS Cloud hosts, owners can use
-  [Studio Connections](docs/timds-cloud.md#studio-connections) to grant
-  Google Search Console, Google Ads or Facebook Ads access to any agent,
-  including client managers and website editors. Ad management requires
-  an explicit grant and can incur charges.
+- On supporting TimDS Cloud hosts, owners can grant individual services
+  to any agent, including client managers and website editors. Discover
+  available services and their MCP server names in
+  [Studio Connections](docs/timds-cloud.md#studio-connections) and check
+  each agent's allowed tools with the existing CLI commands.
+  Ad management requires an explicit grant and can incur charges.
 
 - On supporting TimDS Cloud hosts, use an agent's permanent handle from
   `timds agent list --json` with `--agent`.
