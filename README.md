@@ -1559,8 +1559,9 @@ or redacted charter leaves standard output empty. Use `--inherited` to
 read the shared text.
 
 On hosts with [private proposals](docs/timds-cloud.md#private-proposals),
-a Company Lead can offer a weekly idea by one-way email. Only the summary
-goes to the owner and eligible client. Explicit proposer assignments
+a Company Lead can offer a weekly idea by one-way email. The summary
+goes to the eligible client with the owner on Cc, or to the owner alone
+if no client qualifies. Explicit proposer assignments
 keep ideas private. Use `timds agent proposals --system-id example/core`
 to read the history and `--offset 20` for the next page.
 

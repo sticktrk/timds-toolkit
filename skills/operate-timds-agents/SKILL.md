@@ -381,9 +381,10 @@ above). Read the host default with
 
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
 the host default can prompt a single matching Company Lead to offer a
-summary up to once a week during normal wakes. Only `emailSummary` goes
-to the owner and, through the manager, to a linked client with verified
-email. Keep this summary suitable for both recipients. Mail is one-way.
+summary up to once a week during normal wakes. The host sends only
+`emailSummary` in one email to the eligible verified client linked through
+the manager, with the owner on Cc. With no eligible client the email goes
+only to the owner. Keep the summary suitable for both. Mail is one-way.
 
 Use `timds agent proposals --system-id "$system"` to read the private
 history when needed. Advance `--offset N` by the number of items returned

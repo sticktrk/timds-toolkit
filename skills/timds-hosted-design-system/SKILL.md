@@ -421,8 +421,9 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   totals to one submission page.
   See `operate-timds-agents` for permissions and verification.
 - On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
-  the Company Lead can offer a weekly idea during normal wakes. Only
-  `emailSummary` goes to the owner and eligible client by one-way email.
+  the Company Lead can offer a weekly idea during normal wakes. The host
+  sends only `emailSummary` in one email to the eligible client with the
+  owner on Cc, or to the owner alone if no client qualifies. Mail is one-way.
   Explicit proposer assignments stay private. Read the history with
   `timds agent proposals --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"`.
   Keep evidence, draft questions and feedback private. Feedback starts no work.

@@ -466,8 +466,10 @@ With automatic proposals enabled, a single matching Company Lead can
 offer a summary up to once a week during normal wakes. No extra wake
 is scheduled.
 
-Only `emailSummary` goes to the owner and, through the client manager,
-to a linked client with verified email. These messages are one-way.
+The host sends one email containing only `emailSummary`. It addresses
+the message to the eligible client linked through the manager, with the
+owner on Cc. Each can see the other's address. If no linked client has
+an eligible verified mailbox, only the owner receives it. Mail is one-way.
 Email replies and feedback cannot launch an experiment.
 
 An explicit selection of a proposing agent keeps its proposals private.
@@ -485,8 +487,8 @@ timds agent proposals --system-id example/core --offset 20
 prints JSON with `items`, `offset` and `total`. Pages contain up to 20
 proposals, newest first, including reviewed and unreviewed ideas.
 Keep `idea`, `evidence`, the draft `clientQuestion` and feedback private.
-An item may also include `emailSummary` and separate `delivery.owner` and
-`delivery.client` states. An `accepted` state means the provider accepted
+An item may also include `emailSummary` and the message's `delivery.owner`
+and `delivery.client` states. An `accepted` state means the provider accepted
 the message. It does not confirm receipt.
 
 In `@dtconcepts/timds/hosted` use `agentProposals(systemId, offset)`
