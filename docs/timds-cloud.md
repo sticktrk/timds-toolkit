@@ -1537,7 +1537,8 @@ identifies the originating post. The sender's own task number stays
 private to its log and wake.
 
 By default, each agent can start up to six wakes in any 24 hours
-solely in response to peer messages or requested results. On supporting hosts,
+solely in response to peer messages or requested results. On
+[supporting hosts](https://github.com/sticktrk/timds-host/pull/370),
 an active [daily model budget](#daily-model-budget) replaces that limit
 for every agent on the system, including the [webmaster pair](#website-only-webmaster).
 When the team exhausts the budget, pending requests wait for the reset.
