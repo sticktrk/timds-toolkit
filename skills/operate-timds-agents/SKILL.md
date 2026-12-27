@@ -269,7 +269,7 @@ Without a listed webmaster the lead can make its own authorized changes.
 - The manager acknowledges feedback, passes client page requests to the
   editor and asks for one quiet site check on connection if there is no
   request. A reply to an owner note stays private. For client contact use
-  a tell or one useful client question. Avoid duplicate greetings.
+  the manager's communication tool. Avoid duplicate greetings.
 - Both directions of peer messages and task results are private and
   request wakes automatically. A manager task referencing the editor's
   `streamSeq` and a client question with the same label in one wake link
@@ -386,19 +386,30 @@ Use `timds agent initiatives --system-id "$system"` for the private history.
 Omit `--agent`. Advance `--offset N` by the number of items returned until
 you reach `total`. The earlier `agent proposals` command remains available.
 
-Check the objective, metric and any baseline and target. Keep evidence,
-draft questions and owner feedback private. Recording a summary sends
-no automatic client email. A proposal, reply or feedback grants no
-authority to act. An explicitly selected proposer saves private ideas.
+Only the idea is required. Each record has a stable ID and creation time.
+Only the optional summary is meant for the client. Keep owner feedback
+private. An explicitly selected proposer saves private ideas.
+
+For a requested progress report, send the lead an owner note with the
+initiative ID. Ask it to check current tasks, logs and authorized sources
+and report what it can verify. Check the reply in the lead's log. Flag
+missing evidence. Never start work based on the idea, its delivery or
+feedback.
 
 ## Client updates
 
-The client manager decides whether and when to share a summary. It can
-also send updates independently of initiatives. Follow the manager's
-`TOOLS.md` during its wake. Use a verified channel offered for this client,
-wait or withhold the message. Without a verified route only the owner sees
-the summary. The host copies the configured owner on outbound agent email
-and excludes transactional codes.
+During its wake the manager uses one `communicate` tool for client
+conversations and updates. Follow `TOOLS.md`. Query the conversation,
+available channels, pending drafts and recent receipts. Use `reply`,
+`ask`, `expire` or `send` without a channel for the current conversation.
+The host stages these actions until successful wake completion.
+
+An independent update needs no initiative. Choose a verified text or
+email channel for `send` with the message body or draft ID, wait, or
+`withhold` a pending draft. Use a fresh operation ID for each action
+except `query`. Retry with the identical request. Without a verified
+client route only the owner sees an initiative summary. The host copies
+the configured owner on outbound agent email and excludes transactional codes.
 
 Check `delivery.owner` and `delivery.client` when present. For Messages,
 `relayed` means queued for the relay and `sent` confirms the relay sent it.

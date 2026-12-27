@@ -421,16 +421,19 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   totals to one submission page.
   See `operate-timds-agents` for permissions and verification.
 - On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
-  the Company Lead can propose initiatives tied to an objective and
-  metric during normal wakes. Read the private history with
+  the Company Lead can propose an idea with an optional summary for the
+  client. Read the private history with
   `timds agent initiatives --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"`.
-  The earlier `agent proposals` command remains available. Keep evidence,
-  draft questions and feedback private. Feedback starts no work.
-- The client manager can share a summary or an independent update over
-  a verified channel, wait or withhold it. Without a verified client route
-  only the owner sees the summary. The host copies the configured owner
-  on agent email and excludes transactional codes. A message or reply
-  does not authorize an initiative.
+  The earlier `agent proposals` command remains available. For current
+  progress, ask the lead in a note with the initiative ID. Have it check
+  tasks, logs and authorized sources. Feedback stays private. An idea
+  or feedback grants no authority to act.
+- The client manager uses one `communicate` tool for replies, questions,
+  expiration and updates. Follow its wake's `TOOLS.md`. For a separate
+  update, choose a verified text or email channel, wait or withhold a
+  draft. No initiative is required. Without a verified client route only
+  the owner sees the summary. The host copies the configured owner on
+  agent email and excludes transactional codes.
 - Stage a new client manager (`agent.role: "client"` in status) only for a
   website pair. On supporting hosts, every manager automatically inherits
   `client-manager` whenever the active tree includes it, even before pairing.

@@ -127,7 +127,7 @@ Keep the key explicit. Per-agent status reports `webmaster`, `charter.webmaster`
 and client question delivery on supporting hosts),
 `agent initiatives [--offset N]` (read the system's private
 [initiative history](docs/timds-cloud.md#initiatives) as JSON, up to
-20 ideas per page with objectives, metrics and any delivery status.
+20 ideas per page with IDs, creation times and any delivery status.
 `agent proposals [--offset N]` uses the earlier route. Neither command
 accepts an agent selector or starts work),
 `agent team-limit N --agent KEY` (sets an ordinary agent's lifetime

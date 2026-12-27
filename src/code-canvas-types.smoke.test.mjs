@@ -131,21 +131,21 @@ export async function answerClient(portalUrl: string, systemId: string, key: str
 export async function readInitiatives(portalUrl: string, systemId: string, token: string) {
   const host = createHostProvider({ url: portalUrl, token });
   const page = await host.agentInitiatives(systemId);
-  const proposed: "proposed"[] = page.items.map(item => item.status);
+  const ideas: string[] = page.items.map(item => item.idea);
   const offset = page.offset + page.items.length;
   const next = await runHostedCommand("agent-initiatives", { portalUrl, systemId, token, agent: { offset } });
-  const measures: string[] = next.items.map(item => item.objective + " / " + item.metric);
-  return { proposed, measures, delivery: next.items[0]?.delivery?.client };
+  const item: (typeof next.items)[number] = { id: "example", createdAt: "2026-12-01T10:00:00Z", idea: "Weekend visits" };
+  return { ideas, item, delivery: next.items[0]?.delivery?.client };
 }
 
 export async function readProposals(portalUrl: string, systemId: string, token: string) {
   const host = createHostProvider({ url: portalUrl, token });
   const page = await host.agentProposals(systemId);
-  const questions: string[] = page.items.map(item => item.clientQuestion);
+  const questions = page.items.flatMap(item => item.clientQuestion ? [item.clientQuestion] : []);
   const offset: number = page.offset + page.items.length;
   if (offset < page.total) {
     const next = await runHostedCommand("agent-proposals", { portalUrl, systemId, token, agent: { offset } });
-    questions.push(...next.items.map(item => item.clientQuestion));
+    questions.push(...next.items.flatMap(item => item.clientQuestion ? [item.clientQuestion] : []));
   }
   return questions;
 }

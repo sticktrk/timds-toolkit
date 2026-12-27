@@ -98,9 +98,10 @@ ${AGENT_USAGE}
   without waking the manager or lifting a hold.
 
   initiatives reads the selected system's private history as JSON
-  (items, total, offset). Check each idea's objective, metric and any
-  delivery status. Use --offset N to skip N records, starting at 0.
-  proposals keeps the older route. Neither read wakes an agent.
+  (items, total, offset). Each idea has an ID and creation time. Use
+  --offset N to skip N records, starting at 0. proposals keeps the older
+  route. Neither read wakes an agent. For current progress, ask the lead
+  in an agent note and include the initiative ID.
 
   webmaster reads a system's website-only assignment as JSON. webmaster
   configure takes one private JSON object and returns the updated status.

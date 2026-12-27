@@ -432,11 +432,14 @@ test("client manager commands keep the ordinary agent selected and relay words a
 });
 
 test("agent initiatives and agent proposals read only the selected system's page", async t => {
-  const items = [{ id: randomUUID(), revision: 2, createdAt: "2026-12-01T10:00:00Z", idea: "Weekend visits",
-    status: "proposed", objective: "Increase bookings", metric: "Confirmed visits per week", baseline: "12", target: "15",
-    evidence: "Three weekend inquiries", clientQuestion: "", feedback: "later", summary: "Offer weekend visits",
-    channel: "messages", delivery: { owner: "accepted", client: "sent" },
-    reason: "Check availability", feedbackAt: "2026-12-01T11:00:00Z" }];
+  const items = [
+    { id: randomUUID(), createdAt: "2026-12-02T08:00:00Z", idea: "Group visits by neighborhood" },
+    { id: randomUUID(), createdAt: "2026-12-01T10:00:00Z", idea: "Weekend visits", summary: "Offer weekend visits",
+      channel: "messages", delivery: { owner: "skipped", client: "sent" } },
+    { id: randomUUID(), revision: 2, createdAt: "2026-11-30T10:00:00Z", idea: "Add a waiting list",
+      evidence: "Two cancellations", clientQuestion: "Can we fill an open slot?", feedback: "later",
+      reason: "Check availability", feedbackAt: "2026-11-30T11:00:00Z" },
+  ];
   for (const [command, route] of [["initiatives", "initiatives"], ["proposals", "experiments"]]) {
     const { run, requests } = await fixture(t, { outside: entry => entry.path === `${base}/${route}` && { items, total: 21, config: { useDefault: true } } });
     await run([command, "--agent", "main"], { code: 1 });

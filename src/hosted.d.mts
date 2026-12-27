@@ -140,12 +140,13 @@ type HostAgent = { id: string; key: string; handle?: string; name: string; role?
 type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
 type InitiativeDelivery = "pending" | "withheld" | "queued" | "sending" | "relayed" | "sent" | "accepted" | "failed" | "uncertain" | "skipped";
 type AgentInitiative = {
-  id: string; revision: number; createdAt: string;
-  status: "proposed"; objective: string; metric: string; baseline?: string; target?: string;
-  idea: string; evidence: string; clientQuestion: string;
-  summary?: string; emailSummary?: string; channel?: string;
+  id: string; createdAt: string; idea: string;
+  summary?: string; channel?: string;
   delivery?: { owner: InitiativeDelivery; client: InitiativeDelivery };
-  feedback: "prepare" | "later" | "decline" | null; reason: string | null; feedbackAt: string | null;
+  revision?: number; feedback?: "prepare" | "later" | "decline" | null; reason?: string | null; feedbackAt?: string | null;
+  /** Earlier proposal records can carry additional details. */
+  status?: "proposed"; objective?: string; metric?: string; baseline?: string; target?: string;
+  evidence?: string; clientQuestion?: string; emailSummary?: string;
 };
 type InitiativePage = { items: AgentInitiative[]; total: number; offset: number };
 type AgentSpendRange = { low: number; high: number };

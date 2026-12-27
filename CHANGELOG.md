@@ -2,11 +2,12 @@
 
 ## Unreleased
 
-- Read [proposed initiatives](docs/timds-cloud.md#initiatives), their
-  objectives, metrics and delivery status with `timds agent initiatives
-  [--offset N]`. Keep `agent proposals` for the earlier route.
-- Explain how [client managers choose a channel](docs/timds-cloud.md#client-updates)
-  for updates and when outbound agent email copies the owner.
+- Read [proposed initiatives](docs/timds-cloud.md#initiatives) and delivery
+  history with `timds agent initiatives [--offset N]`. Ask the lead about
+  progress by ID. Keep `agent proposals` for the earlier route.
+- Explain how [client managers](docs/timds-cloud.md#client-updates) use
+  one tool for conversations and updates, choose a verified channel and
+  include the owner on outgoing agent email.
 
 - On supporting hosts, an active daily model budget replaces the limit of
   six [peer-triggered wakes](docs/timds-cloud.md#shared-system-stream) per

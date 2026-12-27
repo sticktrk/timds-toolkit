@@ -1559,15 +1559,19 @@ or redacted charter leaves standard output empty. Use `--inherited` to
 read the shared text.
 
 On hosts with [initiatives](docs/timds-cloud.md#initiatives), the Company
-Lead can propose an idea tied to an objective and a metric. Use
+Lead can propose an idea with an optional summary for the client. Use
 `timds agent initiatives --system-id example/core` to read the history
 and `--offset 20` for the next page. The earlier `agent proposals`
-command remains available. Feedback stays private and starts no work.
+command remains available. For [current progress](docs/timds-cloud.md#ask-about-progress),
+ask the lead in a note with the idea's ID. Feedback stays private and
+starts no work.
 
-The [client manager](docs/timds-cloud.md#client-updates) chooses whether,
-when and how to share an update using verified channels. Without an
-eligible client route, only the owner sees the summary. The host copies
-the configured owner on outgoing agent email and excludes transactional codes.
+The [client manager](docs/timds-cloud.md#client-updates) uses one tool
+for the conversation and separate updates. The manager chooses whether,
+when and how to share an update over verified text or email routes.
+Without an eligible client route, only the owner sees the summary.
+The host copies the configured owner on outgoing agent email and
+excludes transactional codes.
 
 On hosts with [daily model budgets](docs/timds-cloud.md#daily-model-budget),
 a direct owner standing instruction like `Daily model budget: USD 15` on

@@ -463,11 +463,9 @@ While `hasMore`, set `after` to the last row's `seq`. Jumping to
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
 the Company Lead proposes initiatives during normal wakes as useful
 ideas emerge. The lead chooses the timing within the company's budget.
-Each initiative names the objective and how to measure progress. For
-example, a weekend appointment pilot might aim to increase confirmed
-visits from 12 to 15 per week. The idea stays `proposed` while the owner
-considers it. Owner feedback guides future ideas privately. Neither
-feedback nor a reply to an update starts work or authorizes spending.
+Only the idea is required. A summary suitable for the client is optional.
+The owner can leave private feedback to guide future suggestions.
+Proposing, sharing or reviewing an idea gives no authority to carry it out.
 
 ```sh
 timds agent initiatives --system-id example/core
@@ -478,14 +476,12 @@ This optional owner read returns JSON with `items`, `offset` and `total`.
 Each page contains up to 20 ideas, newest first, including unreviewed
 ones. It wakes no agent. Omit `--agent`.
 
-- Read the `idea`, `objective`, `metric` and any `baseline` or `target`.
-  Keep evidence, any draft `clientQuestion` and owner feedback private.
-- A `summary` or earlier `emailSummary` is a draft. Saving it does not
-  send a client email. The [client manager](#client-updates) decides
-  whether to share an update.
+- Each record includes a stable `id`, the creation time `createdAt` and
+  the `idea`. The [client manager](#client-updates) decides whether to
+  share the optional `summary`. Keep the rest of the record private.
 - Check `channel` when present, for example `email`, `messages` or
   `owner`. The optional `delivery.owner` and `delivery.client` states
-  track communication separately from the initiative's `status`.
+  describe communication.
   For Messages, `relayed` means queued for the relay and `sent` means
   the relay confirmed sending. For email, `accepted` means the provider
   accepted the message. Neither confirms that someone read it.
@@ -497,11 +493,27 @@ with an optional zero-based `offset`. Encode the system ID as one path
 segment. The raw API can indicate whether the system follows the host
 default in `config.useDefault`. The toolkit returns only the page.
 
+#### Ask about progress
+
+To find out what has happened, send the lead a note with the initiative
+ID. Substitute the actual ID and lead key. This can start a paid wake.
+
+```sh
+timds agent note 'What has happened so far on initiative ID? Check current tasks, logs and permitted sources. Report only. Do not start work.' --agent lead --system-id example/core
+```
+
+Read the reply in the [lead's log](#agent-identity-and-private-log).
+The lead checks current records on demand. If there is no evidence of
+work, report that gap. An email delivery receipt or a positive review
+alone cannot establish progress.
+
 #### Private proposals
 
 `timds agent proposals`, `agentProposals` and `agent-proposals` remain
-available through the earlier `/experiments` route. An explicitly selected
-proposer keeps its ideas private and retains its grants and schedule.
+available through the earlier `/experiments` route. Older records can
+include fields such as `evidence`, `clientQuestion` and `emailSummary`.
+An explicitly selected proposer keeps its ideas private and retains its
+grants and schedule.
 
 ### Timer models and temporary workers
 
@@ -959,12 +971,27 @@ for the current `paused` and `pausedBy` fields. A fresh manager has
 ### Client updates
 
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
-the client manager can send a useful update without an initiative.
-During a wake it follows `TOOLS.md` to choose an available verified
-channel, such as Messages or email, or to wait or withhold the update.
-The manager uses `POST /api/timds/sources/{sourceUUID}/client-updates`
-from its own wake. Without a verified client route, only the owner sees
-an initiative summary.
+the client manager uses one communication tool during a wake. It works
+with or without an initiative. Follow `TOOLS.md` for
+`POST /api/timds/sources/{sourceId}/communicate`. The owner CLI reads
+history separately.
+
+- `query` returns the current `conversation` channel, verified `channels`,
+  `pending` drafts and `recent` receipts.
+- For the current conversation, `reply` names the client's `noteSeq`,
+  `ask` uses a `label`, and `expire` names the open `askSeq`. Use `send`
+  without a channel for an ordinary message. Include a `body` for each
+  message. A reason on `expire` is optional. The host stages these
+  actions until the wake completes successfully.
+- For a separate update, use `send` with a verified `channel` and either
+  a `body` or a pending draft's `id`. The manager chooses between
+  available text and email routes, waits, or uses `withhold` with a
+  draft's `id`. Slack is not available. Without a verified client route,
+  only the owner sees an initiative summary.
+
+Every action except `query` needs a fresh UUID as `operationId`. Retry
+with the same ID and payload. Keep formal reviews on the host's
+[approval path](#follow-feedback-and-approve-a-change).
 
 The host copies the configured owner on outbound agent email, including
 ordinary updates. Both recipients can see each other's addresses. The
@@ -1239,9 +1266,9 @@ the opaque address removes only the legacy pairing.
 #### Follow feedback and approve a change
 
 The manager requests one quiet site check on connection if there is no
-specific request. It acknowledges a client note with a reply and an answer
-with a tell. A reply to an owner note stays private to the owner. For
-client contact the manager uses a tell or a client question. The pair's
+specific request. It uses [the communication tool](#client-updates) to
+reply to a client note and acknowledge an answer in the conversation.
+A reply to an owner note stays private to the owner. The pair's
 addressed messages and results request wakes in both directions, subject to
 pauses, holds and rate limits. Only the pair and authorized owner can follow
 that exchange. Neither agent gets team controls, contact totals, outside
