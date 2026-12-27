@@ -135,7 +135,7 @@ changes. `charter --inherited` prints the shared sections),
 `agent tools`, `agent servers`, `agent gateway on|off`, `agent key set|remove`,
 `agent company connect --url URL --agent KEY [--stdin]`,
 `agent company disconnect --url URL --agent KEY` (explicit targets must be nonblank),
-`agent tool list|call`. Discover services in [Studio Connections](docs/timds-cloud.md#studio-connections)
+`agent tool list|call` (discover services in [Studio Connections](docs/timds-cloud.md#studio-connections)
 and use **MCP server** under **Agent access** as `SERVER` in `agent tool list SERVER`.
 On supporting hosts, owners can grant each service separately to each agent,
 including client managers and website editors. Ad management requires an
