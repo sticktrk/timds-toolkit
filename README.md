@@ -1551,7 +1551,7 @@ an agent can inherit charter sections, a soul, a model and an effort from a
 species in one versioned, host-wide tree. `timds agent species [KEY|--clear]`
 shows or sets one agent's species. Inheritance changes at the next wake.
 An exact species assignment can also grant or remove default Executor app
-access immediately. Check `gatewayDefault` and `gateway` in
+access immediately. For ordinary agents, check `gatewayDefault` and `gateway` in
 `timds agent tools --agent KEY --json`. For agents with a species,
 `timds agent charter` prints only the
 agent's own charter and describes inheritance on standard error. A missing
@@ -1632,11 +1632,14 @@ only to that sender. Only the linked client can approve changes in Messages.
 Use `timds agent fleet` for up to 200 agents by default, 500 with
 `--limit 500`. Check `incomplete` and `hasMore` for gaps.
 
-On supporting hosts, owners use [Studio Connections](docs/timds-cloud.md#studio-connections)
-to grant Google Search Console, Google Ads or Facebook Ads access to any
-agent, including client managers and website editors. Each agent needs
-its own grant for each service. Search Console is read-only. Ad grants
-default to read-only, and enabling management can incur real charges.
+[Studio Connections](docs/timds-cloud.md#studio-connections) shows the services
+available for the selected Design System. Owners grant each agent access
+to each service separately. On supporting hosts, these grants are the only
+way client managers and website editors can use outside services.
+Use the **MCP server** name under **Agent access** in Studio as `SERVER`
+in `timds agent tool list SERVER --agent KEY` to see the allowed tools.
+Ad grants default to read-only. Enabling management can incur real charges
+without further approval.
 
 Manage an ordinary agent's other outside servers with `timds agent tools`,
 `servers` and `key set|remove`.

@@ -386,8 +386,9 @@ above). Read the host default with
    on one line. `timds agent rename KEY --name NAME` changes the display name.
    `timds agent delete KEY` permanently erases the log and credentials and
    reserves the key. Use pause when work may continue.
-3. For a company connection, follow "Connect company tools" below and
-   continue at step 5. For another outside MCP server, read the current configuration
+3. For a service in [Studio Connections](#studio-connections) or the
+   [company server](#connect-company-tools), follow its instructions
+   below and continue at step 5. For another outside MCP server, read the current configuration
    with `timds agent tools`, then send the full server list using
    `timds agent servers --file PATH` or `--stdin`. Preserve the entries the
    owner wants to keep, including each tool allowlist. Give the new server
@@ -398,7 +399,7 @@ above). Read the host default with
    Allow 1–32 distinct tools per list. Omitting `tools` allows
    every tool the server offers. Sending `[]` removes every direct server.
    Omitting `company` drops its server but leaves the bound key. Preserve
-   its exact entry when changing other servers.
+   its exact entry and all Studio Connections entries when changing other servers.
    The host sends the credential as `Authorization: Bearer <value>` and
    takes no other sign-in form. Reach a service that does not take a bearer
    key through the tool gateway instead; see "Use the tool gateway" below.
@@ -507,23 +508,30 @@ unusable and the grant active at its issuer.
 
 ## Studio Connections
 
-On supporting hosts the owner can grant any active agent access to Google
-Search Console, Google Ads or Facebook Ads on the selected Design System.
-Client managers and website editors can use only these outside services.
-Their website roles and review rules stay in effect.
+Check Studio Connections for the services offered on the selected Design
+System. The owner grants access separately for each agent and service.
+On supporting hosts these grants also let client managers and website
+editors use outside services. They cannot use other outside servers or
+the gateway. Their website roles and review rules stay in effect.
 
-- Match the Design System, property or ad account, agent and access
-  level to the owner's instructions. Each service needs an explicit
-  grant for each agent. Use Studio Connections for grants and revocation.
+- Match the service, account or property, agent and access level to the
+  owner's instructions. Use Studio Connections for grants and revocation.
   Keep provider credentials out of chat and agent keys.
-- Search Console is read-only. Ad grants default to read-only for reports
-  and ad listings. **Management** can activate or pause campaigns and ads
-  and change daily campaign budgets. It can incur real charges without
-  further approval. Use it only when the owner requests that access.
-- Check `timds agent tool list SERVER --agent KEY` with the same host and
-  system. Use `search-console`, `google-ads` or `facebook-ads` for SERVER.
-  Owner calls can change live accounts even while an agent is paused.
-  Verify access with an authorized read.
+- Ad grants default to read-only for reports and ad listings. **Management**
+  can activate or pause campaigns and ads and change daily campaign budgets.
+  It can incur real charges without further approval. Use it only when
+  the owner requests that access.
+- Keep the same host, system and agent. In Studio Connections, open the
+  service and copy the **MCP server** name under **Agent access**. Use it as
+  `SERVER` in `timds agent tool list SERVER --agent KEY --json` to check
+  the tools and inputs available under this grant. The general settings
+  command `timds agent tools --agent KEY --json` is for ordinary agents
+  only. It returns 403 for client managers and website editors even with
+  a grant.
+- For an authorized read, use a listed tool name as `TOOL` with
+  `timds agent tool call SERVER TOOL --stdin --agent KEY --json`.
+  Send the JSON arguments on stdin and check `result.isError`. Owner calls
+  can change live accounts even while an agent is paused.
 
 ## Connect company tools
 
