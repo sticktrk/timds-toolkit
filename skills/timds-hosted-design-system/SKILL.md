@@ -420,6 +420,22 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   valid ID, its POST path such as `/contact`. Use `page` to narrow the
   totals to one submission page.
   See `operate-timds-agents` for permissions and verification.
+- On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
+  the Company Lead can save ideas during ordinary wakes. Read the
+  private history with
+  `timds agent initiatives --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"`.
+  Ask the lead about progress in a note with the initiative ID. Have it
+  check tasks, logs and authorized sources. Ideas and owner feedback
+  stay private and authorize no work. The lead can pass shareable details
+  privately to a connected manager.
+- The client manager decides when and how to contact the client,
+  independently of initiatives. Follow the wake's `TOOLS.md` for
+  `communicate`. Omit `channel` in the primary conversation. For updates
+  use `send` with a `body`. Only add `channel: "email"` when `query` offers
+  one-way email alongside Messages. It requires a verified mailbox and a
+  visible owner Cc. All messages stay staged until the wake succeeds.
+  The host copies the configured owner on manager email, including
+  public replies. Keep verification and approval codes private.
 - Stage a new client manager (`agent.role: "client"` in status) only for a
   website pair. On supporting hosts, every manager automatically inherits
   `client-manager` whenever the active tree includes it, even before pairing.

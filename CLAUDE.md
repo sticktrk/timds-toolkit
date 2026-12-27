@@ -122,9 +122,15 @@ and the team management requirement),
 status and JSON actions, including [upgrading a connected Messages manager](docs/timds-cloud.md#upgrade-a-connected-messages-manager)
 and [connecting a lead](docs/timds-cloud.md#connect-a-lead).
 Client requests require exact review. The editor can publish a lead's
-request directly. The host handles email. Messages opt-out uses `agent pause --agent KEY --reason 'Client opted out'`.
+request directly. The host handles email. For [mail recovery](docs/timds-cloud.md#check-status-stop-or-reconnect),
+use `ownerCopyRevision` only to approve changed recipients for proven
+`unsent` mail. Messages opt-out uses `agent pause --agent KEY --reason 'Client opted out'`.
 Keep the key explicit. Per-agent status reports `webmaster`, `charter.webmaster`
 and client question delivery on supporting hosts),
+`agent initiatives [--offset N]` (read the system's private
+[initiative history](docs/timds-cloud.md#initiatives) as JSON, up to
+20 ideas per page with IDs, creation times and any owner feedback.
+Omit `--agent`. This read starts no work),
 `agent team-limit N --agent KEY` (sets an ordinary agent's lifetime
 recruitment limit from 0 to 24 without waking it. See
 [teammate creation](docs/timds-cloud.md#delegating-teammate-creation)),
