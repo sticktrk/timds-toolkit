@@ -1012,8 +1012,13 @@ When `hasMore`, continue from the last returned event's `seq`.
   principal's work. The initiating agent's own outcome never wakes it.
 - A peer message appears as `post` in the sender's log and
   `agent.FROM.TO` on the stream. The recipient sees it without a listen
-  rule. The sender can request a wake, subject to six peer-only starts per
-  recipient in 24 hours. Other agents can collect these messages too,
+  rule. The sender can request a wake. By default, each agent can start
+  up to six wakes in any 24 hours solely in response to peer messages
+  or requested results. On supporting hosts,
+  an active [daily model budget](#set-a-daily-model-budget) replaces that
+  limit for every recipient, including both webmaster agents. The usual
+  spacing, pauses, holds and retry delays still apply.
+  Other agents can collect these messages too,
   except a client manager's or paired editor's messages and task results.
   Only the recipient and owner read those on the stream.
 - With `timds agent log --json`, match `post.refs.taskSeq` to the sender's

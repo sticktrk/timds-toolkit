@@ -1536,6 +1536,15 @@ back with `data.refs.streamSeq`. When present, `data.refs.senderLogSeq`
 identifies the originating post. The sender's own task number stays
 private to its log and wake.
 
+By default, each agent can start up to six wakes in any 24 hours
+solely in response to peer messages or requested results. On supporting hosts,
+an active [daily model budget](#daily-model-budget) replaces that limit
+for every agent on the system, including the [webmaster pair](#website-only-webmaster).
+When the team exhausts the budget, pending requests wait for the reset.
+Stream wakes still wait at least 20 seconds after the first pending
+notice and five minutes after the previous wake started. Pauses, holds
+and retry delays still apply.
+
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/365),
 a sender can [link a task](#follow-one-task) and
 request a wake when the peer closes the task it accepted. Check the
