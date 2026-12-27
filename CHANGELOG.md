@@ -2,13 +2,14 @@
 
 ## Unreleased
 
-- Read [proposed initiatives](docs/timds-cloud.md#initiatives) and delivery
-  history with `timds agent initiatives [--offset N]`. Ask the lead about
-  progress by ID. Keep `agent proposals` for the earlier route.
-- Explain how [client managers](docs/timds-cloud.md#client-updates) use
-  one tool for conversations and updates, choose a verified channel and
-  include the owner on outgoing agent email.
-
+- Read [initiatives](docs/timds-cloud.md#initiatives) and private owner
+  feedback with `timds agent initiatives [--offset N]`. Ask the lead
+  about progress by ID.
+- Explain how [client managers](docs/timds-cloud.md#client-updates) send
+  updates independently of initiatives, when the owner receives a copy
+  and how a Messages client can verify or disconnect an email address.
+- Support `ownerCopyRevision` in [webmaster mail recovery](docs/timds-cloud.md#check-status-stop-or-reconnect)
+  to approve changed recipients after confirming the message was never sent.
 - On supporting hosts, an active daily model budget replaces the limit of
   six [peer-triggered wakes](docs/timds-cloud.md#shared-system-stream) per
   recipient in 24 hours.

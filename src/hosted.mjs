@@ -195,13 +195,6 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
   const siteContactPath = (id, operation) => `/${encodeURIComponent(id)}/site/contact/${operation}`;
   const sessionPath = (id) => `/${encodeURIComponent(id)}`;
   const webmasterPath = id => `/${encodeURIComponent(id)}/webmaster`;
-  const initiativePage = route => async (id, offset = 0) => {
-    if (!Number.isInteger(offset) || offset < 0 || offset > 999999999) throw new Error("Invalid initiative offset.");
-    const path = `/${encodeURIComponent(id)}/${route}` + (offset ? `?offset=${offset}` : "");
-    const { items, total } = await request("GET", path, undefined, "design-systems");
-    if (!Array.isArray(items) || !Number.isSafeInteger(total) || total < 0) throw new Error("The host returned an invalid initiative list.");
-    return { items, total, offset };
-  };
   return {
     me: () => request("GET", "", undefined, 'me'),
     systems: () => request("GET", "", undefined, 'design-systems'),
@@ -257,8 +250,13 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     callAgentTool: (id, key, server, tool, args) => request("POST", toolsPath(id, key) + "/servers/" + outsideName(server) + "/call", { tool, arguments: args }, "design-systems"),
     agentInbox: () => request("GET", "", undefined, "agent-inbox"),
     agents: (id) => request("GET", `/${encodeURIComponent(id)}/agents`, undefined, 'design-systems'),
-    agentInitiatives: initiativePage("initiatives"),
-    agentProposals: initiativePage("experiments"),
+    agentInitiatives: async (id, offset = 0) => {
+      if (!Number.isInteger(offset) || offset < 0 || offset > 999999999) throw new Error("Invalid initiative offset.");
+      const path = `/${encodeURIComponent(id)}/initiatives` + (offset ? `?offset=${offset}` : "");
+      const { items, total } = await request("GET", path, undefined, "design-systems");
+      if (!Array.isArray(items) || !Number.isSafeInteger(total) || total < 0) throw new Error("The host returned an invalid initiative list.");
+      return { items, total, offset };
+    },
     webmaster: id => request("GET", webmasterPath(id), undefined, "design-systems"),
     configureWebmaster: async (id, input) => {
       checkWebmasterCommand(input);
@@ -600,7 +598,7 @@ async function syncWorkspace(root, snapshot, previous, provider, { sent, baselin
   return { ...snapshot, conflicts: [], applied: true };
 }
 
-const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-company", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "agent-species", "agent-initiatives", "agent-proposals", "agent-webmaster", "agent-webmaster-configure", "stream-senders", "stream-add", "stream-remove", "stream-events"];
+const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-company", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "agent-species", "agent-initiatives", "agent-webmaster", "agent-webmaster-configure", "stream-senders", "stream-add", "stream-remove", "stream-events"];
 // The host-wide settings for system agents. The host's settings
 // answer also holds other settings and a secret's state; only these leave it.
 // Each is optional: a host older than agentEffort answers without it.
@@ -691,7 +689,7 @@ function checkWebmasterCommand(input) {
     activate: ["manager", "editor", "channel", "generation"],
     upgrade: ["manager", "editor", "channel", "inviteId", "managerSeq"],
     invite: ["generation", "email", "timeZone"],
-    reconcile: ["generation", "messageId", "outcome"],
+    reconcile: ["generation", "messageId", "outcome", "ownerCopyRevision"],
     lead: ["generation", "lead"],
     revoke: ["generation"],
   };
@@ -707,7 +705,12 @@ function checkWebmasterCommand(input) {
     if (action === "activate" && key === "generation" && input.generation === undefined) continue;
     // An explicit null disconnects the lead. A missing key is a mistake.
     if (key === "lead" && input.lead === null) continue;
-    if (key === "managerSeq") {
+    if (key === "ownerCopyRevision") {
+      if (input[key] === undefined) continue;
+      if (input.outcome !== "unsent" || !Number.isSafeInteger(input[key]) || input[key] < 0) {
+        throw new Error("Use ownerCopyRevision only for unsent mail with a reviewed nonnegative host settings revision.");
+      }
+    } else if (key === "managerSeq") {
       if (!Number.isSafeInteger(input.managerSeq) || input.managerSeq < 1) throw new Error("Use the manager's latestSeq as a positive integer for managerSeq.");
     } else if (typeof input[key] !== "string" || !input[key].trim()) throw new Error(`Provide ${key} for webmaster ${action}.`);
   }
@@ -748,9 +751,9 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
     if (command === "agent-fleet") return await host.agentFleet(limit);
     if (command === "agent-inbox") return await host.agentInbox();
     if (command === "agent-list") return await host.agents(system);
-    if (command === "agent-initiatives" || command === "agent-proposals") {
+    if (command === "agent-initiatives") {
       if (key !== undefined) throw new Error("Initiatives belong to the system. Omit agent.key.");
-      return command === "agent-initiatives" ? await host.agentInitiatives(system, offset) : await host.agentProposals(system, offset);
+      return await host.agentInitiatives(system, offset);
     }
     if (command === "agent-webmaster" || command === "agent-webmaster-configure") {
       if (key !== undefined) throw new Error("A webmaster assignment belongs to the system. Omit agent.key.");
@@ -818,7 +821,7 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
       "agent-inbox": "the agent inbox", "agent-fleet": "the cross-system agent list", "agent-rename": "agent renaming",
       "agent-tools": "outside agent servers", "agent-servers": "outside agent servers", "agent-key-remove": "outside agent keys",
       "agent-gateway": "the tool gateway",
-      "agent-initiatives": "initiatives", "agent-proposals": "private proposals",
+      "agent-initiatives": "initiatives",
       "agent-webmaster": "website-only webmasters", "agent-webmaster-configure": "website-only webmasters",
       "agent-tool-list": "listing an outside server's tools", "agent-tool-call": "calling an outside server's tools",
     }[command] ?? (command.startsWith("stream-") ? "the system event stream" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents");

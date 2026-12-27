@@ -1559,19 +1559,18 @@ or redacted charter leaves standard output empty. Use `--inherited` to
 read the shared text.
 
 On hosts with [initiatives](docs/timds-cloud.md#initiatives), the Company
-Lead can propose an idea with an optional summary for the client. Use
-`timds agent initiatives --system-id example/core` to read the history
-and `--offset 20` for the next page. The earlier `agent proposals`
-command remains available. For [current progress](docs/timds-cloud.md#ask-about-progress),
-ask the lead in a note with the idea's ID. Feedback stays private and
-starts no work.
+Lead can save ideas during ordinary wakes. Use
+`timds agent initiatives --system-id example/core` to read the private
+history and owner feedback. Add `--offset 20` for the next page. For
+[current progress](docs/timds-cloud.md#ask-about-progress), ask the lead
+in a note with the idea's ID. Saving or reviewing an idea starts no work
+and sends no client message.
 
-The [client manager](docs/timds-cloud.md#client-updates) uses one tool
-for the conversation and separate updates. The manager chooses whether,
-when and how to share an update over verified text or email routes.
-Without an eligible client route, only the owner sees the summary.
-The host copies the configured owner on outgoing agent email and
-excludes transactional codes.
+The [client manager](docs/timds-cloud.md#client-updates) decides when
+and how to contact the client, independently of initiatives. A Messages
+client can also [verify a private mailbox](docs/timds-cloud.md#email-notes-for-messages)
+for one-way updates. These require a visible owner Cc. The host commits
+the manager's messages only when the wake succeeds.
 
 On hosts with [daily model budgets](docs/timds-cloud.md#daily-model-budget),
 a direct owner standing instruction like `Daily model budget: USD 15` on
@@ -1633,6 +1632,9 @@ Check `timds agent status --agent KEY --json` for `webmaster` and
 an external relay. Its opt-out pause requires the manager's explicit
 `--agent KEY`. Only the host handles email events and receipts.
 Cloudflare and Resend stay off until configured.
+For [email recovery](docs/timds-cloud.md#check-status-stop-or-reconnect),
+leave uncertain delivery on hold. Only use `ownerCopyRevision` after
+confirming no handoff and approving a change to the recipients.
 
 On supporting hosts, a new Messages client receives a
 [contact card](docs/timds-cloud.md#email-notes-for-messages) first. The

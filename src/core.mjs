@@ -2504,8 +2504,7 @@ ${STREAM_USAGE}
   stages a paused manager for a website pair. Assign it before inviting
   the client. Pass --agent KEY for its client notes,
   answers, sent receipts and Messages opt-out. agent initiatives reads
-  the system's private history as JSON. agent proposals uses the older
-  route. agent webmaster reads the
+  the system's private history as JSON. agent webmaster reads the
   website-only assignment. agent webmaster configure takes one private
   JSON action via --file or --stdin. The host allows these commands to
   its administrators today. agent --help describes each command.

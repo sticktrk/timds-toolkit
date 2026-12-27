@@ -138,15 +138,9 @@ type SessionDiagnostics = HostResponse & {
 type HostAgent = { id: string; key: string; handle?: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
 /** A new client manager stays paused until assigned to a webmaster pair and connected. */
 type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
-type InitiativeDelivery = "pending" | "withheld" | "queued" | "sending" | "relayed" | "sent" | "accepted" | "failed" | "uncertain" | "skipped";
 type AgentInitiative = {
-  id: string; createdAt: string; idea: string;
-  summary?: string; channel?: string;
-  delivery?: { owner: InitiativeDelivery; client: InitiativeDelivery };
-  revision?: number; feedback?: "prepare" | "later" | "decline" | null; reason?: string | null; feedbackAt?: string | null;
-  /** Earlier proposal records can carry additional details. */
-  status?: "proposed"; objective?: string; metric?: string; baseline?: string; target?: string;
-  evidence?: string; clientQuestion?: string; emailSummary?: string;
+  id: string; revision: number; createdAt: string; idea: string;
+  feedback?: "prepare" | "later" | "decline"; reason?: string; feedbackAt?: string;
 };
 type InitiativePage = { items: AgentInitiative[]; total: number; offset: number };
 type AgentSpendRange = { low: number; high: number };
@@ -219,7 +213,9 @@ export type WebmasterCommand = { apiVersion?: 1 } & (
   /** Keep the current relay and history. Use the redeemed invite.id UUID and the manager's latestSeq. */
   | { action: "upgrade"; manager: string; editor: string; channel: "messages"; inviteId: string; managerSeq: number; generation?: never }
   | { action: "invite"; generation: string; email: string; timeZone: string }
-  | { action: "reconcile"; generation: string; messageId: string; outcome: "accepted" | "unsent" }
+  | { action: "reconcile"; generation: string; messageId: string; outcome: "accepted"; ownerCopyRevision?: never }
+  /** Confirm changed recipients only after reviewing agentMailOwnerEmail at this host settings revision. */
+  | { action: "reconcile"; generation: string; messageId: string; outcome: "unsent"; ownerCopyRevision?: number }
   /** Connect an ordinary agent outside the pair to the client manager, or null to disconnect it. */
   | { action: "lead"; generation: string; lead: string | null }
   | { action: "revoke"; generation: string }
@@ -290,9 +286,9 @@ type AgentEventInput = { eventId: string; kind: string; body?: string; refs?: Ho
 /** Client writes and team permission changes require an explicit agent key. */
 type AgentAppendInput<E extends AgentEventInput> = { event: E } &
   (E extends { voice: "client" } | { kind: "paused"; body: "Client opted out" } | { kind: "sent" | "team_limit" | "team_management" } ? { key: string } : { key?: string });
-// Keep generic command dispatchers callable. Literal writes must match their
+// Keep generic command dispatchers callable. These commands must match their
 // specific overloads instead of falling through to the optional options below.
-type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-company": never; "agent-webmaster-configure": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
+type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-company": never; "agent-initiatives": never; "agent-webmaster-configure": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
 type EventPage<T = HostObject> = HostResponse & { events: Array<T & { seq: number }>; latestSeq: number; hasMore: boolean };
 type AgentEventPage = EventPage<HostObject & {
   kind: string;
@@ -345,7 +341,6 @@ export interface HostProvider {
   agentInbox(): Promise<HostResponse & { agents: Array<HostAgent & { sourceId: string; systemId: string }>; incomplete?: true }>;
   agents(id: string): Promise<HostResponse & { sourceId: string; agents: HostAgent[] }>;
   agentInitiatives(id: string, offset?: number): Promise<InitiativePage>;
-  agentProposals(id: string, offset?: number): Promise<InitiativePage>;
   webmaster(id: string): Promise<WebmasterStatus>;
   configureWebmaster(id: string, input: WebmasterCommand): Promise<WebmasterStatus>;
   createAgent(id: string, input: AgentCreateInput): Promise<AgentResponse>;
@@ -498,7 +493,7 @@ export function runHostedCommand(command: "whoami", options?: HostedCommandOptio
 export function runHostedCommand(command: "submit", options: HostedCommandOptions & { dryRun: true }): Promise<HostResponse & { dryRun: true } & HostedSubmitInput>;
 export function runHostedCommand(command: "submit" | "update", options?: HostedCommandOptions): Promise<HostedChangeResult>;
 export function runHostedCommand(command: "agent-status", options?: HostedCommandOptions): Promise<AgentStatus>;
-export function runHostedCommand(command: "agent-initiatives" | "agent-proposals", options?: HostedCommandOptions): Promise<InitiativePage>;
+export function runHostedCommand(command: "agent-initiatives", options?: HostedCommandOptions & { agent?: { key?: never } }): Promise<InitiativePage>;
 export function runHostedCommand(command: "agent-webmaster", options?: HostedCommandOptions): Promise<WebmasterStatus>;
 export function runHostedCommand(command: "agent-webmaster-configure", options: HostedCommandOptions & { agent: { webmaster: WebmasterCommand; key?: never } }): Promise<WebmasterStatus>;
 export function runHostedCommand(command: "agent-tools", options?: HostedCommandOptions): Promise<AgentToolsResponse>;

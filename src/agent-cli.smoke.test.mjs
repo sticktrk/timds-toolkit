@@ -431,25 +431,23 @@ test("client manager commands keep the ordinary agent selected and relay words a
   assert.deepEqual(only.requests.map(entry => entry.method), ["GET"]);
 });
 
-test("agent initiatives and agent proposals read only the selected system's page", async t => {
+test("agent initiatives reads only the selected system's page", async t => {
   const items = [
-    { id: randomUUID(), createdAt: "2026-12-02T08:00:00Z", idea: "Group visits by neighborhood" },
-    { id: randomUUID(), createdAt: "2026-12-01T10:00:00Z", idea: "Weekend visits", summary: "Offer weekend visits",
-      channel: "messages", delivery: { owner: "skipped", client: "sent" } },
+    { id: randomUUID(), revision: 1, createdAt: "2026-12-02T08:00:00Z", idea: "Group visits by neighborhood" },
     { id: randomUUID(), revision: 2, createdAt: "2026-11-30T10:00:00Z", idea: "Add a waiting list",
-      evidence: "Two cancellations", clientQuestion: "Can we fill an open slot?", feedback: "later",
-      reason: "Check availability", feedbackAt: "2026-11-30T11:00:00Z" },
+      feedback: "later", reason: "Check availability", feedbackAt: "2026-11-30T11:00:00Z" },
   ];
-  for (const [command, route] of [["initiatives", "initiatives"], ["proposals", "experiments"]]) {
-    const { run, requests } = await fixture(t, { outside: entry => entry.path === `${base}/${route}` && { items, total: 21, config: { useDefault: true } } });
-    await run([command, "--agent", "main"], { code: 1 });
-    await run([command, "--offset", "1.5"], { code: 1 });
-    assert.deepEqual(JSON.parse((await run([command])).stdout), { items, total: 21, offset: 0 });
-    assert.deepEqual(JSON.parse((await run([command, "--offset", "20", "--json"])).stdout), { items, total: 21, offset: 20 });
-    assert.deepEqual(requests.map(({ method, query }) => [method, Object.fromEntries(query)]), [
-      ["GET", {}], ["GET", { offset: "20" }],
-    ]);
-  }
+  const { run, requests } = await fixture(t, { outside: entry => entry.path === `${base}/initiatives` && {
+    sourceId, config: { useDefault: true, revision: 0, leadId: null }, lead: null, history: [],
+    items: items.slice(Number(entry.query.get("offset"))), total: items.length,
+  } });
+  await run(["initiatives", "--agent", "main"], { code: 1 });
+  await run(["initiatives", "--offset", "1.5"], { code: 1 });
+  assert.deepEqual(JSON.parse((await run(["initiatives"])).stdout), { items, total: 2, offset: 0 });
+  assert.deepEqual(JSON.parse((await run(["initiatives", "--offset", "1", "--json"])).stdout), { items: [items[1]], total: 2, offset: 1 });
+  assert.deepEqual(requests.map(({ method, query }) => [method, Object.fromEntries(query)]), [
+    ["GET", {}], ["GET", { offset: "1" }],
+  ]);
 });
 
 test("webmaster controls use the selected system and preserve assignment, review and mail status", async t => {
@@ -493,6 +491,22 @@ test("webmaster controls use the selected system and preserve assignment, review
   reply.mail.delivery.state = "accepted";
   reply.question.delivery = "queued";
   await write({ action: "reconcile", generation, messageId, outcome: "accepted" });
+  const unsent = { action: "reconcile", generation, messageId: randomUUID(), outcome: "unsent" };
+  const before = requests.length;
+  for (const change of [{ outcome: "accepted", ownerCopyRevision: 0 }, { ownerCopyRevision: -1 }, { ownerCopyRevision: 1.5 },
+    { ownerCopyRevision: "4" }, { ownerCopyRevision: null }, { ownerCopyRevision: 2 ** 53 }]) {
+    await run(configure, { input: JSON.stringify({ ...unsent, ...change }), code: 1 });
+  }
+  assert.equal(requests.length, before);
+  const current = reply;
+  reply = { status: 409, error: "Review the current mail owner" };
+  const conflict = await run(configure, { input: JSON.stringify(unsent), code: 1 });
+  assert.match(conflict.stderr, /409/);
+  assert.equal(requests.length, before + 1);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, ...unsent });
+  reply = current;
+  reply.mail.delivery = { ...reply.mail.delivery, messageId: unsent.messageId, state: "queued" };
+  await write({ ...unsent, ownerCopyRevision: 0 });
   for (const lead of ["growth", null]) {
     reply.assignment = { ...assignment, lead };
     await write({ action: "lead", generation, lead });
@@ -502,7 +516,7 @@ test("webmaster controls use the selected system and preserve assignment, review
   assert.match(stale.stderr, /409/);
   reply = { assignment: { ...assignment, enabled: false, retiredAt: at }, mail: { ...mail, state: "revoked" } };
   await write({ action: "revoke", generation });
-  assert.deepEqual(requests.map(entry => entry.method), ["GET", "POST", "POST", "GET", "POST", "POST", "POST", "POST", "POST"]);
+  assert.deepEqual(requests.map(entry => entry.method), ["GET", "POST", "POST", "GET", "POST", "POST", "POST", "POST", "POST", "POST", "POST"]);
   assert.deepEqual(requests[1].body, { apiVersion: 1, ...activate });
   assert.ok(requests.every(entry => entry.path === endpoint && !entry.query.size && entry.version === "1" && entry.authorization === "Bearer synthetic-cli-token"));
   reply = { status: 404, error: "Agent not found" };

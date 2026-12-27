@@ -31,7 +31,6 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent rename KEY --name NAME ${common}
   timds agent status ${one}
   timds agent initiatives [--offset N] ${common}
-  timds agent proposals [--offset N] ${common}
   timds agent webmaster ${common}
   timds agent webmaster configure (--file PATH|--stdin) ${common}
   timds agent team-limit N --agent KEY [--event-id UUID] ${common}
@@ -98,10 +97,10 @@ ${AGENT_USAGE}
   without waking the manager or lifting a hold.
 
   initiatives reads the selected system's private history as JSON
-  (items, total, offset). Each idea has an ID and creation time. Use
-  --offset N to skip N records, starting at 0. proposals keeps the older
-  route. Neither read wakes an agent. For current progress, ask the lead
-  in an agent note and include the initiative ID.
+  (items, total, offset). Each idea has an ID, revision, creation time
+  and any owner feedback. Omit --agent. Use --offset N to skip N records,
+  starting at 0. This read wakes no agent. For current progress, ask the
+  lead in a note and include the initiative ID.
 
   webmaster reads a system's website-only assignment as JSON. webmaster
   configure takes one private JSON object and returns the updated status.
@@ -130,6 +129,9 @@ ${AGENT_USAGE}
   stable --event-id even during a pause. Only the host relays pilot email.
   Use "invite" with email and timeZone for a configured mailbox, "reconcile"
   with messageId and outcome "accepted" or "unsent" only with delivery proof.
+  Leave uncertain outcomes on hold. If a changed Cc blocks "unsent", review
+  agentMailOwnerEmail in GET /api/timds/admin/host-settings. Only to approve
+  the new recipients, pass that response's revision as ownerCopyRevision.
   For client requests the host asks for approval of the exact edit.
   The client replies APPROVE <code> in Messages or ANSWER APPROVE <code>
   by email. Feedback grants no approval.
@@ -711,7 +713,7 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
     inherited: { type: "boolean" }, note: { type: "string" }, version: { type: "string" }, expect: { type: "string" },
   } });
   if (values.help || !positionals[0] || positionals[0] === "help") return output(help);
-  if (!["initiatives", "proposals"].includes(positionals[0]) && values.offset !== undefined) throw new Error(help);
+  if (positionals[0] !== "initiatives" && values.offset !== undefined) throw new Error(help);
   if (positionals[0] !== "company" && values.url !== undefined) throw new Error(help);
   if (positionals[0] === "company" && tokens.some(token => token.kind === "option" && token.value !== undefined &&
     (!token.value.trim() || token.value !== values[token.name]))) {
@@ -732,11 +734,11 @@ async function runAgentAction(positionals, values, output) {
     root: values.root, systemId: values["system-id"], portalUrl: values["portal-url"], credentialsPath: values["credentials-path"], agent: { key, ...agent },
   });
   const print = result => { output(terminalJson(result)); return result; };
-  if (action === "initiatives" || action === "proposals") {
+  if (action === "initiatives") {
     const allowed = ["system-id", "portal-url", "root", "credentials-path", "json", "offset"];
     if (rest.length || Object.keys(values).some(key => !allowed.includes(key))) throw new Error(help);
     if (values.offset !== undefined && !/^\d{1,9}$/.test(values.offset)) throw new Error("Use --offset with an integer from 0 to 999999999.");
-    return print(await run(`agent-${action}`, { offset: Number(values.offset ?? 0) }));
+    return print(await run("agent-initiatives", { offset: Number(values.offset ?? 0) }));
   }
   if (action === "webmaster") {
     const configure = rest[0] === "configure";
