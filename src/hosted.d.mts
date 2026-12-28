@@ -155,6 +155,7 @@ export type AgentMemoryChange =
   | { action: "share"; operationId: string; agentId: string; eventSeq: number }
   | { action: "withdraw"; id: number };
 type AgentMemoryReceipt = HostResponse & { sourceId: string; id: number };
+type AgentMemoryShareByKey = { action: "share"; operationId: string; eventSeq: number; agentId?: never };
 export type AgentDecision = {
   id: string; seq: number; to: "founder" | "client"; status: "open" | "decided" | "withdrawn";
   question: string | null; answer?: string | null; createdAt: string; updatedAt: string; updatedBy?: string;
@@ -538,7 +539,9 @@ export interface HostedCommandOptions {
     settings?: AgentSettings;
     /** Number of initiatives to skip. */
     offset?: number;
-    memory?: AgentMemoryFilters | AgentMemoryChange;
+    memory?: AgentMemoryFilters | AgentMemoryChange | AgentMemoryShareByKey;
+    /** For shares, preview the exact owner event before writing. Throw to cancel. */
+    onMemoryPreview?: (preview: { key: string; agentId: string; body: string }) => void | Promise<void>;
     webmaster?: WebmasterCommand;
     /** agent-species: a species key, or null to clear it. */
     species?: string | null;
@@ -569,7 +572,9 @@ export function runHostedCommand(command: "submit" | "update", options?: HostedC
 export function runHostedCommand(command: "agent-status", options?: HostedCommandOptions): Promise<AgentStatus>;
 export function runHostedCommand(command: "agent-initiatives", options?: HostedCommandOptions & { agent?: { key?: never } }): Promise<InitiativePage>;
 export function runHostedCommand(command: "agent-memory", options?: HostedCommandOptions & { agent?: { key?: never; memory?: AgentMemoryFilters } }): Promise<AgentMemoryPage>;
-export function runHostedCommand(command: "agent-memory-change", options: HostedCommandOptions & { systemId: string; agent: { key?: never; memory: AgentMemoryChange } }): Promise<AgentMemoryReceipt>;
+export function runHostedCommand(command: "agent-memory-change", options: HostedCommandOptions & {
+  systemId: string; agent: { key?: never; memory: AgentMemoryChange } | { key: string; memory: AgentMemoryShareByKey };
+}): Promise<AgentMemoryReceipt>;
 export function runHostedCommand(command: "agent-decisions", options?: HostedCommandOptions & ({ agent?: { all?: false; key?: never } } | { systemId?: never; agent: { all: true; key?: never } })): Promise<AgentDecisionPage>;
 export function runHostedCommand(command: "agent-webmaster", options?: HostedCommandOptions): Promise<WebmasterStatus>;
 export function runHostedCommand(command: "agent-webmaster-configure", options: HostedCommandOptions & { agent: { webmaster: WebmasterCommand; key?: never } }): Promise<WebmasterStatus>;

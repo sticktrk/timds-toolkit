@@ -1,6 +1,6 @@
 ---
 name: operate-timds-agents
-description: Set up, start, check on and direct the agents of a Design System hosted on TimDS, as their owner, with the TimDS CLI. Connect a client manager to a company lead or website editor through Messages or email, set up Slack for a direct lead and check client reviews. Create an agent, set its limit for recruiting teammates, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, assign its species and change the host's shared agent family tree, resume or pause it, inspect wakes, the fleet, inbox, log, snapshot and system stream, estimate model spend by wake, task and temporary worker, track work between agents, recover from failures, review founder and client decisions, answer or withdraw questions, open or withdraw tasks, give or lift standing instructions, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
+description: Manage a hosted Design System’s agents as their owner with the TimDS CLI. Give shared guidance and search team findings. Connect a client manager to a company lead or website editor through Messages or email, set up Slack for a direct lead and check client reviews. Create an agent, set its limit for recruiting teammates, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, assign its species and change the host's shared agent family tree, resume or pause it, inspect wakes, the fleet, inbox, log, snapshot and system stream, estimate model spend by wake, task and temporary worker, track work between agents, recover from failures, review founder and client decisions, answer or withdraw questions, open or withdraw tasks, give or lift standing instructions, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
 ---
 
 # Operate a Design System's agents
@@ -74,7 +74,7 @@ the system and host from the workspace. Pass `--agent KEY` on commands for
 one agent. Use `list` at system scope and pass the key positionally to
 `create`, `rename` and `delete`. The CLI can infer a sole ordinary agent,
 excluding the client manager. Always supply `--agent KEY` for `team-limit`,
-`company connect`, `company disconnect`, client manager commands and retries.
+`company connect`, `company disconnect`, client manager commands and log retries.
 `fleet`, `inbox` and `settings` take only the host
 selector, without a system or agent. The agent key
 identifies the agent and can appear in commands. Outside server credentials
@@ -544,16 +544,18 @@ this system to read the exact text. Client managers and designated
 website editors are excluded. Pin the host and `--system-id ID` on writes.
 
 - `timds agent memory add --file PATH` or `--stdin` adds guidance.
-- `timds agent memory share AGENT_UUID EVENT_SEQ` links a direct owner
-  note, active standing instruction or plain answer. Check the UUID in
-  `agent list --json` and review the event body in `agent log --json`.
-  Use the answer's own sequence for a reply. Only that body is shared.
+- `timds agent memory share --agent KEY EVENT_SEQ` links a direct owner
+  note, active standing instruction or plain answer. Use the answer's own
+  sequence for a reply. Check the system, agent and exact body in the
+  terminal preview. Only that body is shared. You can also pin the agent
+  UUID from `agent list --json` with `memory share AGENT_UUID EVENT_SEQ`.
 - `timds agent memory withdraw ID` takes the memory item ID. This leaves
   the source log intact. Redacting a delivered finding in the log alone
   leaves it shared.
 
-Use `--yes` for authorized shares and withdrawals off a terminal. Retry
-add or share with the same input and `--operation-id UUID` from stderr.
+Off a terminal, review the exact event in `agent log --json` first.
+Use `--yes` for authorized shares and withdrawals. It skips the preview.
+Retry add or share with the same input and `--operation-id UUID` from stderr.
 No memory command wakes an agent. For `guidance_unavailable`, check
 `unresolved`, retry the read and ask before withdrawing a link.
 

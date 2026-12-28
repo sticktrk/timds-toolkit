@@ -559,11 +559,11 @@ permission, approval or spending authority.
 timds agent memory --system-id example/core
 timds agent memory --system-id example/core --kind finding --query typography
 timds agent memory add --system-id example/core --file guidance.md
-timds agent memory share --system-id example/core "$agent_uuid" "$event_seq"
+timds agent memory share --system-id example/core --agent lead "$event_seq"
 timds agent memory withdraw --system-id example/core "$memory_id"
 ```
 
-Omit `--agent`. Reads return JSON with up to 20 `items`, newest first.
+Reads omit `--agent` and return JSON with up to 20 `items`, newest first.
 Filter with `--kind guidance` or `--kind finding`. Use a non-sensitive
 literal substring of 1–160 characters for `--query`. When `hasMore` is true, repeat the filters
 and pass the last item's numeric `id` to `--before`.
@@ -578,13 +578,20 @@ and pass the last item's numeric `id` to `--before`.
   nonblank text of at most 4,096 UTF-8 bytes.
 
 Writes require `--system-id`. Use `add` with a private file or pipe text
-to `--stdin`. To share by reference, first review the exact body in
-`agent log --json`. Use the source agent's UUID from `agent list --json`
-and the private event's `seq`. Only direct owner notes, active standing
-instructions and plain answers qualify. For answers, use the answer's
-sequence. Only its text is shared. Approvals, reported client answers
-and events with a voice are ineligible. Redacting the original, lifting
+to `--stdin`. To share by reference, supply the source agent's key and
+the private event's `seq`. The CLI resolves the key to the agent's UUID
+in that system. You can also pin a UUID from `agent list --json` with
+`timds agent memory share AGENT_UUID EVENT_SEQ --system-id ID`.
+Only direct owner notes, active standing instructions and plain answers
+qualify. For answers, use the answer's sequence. Only its text is shared.
+Approvals, reported client answers and events with a voice are
+ineligible. Redacting the original, lifting
 the instruction or deleting its agent ends the link.
+
+Before confirming a share, review the system, agent and exact event text
+on standard error. The CLI quotes the text as JSON to preserve control
+characters safely. With `--yes` it skips the private log read and preview,
+so check the event in `agent log --json` first.
 
 Each write returns a memory `id`. Use that ID to withdraw either kind.
 Withdrawing leaves the original log intact. A delivered finding stays
@@ -594,8 +601,9 @@ To retry add or share, repeat the same input on the same host and system
 with `--operation-id UUID` using the UUID printed to standard error.
 
 Check `unresolved` for linked guidance without a visible body. This list
-is omitted for finding-only reads. An `unavailable` link defers a wake
-with `guidance_unavailable`. Retry the read or withdraw the item by ID.
+is omitted for finding-only reads. An `unavailable` link or a stream
+outage can defer a wake with `guidance_unavailable`. The host retries
+automatically. Withdraw a link only if it no longer applies.
 A `lapsed` link no longer supplies guidance. After the host prepares
 the wake folder, `wake_ended.data` records `guidanceIds` and `guidanceHash`.
 
@@ -604,7 +612,10 @@ and `changeAgentMemory(systemId, change)`. The change has `action` set to
 `add` with `operationId` and `body`, `share` with `operationId`, `agentId`
 and `eventSeq`, or `withdraw` with `id`. With `runHostedCommand`, use
 `agent-memory` or `agent-memory-change` and pass the filters or change
-as `agent.memory`. Set `systemId` explicitly for writes.
+as `agent.memory`. Set `systemId` explicitly for writes. For a share,
+`runHostedCommand` also accepts `agent.key` in place of `agent.memory.agentId`.
+Supply `agent.onMemoryPreview` to inspect `{ key, agentId, body }` before
+the write. Throw from the callback to cancel.
 
 ### Initiatives
 

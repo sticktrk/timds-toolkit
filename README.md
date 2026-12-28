@@ -1581,7 +1581,9 @@ On hosts with [Team Memory](docs/timds-cloud.md#team-memory),
 `timds agent memory --system-id example/core` reads shared owner guidance
 and searchable agent findings. Owners can add guidance from a file or
 stdin, share an eligible private event by reference or withdraw an item.
-Ordinary agents receive guidance at their next wake.
+`timds agent memory share --agent KEY EVENT_SEQ --system-id example/core`
+previews the exact owner text before confirmation. Ordinary agents
+receive guidance at their next wake.
 
 On hosts with [initiatives](docs/timds-cloud.md#initiatives), the Company
 Lead can save ideas during ordinary wakes. Use

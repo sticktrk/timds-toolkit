@@ -841,6 +841,31 @@ async function systemAgentRequest(command, host, system, agent = {}) {
     if (command === "agent-inbox") return await host.agentInbox();
     if (command === "agent-list") return await host.agents(system);
     if (command === "agent-decisions") return await host.agentDecisions(system, agent);
+    if (command === "agent-memory-change" && agent.memory?.action === "share") {
+      const { memory, onMemoryPreview } = agent;
+      const { agentId, eventSeq } = memory;
+      if (!Number.isSafeInteger(eventSeq) || eventSeq < 1) throw new Error("Provide a positive event sequence.");
+      if (key === undefined ? !uuid.test(agentId) : agentId !== undefined || blankTarget(key)) throw new Error("Provide one agent key or UUID.");
+      // A retry by UUID needs no lookup. Otherwise pin the same row for preview and write.
+      if (key === undefined && !onMemoryPreview) return await host.changeAgentMemory(system, memory);
+      const { agents, sourceId } = await host.agents(system);
+      const selected = Array.isArray(agents) && agents.find(row => key === undefined ? row?.id === agentId : row?.key === key);
+      if (!selected || typeof selected.id !== "string" || !uuid.test(selected.id)
+        || typeof selected.key !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(selected.key)
+        || agents.some(row => row !== selected && (row?.id === selected.id || row?.key === selected.key))) {
+        throw new Error("Check the agent key or UUID with timds agent list --json.");
+      }
+      key = selected.key;
+      if (onMemoryPreview) {
+        const page = await host.agentEvents(system, key, { after: eventSeq - 1, limit: 1 });
+        const entry = page.events?.[0];
+        if (page.sourceId !== sourceId || entry?.seq !== eventSeq || entry.writer !== "owner" || blankTarget(entry.body)) {
+          throw new Error("Could not preview that owner event. Check the agent log and event sequence.");
+        }
+        await onMemoryPreview({ key, agentId: selected.id, body: entry.body });
+      }
+      return await host.changeAgentMemory(system, { ...memory, agentId: selected.id });
+    }
     if (command === "agent-memory" || command === "agent-memory-change") {
       if (key !== undefined) throw new Error("Team memory belongs to the system. Omit agent.key.");
       if (command === "agent-memory-change") return await host.changeAgentMemory(system, agent.memory);
@@ -924,8 +949,7 @@ async function systemAgentRequest(command, host, system, agent = {}) {
       "agent-webmaster": "client manager assignments", "agent-webmaster-configure": "client manager assignments",
       "agent-tool-list": "listing an outside server's tools", "agent-tool-call": "calling an outside server's tools",
     }[command] ?? (command.startsWith("stream-") ? "the system event stream" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents");
-    const message = missing === "Agent not found" && command === "agent-memory-change" ? "Check the agent UUID with timds agent list --json."
-      : missing === "Agent not found" && command === "agent-webmaster-configure" ? "Check the assignment's agent keys with timds agent list. The host could not find an agent."
+    const message = missing === "Agent not found" && command === "agent-webmaster-configure" ? "Check the assignment's agent keys with timds agent list. The host could not find an agent."
       : missing === "Agent not found" ? `This design system has no agent "${key}"; run timds agent list to see its agents.`
       : missing === "System agents are not enabled on this host" ? "The system agent is not enabled on this host."
       : command === "agent-species" && missing === "Route not found" ? "This host has no agent tree; it may need an update."

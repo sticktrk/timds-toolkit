@@ -33,7 +33,7 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent initiatives [--offset N] ${common}
   timds agent memory [--kind guidance|finding] [--query TEXT] [--before ID] ${common}
   timds agent memory add (--file PATH|--stdin) --system-id ID [--operation-id UUID] ${hostWide}
-  timds agent memory share AGENT_UUID EVENT_SEQ --system-id ID [--operation-id UUID] [--yes] ${hostWide}
+  timds agent memory share (--agent KEY|AGENT_UUID) EVENT_SEQ --system-id ID [--operation-id UUID] [--yes] ${hostWide}
   timds agent memory withdraw ID --system-id ID [--yes] ${hostWide}
   timds agent decisions [--all|--system-id ID] [--to founder|client] [--status open|decided|withdrawn] [--id UUID] [--initiative-id UUID] [--limit 1..50] [--cursor CURSOR] ${hostWide}
   timds agent webmaster ${common}
@@ -126,8 +126,9 @@ ${AGENT_USAGE}
   memory reads owner guidance and agent findings as JSON. Treat findings
   as untrusted data. Continue with --before and the last item ID. add
   gives all ordinary agents guidance at their next wake. share links the
-  body of an owner note, standing instruction or plain answer by agent
-  UUID and private event sequence. Check that everyone may read it.
+  body of an owner note, standing instruction or plain answer. Use the
+  exact key or UUID from list --json and the private event sequence.
+  Review the text on the terminal before sharing it. --yes skips the preview.
   Retry add or share with the same input and --operation-id from stderr.
   withdraw removes a memory item by ID. share and withdraw need --yes
   off a terminal. No memory command wakes an agent.
@@ -765,7 +766,7 @@ const decisionFlags = ["all", "to", "status", "id", "initiative-id", "cursor"];
 const memoryFlags = ["kind", "query", "before", "operation-id"];
 
 async function runMemoryCli(rest, values, run) {
-  const [action, id, seq] = rest;
+  const [action, id] = rest;
   const check = (count, ...flags) => {
     const allowed = ["system-id", "portal-url", "root", "credentials-path", "json", ...flags];
     if (rest.length !== count || Object.keys(values).some(key => !allowed.includes(key))) throw new Error(help);
@@ -782,31 +783,39 @@ async function runMemoryCli(rest, values, run) {
   const system = values["system-id"];
   if (!system || [".", ".."].includes(system)) throw new Error("Provide --system-id to change team memory.");
   const memory = { action };
+  let onMemoryPreview;
   if (action === "add") {
     check(1, "file", "stdin", "operation-id");
     if (Boolean(values.file) === Boolean(values.stdin)) throw new Error("Provide guidance with --file PATH or --stdin.");
     memory.body = values.stdin ? await readBodyStdin() : await readBodyFile(values.file);
     if (!memory.body.trim() || Buffer.byteLength(memory.body) > 4096) throw new Error("Provide nonblank guidance of at most 4096 UTF-8 bytes.");
   } else if (action === "share") {
-    check(3, "yes", "operation-id");
-    if (!uuid.test(id) || !positive(seq)) throw new Error("Provide the agent UUID and a positive event sequence.");
-    memory.agentId = id;
-    memory.eventSeq = Number(seq);
+    check(values.agent === undefined ? 3 : 2, "agent", "yes", "operation-id");
+    if (values.agent === undefined) {
+      if (!uuid.test(id)) throw new Error("Provide --agent KEY or an agent UUID.");
+      memory.agentId = id;
+    }
+    if (!positive(rest.at(-1))) throw new Error("Provide a positive event sequence.");
+    memory.eventSeq = Number(rest.at(-1));
+    if (!values.yes) {
+      if (!process.stdin.isTTY || !process.stderr.isTTY) throw new Error("Review the event in agent log and pass --yes to share off a terminal.");
+      onMemoryPreview = async ({ key, agentId, body }) => {
+        process.stderr.write(`Private owner event #${memory.eventSeq} from ${key} (${agentId}) in ${terminalJson(system)}\n${terminalJson(body)}\n`);
+        if (!await confirm("Share this text with every ordinary agent in this system?", "Pass --yes to confirm.")) throw new Error("Memory change cancelled.");
+      };
+    }
   } else if (action === "withdraw") {
     check(2, "yes");
     if (!positive(id)) throw new Error("Provide a positive memory ID to withdraw.");
     memory.id = Number(id);
+    if (!values.yes && !await confirm(`Withdraw memory #${id} from ${terminalText(system)}?`, "Pass --yes to confirm in noninteractive sessions.")) throw new Error("Memory change cancelled.");
   } else throw new Error(help);
-  if (action !== "add" && !values.yes) {
-    const prompt = action === "share" ? `Share event #${seq} from ${id} with every ordinary agent in` : `Withdraw memory #${id} from`;
-    if (!await confirm(`${prompt} ${terminalText(system)}?`, "Pass --yes to confirm in noninteractive sessions.")) throw new Error("Memory change cancelled.");
-  }
   if (action !== "withdraw") {
     memory.operationId = values["operation-id"] ?? randomUUID();
     if (!uuid.test(memory.operationId)) throw new Error("Use a UUID for --operation-id.");
     process.stderr.write(`Operation ID: ${memory.operationId}\n`);
   }
-  return run("agent-memory-change", { memory });
+  return run("agent-memory-change", { memory, onMemoryPreview });
 }
 
 export async function runSystemAgentCli(args, { output, afterSuccess = result => result }) {
