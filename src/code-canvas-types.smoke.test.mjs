@@ -168,7 +168,7 @@ export async function connectLead(portalUrl: string, systemId: string, token: st
   return (await host.agentStatus(systemId, status.assignment.manager)).webmaster?.direct;
 }
 
-export async function connectSlack(portalUrl: string, systemId: string, token: string) {
+export async function connectSlack(portalUrl: string, systemId: string, token: string, mentionsOnly: boolean) {
   const host = createHostProvider({ url: portalUrl, token });
   const input = { action: "activate", manager: "contact", channel: "slack" } as const;
   const slack = { teamId: "TEXAMPLE", channelId: "CEXAMPLE" };
@@ -176,10 +176,17 @@ export async function connectSlack(portalUrl: string, systemId: string, token: s
   await host.configureWebmaster(systemId, { ...input, lead: "lead" });
   // @ts-expect-error Slack is available only on direct lead assignments.
   await host.configureWebmaster(systemId, { ...input, editor: "editor", slack });
-  const mentions = await host.configureWebmaster(systemId, { ...input, lead: "lead", slack: { teamId: slack.teamId } });
-  if (mentions.slack?.channelId !== null) return;
-  const status = await host.configureWebmaster(systemId, { ...input, lead: "lead", slack });
+  const status = await host.webmaster(systemId);
+  if (!status.assignment) {
+    if (mentionsOnly) return host.configureWebmaster(systemId, { ...input, lead: "lead", slack: { teamId: slack.teamId } });
+    return host.configureWebmaster(systemId, { ...input, lead: "lead", slack });
+  }
   if (status.assignment?.channel !== "slack" || status.slack?.delivery?.state !== "uncertain") return;
+  const { events } = await host.agentEvents(systemId, status.assignment.manager);
+  const event = events.find(item => item.seq === status.slack?.delivery?.messageSeq);
+  const noteSeq: number | undefined = event?.data?.slack?.noteSeq ?? event?.refs.noteSeq;
+  const thread: string | undefined = events.find(item => item.seq === noteSeq)?.data?.slack?.threadTs;
+  if (status.slack.channelId === null && !thread) return;
   const sent = { action: "reconcile", generation: status.assignment.generation, messageId: status.slack.delivery.messageId, outcome: "sent", messageTs: "1733000123.000456" } as const;
   // @ts-expect-error An unsent message has no Slack timestamp.
   await host.configureWebmaster(systemId, { ...sent, outcome: "unsent" } as const);
@@ -219,6 +226,9 @@ export async function upgradeMessages(portalUrl: string, systemId: string, token
   const host = createHostProvider({ url: portalUrl, token });
   const manager = await host.agentStatus(systemId, "contact");
   const webmaster = { action: "upgrade", channel: "messages", manager: "contact", editor: "editor", inviteId, managerSeq: manager.latestSeq } as const;
+  const direct = { ...webmaster, lead: "lead" };
+  // @ts-expect-error Upgrading a connected Messages manager requires a website pair without a lead.
+  await host.configureWebmaster(systemId, direct);
   // @ts-expect-error The first assignment has no previous generation.
   await host.configureWebmaster(systemId, { ...webmaster, generation: "previous" });
   // @ts-expect-error An upgrade preserves a Messages connection.

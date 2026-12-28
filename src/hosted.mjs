@@ -757,7 +757,7 @@ function checkWebmasterCommand(input) {
   }
   if (action === "reconcile") {
     if (!["accepted", "sent", "unsent"].includes(input.outcome)) throw new Error("Specify accepted for email, sent for Slack, or unsent.");
-    if (input.outcome === "sent" && !uuid.test(input.messageId)) throw new Error("Use the current Slack delivery's messageId UUID.");
+    if (!uuid.test(input.messageId)) throw new Error("Use the current delivery's messageId UUID from slack.delivery or mail.delivery.");
   }
 }
 
@@ -866,7 +866,7 @@ async function systemAgentRequest(command, host, system, agent = {}) {
       "agent-webmaster": "client manager assignments", "agent-webmaster-configure": "client manager assignments",
       "agent-tool-list": "listing an outside server's tools", "agent-tool-call": "calling an outside server's tools",
     }[command] ?? (command.startsWith("stream-") ? "the system event stream" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents");
-    const message = missing === "Agent not found" && command === "agent-webmaster-configure" ? "Check both webmaster keys with timds agent list. The host could not find an agent."
+    const message = missing === "Agent not found" && command === "agent-webmaster-configure" ? "Check the assignment's agent keys with timds agent list. The host could not find an agent."
       : missing === "Agent not found" ? `This design system has no agent "${key}"; run timds agent list to see its agents.`
       : missing === "System agents are not enabled on this host" ? "The system agent is not enabled on this host."
       : command === "agent-species" && missing === "Route not found" ? "This host has no agent tree; it may need an update."

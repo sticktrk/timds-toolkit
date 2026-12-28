@@ -90,10 +90,11 @@ ${AGENT_USAGE}
   You cannot clear or switch that species.
   Pass --agent KEY explicitly for this role. list and inbox count owner
   questions only. status shows open owner asks and outgoing questions.
-  For an external Messages relay, use --as client on note and answer
-  for the client's words. Choose one
-  voice per event. Client messages request a wake by default and never
-  lift a hold, even with --now. Use the outgoing ask.seq for a reply.
+  The host records Slack and email events and receipts. For an external
+  Messages relay, use --as client on note and answer for the client's
+  words. Choose one voice per event. Client messages request a wake by
+  default and never lift a hold, even with --now. Use the outgoing ask.seq
+  for a reply.
   For a late reply, use note --as client --ask SEQ with the
   closed question's number and a fresh event ID. After delivering an ask,
   tell or reply to the client, use sent MESSAGE_SEQ to record delivery
@@ -126,7 +127,9 @@ ${AGENT_USAGE}
    "slack":{"teamId":"TEXAMPLE"}}
   @mention the app in each message. Replies stay in the originating thread.
   For a dedicated client channel, add "channelId":"CEXAMPLE" inside slack.
-  Every human message there is client input, even without a mention.
+  Every human text there is client input, even without a mention.
+  Everyone on the assignment shares one client history. Workspace-wide
+  mentions cannot overlap another Slack assignment in that workspace.
   Activation starts the manager. Check slack.delivery before retrying.
   To reconcile an uncertain result after checking Slack, use "reconcile",
   generation, the current slack.delivery.messageId UUID and outcome "sent"
@@ -134,7 +137,8 @@ ${AGENT_USAGE}
   messageTs (a string like "1733000123.000456"). This is required for
   client questions and optional for other sent Slack messages.
   Send STOP in the dedicated channel or @mention the app
-  with STOP in mention mode to end the assignment.
+  with STOP in mention mode to end the assignment for everyone.
+  Reactivate with the same lead, workspace, mode and channel.
   For a website pair use a fresh, default-paused editor.
   To keep a connected manager and its history on a first assignment, use
   "upgrade" with channel "messages", manager and fresh editor keys, inviteId
@@ -151,14 +155,16 @@ ${AGENT_USAGE}
   Only on website pairs, use action "lead" with the lead's key or null.
   On supporting hosts the lead can ask the editor privately for changes
   and review them live. Only the manager talks to the client.
-  Use "revoke" to disconnect the client. Check retiredAt before rejoining.
-  The editor stays restricted. A pause alone keeps the assignment.
+  Use "revoke" to disconnect the client. Check assignment.retiredAt before
+  rejoining. Keep the lead when replacing a direct manager. A dedicated
+  editor stays restricted. A pause alone keeps the assignment.
 
   Messages uses a private client invite and an external relay. On STOP,
   block delivery and pause --agent KEY --reason "Client opted out" with a
   stable --event-id even during a pause. Only the host relays pilot email.
   Use "invite" with email and timeZone for a configured mailbox, "reconcile"
-  with messageId and outcome "accepted" or "unsent" only with delivery proof.
+  with mail.delivery.messageId (UUID) as messageId and outcome "accepted"
+  or "unsent" only with delivery proof.
   Leave uncertain outcomes on hold. If a changed Cc blocks "unsent", review
   agentMailOwnerEmail in GET /api/timds/admin/host-settings. Only to approve
   the new recipients, pass that response's revision as ownerCopyRevision.

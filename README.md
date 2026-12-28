@@ -1611,11 +1611,13 @@ defaults to `client`. On supporting hosts, all client managers automatically
 inherit `client-manager` whenever the active tree includes it, even during
 setup. You cannot clear or switch that species while the tree provides it.
 For Messages and email, assign a lead or website editor before inviting
-the client. Leave the manager paused until the client joins. Existing standalone connections
-continue, but standalone invites are disabled. Select the manager with
+the client. Leave the manager paused until the client joins. Existing
+standalone connections continue, but standalone invites are disabled.
+Select the manager with
 `--agent KEY`. The question counts in `list` and `inbox` cover owner questions.
-Check `status` for outgoing questions and delivery. For an authorized
-relay use `note` or `answer` with `--as client` for the client's words.
+Check `status` for outgoing questions and delivery. The host records
+Slack and email events and receipts. For an authorized Messages relay,
+use `note` or `answer` with `--as client` for the client's words.
 Use the outgoing question's number for `answer` and for a late reply
 with `note --as client --ask SEQ`. After delivery,
 `timds agent sent MESSAGE_SEQ --agent KEY` records a receipt without sending a message or waking the manager. Client
@@ -1630,8 +1632,12 @@ to collect bugs, requests and feedback without a hosted site. Use
 For [Slack](docs/timds-cloud.md#slack), use `channel: "slack"` and a
 `slack` object with `teamId`. By default the manager receives explicit
 @mentions of the app in that workspace. Add `channelId` to receive all
-human messages in one dedicated channel. Slack activation starts the
-manager immediately with a ready lead, without an invitation.
+human text messages in one dedicated channel. Check the audience first.
+Everyone on the assignment shares one client history and anyone can
+end the connection with `STOP`. Slack activation starts the manager
+immediately with a ready lead, without an invitation. When
+[reconnecting or replacing a manager](docs/timds-cloud.md#check-status-stop-or-reconnect),
+keep the independent lead.
 
 **[Website-only webmaster](docs/timds-cloud.md#website-only-webmaster).**
 On supporting hosts an owner can pair a dedicated client manager with a
@@ -1648,12 +1654,14 @@ client change. The manager and editor keep their conversation private.
 
 Read `timds agent webmaster --system-id ID` before setup. Use
 `timds agent webmaster configure --system-id ID --stdin` or `--file PATH`
-with one private JSON action to activate, upgrade, connect a lead, invite by email, reconcile
-mail or revoke. Use [`upgrade`](docs/timds-cloud.md#upgrade-a-connected-messages-manager)
+with one private JSON action to activate, upgrade, connect a lead, invite by
+email, reconcile email or Slack delivery, or revoke. For reconciliation,
+use the current delivery's `messageId` UUID. Use
+[`upgrade`](docs/timds-cloud.md#upgrade-a-connected-messages-manager)
 for a connected Messages manager to keep the relay and conversation without
 another invite. Both commands return JSON. Website activation and upgrade start the editor.
 Check `timds agent status --agent KEY --json` for `webmaster` and
-`charter.webmaster` on both agents. Messages uses a private invite and
+`charter.webmaster` on the manager and any dedicated editor. Messages uses a private invite and
 an external relay. Its opt-out pause requires the manager's explicit
 `--agent KEY`. Only the host handles email events and receipts.
 Cloudflare and Resend stay off until configured.
@@ -1663,9 +1671,10 @@ confirming no handoff and approving a change to the recipients.
 
 On supporting hosts, a new Messages client receives a
 [contact card](docs/timds-cloud.md#email-notes-for-messages) first. The
-saved contact shows TimDS followed by the AI webmaster’s name, such as
-`TimDS Avery Lane`. The card includes the phone number, email address
-and the client’s public website when available. With a lead connected,
+saved contact shows TimDS followed by the manager’s name, such as
+`TimDS Avery Lane`. The card includes the phone number and email address.
+Direct managers use the title `AI contact`. Website pairs include the
+client’s public website when available. With a lead connected,
 the manager introduces itself to the client as the team's AI contact.
 Text `CARD` for another copy or `EMAIL` for the address. Anyone can email
 the named address without pairing. Replies go to the verified sender

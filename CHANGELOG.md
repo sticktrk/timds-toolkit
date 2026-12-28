@@ -4,8 +4,9 @@
 
 - Route [Slack feedback](docs/timds-cloud.md#slack) to a client manager
   and company lead on supporting hosts. Choose app mentions across one
-  workspace or all human messages in a dedicated channel. Supply the
-  Slack timestamp when reconciling a sent client question.
+  workspace or human text messages in a dedicated channel. Agent log types
+  include Slack thread details. Reconciliation requires the delivery UUID
+  for Slack and email, plus the Slack timestamp for a sent client question.
 
 - Connect a [client manager directly to a company lead](docs/timds-cloud.md#direct-line-to-a-company-lead)
   on supporting hosts. `timds agent webmaster configure` accepts `lead`

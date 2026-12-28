@@ -226,14 +226,14 @@ export type WebmasterCommand = { apiVersion?: 1 } & (
   /** Omit channelId for app mentions only. A dedicated channel accepts every human message. */
   | { action: "activate"; manager: string; lead: string; editor?: never; channel: "slack"; slack: { teamId: string; channelId?: string }; generation?: string }
   /** Keep the current relay and history. Use the redeemed invite.id UUID and the manager's latestSeq. */
-  | { action: "upgrade"; manager: string; editor: string; channel: "messages"; inviteId: string; managerSeq: number; generation?: never }
+  | { action: "upgrade"; manager: string; editor: string; channel: "messages"; inviteId: string; managerSeq: number; generation?: never; lead?: never; slack?: never }
   | { action: "invite"; generation: string; email: string; timeZone: string }
   | { action: "reconcile"; generation: string; messageId: string; outcome: "accepted"; ownerCopyRevision?: never; messageTs?: never }
   /** Use the Slack attempt's messageId UUID. The host requires messageTs for sent client questions. */
   | { action: "reconcile"; generation: string; messageId: string; outcome: "sent"; ownerCopyRevision?: never; messageTs?: string }
   /** Confirm changed recipients only after reviewing agentMailOwnerEmail at this host settings revision. */
   | { action: "reconcile"; generation: string; messageId: string; outcome: "unsent"; ownerCopyRevision?: number; messageTs?: never }
-  /** Connect an ordinary agent outside the pair to the client manager, or null to disconnect it. */
+  /** Website pairs only. Connect an ordinary agent outside the pair, or null to disconnect it. */
   | { action: "lead"; generation: string; lead: string | null }
   | { action: "revoke"; generation: string }
 );
@@ -319,9 +319,10 @@ type FallbackCommand = { [command: string]: string; "agent-create": never; "agen
 type EventPage<T = HostObject> = HostResponse & { events: Array<T & { seq: number }>; latestSeq: number; hasMore: boolean };
 type AgentEvent = HostObject & {
   id: string; seq: number; kind: string; writer: "owner" | "host" | "agent"; at: string; body: string | null;
-  refs: HostObject & { askSeq?: number; taskSeq?: number; initiativeId?: string; clientSeq?: number; answerSeq?: number; messageSeq?: number };
+  refs: HostObject & { askSeq?: number; noteSeq?: number; taskSeq?: number; initiativeId?: string; clientSeq?: number; answerSeq?: number; messageSeq?: number };
   data?: (AgentWake & {
     deferredRetry?: true; webmaster?: true; clientAskSeq?: number; generation?: string;
+    slack?: { generation: string; noteSeq?: number; channelId?: string; userId?: string; ts?: string; threadTs?: string };
     decider?: "client"; decisionId?: string; reported?: true; voice?: "coordinator" | "client"; to?: string;
   }) | null;
   cost?: AgentTaskCost;

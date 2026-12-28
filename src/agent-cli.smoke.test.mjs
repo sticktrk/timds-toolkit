@@ -530,7 +530,8 @@ test("webmaster controls use the selected system and preserve assignment, review
   await write({ action: "reconcile", generation, messageId, outcome: "accepted" });
   const unsent = { action: "reconcile", generation, messageId: randomUUID(), outcome: "unsent" };
   const before = requests.length;
-  for (const change of [{ outcome: "accepted", ownerCopyRevision: 0 }, { ownerCopyRevision: -1 }, { ownerCopyRevision: 1.5 },
+  for (const change of [{ outcome: "accepted", messageId: "3" }, { messageId: "3" },
+    { outcome: "accepted", ownerCopyRevision: 0 }, { ownerCopyRevision: -1 }, { ownerCopyRevision: 1.5 },
     { ownerCopyRevision: "4" }, { ownerCopyRevision: null }, { ownerCopyRevision: 2 ** 53 }]) {
     await run(configure, { input: JSON.stringify({ ...unsent, ...change }), code: 1 });
   }
@@ -558,7 +559,7 @@ test("webmaster controls use the selected system and preserve assignment, review
   assert.ok(requests.every(entry => entry.path === endpoint && !entry.query.size && entry.version === "1" && entry.authorization === "Bearer synthetic-cli-token"));
   reply = { status: 404, error: "Agent not found" };
   const missing = await run(configure, { input: JSON.stringify(activate), code: 1 });
-  assert.match(missing.stderr, /both webmaster keys with timds agent list/);
+  assert.match(missing.stderr, /agent keys with timds agent list/);
   assert.doesNotMatch(missing.stderr, /undefined/);
 });
 
@@ -612,7 +613,8 @@ test("webmaster supports Slack mentions or a dedicated channel for a direct lead
   assert.deepEqual(JSON.parse((await run(["webmaster"])).stdout).slack, reply.slack);
   const reconcile = { action: "reconcile", generation, messageId: reply.slack.delivery.messageId, outcome: "sent" };
   const messageTs = "1733000123.000456";
-  for (const change of [{ messageId: "7" }, { messageTs: Number(messageTs) }, { messageTs: "1733000123.00045" },
+  for (const change of [{ messageId: "7" }, { messageId: "7", outcome: "unsent" },
+    { messageTs: Number(messageTs) }, { messageTs: "1733000123.00045" },
     { messageTs: "1733000123x000456" }, { messageTs: null }, { messageTs, ownerCopyRevision: 0 },
     { messageTs, outcome: "accepted" }, { messageTs, outcome: "unsent" }]) {
     await run(configure, { input: JSON.stringify({ ...reconcile, ...change }), code: 1 });
@@ -624,11 +626,21 @@ test("webmaster supports Slack mentions or a dedicated channel for a direct lead
   await write({ ...reconcile, messageId: reply.slack.delivery.messageId });
   reply.slack.delivery = null;
   await write({ ...reconcile, messageId: randomUUID(), outcome: "unsent" });
-  reply.slack.channelId = "GEXAMPLE";
-  await write({ ...input, generation, slack: { ...slack, channelId: "GEXAMPLE" } });
-  reply.slack.channelId = null;
-  await write({ ...input, slack: { teamId: slack.teamId } });
-  assert.equal(Object.hasOwn(requests.at(-1).body.slack, "channelId"), false);
+  // After retirement the same manager can rejoin only on the original route.
+  reply.assignment = { ...assignment, enabled: false, retiredAt: timeline[3].at };
+  await write({ action: "revoke", generation });
+  reply.assignment = { ...assignment, generation: randomUUID() };
+  await write({ ...input, generation });
+
+  // Exercise private channels and workspace mentions as independent first activations.
+  for (const route of [{ teamId: slack.teamId, channelId: "GEXAMPLE" }, { teamId: slack.teamId }]) {
+    const fresh = { assignment: { ...assignment, generation: randomUUID() }, slack: { ...route, channelId: route.channelId ?? null, delivery: null } };
+    const other = await fixture(t, { outside: entry => entry.path === endpoint && fresh });
+    const body = { ...input, slack: route };
+    const result = await other.run(configure, { input: JSON.stringify(body) });
+    assert.deepEqual(JSON.parse(result.stdout), { apiVersion: 1, ...fresh });
+    assert.deepEqual(other.requests.map(entry => entry.body), [{ apiVersion: 1, ...body }]);
+  }
 });
 
 test("a webmaster upgrade sends the existing Messages invite and exact manager position once", async t => {

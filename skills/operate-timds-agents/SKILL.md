@@ -146,16 +146,21 @@ object to `timds agent webmaster configure --system-id ID --portal-url URL --std
 ```
 
 Use the actual handles or keys. For email only, use `"channel":"email"`.
-Omit `editor`. Confirm `assignment.editor: null`, the expected
-`assignment.lead`, `lead.ready` and `webmaster.direct: true` in the manager's
-status. For Messages and email use the [channel join steps](#join-through-messages-or-email).
+Omit `editor`. In the system's `webmaster` response confirm
+`assignment.enabled`, `assignment.editor: null`, the expected
+`assignment.lead` and `lead.ready`. In `timds agent status --agent KEY --json`
+check the manager's `webmaster.direct: true`. The lead keeps ordinary status.
+Use `assignment.generation` as `generation` on every subsequent action.
+Reread the assignment after a conflict or lost reply before acting.
+For Messages and email use the [channel join steps](#join-through-messages-or-email).
 For Messages verify the relay recognizes direct assignments before inviting.
 
 The manager passes requests privately to the lead. The lead keeps its
 team, tools and schedule, links a task to accepted work and returns
 checked results. Use Decisions for owner approval. Website reviews and
-the separate `lead` action apply only to website pairs. On STOP or
-revocation, retire the manager alone. Preserve the lead and its work.
+the separate `lead` action apply only to website pairs. STOP or revocation
+retires the manager alone. [Reconnect or replace the manager](#resolve-a-stall-or-disconnect)
+without deleting the lead or disturbing its work.
 
 ### Connect Slack
 
@@ -170,8 +175,12 @@ accepts routing IDs only.
   follow-ups. Each reply goes to the originating thread.
 - For a dedicated client channel, supply
   `"slack":{"teamId":"TEXAMPLE","channelId":"CEXAMPLE"}`.
-  Every human message there counts as client input without a mention.
+  Human text in the channel and its threads counts as client input
+  without a mention.
 
+Everyone on an assignment shares its client history. Use distinct
+dedicated channels for separate clients in one workspace. A mention
+assignment must be the only Slack assignment in its workspace.
 Activation starts the manager. Skip invitations, codes and manual resume.
 Read the assignment and check `assignment.channel`, `slack.teamId` and
 `slack.channelId` (null for mentions). The host handles input and receipts.
@@ -184,8 +193,8 @@ For a sent client question include its exact Slack message timestamp in
 the host can match later answers in that thread. It is optional for other
 sent Slack messages. Omit it for email and unsent messages. Never
 combine it with `ownerCopyRevision`.
-`STOP` in the dedicated channel or an @mention of the app with `STOP`
-in mention mode ends the assignment.
+Any participant can end the assignment for everyone with `STOP` alone in
+the dedicated channel or an @mention of the app with `STOP` in mention mode.
 
 ## Operate a website-only webmaster
 
@@ -291,7 +300,7 @@ cancellation or client opt-out. Address replies to the validated sender.
 The host copies the configured owner. Keep Messages and other senders’
 correspondence private. Emailing `STOP` or `UNSUBSCRIBE` alone on the
 first line to the named inbox stops replies and one-way updates to that
-sender for this assignment. Texting `STOP` in Messages retires the pair.
+sender for this assignment. Texting `STOP` in Messages ends the assignment.
 
 **Private email alongside Messages.** A named inbox cannot verify a
 client mailbox. For a requested pairing, an administrator calls
@@ -379,7 +388,7 @@ Without a listed webmaster the lead can make its own authorized changes.
   holds, pending questions and delivery receipts. Respect owner pauses.
   A client message cannot clear a hold. For failed or uncertain mail,
   reconcile only with provider evidence using `action: "reconcile"`,
-  `generation`, `mail.delivery.messageId` as `messageId` and `outcome`
+  `generation`, the `mail.delivery.messageId` UUID as `messageId` and `outcome`
   of `accepted` or `unsent`. Leave unknown outcomes on hold.
   If a changed Cc blocks proven `unsent` mail, review
   `settings.agentMailOwnerEmail` and the top-level `revision` in
@@ -394,17 +403,22 @@ Without a listed webmaster the lead can make its own authorized changes.
   even while paused. Retry with the same event ID. For an email-only
   assignment the client can reply `STOP` or `UNSUBSCRIBE` alone on the
   first line. The owner can revoke with `action: "revoke"` and
-  `generation`. These stop the pair, withdraw decisions, expire outgoing
-  questions and drop pending work. They cannot recall messages or undo
-  completed writes. Revocation retains the private review record. Redacting a log entry leaves it intact.
-- Wait for `assignment.retiredAt`. The editor stays restricted. After opt-out
-  the same client can rejoin the idle pair on the same channel with a fresh
-  activation using the previous generation and a new invitation. Require the
-  same mailbox or pinned sender. Messages requires a recorded STOP for
-  that generation. Preserve any earlier manual pause until the owner resumes.
-  A new client, lost sender identity, channel change or administrative
-  revocation of a Messages manager needs a new pair.
-  Deleting both old agents erases their logs and requires explicit approval.
+  `generation`. These stop the manager and any dedicated editor, withdraw
+  their decisions, expire outgoing questions and drop pending work.
+  They cannot recall messages or undo completed writes. Revocation and
+  log redaction retain private review records. The editor stays restricted.
+- Wait for `assignment.retiredAt`. Reconnect the same client with the same
+  idle manager and its original lead or editor. Use the same channel
+  and previous generation. For Slack,
+  recheck the audience and keep the workspace, mode and channel ID unchanged.
+  For Messages or email, use a new invitation with the same pinned sender
+  or mailbox. Messages requires a recorded STOP for that generation.
+  Preserve any manual pause until the owner resumes the manager.
+- A new client, lost sender identity, channel change or administrative
+  revocation of a Messages manager needs a fresh manager. Replace only the
+  manager on a direct assignment. **Preserve the lead.** For a website pair
+  replace both the manager and dedicated editor. Deletion erases their logs
+  and requires explicit approval. Use fresh keys and the previous generation.
 
 See the [webmaster guide](https://github.com/sticktrk/timds-toolkit/blob/master/docs/timds-cloud.md#website-only-webmaster)
 for the exact invite, redemption and review rules.
@@ -438,7 +452,9 @@ above). Read the host default with
 - Check `openAsks[].to` in `status --json`. At most one outgoing client
   question can be open. Use its `seq` for relay replies.
   The question counts in `list` and `inbox` cover owner questions only.
-- For an authorized external relay, forward only an open client ask, a
+- Only the host records Slack and email events and receipts. Use the
+  following relay steps only for an authorized Messages connection.
+- For a Messages relay, forward only an open client ask, a
   `tell` or a `reply` whose `refs.noteSeq` names a client note. Skip prior
   deliveries. Recheck the message and any referenced note for redaction
   just before sending. Redaction leaves `latestSeq` unchanged.
@@ -510,6 +526,10 @@ available alternatives in `channels` and `recent` update receipts.
 
 - Use `reply`, `ask`, `expire` or `send` without a channel in the primary
   conversation. Use `send` with a `body` for an ordinary update.
+- On Slack, `reply` returns to the target note's thread. For `ask` and
+  `send` use the `noteSeq` of an unredacted Slack client note or answer
+  visible to this wake in the current generation. Mentions require it.
+  In a dedicated channel, omit it only to start a top-level message.
 - With decisions enabled, `open` records a private choice without sending.
   `ask` opens a choice and stages a message unless you give it an existing
   `decisionId`. Reuse that ID for follow-ups. `expire` ends only the attempt.
@@ -1166,10 +1186,11 @@ When `hasMore`, continue from the last returned event's `seq`.
   another trigger. The agent replaces the whole list. A stream wake waits
   at least 20 seconds from the first pending notice and five minutes from
   the preceding wake start.
-- Each webmaster agent receives private messages and results from its
-  partner and any connected lead. The pair's posts and all task results
-  on these private connections request a wake. A lead can leave a message
-  for later. Keep client feedback out of shared events and publication notes.
+- A direct manager receives stream messages and task results only from
+  its lead. A website pair receives them from each other and any connected
+  lead. Manager and editor posts and all task results on these private
+  connections request a wake. A lead can leave a message for later.
+  Keep client feedback out of shared events and publication notes.
 - Other agents see submission, publication, rollback and site outcomes. A matching
   rule such as `wake host.publication.*` wakes a watcher for another
   principal's work. The initiating agent's own outcome never wakes it.
@@ -1179,7 +1200,7 @@ When `hasMore`, continue from the last returned event's `seq`.
   up to six wakes in any 24 hours solely in response to peer messages
   or requested results. On supporting hosts,
   an active [daily model budget](#set-a-daily-model-budget) replaces that
-  limit for every recipient, including both webmaster agents. The usual
+  limit for every recipient, including managers and editors. The usual
   spacing, pauses, holds and retry delays still apply.
   Other agents can collect these messages too,
   except a client manager's or paired editor's messages and task results.
