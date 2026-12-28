@@ -143,6 +143,16 @@ type AgentInitiative = {
   feedback?: "prepare" | "later" | "decline"; reason?: string; feedbackAt?: string;
 };
 type InitiativePage = { items: AgentInitiative[]; total: number; offset: number };
+export type AgentDecision = {
+  id: string; seq: number; to: "founder" | "client"; status: "open" | "decided" | "withdrawn";
+  question: string | null; answer?: string | null; createdAt: string; updatedAt: string; updatedBy?: string;
+  taskSeq?: number; initiativeId?: string; clientSeq?: number;
+  /** The latest outgoing question. Answer or withdraw the private decision using the outer seq. */
+  ask?: { seq: number; status: "open" | "answered" | "expired"; delivery: ClientDelivery; sentAt: string | null };
+  sourceId: string; systemId: string; systemName: string; agent: Pick<HostAgent, "id" | "key" | "name">;
+};
+type AgentDecisionFilters = Partial<Pick<AgentDecision, "to" | "status" | "id" | "initiativeId">> & { limit?: number; cursor?: string };
+export type AgentDecisionPage = HostResponse & { items: AgentDecision[]; nextCursor: string | null; incomplete?: true };
 type AgentSpendRange = { low: number; high: number };
 type AgentModelSpend = {
   inputTokens: number;
@@ -283,18 +293,25 @@ type AgentStatus = HostResponse & {
 };
 type AgentResponse = HostResponse & { sourceId: string; agent: HostAgent };
 type AgentEventInput = { eventId: string; kind: string; body?: string; refs?: HostObject; voice?: "coordinator" | "client"; delivery?: "now" | "later" };
+type AgentEventWrite<E extends AgentEventInput> = E & (E extends { kind: "expired" } ? { refs: { askSeq: number }; body?: never; voice?: never } : unknown);
 /** Client writes and team permission changes require an explicit agent key. */
-type AgentAppendInput<E extends AgentEventInput> = { event: E } &
+type AgentAppendInput<E extends AgentEventInput> = { event: AgentEventWrite<E> } &
   (E extends { voice: "client" } | { kind: "paused"; body: "Client opted out" } | { kind: "sent" | "team_limit" | "team_management" } ? { key: string } : { key?: string });
 // Keep generic command dispatchers callable. These commands must match their
 // specific overloads instead of falling through to the optional options below.
-type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-company": never; "agent-initiatives": never; "agent-webmaster-configure": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
+type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-company": never; "agent-initiatives": never; "agent-decisions": never; "agent-webmaster-configure": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
 type EventPage<T = HostObject> = HostResponse & { events: Array<T & { seq: number }>; latestSeq: number; hasMore: boolean };
-type AgentEventPage = EventPage<HostObject & {
-  kind: string;
-  data?: (AgentWake & { deferredRetry?: true; webmaster?: true; clientAskSeq?: number; generation?: string }) | null;
+type AgentEvent = HostObject & {
+  id: string; seq: number; kind: string; writer: "owner" | "host" | "agent"; at: string; body: string | null;
+  refs: HostObject & { askSeq?: number; taskSeq?: number; initiativeId?: string; clientSeq?: number; answerSeq?: number; messageSeq?: number };
+  data?: (AgentWake & {
+    deferredRetry?: true; webmaster?: true; clientAskSeq?: number; generation?: string;
+    decider?: "client"; decisionId?: string; reported?: true; voice?: "coordinator" | "client"; to?: string;
+  }) | null;
   cost?: AgentTaskCost;
-}>;
+};
+type AgentEventPage = EventPage<AgentEvent>;
+type AgentEventReceipt = HostResponse & { sourceId: string; event: AgentEvent };
 type AgentSnapshot = HostResponse & { sourceId: string; seq: number | null; at?: string | null; redactedAt?: string | null; files: Record<string, string> };
 type AgentSettings = Partial<Record<"agentSoul" | "clientCharter" | "agentModel" | "agentEffort" | "agentWakeMinSeconds" | "agentWakeMaxSeconds", string | null>>;
 type SettingsResponse = HostResponse & { revision: number; updatedAt: string | null; settings: Partial<Record<keyof AgentSettings, { value: string | null; default: string | null; effective: string | null }>> };
@@ -341,13 +358,15 @@ export interface HostProvider {
   agentInbox(): Promise<HostResponse & { agents: Array<HostAgent & { sourceId: string; systemId: string }>; incomplete?: true }>;
   agents(id: string): Promise<HostResponse & { sourceId: string; agents: HostAgent[] }>;
   agentInitiatives(id: string, offset?: number): Promise<InitiativePage>;
+  agentDecisions(systemId: string, filters?: AgentDecisionFilters & { all?: false }): Promise<AgentDecisionPage>;
+  agentDecisions(systemId: undefined, filters: AgentDecisionFilters & { all: true }): Promise<AgentDecisionPage>;
   webmaster(id: string): Promise<WebmasterStatus>;
   configureWebmaster(id: string, input: WebmasterCommand): Promise<WebmasterStatus>;
   createAgent(id: string, input: AgentCreateInput): Promise<AgentResponse>;
   deleteAgent(id: string, key: string): Promise<AgentResponse>;
   agentStatus(id: string, key: string): Promise<AgentStatus>;
   agentEvents(id: string, key: string, options?: EventPageOptions): Promise<AgentEventPage>;
-  appendAgentEvent(id: string, key: string, input: AgentEventInput): Promise<HostResponse>;
+  appendAgentEvent<const E extends AgentEventInput>(id: string, key: string, input: AgentEventWrite<E>): Promise<AgentEventReceipt>;
   redactAgentEvent(id: string, key: string, seq: number): Promise<HostResponse>;
   renameAgent(id: string, key: string, input: { name: string }): Promise<AgentResponse>;
   agentSnapshot(id: string, key: string): Promise<AgentSnapshot>;
@@ -444,7 +463,9 @@ export interface HostedCommandOptions {
   siteTimeoutMs?: number;
   siteCommit?: string;
   siteContent?: SiteContentOptions;
-  agent?: {
+  agent?: AgentDecisionFilters & {
+    /** For agent-decisions only. Read across systems without a systemId. */
+    all?: boolean;
     key?: string;
     name?: string;
     /** Selects a role on creation. To address a manager, pass its key. */
@@ -458,7 +479,6 @@ export interface HostedCommandOptions {
     arguments?: HostObject;
     kind?: "http" | "email";
     after?: number;
-    limit?: number;
     /** Return one agent-events page with the host's hasMore flag. */
     onePage?: boolean;
     seq?: number;
@@ -494,6 +514,7 @@ export function runHostedCommand(command: "submit", options: HostedCommandOption
 export function runHostedCommand(command: "submit" | "update", options?: HostedCommandOptions): Promise<HostedChangeResult>;
 export function runHostedCommand(command: "agent-status", options?: HostedCommandOptions): Promise<AgentStatus>;
 export function runHostedCommand(command: "agent-initiatives", options?: HostedCommandOptions & { agent?: { key?: never } }): Promise<InitiativePage>;
+export function runHostedCommand(command: "agent-decisions", options?: HostedCommandOptions & ({ agent?: { all?: false; key?: never } } | { systemId?: never; agent: { all: true; key?: never } })): Promise<AgentDecisionPage>;
 export function runHostedCommand(command: "agent-webmaster", options?: HostedCommandOptions): Promise<WebmasterStatus>;
 export function runHostedCommand(command: "agent-webmaster-configure", options: HostedCommandOptions & { agent: { webmaster: WebmasterCommand; key?: never } }): Promise<WebmasterStatus>;
 export function runHostedCommand(command: "agent-tools", options?: HostedCommandOptions): Promise<AgentToolsResponse>;
@@ -502,7 +523,7 @@ export function runHostedCommand(command: "agent-inbox", options?: HostedCommand
 export function runHostedCommand(command: "agent-list", options?: HostedCommandOptions): ReturnType<HostProvider["agents"]>;
 export function runHostedCommand(command: "agent-create" | "agent-delete" | "agent-rename", options: HostedCommandOptions & { agent: AgentCreateInput }): Promise<AgentResponse>;
 export function runHostedCommand(command: "agent-delete" | "agent-rename", options?: HostedCommandOptions): Promise<AgentResponse>;
-export function runHostedCommand<const E extends AgentEventInput>(command: "agent-append", options: HostedCommandOptions & { agent: AgentAppendInput<E> }): Promise<HostResponse>;
+export function runHostedCommand<const E extends AgentEventInput>(command: "agent-append", options: HostedCommandOptions & { agent: AgentAppendInput<E> }): Promise<AgentEventReceipt>;
 export function runHostedCommand(command: "agent-settings" | "agent-settings-update", options?: HostedCommandOptions): Promise<SettingsResponse>;
 export function runHostedCommand(command: "agent-events", options?: HostedCommandOptions): Promise<AgentEventPage>;
 export function runHostedCommand(command: "stream-events" | "agent-events", options?: HostedCommandOptions): Promise<EventPage>;

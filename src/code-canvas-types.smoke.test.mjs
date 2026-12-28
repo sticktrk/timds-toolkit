@@ -140,6 +140,24 @@ export async function readInitiatives(portalUrl: string, systemId: string, token
   return { ideas, item, feedback: next.items[0]?.feedback };
 }
 
+export async function readDecisions(portalUrl: string, systemId: string, token: string, eventId: string) {
+  const host = createHostProvider({ url: portalUrl, token });
+  const { items, nextCursor } = await host.agentDecisions(systemId, { to: "client", status: "open" });
+  const all = await runHostedCommand("agent-decisions", { portalUrl, token, agent: { all: true, limit: 10 } });
+  const cursor: string | null = all.nextCursor;
+  if (nextCursor) await runHostedCommand("agent-decisions", { portalUrl, systemId, token, agent: { to: "client", status: "open", cursor: nextCursor } });
+  const decision = items[0];
+  if (!decision) return;
+  const key = decision.agent.key;
+  const event = { eventId, kind: "expired", refs: { askSeq: decision.seq } } as const;
+  const receipt = await runHostedCommand("agent-append", { portalUrl, systemId, token, agent: { key, event } });
+  // @ts-expect-error A decision withdrawal does not carry a client voice.
+  await host.appendAgentEvent(systemId, key, { ...event, voice: "client" });
+  // @ts-expect-error Decision pages span agents.
+  await runHostedCommand("agent-decisions", { portalUrl, systemId, agent: { key } });
+  return { cursor, message: decision.ask?.status, withdrawn: receipt.event.refs.askSeq };
+}
+
 export async function connectWebmaster(portalUrl: string, systemId: string, token: string, email: string) {
   const host = createHostProvider({ url: portalUrl, token });
   const { assignment } = await host.webmaster(systemId);
