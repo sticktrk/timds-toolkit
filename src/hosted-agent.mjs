@@ -31,6 +31,7 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent rename KEY --name NAME ${common}
   timds agent status ${one}
   timds agent initiatives [--offset N] ${common}
+  timds agent decisions [--all|--system-id ID] [--to founder|client] [--status open|decided|withdrawn] [--id UUID] [--initiative-id UUID] [--limit 1..50] [--cursor CURSOR] ${hostWide}
   timds agent webmaster ${common}
   timds agent webmaster configure (--file PATH|--stdin) ${common}
   timds agent team-limit N --agent KEY [--event-id UUID] ${common}
@@ -44,6 +45,7 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent lift STANDING_SEQ [--reason TEXT] [--yes] [--event-id UUID] [--later|--now] [--as coordinator] ${one}
   timds agent answer ASK_SEQ TEXT|--file PATH|--stdin [--event-id UUID] [--later|--now] [--as coordinator] ${one}
   timds agent answer ASK_SEQ TEXT|--file PATH|--stdin --as client --agent KEY [--event-id UUID] [--later|--now] ${common}
+  timds agent withdraw-decision ASK_SEQ [--yes] [--event-id UUID] [--later|--now] ${one}
   timds agent sent MESSAGE_SEQ --agent KEY [--event-id UUID] ${common}
   timds agent charter [--inherited | (--file PATH|--stdin) [--event-id UUID] [--later|--now] [--as coordinator]] ${one}
   timds agent model [(NAME|--clear) [--event-id UUID]] ${one}
@@ -86,15 +88,25 @@ ${AGENT_USAGE}
   client-manager when the active tree includes it, even before pairing.
   You cannot clear or switch that species.
   Pass --agent KEY explicitly for this role. list and inbox count owner
-  questions only. status shows who should answer each question.
+  questions only. status shows open owner asks and outgoing questions.
   For an external Messages relay, use --as client on note and answer
   for the client's words. Choose one
   voice per event. Client messages request a wake by default and never
-  lift a hold, even with --now. Only a client answer can resolve an open
-  client ask. For a late reply, use note --as client --ask SEQ with the
+  lift a hold, even with --now. Use the outgoing ask.seq for a reply.
+  For a late reply, use note --as client --ask SEQ with the
   closed question's number and a fresh event ID. After delivering an ask,
   tell or reply to the client, use sent MESSAGE_SEQ to record delivery
   without waking the manager or lifting a hold.
+
+  decisions reads one JSON page for the selected system or, with --all,
+  across eligible systems. Retry an incomplete page. Follow nextCursor
+  with --cursor and the same filters until null, even for empty pages.
+  A reply alone leaves the decision open until the manager cites an answer.
+  Use answer with the private item's seq and no --as to answer a founder
+  question or report a client's answer received elsewhere. Use that same
+  seq with withdraw-decision to end it without an answer. This also closes
+  the linked outgoing question and needs --yes off a terminal. Use
+  withdraw with a task number to end only the task.
 
   initiatives reads the selected system's private history as JSON
   (items, total, offset). Each idea has an ID, revision, creation time
@@ -224,7 +236,7 @@ ${AGENT_USAGE}
   made while editing. To roll back, activate the earlier version. Only a
   host administrator can read or change the host-wide tree.
 
-  note, task, withdraw, standing, lift, answer, sent, charter, model, effort,
+  note, task, withdraw, withdraw-decision, standing, lift, answer, sent, charter, model, effort,
   team-limit, pause and resume print the event id before sending a write,
   along with the agent key when --agent was omitted. With --json these
   go to standard error. Use
@@ -699,6 +711,8 @@ async function runSpeciesCli(rest, values, run, output, print) {
   return result;
 }
 
+const decisionFlags = ["all", "to", "status", "id", "initiative-id", "cursor"];
+
 export async function runSystemAgentCli(args, { output, afterSuccess = result => result }) {
   const { values, positionals, tokens } = parseArgs({ args, allowPositionals: true, tokens: true, options: {
     "system-id": { type: "string" }, "portal-url": { type: "string" }, root: { type: "string" }, "credentials-path": { type: "string" },
@@ -706,6 +720,8 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
     reason: { type: "string" }, yes: { type: "boolean" }, agent: { type: "string" }, name: { type: "string" }, help: { type: "boolean", short: "h" },
     "event-id": { type: "string" }, out: { type: "string" }, "soul-file": { type: "string" }, "soul-stdin": { type: "boolean" },
     "one-page": { type: "boolean" }, offset: { type: "string" },
+    all: { type: "boolean" }, to: { type: "string" }, status: { type: "string" },
+    id: { type: "string" }, "initiative-id": { type: "string" }, cursor: { type: "string" },
     model: { type: "string" }, "wake-min": { type: "string" }, "wake-max": { type: "string" },
     effort: { type: "string" }, "clear-effort": { type: "boolean" }, clear: { type: "boolean" },
     execute: { type: "boolean" }, paths: { type: "string" }, url: { type: "string" },
@@ -714,6 +730,7 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
   } });
   if (values.help || !positionals[0] || positionals[0] === "help") return output(help);
   if (positionals[0] !== "initiatives" && values.offset !== undefined) throw new Error(help);
+  if (positionals[0] !== "decisions" && decisionFlags.some(key => values[key] !== undefined)) throw new Error(help);
   if (positionals[0] !== "company" && values.url !== undefined) throw new Error(help);
   if (positionals[0] === "company" && tokens.some(token => token.kind === "option" && token.value !== undefined &&
     (!token.value.trim() || token.value !== values[token.name]))) {
@@ -734,6 +751,17 @@ async function runAgentAction(positionals, values, output) {
     root: values.root, systemId: values["system-id"], portalUrl: values["portal-url"], credentialsPath: values["credentials-path"], agent: { key, ...agent },
   });
   const print = result => { output(terminalJson(result)); return result; };
+  if (action === "decisions") {
+    const allowed = ["system-id", "portal-url", "root", "credentials-path", "json", "limit", ...decisionFlags];
+    const { all, to, status, id, "initiative-id": initiativeId, cursor, limit } = values;
+    if (rest.length || Object.keys(values).some(key => !allowed.includes(key)) || (all && values["system-id"] !== undefined)) throw new Error(help);
+    if (to !== undefined && !["founder", "client"].includes(to)) throw new Error("Use --to founder or client.");
+    if (status !== undefined && !["open", "decided", "withdrawn"].includes(status)) throw new Error("Use --status open, decided or withdrawn.");
+    if ([id, initiativeId].some(value => value !== undefined && !uuid.test(value))) throw new Error("Use a UUID for --id and --initiative-id.");
+    if (limit !== undefined && (!/^[1-9]\d?$/.test(limit) || Number(limit) > 50)) throw new Error("Use --limit with an integer from 1 to 50.");
+    if (cursor !== undefined && !cursor.trim()) throw new Error("Use --cursor with the previous page's nextCursor.");
+    return print(await run("agent-decisions", { all, to, status, id, initiativeId, cursor, limit: limit === undefined ? undefined : Number(limit) }));
+  }
   if (action === "initiatives") {
     const allowed = ["system-id", "portal-url", "root", "credentials-path", "json", "offset"];
     if (rest.length || Object.keys(values).some(key => !allowed.includes(key))) throw new Error(help);
@@ -758,16 +786,18 @@ async function runAgentAction(positionals, values, output) {
   // model and effort take one value, or --clear for an empty body.
   const choice = ["model", "effort"].includes(action);
   const teamLimit = action === "team-limit";
-  const writing = teamLimit || ["note", "task", "withdraw", "standing", "lift", "answer", "sent", "pause", "resume"].includes(action) || (action === "charter" && (fromFile || values.stdin)) || (choice && (rest.length > 0 || Boolean(values.clear)));
+  const withdrawDecision = action === "withdraw-decision";
+  const writing = withdrawDecision || teamLimit || ["note", "task", "withdraw", "standing", "lift", "answer", "sent", "pause", "resume"].includes(action) || (action === "charter" && (fromFile || values.stdin)) || (choice && (rest.length > 0 || Boolean(values.clear)));
   // --later, --now and --as only apply to the writes an agent acts on.
   const deliverable = writing && !choice && !teamLimit && !["pause", "resume", "sent"].includes(action);
   const text = action === "answer" ? rest.slice(1) : ["note", "task", "standing"].includes(action) ? rest : [];
-  const positionalCount = { list: 0, fleet: 0, inbox: 0, create: values.role === "client" ? Math.min(rest.length, 1) : 1, delete: 1, rename: 1, status: 0, "team-limit": 1, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, standing: rest.length, lift: 1, answer: rest.length, sent: 1, charter: 0, model: values.clear ? 0 : Math.min(rest.length, 1), effort: values.clear ? 0 : Math.min(rest.length, 1), pause: 0, resume: 0, redact: 1, settings: 0 }[action];
+  const positionalCount = { list: 0, fleet: 0, inbox: 0, create: values.role === "client" ? Math.min(rest.length, 1) : 1, delete: 1, rename: 1, status: 0, "team-limit": 1, snapshot: 0, log: 0, note: rest.length, task: rest.length, withdraw: 1, "withdraw-decision": 1, standing: rest.length, lift: 1, answer: rest.length, sent: 1, charter: 0, model: values.clear ? 0 : Math.min(rest.length, 1), effort: values.clear ? 0 : Math.min(rest.length, 1), pause: 0, resume: 0, redact: 1, settings: 0 }[action];
   // A key fills one URL path segment, so it is never empty or a dot segment;
   // its shape is the host's to check.
   if (rest.length !== positionalCount
     || (!["list", "inbox", "fleet", "settings"].includes(action) && key !== undefined && ["", ".", ".."].includes(key))
     || (["answer", "redact", "withdraw", "lift", "sent"].includes(action) && !integer.test(rest[0] ?? ""))
+    || (withdrawDecision && (values.as !== undefined || !/^[1-9]\d{0,14}$/.test(rest[0])))
     || (!bodied && (fromFile || values.stdin)) || (fromFile && values.stdin)
     || (textRequired && Number(text.length > 0) + Number(fromFile) + Number(Boolean(values.stdin)) !== 1)
     || (action !== "log" && (values.after !== undefined || values["one-page"])) || (!["log", "fleet"].includes(action) && values.limit !== undefined)
@@ -789,14 +819,14 @@ async function runAgentAction(positionals, values, output) {
     || values.execute || values.paths !== undefined
     || (!choice && values.clear) || (values.effort !== undefined && values["clear-effort"])
     || [values["wake-min"], values["wake-max"]].some(value => value !== undefined && !integer.test(value))
-    || (!["pause", "withdraw", "lift"].includes(action) && values.reason !== undefined) || (!["redact", "delete", "withdraw", "lift"].includes(action) && values.yes)) throw new Error(help);
+    || (!["pause", "withdraw", "lift"].includes(action) && values.reason !== undefined) || (!["redact", "delete", "withdraw", "withdraw-decision", "lift"].includes(action) && values.yes)) throw new Error(help);
   if (teamLimit && key === undefined) throw new Error("Pass --agent KEY to select the recruiting agent.");
   if (teamLimit && !/^(?:[0-9]|1[0-9]|2[0-4])$/.test(rest[0])) throw new Error("Use a lifetime limit from 0 to 24 without leading zeros.");
   if ((values.as === "client" || action === "sent" || (action === "pause" && values.reason === "Client opted out")) && key === undefined) throw new Error("Pass --agent KEY to select the client manager.");
   const name = values.name?.trim();
 
   // A write's own input is read and checked before any request.
-  const kind = teamLimit ? "team_limit" : action === "pause" ? "paused" : action === "resume" ? "resumed" : action === "withdraw" ? "closed" : action === "lift" ? "lifted" : action;
+  const kind = teamLimit ? "team_limit" : action === "pause" ? "paused" : action === "resume" ? "resumed" : action === "withdraw" ? "closed" : withdrawDecision ? "expired" : action === "lift" ? "lifted" : action;
   const body = !writing ? undefined : teamLimit ? rest[0] : choice ? (values.clear ? "" : rest[0].trim()) : fromFile ? await readBodyFile(values.file) : values.stdin ? await readBodyStdin() : bodied ? text.join(" ") : values.reason;
   if ((textRequired || (choice && writing && !values.clear)) && !body) throw new Error(`The ${kind} is empty.`);
 
@@ -923,13 +953,13 @@ async function runAgentAction(positionals, values, output) {
   const eventId = values["event-id"] ?? randomUUID();
   // Shown before it is sent, so a caller whose request ends without an answer can send it again.
   const event = { eventId, kind, ...(body === undefined ? {} : { body }), ...(values.as ? { voice: values.as } : {}), ...(values.later ? { delivery: "later" } : values.now ? { delivery: "now" } : {}) };
-  if (action === "answer") event.refs = { askSeq: Number(rest[0]) };
+  if (action === "answer" || withdrawDecision) event.refs = { askSeq: Number(rest[0]) };
   if (values.ask !== undefined) event.refs = { askSeq: Number(values.ask) };
   if (action === "sent") event.refs = { messageSeq: Number(rest[0]) };
   if (action === "withdraw") event.refs = { taskSeq: Number(rest[0]) };
   if (action === "lift") event.refs = { standingSeq: Number(rest[0]) };
   const result = await run("agent-append", { event, onAgentSelected: async selectedKey => {
-    if (action === "withdraw" && !values.yes && !await confirm(`Withdraw task #${rest[0]} for agent ${terminalText(selectedKey)}? This cannot be undone.`, "Withdrawal needs confirmation; pass --yes in noninteractive sessions.")) throw new Error("Withdrawal cancelled; pass --yes to confirm.");
+    if ((action === "withdraw" || withdrawDecision) && !values.yes && !await confirm(`Withdraw ${withdrawDecision ? "decision" : "task"} #${rest[0]} for agent ${terminalText(selectedKey)}? This cannot be undone.`, "Withdrawal needs confirmation; pass --yes in noninteractive sessions.")) throw new Error("Withdrawal cancelled; pass --yes to confirm.");
     if (action === "lift" && !values.yes && !await confirm(`Lift standing instruction #${rest[0]} for agent ${terminalText(selectedKey)}? This cannot be undone.`, "Lifting needs confirmation; pass --yes in noninteractive sessions.")) throw new Error("Lift cancelled; pass --yes to confirm.");
     const receipt = key === undefined ? `Agent: ${terminalText(selectedKey)}\nEvent id: ${eventId}` : `Event id: ${eventId}`;
     if (values.json) process.stderr.write(`${receipt}\n`); else output(receipt);
@@ -954,7 +984,7 @@ async function runAgentAction(positionals, values, output) {
     output(`${choices[action][0]} ${values.clear ? "cleared" : "recorded"} as agent event #${seq}. It applies from the agent's next wake.`);
     return result;
   }
-  const posted = { note: "Note", task: "Task", closed: "Withdrawal", standing: "Standing instruction", lifted: "Lift", answer: "Answer", sent: "Delivery", charter: "Charter", paused: "Pause", resumed: "Resume" }[kind];
+  const posted = { note: "Note", task: "Task", closed: "Withdrawal", expired: "Decision withdrawal", standing: "Standing instruction", lifted: "Lift", answer: "Answer", sent: "Delivery", charter: "Charter", paused: "Pause", resumed: "Resume" }[kind];
   output(`${posted} recorded as agent event #${seq}.${result.event?.data?.delivery === "later" ? " The agent reads it at its next wake." : ""}`);
   return result;
 }

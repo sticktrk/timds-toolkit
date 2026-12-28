@@ -2503,7 +2503,9 @@ ${STREAM_USAGE}
   --agent KEY and sets a lifetime recruitment limit. create --role client
   stages a paused manager for a website pair. Assign it before inviting
   the client. Pass --agent KEY for its client notes,
-  answers, sent receipts and Messages opt-out. agent initiatives reads
+  answers, sent receipts and Messages opt-out. agent decisions lists
+  private questions for founders and clients. Use answer or withdraw-decision
+  with the private question's sequence number. agent initiatives reads
   the system's private history as JSON. agent webmaster reads the
   website-only assignment. agent webmaster configure takes one private
   JSON action via --file or --stdin. The host allows these commands to

@@ -1514,6 +1514,13 @@ Read [estimated model spend](docs/timds-cloud.md#estimated-model-spend) in
 `timds agent log --json` for history. Wake estimates include temporary
 workers. Check for missing prices and partial receipts before adding costs.
 
+On supporting hosts, `timds agent decisions --status open` lists
+[founder and client decisions](docs/timds-cloud.md#decisions) for the selected
+system. Use `--all` to read across systems. Pin the system and agent,
+then use the item's `seq` for `timds agent answer ASK_SEQ TEXT` or
+`timds agent withdraw-decision ASK_SEQ`. An outgoing question can expire
+while the decision stays open.
+
 Open tasks stay in `status` until closed
 or withdrawn. An open task alone does not schedule a wake. `timds agent
 standing TEXT` gives an instruction shown at every wake until `timds agent
@@ -1525,8 +1532,9 @@ To retry an owner log append, pass the same `--agent KEY`, `--event-id UUID` and
 to the same system and host. The agent records the event once. A note,
 task, withdrawal, standing instruction, lift, answer or charter requests an
 immediate wake. Use `--later` to leave it for the next wake. With
-`--as coordinator`, delivery defaults to `--later` unless you add `--now`. Host
-administrators can use `timds agent settings` to read or change the soul,
+`--as coordinator`, delivery defaults to `--later` unless you add `--now`.
+Omit `--as` for decision withdrawals and owner reports of client answers.
+Host administrators can use `timds agent settings` to read or change the soul,
 default model, reasoning effort and wake bounds for system agents.
 Check `status` for agent overrides and species inheritance. The model and
 effort also apply to designer Requests, toolkit repairs and follower updates.
@@ -1600,10 +1608,11 @@ Assign the pair before inviting the client. Leave the
 manager paused until the client joins. Existing standalone connections
 continue, but standalone invites are disabled. Select the manager with
 `--agent KEY`. The question counts in `list` and `inbox` cover owner questions.
-Check `status` for questions and delivery. For an external relay use `note` or `answer`
-with `--as client` for the client's words and `note --as client --ask SEQ`
-for a late reply. After delivery, `timds agent sent MESSAGE_SEQ --agent KEY`
-records a receipt without sending a message or waking the manager. Client
+Check `status` for outgoing questions and delivery. For an authorized
+relay use `note` or `answer` with `--as client` for the client's words.
+Use the outgoing question's number for `answer` and for a late reply
+with `note --as client --ask SEQ`. After delivery,
+`timds agent sent MESSAGE_SEQ --agent KEY` records a receipt without sending a message or waking the manager. Client
 messages and receipts never clear a failure hold.
 On supporting hosts, `--agent` also accepts the permanent `handle` from
 `timds agent list --json`. `timds agent settings` shows the ordinary manager's default charter.

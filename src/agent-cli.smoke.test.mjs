@@ -450,6 +450,43 @@ test("agent initiatives reads only the selected system's page", async t => {
   ]);
 });
 
+test("an owner pages through decisions and uses the private sequence for reports and withdrawals", async t => {
+  const manager = { id: randomUUID(), key: "client", name: "Client manager" };
+  const cursor = `${manager.id}.0`;
+  const item = { id: randomUUID(), seq: 5, sourceId, systemId, systemName: "Core", agent: manager,
+    to: "client", status: "open", question: "Which date?", createdAt: timeline[0].at, updatedAt: timeline[0].at,
+    initiativeId: randomUUID(), ask: { seq: 8, delivery: "sent", sentAt: timeline[2].at, status: "answered" } };
+  const { run, requests } = await fixture(t, { initialAgents: [{ ...manager, role: "client" }], outside: entry => {
+    if (entry.path === "/api/timds/decisions") return entry.query.has("cursor") ? { items: [item], nextCursor: null } : { items: [], nextCursor: cursor };
+    if (entry.path === `${base}/decisions`) return { items: [item], nextCursor: null, incomplete: true };
+  } });
+  const global = ["decisions", "--all", "--status", "open", "--to", "client", "--limit", "1"];
+  const empty = JSON.parse((await run(global, { useWorkspace: true })).stdout);
+  assert.deepEqual(empty, { apiVersion: 1, items: [], nextCursor: cursor });
+  const next = await run([...global, "--cursor", empty.nextCursor], { useWorkspace: true });
+  assert.deepEqual(JSON.parse(next.stdout), { apiVersion: 1, items: [item], nextCursor: null });
+  const page = await run(["decisions", "--id", item.id, "--initiative-id", item.initiativeId, "--json"]);
+  assert.deepEqual(JSON.parse(page.stdout), { apiVersion: 1, items: [item], nextCursor: null, incomplete: true });
+  assert.deepEqual(requests.map(({ method, path, query }) => [method, path, Object.fromEntries(query)]), [
+    ["GET", "/api/timds/decisions", { status: "open", to: "client", limit: "1" }],
+    ["GET", "/api/timds/decisions", { status: "open", to: "client", limit: "1", cursor }],
+    ["GET", `${base}/decisions`, { id: item.id, initiativeId: item.initiativeId }],
+  ]);
+  const target = ["--agent", manager.key];
+  const eventId = randomUUID();
+  const withdraw = ["withdraw-decision", String(item.seq), ...target, "--event-id", eventId, "--json"];
+  for (const args of [["decisions", "--all"], ["decisions", "--limit", "51"], ["decisions", ...target],
+    ["answer", "5", "Friday", "--all"], withdraw, [...withdraw, "--yes", "--as", "coordinator"], [...withdraw, "--yes", "--reason", "Later"]]) {
+    await run(args, { code: 1 });
+  }
+  assert.equal(requests.length, 3);
+  const first = await run([...withdraw, "--yes", "--later"]);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, eventId, kind: "expired", refs: { askSeq: item.seq }, delivery: "later" });
+  assert.equal((await run([...withdraw, "--yes", "--later"])).stdout, first.stdout);
+  await run(["answer", "11", "Friday", ...target]);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, eventId: requests.at(-1).body.eventId, kind: "answer", refs: { askSeq: 11 }, body: "Friday" });
+});
+
 test("webmaster controls use the selected system and preserve assignment, review and mail status", async t => {
   const endpoint = `${base}/webmaster`;
   let reply = { assignment: null };

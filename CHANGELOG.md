@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- List [founder and client decisions](docs/timds-cloud.md#decisions)
+  with `timds agent decisions` for one system or `--all` across systems.
+  Answer with `timds agent answer` or withdraw an open question with
+  `timds agent withdraw-decision`.
 - Read [initiatives](docs/timds-cloud.md#initiatives) and private owner
   feedback with `timds agent initiatives [--offset N]`. Ask the lead
   about progress by ID.
