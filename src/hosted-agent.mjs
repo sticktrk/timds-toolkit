@@ -93,12 +93,13 @@ ${AGENT_USAGE}
   The host records Slack and email events and receipts. For an external
   Messages relay, use --as client on note and answer for the client's
   words. Choose one voice per event. Client messages request a wake by
-  default and never lift a hold, even with --now. Use the outgoing ask.seq
-  for a reply.
-  For a late reply, use note --as client --ask SEQ with the
-  closed question's number and a fresh event ID. After delivering an ask,
-  tell or reply to the client, use sent MESSAGE_SEQ to record delivery
-  without waking the manager or lifting a hold.
+  default and never lift a hold, even with --now. Several questions can
+  be open. Use answer with the matched outgoing ask.seq. Record ambiguous
+  replies as notes. On supporting hosts, note --as client --ask SEQ can
+  reference an open or closed question without answering it. For a late
+  reply, use the original question's number and a fresh event ID.
+  After delivering an ask, tell or reply to the client, use sent MESSAGE_SEQ
+  to record delivery without waking the manager or lifting a hold.
 
   decisions reads one JSON page for the selected system or, with --all,
   across eligible systems. Retry an incomplete page. Follow nextCursor
@@ -118,8 +119,11 @@ ${AGENT_USAGE}
   starting at 0. This read wakes no agent. For current progress, ask the
   lead in a note and include the initiative ID.
 
-  webmaster reads a system's client manager assignment as JSON. webmaster
-  configure takes one private JSON object and returns the updated status.
+  webmaster reads a system's client manager assignment as JSON.
+  On supporting hosts, questions lists open client questions oldest first.
+  The question field gives the oldest or null. In status --json, check
+  openAsks[].review for a formal review. webmaster configure takes one
+  private JSON object and returns the updated status.
   Use action "activate" with a fresh paused manager, channel "messages"
   or "email" and exactly one of lead or editor. On supporting hosts a lead
   connects directly without a website. Wait for lead.ready before inviting.

@@ -219,6 +219,7 @@ type AgentTreeActivation = HostResponse & { current: AgentTreeCurrent; changed: 
 type InviteChannel = "messages" | "email";
 type WebmasterChannel = InviteChannel | "slack";
 type ClientDelivery = "queued" | "sent" | "stalled";
+type WebmasterQuestion = { seq: number; delivery: ClientDelivery | "retry" | "failed" | "uncertain"; sentAt: string | null };
 type WebmasterAgent = { ready: boolean; paused: boolean; held: boolean; lastWakeAt: string | null; nextWakeAt: string | null };
 /** Omit generation for a first activation or a connected Messages upgrade. Mail actions apply to email assignments only. */
 export type WebmasterCommand = { apiVersion?: 1 } & (
@@ -264,7 +265,10 @@ export type WebmasterStatus = HostResponse & {
     /** Only uncertain Slack deliveries need reconciliation. A retry is automatic and a failure ends the send. */
     delivery: { messageId: string; messageSeq: number; state: "sending" | "retry" | "failed" | "uncertain" | "sent" } | null;
   };
-  question?: { seq: number; delivery: ClientDelivery | "retry" | "failed" | "uncertain"; sentAt: string | null } | null;
+  /** Open client questions on an enabled assignment, oldest first. Older hosts omit this field. */
+  questions?: WebmasterQuestion[];
+  /** The oldest open client question, or null if none are open. */
+  question?: WebmasterQuestion | null;
   review?: { status: "pending" | "approved" | "dispatching" | "watching" | "finished" | "suppressed"; askSeq: number | null } | null;
   mail?: {
     configured: boolean;
@@ -293,7 +297,12 @@ type AgentStatus = HostResponse & {
   pausedReason: string | null;
   latestSeq: number;
   charter?: { source?: "own" | "default"; seq: number | null; at: string | null; text: string | null; webmaster?: string } | null;
-  openAsks?: Array<{ seq: number; at: string; body: string | null; to?: "owner" | "client"; delivery?: ClientDelivery; sentAt?: string | null }>;
+  openAsks?: Array<{
+    seq: number; at: string; body: string | null; to?: "owner" | "client";
+    /** True for a formal review, false for ordinary client questions. Absent for owner questions and older hosts. */
+    review?: boolean;
+    delivery?: ClientDelivery; sentAt?: string | null;
+  }>;
   /** Lifetime recruitment allowance. Usage includes pending requests and all successful recruits. Absent for client managers, webmaster editors and older hosts. */
   team?: { used: number; limit: number; management?: boolean };
   model?: AgentChoice;

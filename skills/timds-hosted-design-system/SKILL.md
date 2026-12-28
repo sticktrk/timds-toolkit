@@ -446,9 +446,11 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   for a redacted open question. `withdraw TASK_SEQ` ends only the task.
   Leave `ask.seq` and `--as client` to authorized Messages relays.
   The host records Slack and email events and receipts.
-- The client manager decides when and how to contact the client,
-  independently of initiatives. Follow the wake's `TOOLS.md` for
-  `communicate`. Omit `channel` in the primary conversation. For updates
+- Colleagues send questions to the client manager. Its **Client contact**
+  section governs when to contact the client, independently of initiatives.
+  Respect owner restrictions, client preferences and channel rules.
+  Follow the wake's `TOOLS.md` for `communicate`. Omit `channel` in the
+  primary conversation. For updates
   use `send` with a `body`. On Slack, `reply` stays in the note's thread.
   For `send` and `ask` in that thread, provide `noteSeq` from an unredacted
   Slack client note or answer visible this wake in the current generation.
@@ -458,9 +460,11 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   visible owner Cc. All messages stay staged until the wake succeeds.
   The host copies the configured owner on manager email, including
   public replies. Keep verification and approval codes private.
-  Where supported, a message can expire or receive a reply while its
-  decision stays open. Reuse `decisionId` for follow-ups and use `decide`
-  with the client's `clientSeq` only when the client settles the question.
+  On supporting hosts, several questions can wait for answers, one per
+  decision. A message can expire or receive a reply while its decision
+  stays open. End any open attempt with `expire` before asking again
+  with the same `decisionId`. Use `decide` for each choice the client's
+  words settle, citing the note or answer by `clientSeq`.
 - Stage a new client manager (`agent.role: "client"` in status) for a
   company lead or website editor. On supporting hosts, a direct assignment
   uses `action: "activate"` with `manager`, `lead` and `channel`. Check
@@ -481,7 +485,8 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   disabled. To keep an existing Messages connection and history, follow
   the `upgrade` procedure in `operate-timds-agents`.
   A client manager has read-only access to the Design System.
-  Leave questions marked `to: "client"` to the client.
+  Leave questions marked `to: "client"` to the client. On supporting
+  hosts, `openAsks[].review` is true only for formal website reviews.
   Follow `operate-timds-agents` for authorized Messages relay work.
 - For an opt-in AI webmaster, read
   `timds agent webmaster --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__" --json`.

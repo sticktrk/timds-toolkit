@@ -503,8 +503,9 @@ An invalid link leaves the question and any other valid link intact.
   noninteractive. It takes no body, reason or voice. `withdraw TASK_SEQ`
   ends a task and leaves its decision open.
 
-Both actions close any outstanding contact attempt. Use the same
-`--event-id UUID` for an identical retry. A second resolution returns 409.
+Both actions close any outstanding contact attempt for that decision.
+Other questions stay open. Use the same `--event-id UUID` for an identical
+retry. A second resolution returns 409.
 Recheck the decision before acting. A redacted question or answer reads
 as null. A redacted open question can only be withdrawn.
 
@@ -1079,14 +1080,17 @@ The registry shows the last reported `paused` flag. Check `status --json`
 for the current `paused` and `pausedBy` fields. A fresh manager has
 `pausedBy: "default"`.
 
-- `status` labels owner questions `to owner` and an outgoing question
-  `to client`. Only one can await a client reply. The inbox and registry
+- `status` labels owner questions `to owner` and outgoing questions
+  `to client`. On [supporting hosts](https://github.com/sticktrk/timds-host/pull/382),
+  several client questions can be open at once. The inbox and registry
   counts cover owner questions. Check [decisions](#decisions) for all
   pending client choices, including those without a message.
-  Supporting hosts also report `openAsks[].delivery` (`queued`, `sent` or
-  `stalled`) and `sentAt` for client questions. A pause, hold, redaction
-  or a day without a receipt can mean `stalled`. Check any existing receipt
-  before sending.
+- In `status --json`, find each outgoing client question by `seq`.
+  The host sets `openAsks[].review` to true for a [formal review](#follow-feedback-and-approve-a-change)
+  and false for an ordinary question, even if it quotes an approval code.
+  Older hosts may omit the flag. Check `delivery` (`queued`, `sent` or
+  `stalled`) and `sentAt` before sending. A pause, hold, redaction or a
+  day without a receipt can mean `stalled`.
 - An external Messages relay can deliver an open client ask, a `tell`, or a `reply`
   whose `refs.noteSeq` points to a note with `data.voice: "client"`. Skip
   messages already delivered. Recheck the message and any referenced note
@@ -1098,16 +1102,39 @@ for the current `paused` and `pausedBy` fields. A fresh manager has
 - Pass the client's text unchanged through `--stdin` with `--as client`.
   The CLI rejects conflicting `--as` values on one event.
   The log records it under the owner's account with `data.voice: "client"`.
-  Use `answer` for the delivered client question and `note` for an unsolicited
-  message. Both request a wake by default and leave a hold in place even
+  Use `answer SEQ` for a [matched reply](#matching-messages-replies)
+  and `note` for new feedback or an ambiguous reply.
+  Both request a wake by default and leave a hold in place even
   with `--now`. A client note cannot become a standing instruction.
   To report an answer learned elsewhere, use the [private decision](#decisions)
   and omit `--as`.
 - If an answer returns 409, check the log. For a new reply to an expired or
-  answered client question, use `note --as client --ask SEQ` with a fresh
-  event ID. This sets `refs.askSeq` and leaves any newer question open.
+  answered question, use `note --as client --ask SEQ` with the original
+  question's number and a fresh event ID. On supporting hosts a client
+  note can also name an open question. This sets `refs.askSeq` without
+  changing the question's status. Omit `--ask` when the target is unknown.
 - When a client asks to stop, block delivery and clear the relay's queue
   before pausing the manager. Pausing alone leaves queued messages intact.
+
+#### Matching Messages replies
+
+Use a relay that supports multiple open questions. Match only questions
+delivered on this connection that are still open and unredacted.
+
+- A tapback answers the question it targets. Include the emoji and say
+  it was a tapback. Skip reactions whose target is unclear. A reaction
+  never approves a review.
+- An exact `APPROVE <code>` sent alone answers its matching formal review
+  even when other questions are open. A code without a match stays a note.
+  Never add the code for the client.
+- For an ordinary text, use `answer` only when exactly one delivered
+  question remains open. With several open or delivery uncertain, use
+  `note`. If an unanswered question was closed and replaced, record the
+  first ambiguous reply as a note naming the earlier question.
+
+Only Messages can infer a match from a plain text reply. [Slack](#slack)
+needs the matching thread and [email](#connect-the-client) needs an
+`ANSWER` reply to the question's own address, even with one question open.
 
 ### Client updates
 
@@ -1115,6 +1142,20 @@ On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
 the client manager uses `communicate` during its wake. It can contact
 the client without a connected lead or an initiative. Follow `TOOLS.md`
 for `POST /api/timds/sources/{sourceId}/communicate`.
+
+On hosts with shared [client contact guidance](https://github.com/sticktrk/timds-host/pull/381),
+keep rules about timing and frequency in the manager's **Client contact**
+section. Avoid duplicating them in lead charters or standing instructions.
+The shipped guidance sets no daily limit on questions, updates or
+reminders. Assigned managers skip routine outreach. Combine related
+questions and keep them easy to answer from a phone. Respect owner
+restrictions, client preferences, send hours and opt-outs. Wait for a
+sent receipt before reminding the client.
+
+Send a colleague's question privately to the manager with only the
+context needed. The manager can ask the client without a separate human
+review. For outreach outside that conversation, have a person review
+the exact draft and recipients. A decision grants no sending rights.
 
 - Start with `query`. It returns the primary `conversation`, available
   alternatives in `channels` and recent update receipts in `recent`.
@@ -1133,11 +1174,15 @@ for `POST /api/timds/sources/{sourceId}/communicate`.
   `&`, `<` and `>`.
 - On hosts with [decisions](#decisions), `ask` opens a client decision
   unless you provide an existing `decisionId`. Reuse it for follow-ups.
+  Each decision can have one open question. Expire that attempt before
+  asking again about the same decision.
   To record a choice without contacting anyone, use `open` with a `body`
   and optional `label`. Its `operationId` becomes the decision ID.
   Use `decide` with `decisionId` and the `clientSeq` of an unredacted
   client note or reply that settles the choice. A reply must refer to
-  a sent question. Ask and decide in separate wakes.
+  a sent question. Ask and decide in separate wakes. If one message
+  resolves several choices, record each decision separately. Clarify
+  an ambiguous answer before treating it as permission.
 - For a one-way email alongside Messages, use `send` with a plain-text
   `body` of 1–1,200 characters and `channel: "email"` only when
   `channels` includes that key. This requires a
@@ -1238,9 +1283,11 @@ There is no invitation, connection code or separate resume. Read
 Check `webmaster.direct: true` in the manager's status. Activation checks
 the workspace. Verify app membership and event delivery separately.
 
-The host handles Slack input and delivery. A later client message in a
-sent question's channel and thread counts as an answer. The underlying
-[decision](#decisions) stays open until settled or withdrawn. For
+The host handles Slack input and delivery. A reply answers the newest
+open question sent before it in the same channel and thread. A message
+outside a matching thread stays a note, as does a reply when another
+question in that thread is still sending or its delivery is uncertain.
+The [decision](#decisions) stays open until settled or withdrawn. For
 [threaded updates](#client-updates), inspect `data.slack` with
 `timds agent log --agent client --system-id example/core --json`.
 Match the generation and use the client event's `seq` for `noteSeq`.
@@ -1475,9 +1522,9 @@ For [client events](#client-managers) use a stable UUID `eventId` per
 write to the manager's events route. Use `kind: "sent"` with
 `refs.messageSeq` for a handoff and `kind: "answer"` with `voice: "client"`,
 `body` and `refs.askSeq` for the reply to that delivered question.
-Use a client `note` for new feedback. Messages can leave the target unclear.
-Keep ambiguous replies as notes. Never attach a late answer to a newer
-question, supply an approval code for the client or treat a reaction as approval.
+Follow the [Messages reply rules](#matching-messages-replies). Use a
+client `note` for new feedback. Never attach a late answer to a newer
+question.
 
 **Email-only assignments** use one verified private mailbox and a manager
 without a Messages invite. Cloudflare and Resend are off until configured. Check
@@ -1485,8 +1532,9 @@ without a Messages invite. Cloudflare and Resend are off until configured. Check
 only `CONNECT` within 24 hours of creation. After verification check that
 the host resumed the manager and sent a welcome. An unavailable lead or editor
 or an explicit pause can delay startup. Reply to the welcome for feedback.
-Reply to a specific question with `ANSWER` followed by the answer. Other
-ordinary replies become separate notes. Late answers leave newer asks open.
+Reply to the specific question's email with `ANSWER` followed by the
+answer. The reply address identifies the question. Other ordinary replies
+become separate notes. Late answers leave newer questions open.
 Use plain text and one recipient. For `CONNECT` and approval, send a single
 plain-text-only line without signature, history, extra spaces, attachments
 or HTML. Use the invited From address and the original reply address.
@@ -1584,10 +1632,12 @@ If the work no longer needs the answer, the manager can return a reason
 with `dropped-<n>.md`. The decision remains open and a later answer
 sends no second result.
 
-One reminder is allowed after three days from sending. Ordinary outgoing
-questions expire at the first eligible wake seven days after creation or
-on redaction. Expiry leaves a linked decision open. Formal reviews share
-that question slot. The host marks them and their outcomes `data.webmaster: true`.
+The host schedules a check for each ordinary question three days after
+sending, using creation time until a receipt arrives. A question expires
+at the first eligible wake seven days after creation or on redaction.
+Expiry leaves its linked decision open. One formal review can proceed
+alongside other open questions. The host marks the review question and
+outcome `data.webmaster: true` in the log.
 
 For client requests the editor follows its wake's private review instructions.
 It proposes one complete, unique plain-text block on an existing default page under
@@ -1604,7 +1654,7 @@ The review gives the exact URL, field or page text, full current and
 proposed strings and a one-use code. Only the client's **exact answer**
 to that sent, unredacted question can authorize the pinned change.
 The host must process approval within seven days of proposal creation,
-including any time spent waiting for the question slot.
+including any time spent waiting for delivery.
 
 | Channel | Reply to the review |
 | --- | --- |
@@ -1638,14 +1688,19 @@ with the verified link.
   output empty if absent. A disabled assignment shows them as paused even
   while retirement is pending. On a direct connection the manager has
   `webmaster.direct: true` and the lead keeps ordinary agent status.
-- `question` gives the client ask's `seq`, `delivery` and `sentAt` or is null.
-  A receipt proves transport acceptance only. For [Slack](#slack), compare
-  `slack.delivery.messageSeq` with `question.seq`. For email-only assignments,
-  inspect `mail.state`, `verifiedAt`, `pendingInbound` and the latest
-  `mail.delivery`. Check quiet
-  hours for `queued`, access or configuration for `blocked`. Compare
-  `mail.delivery.messageSeq` with `question.seq` before attributing a
-  failure to that question. Let retries and accepted handoffs finish.
+- For enabled assignments, `timds agent webmaster` lists open client
+  questions in `questions`, oldest first. Each has `seq`, `delivery` and
+  `sentAt`. The original `question` field gives the oldest or null when
+  none are open. Older hosts may return only `question`. A receipt proves
+  transport acceptance only.
+- Match `slack.delivery.messageSeq` or `mail.delivery.messageSeq` to
+  the question's `seq` before attributing a failure. If the question is
+  no longer open, look up the sequence in the manager's log. Follow
+  [Slack recovery](#slack) for a Slack send. For email-only assignments,
+  inspect `mail.state`, `mail.verifiedAt`, `mail.pendingInbound` and the
+  latest `mail.delivery`.
+  Check quiet hours for `queued`, access or configuration for `blocked`.
+  Let retries and accepted handoffs finish.
   For `failed` or `uncertain` email, reconcile the
   reported `messageId` only with proof of acceptance or no handoff.
   `unsent` requeues the message. Leave ambiguous cases on hold.

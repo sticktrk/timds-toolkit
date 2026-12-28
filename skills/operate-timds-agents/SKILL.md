@@ -184,6 +184,9 @@ assignment must be the only Slack assignment in its workspace.
 Activation starts the manager. Skip invitations, codes and manual resume.
 Read the assignment and check `assignment.channel`, `slack.teamId` and
 `slack.channelId` (null for mentions). The host handles input and receipts.
+On supporting hosts, a reply answers the newest open question delivered
+before it in the same channel and thread. Other eligible replies arrive
+as notes, including replies while a question's delivery is uncertain there.
 Slack edits and deletions leave the original text in the manager's log.
 Redact the event separately if the owner requests it.
 
@@ -326,8 +329,10 @@ the private address, then obtain a fresh code and repeat verification.
 `generation`, the verified destination `email` and IANA `timeZone`.
 The client replies to the challenge with only `CONNECT` within 24 hours
 of creation. Verify the manager resumed and the host sent a welcome. Reply to
-the welcome for updates or to a question with `ANSWER` followed by the
-answer. Sends run from 08:00 until 20:00 local time. Only the host handles
+the welcome for updates. To answer a question, reply to that specific
+email with `ANSWER` followed by the answer. A reply without `ANSWER`
+is a note even with only one question open.
+Sends run from 08:00 until 20:00 local time. Only the host handles
 client events and receipts here. Keep contact details, reply addresses,
 invite links and codes out of transcripts and source.
 
@@ -363,12 +368,13 @@ Without a listed webmaster the lead can make its own authorized changes.
   or an attributed report when the owner answers. Withdrawing the decision
   drops the task. A manager can instead use `dropped-<n>.md` to return a
   reason and leave the decision open. A later answer sends no second result.
-- Only one outgoing question can await a reply. Check `question.delivery`
-  and `question.sentAt`.
-  A sent receipt confirms handoff only. For an ordinary question, allow
-  one reminder after three days from sending. Expiry after seven days
-  from creation leaves the decision and task open. The host handles
-  formal reviews marked `data.webmaster`.
+- On supporting hosts, `timds agent webmaster --json` lists all open
+  client questions in `questions`, oldest first. Older hosts report only
+  `question`, which remains the oldest open question or null. Match each
+  `seq` to its `delivery` and `sentAt`. Wait for a receipt before a reminder.
+  It confirms handoff only. Ordinary questions expire seven days after
+  creation, leaving the decision and task open. The host handles one
+  formal review at a time alongside ordinary questions.
 - For a client request the editor follows `TOOLS.md` to propose one unique plain text
   replacement on an existing default website page or one published CMS
   title or summary. Each text block has a limit of 240 UTF-16 code units.
@@ -455,8 +461,11 @@ above). Read the host default with
 `default` or `own`. If the inherited text is missing and
 `hostSettingsUnavailable` is true, retry the read before changing it.
 
-- Check `openAsks[].to` in `status --json`. At most one outgoing client
-  question can be open. Use its `seq` for relay replies.
+- Check every `openAsks` entry with `to: "client"` in `status --json`.
+  Several questions can be open. Match the outgoing `seq` and receipt
+  for each. Look for `review: true` on a formal review and `review: false`
+  on an ordinary question. On older hosts check the ask's `data.webmaster` in
+  the log. Quoting a code does not make a question a review.
   The question counts in `list` and `inbox` cover owner questions only.
 - Only the host records Slack and email events and receipts. Use the
   following relay steps only for an authorized Messages connection.
@@ -468,9 +477,14 @@ above). Read the host default with
   `timds agent sent MESSAGE_SEQ --agent KEY` with the outgoing event's
   sequence. It sends nothing, wakes no agent and lifts no hold. Retry a
   lost receipt with the same `--event-id UUID` without resending.
+- Match replies only to delivered, open questions on this connection.
+  A tapback must identify one question. Skip ambiguous or unrelated
+  tapbacks. An exact `APPROVE <code>` matches only its own review's
+  instructions. An unmatched code stays a note. Other plain text can
+  answer the sole delivered open question unless it could refer to a
+  replaced question. Record ambiguous text as a note.
 - Never answer for the client. When authorized, pipe their words unchanged into
-  `timds agent note --agent KEY --as client --stdin` or, for an answer to
-  the delivered client question,
+  `timds agent note --agent KEY --as client --stdin` or, for a matched answer,
   `timds agent answer ASK_SEQ --agent KEY --as client --stdin`. Both
   request a wake by default. A client note cannot become a standing
   instruction. Keep the conversation private and track permission to
@@ -478,7 +492,9 @@ above). Read the host default with
 - Confirm in the log that the original question expired or was answered
   before recording a late reply with a fresh event ID and
   `timds agent note --agent KEY --as client --ask ASK_SEQ --stdin`.
-  Leave any newer question open.
+  Leave any newer question open. On supporting hosts a note can also
+  reference an open question without answering it. A note never approves
+  a review.
 - On a stop request, block delivery and clear the relay's queue before
   pausing the manager. A pause alone cannot cancel queued sends.
 
@@ -532,9 +548,13 @@ missing evidence. Neither the idea nor feedback authorizes work.
 
 ## Client updates
 
-The manager decides whether, when and how to contact the client. It
-needs no connected lead or initiative. Follow the wake's `TOOLS.md` for
-`communicate`. Start with `query` to see the primary `conversation`,
+The manager decides whether, when and how to contact the client. Keep
+frequency rules in the manager's **Client contact** section. The shipped
+charter sets no daily cap on questions, updates or reminders. Colleagues
+can send client questions directly to the manager without a separate
+review. Respect owner restrictions, client preferences and channel rules.
+The manager needs no connected lead or initiative. Follow the wake's
+`TOOLS.md` for `communicate`. Start with `query` to see the primary `conversation`,
 available alternatives in `channels` and `recent` update receipts.
 
 - Use `reply`, `ask`, `expire` or `send` without a channel in the primary
@@ -547,7 +567,8 @@ available alternatives in `channels` and `recent` update receipts.
   question expires. Reuse the private decision for a follow-up.
 - With decisions enabled, `open` records a private choice without sending.
   `ask` opens a choice and stages a message unless you give it an existing
-  `decisionId`. Reuse that ID for follow-ups. `expire` ends only the attempt.
+  `decisionId`. Each decision keeps one open message. Use `expire` to
+  end that attempt before asking again with the same `decisionId`.
   In a separate wake from `ask`, use `decide` with the `decisionId` and
   `clientSeq` of a client note or reply that actually answers the question.
 - Only when offered, use `send` with `channel: "email"` and a `body` for
