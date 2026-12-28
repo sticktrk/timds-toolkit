@@ -1351,6 +1351,10 @@ see [binary installation](docs/binary-installation.md).
 
 ## Toolkit development and release
 
+Coding agents follow the [repository guide](AGENTS.md) for focused checks and
+the [final documentation review](AGENTS.md#documentation-requirement).
+Maintainers and CI run the full validation below.
+
 ```bash
 npm test
 npm run pack:check
@@ -1393,7 +1397,8 @@ fails after the release was created, use **Re-run failed jobs** to continue the
 same release. On a manual release, **Run workflow** or **Re-run all jobs**
 creates another patch release.
 
-You can also cut a release locally from a clean, synced `master`:
+Maintainers can also cut a release locally from a clean, synced `master`.
+Even `--dry-run` runs the full suite.
 
 ```bash
 npm run release              # bump the current patch version
@@ -1413,10 +1418,11 @@ Original toolkit code is licensed under the Apache License 2.0; see
 respective licenses. Previously published versions retain the license
 distributed with that version; `0.1.471` was published with MIT metadata.
 
-Automation that provisions a system can pass immutable identity explicitly:
+When running the CLI from the toolkit checkout, provisioning scripts can
+pass the system's immutable identity explicitly.
 
 ```sh
-npm run timds -- init --standalone --root ./new-system --name "Client Design System" --system-id "client/unique-id" --description "Shared standards" --json
+node bin/timds.mjs init --standalone --root ../new-system --name "Client Design System" --system-id "client/unique-id" --description "Shared standards" --json
 ```
 
 `--json` returns the initialization result with the manifest, layout, exact toolkit package version, created paths, and validation artifact. Existing contracts retain their identity; conflicting explicit inputs are rejected.
@@ -1427,8 +1433,8 @@ gives hosts and build tools preparing toolkit upgrades deterministic resource
 metadata and exact managed-file bytes from the installed npm package. Starter
 seed templates, rendered hosted skills, and upgrade-managed files have
 separate policies and hashes. The `@dtconcepts/timds/merge` export is
-deprecated and will be removed in a later release; see the public toolkit
-boundary in [AGENTS.md](AGENTS.md).
+deprecated and will be removed in a later release. See the
+[public toolkit boundary](AGENTS.md#public-toolkit-boundary).
 
 ## TimDS Cloud
 
@@ -1514,6 +1520,13 @@ Read [estimated model spend](docs/timds-cloud.md#estimated-model-spend) in
 `timds agent log --json` for history. Wake estimates include temporary
 workers. Check for missing prices and partial receipts before adding costs.
 
+On supporting hosts, `timds agent decisions --status open` lists
+[founder and client decisions](docs/timds-cloud.md#decisions) for the selected
+system. Use `--all` to read across systems. Pin the system and agent,
+then use the item's `seq` for `timds agent answer ASK_SEQ TEXT` or
+`timds agent withdraw-decision ASK_SEQ`. An outgoing question can expire
+while the decision stays open.
+
 Open tasks stay in `status` until closed
 or withdrawn. An open task alone does not schedule a wake. `timds agent
 standing TEXT` gives an instruction shown at every wake until `timds agent
@@ -1525,8 +1538,9 @@ To retry an owner log append, pass the same `--agent KEY`, `--event-id UUID` and
 to the same system and host. The agent records the event once. A note,
 task, withdrawal, standing instruction, lift, answer or charter requests an
 immediate wake. Use `--later` to leave it for the next wake. With
-`--as coordinator`, delivery defaults to `--later` unless you add `--now`. Host
-administrators can use `timds agent settings` to read or change the soul,
+`--as coordinator`, delivery defaults to `--later` unless you add `--now`.
+Omit `--as` for decision withdrawals and owner reports of client answers.
+Host administrators can use `timds agent settings` to read or change the soul,
 default model, reasoning effort and wake bounds for system agents.
 Check `status` for agent overrides and species inheritance. The model and
 effort also apply to designer Requests, toolkit repairs and follower updates.
@@ -1551,12 +1565,26 @@ an agent can inherit charter sections, a soul, a model and an effort from a
 species in one versioned, host-wide tree. `timds agent species [KEY|--clear]`
 shows or sets one agent's species. Inheritance changes at the next wake.
 An exact species assignment can also grant or remove default Executor app
-access immediately. Check `gatewayDefault` and `gateway` in
+access immediately. For ordinary agents, check `gatewayDefault` and `gateway` in
 `timds agent tools --agent KEY --json`. For agents with a species,
 `timds agent charter` prints only the
 agent's own charter and describes inheritance on standard error. A missing
 or redacted charter leaves standard output empty. Use `--inherited` to
 read the shared text.
+
+On hosts with [initiatives](docs/timds-cloud.md#initiatives), the Company
+Lead can save ideas during ordinary wakes. Use
+`timds agent initiatives --system-id example/core` to read the private
+history and owner feedback. Add `--offset 20` for the next page. For
+[current progress](docs/timds-cloud.md#ask-about-progress), ask the lead
+in a note with the idea's ID. Saving or reviewing an idea starts no work
+and sends no client message.
+
+The [client manager](docs/timds-cloud.md#client-updates) decides when
+and how to contact the client, independently of initiatives. A Messages
+client can also [verify a private mailbox](docs/timds-cloud.md#email-notes-for-messages)
+for one-way updates. These require a visible owner Cc. The host commits
+the manager's messages only when the wake succeeds.
 
 On hosts with [daily model budgets](docs/timds-cloud.md#daily-model-budget),
 a direct owner standing instruction like `Daily model budget: USD 15` on
@@ -1586,10 +1614,11 @@ Assign the pair before inviting the client. Leave the
 manager paused until the client joins. Existing standalone connections
 continue, but standalone invites are disabled. Select the manager with
 `--agent KEY`. The question counts in `list` and `inbox` cover owner questions.
-Check `status` for questions and delivery. For an external relay use `note` or `answer`
-with `--as client` for the client's words and `note --as client --ask SEQ`
-for a late reply. After delivery, `timds agent sent MESSAGE_SEQ --agent KEY`
-records a receipt without sending a message or waking the manager. Client
+Check `status` for outgoing questions and delivery. For an authorized
+relay use `note` or `answer` with `--as client` for the client's words.
+Use the outgoing question's number for `answer` and for a late reply
+with `note --as client --ask SEQ`. After delivery,
+`timds agent sent MESSAGE_SEQ --agent KEY` records a receipt without sending a message or waking the manager. Client
 messages and receipts never clear a failure hold.
 On supporting hosts, `--agent` also accepts the permanent `handle` from
 `timds agent list --json`. `timds agent settings` shows the ordinary manager's default charter.
@@ -1618,6 +1647,9 @@ Check `timds agent status --agent KEY --json` for `webmaster` and
 an external relay. Its opt-out pause requires the manager's explicit
 `--agent KEY`. Only the host handles email events and receipts.
 Cloudflare and Resend stay off until configured.
+For [email recovery](docs/timds-cloud.md#check-status-stop-or-reconnect),
+leave uncertain delivery on hold. Only use `ownerCopyRevision` after
+confirming no handoff and approving a change to the recipients.
 
 On supporting hosts, a new Messages client receives a
 [contact card](docs/timds-cloud.md#email-notes-for-messages) first. The
@@ -1626,17 +1658,21 @@ saved contact shows TimDS followed by the AI webmaster’s name, such as
 and the client’s public website when available. With a lead connected,
 the manager introduces itself to the client as the team's AI contact.
 Text `CARD` for another copy or `EMAIL` for the address. Anyone can email
-the named address without pairing. Replies go
-only to that sender. Only the linked client can approve changes in Messages.
+the named address without pairing. Replies go to the verified sender
+with the configured owner on Cc. Only the linked client can approve
+changes in Messages.
 
 Use `timds agent fleet` for up to 200 agents by default, 500 with
 `--limit 500`. Check `incomplete` and `hasMore` for gaps.
 
-On supporting hosts, owners use [Studio Connections](docs/timds-cloud.md#studio-connections)
-to grant Google Search Console, Google Ads or Facebook Ads access to any
-agent, including client managers and website editors. Each agent needs
-its own grant for each service. Search Console is read-only. Ad grants
-default to read-only, and enabling management can incur real charges.
+[Studio Connections](docs/timds-cloud.md#studio-connections) shows the services
+available for the selected Design System. Owners grant each agent access
+to each service separately. On supporting hosts, these grants are the only
+way client managers and website editors can use outside services.
+Use the **MCP server** name under **Agent access** in Studio as `SERVER`
+in `timds agent tool list SERVER --agent KEY` to see the allowed tools.
+Ad grants default to read-only. Enabling management can incur real charges
+without further approval.
 
 Manage an ordinary agent's other outside servers with `timds agent tools`,
 `servers` and `key set|remove`.

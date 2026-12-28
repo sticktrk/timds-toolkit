@@ -147,8 +147,9 @@ field in the host's artifact.
 
 After npm accepts a release, the publish job tries to upload the Actions
 artifact `timds-npm-<version>-<run_attempt>`. This lets consumers retrieve
-the package while the registry download propagates. Both manual and
-tag-triggered releases publish directly from the checked-out source.
+the package while the registry download propagates. The publisher uses
+the checked-out source for both manual releases and published GitHub
+Release events.
 The workflow packs a fresh copy with scripts disabled and checks its
 package name, version and SHA-512 integrity against the successful npm
 publish response.
@@ -220,8 +221,8 @@ installs (`consumer scaffold emdash --workspace`, see
 }
 ```
 
-The example stops at version 3. This release's `version` is 13, with one
-`history` entry for each version from 1 to 13.
+The example stops at version 3. See `emdashTemplate.version` in
+[package.json](../package.json) for the current version.
 
 `version` equals `templates/emdash/site.json` `version`, the `template` a
 site records in `.timds/emdash.json`; `history` has one entry per version from
@@ -244,8 +245,8 @@ Hosted workspace templates use `emdashWorkspaceContract: 3` and
 `emdashCompositionContract: 1`. Template 5 adds `emdashTrackingContract: 1`
 for the contact schema. Template 6 retains that tracking contract and extends
 contact forms to mounted previews and custom layouts. Template 7 raises it to
-`emdashTrackingContract: 2`, and templates 8 through 13 use template 7's
-capabilities: a hosted build of any of them acknowledges
+`emdashTrackingContract: 2`, and templates 8 through 16 use template 7's
+capabilities. A hosted build of any of them acknowledges
 `{ template: 7, workspace: 3, sections: 2, composition: 1, tracking: 2 }`. The host selects the acknowledgment from the site's
 recorded template and verifies the matching build metadata. Standalone Astro
 builds run without a host acknowledgment. The section declaration stays at

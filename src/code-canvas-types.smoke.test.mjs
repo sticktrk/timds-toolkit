@@ -128,6 +128,36 @@ export async function answerClient(portalUrl: string, systemId: string, key: str
   await runHostedCommand("agent-append", { portalUrl, systemId, agent: { event: { eventId, kind: "paused", body: "Client opted out" } } });
 }
 
+export async function readInitiatives(portalUrl: string, systemId: string, token: string) {
+  const host = createHostProvider({ url: portalUrl, token });
+  const page = await host.agentInitiatives(systemId);
+  const ideas: string[] = page.items.map(item => item.idea);
+  const offset = page.offset + page.items.length;
+  const next = await runHostedCommand("agent-initiatives", { portalUrl, systemId, token, agent: { offset } });
+  const item: (typeof next.items)[number] = { id: "example", revision: 1, createdAt: "2026-12-01T10:00:00Z", idea: "Weekend visits" };
+  // @ts-expect-error Initiative history belongs to the system.
+  await runHostedCommand("agent-initiatives", { portalUrl, systemId, token, agent: { key: "lead" } });
+  return { ideas, item, feedback: next.items[0]?.feedback };
+}
+
+export async function readDecisions(portalUrl: string, systemId: string, token: string, eventId: string) {
+  const host = createHostProvider({ url: portalUrl, token });
+  const { items, nextCursor } = await host.agentDecisions(systemId, { to: "client", status: "open" });
+  const all = await runHostedCommand("agent-decisions", { portalUrl, token, agent: { all: true, limit: 10 } });
+  const cursor: string | null = all.nextCursor;
+  if (nextCursor) await runHostedCommand("agent-decisions", { portalUrl, systemId, token, agent: { to: "client", status: "open", cursor: nextCursor } });
+  const decision = items[0];
+  if (!decision) return;
+  const key = decision.agent.key;
+  const event = { eventId, kind: "expired", refs: { askSeq: decision.seq } } as const;
+  const receipt = await runHostedCommand("agent-append", { portalUrl, systemId, token, agent: { key, event } });
+  // @ts-expect-error A decision withdrawal does not carry a client voice.
+  await host.appendAgentEvent(systemId, key, { ...event, voice: "client" });
+  // @ts-expect-error Decision pages span agents.
+  await runHostedCommand("agent-decisions", { portalUrl, systemId, agent: { key } });
+  return { cursor, message: decision.ask?.status, withdrawn: receipt.event.refs.askSeq };
+}
+
 export async function connectWebmaster(portalUrl: string, systemId: string, token: string, email: string) {
   const host = createHostProvider({ url: portalUrl, token });
   const { assignment } = await host.webmaster(systemId);
@@ -145,6 +175,14 @@ export async function connectWebmaster(portalUrl: string, systemId: string, toke
   // @ts-expect-error A configuration write requires an explicit operation.
   await runHostedCommand("agent-webmaster-configure", { portalUrl, systemId, token });
   return { handoff: invited.mail?.delivery?.messageId, review: invited.review?.status, question: invited.question?.delivery };
+}
+
+export async function requeueConfirmedUnsent(portalUrl: string, systemId: string, token: string, generation: string, messageId: string, ownerCopyRevision: number) {
+  const host = createHostProvider({ url: portalUrl, token });
+  const input = { action: "reconcile", generation, messageId, ownerCopyRevision } as const;
+  // @ts-expect-error A confirmed handoff cannot change recipients.
+  await host.configureWebmaster(systemId, { ...input, outcome: "accepted" } as const);
+  return host.configureWebmaster(systemId, { ...input, outcome: "unsent" } as const);
 }
 
 export async function upgradeMessages(portalUrl: string, systemId: string, token: string, inviteId: string) {

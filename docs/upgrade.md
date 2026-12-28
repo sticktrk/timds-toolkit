@@ -34,8 +34,9 @@ the maps once the record exists, not the generated views. Checks may rebuild
 the generated artifact in `dist/`; that does not grant upgrade permission to
 rewrite authored pages, styles, documentation, components or `timds.json`.
 
-`init` writes a Design System's `README.md` and `AGENTS.md` only when missing.
-`upgrade` preserves both files. If you use TimDS Cloud, check
+`init` creates any missing `README.md`, `AGENTS.md` or `CLAUDE.md` in the
+Design System. The generated `CLAUDE.md` imports `AGENTS.md`. Both `init`
+and `upgrade` preserve existing copies of all three files. If you use TimDS Cloud, check
 older submission instructions against [Auto-publish on submit](timds-cloud.md#auto-publish-on-submit).
 The host applies the system's Rolling publish default to older clients.
 Verify that `timds --help` lists `--no-auto-publish` and `--auto-publish`

@@ -6,6 +6,22 @@
   workers](docs/timds-cloud.md#timer-models-and-temporary-workers) on TimDS
   Cloud hosts that support Google.
 
+- List [founder and client decisions](docs/timds-cloud.md#decisions)
+  with `timds agent decisions` for one system or `--all` across systems.
+  Answer with `timds agent answer` or withdraw an open question with
+  `timds agent withdraw-decision`.
+- Read [initiatives](docs/timds-cloud.md#initiatives) and private owner
+  feedback with `timds agent initiatives [--offset N]`. Ask the lead
+  about progress by ID.
+- Explain how [client managers](docs/timds-cloud.md#client-updates) send
+  updates independently of initiatives, when the owner receives a copy
+  and how a Messages client can verify or disconnect an email address.
+- Support `ownerCopyRevision` in [webmaster mail recovery](docs/timds-cloud.md#check-status-stop-or-reconnect)
+  to approve changed recipients after confirming the message was never sent.
+- On supporting hosts, an active daily model budget replaces the limit of
+  six [peer-triggered wakes](docs/timds-cloud.md#shared-system-stream) per
+  recipient in 24 hours.
+
 - Explain how to [trace a delegated task](docs/timds-cloud.md#follow-one-task)
   across agents and recognize an optional wake request when a result returns.
 
@@ -30,11 +46,12 @@
   in D1 by form ID. The stock email, tracking events and webhook keep their
   current fields. Existing sites stay unchanged during toolkit upgrades.
 
-- On supporting TimDS Cloud hosts, owners can use
-  [Studio Connections](docs/timds-cloud.md#studio-connections) to grant
-  Google Search Console, Google Ads or Facebook Ads access to any agent,
-  including client managers and website editors. Ad management requires
-  an explicit grant and can incur charges.
+- On supporting TimDS Cloud hosts, owners can grant individual services
+  to any agent, including client managers and website editors. Discover
+  available services and their MCP server names in
+  [Studio Connections](docs/timds-cloud.md#studio-connections) and check
+  each agent's allowed tools with the existing CLI commands.
+  Ad management requires an explicit grant and can incur charges.
 
 - On supporting TimDS Cloud hosts, use an agent's permanent handle from
   `timds agent list --json` with `--agent`.

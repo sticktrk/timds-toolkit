@@ -5,8 +5,8 @@ public toolkit. It now lives in the host repository (`sticktrk/timds-host`),
 except where a note below says the text was dropped.
 This repository documents only what a toolkit user needs: the local and Git
 workflow in the [README](../README.md), and the client side of the hosted
-service in [TimDS Cloud](timds-cloud.md). See "Public toolkit boundary" in
-[AGENTS.md](../AGENTS.md) for the rule.
+service in [TimDS Cloud](timds-cloud.md). See the
+[public toolkit boundary](../AGENTS.md#public-toolkit-boundary).
 
 Moved out of `README.md`:
 

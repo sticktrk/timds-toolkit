@@ -250,6 +250,30 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     callAgentTool: (id, key, server, tool, args) => request("POST", toolsPath(id, key) + "/servers/" + outsideName(server) + "/call", { tool, arguments: args }, "design-systems"),
     agentInbox: () => request("GET", "", undefined, "agent-inbox"),
     agents: (id) => request("GET", `/${encodeURIComponent(id)}/agents`, undefined, 'design-systems'),
+    agentDecisions: async (systemId, { all = false, key, ...filters } = {}) => {
+      if (key !== undefined) throw new Error("Decisions span agents. Omit agent.key.");
+      if (all === true ? systemId !== undefined : all !== false || typeof systemId !== "string" || !systemId.trim() || [".", ".."].includes(systemId)) {
+        throw new Error("Select a design system or use all: true, never both.");
+      }
+      const query = new URLSearchParams();
+      for (const [name, value] of Object.entries(filters)) {
+        if (!["to", "status", "id", "initiativeId", "limit", "cursor"].includes(name)) throw new Error("Invalid decision filter.");
+        if (value !== undefined) query.set(name, value);
+      }
+      const suffix = query.size ? `?${query}` : "";
+      const page = all ? await request("GET", suffix, undefined, "decisions")
+        : await request("GET", `/${encodeURIComponent(systemId)}/decisions${suffix}`, undefined, "design-systems");
+      if (!Array.isArray(page.items) || (page.nextCursor !== null && (typeof page.nextCursor !== "string" || !page.nextCursor || page.nextCursor === filters.cursor))
+        || (page.incomplete !== undefined && page.incomplete !== true)) throw new Error("The host returned an invalid decision page.");
+      return page;
+    },
+    agentInitiatives: async (id, offset = 0) => {
+      if (!Number.isInteger(offset) || offset < 0 || offset > 999999999) throw new Error("Invalid initiative offset.");
+      const path = `/${encodeURIComponent(id)}/initiatives` + (offset ? `?offset=${offset}` : "");
+      const { items, total } = await request("GET", path, undefined, "design-systems");
+      if (!Array.isArray(items) || !Number.isSafeInteger(total) || total < 0) throw new Error("The host returned an invalid initiative list.");
+      return { items, total, offset };
+    },
     webmaster: id => request("GET", webmasterPath(id), undefined, "design-systems"),
     configureWebmaster: async (id, input) => {
       checkWebmasterCommand(input);
@@ -591,7 +615,7 @@ async function syncWorkspace(root, snapshot, previous, provider, { sent, baselin
   return { ...snapshot, conflicts: [], applied: true };
 }
 
-const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-company", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "agent-species", "agent-webmaster", "agent-webmaster-configure", "stream-senders", "stream-add", "stream-remove", "stream-events"];
+const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-company", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "agent-species", "agent-initiatives", "agent-decisions", "agent-webmaster", "agent-webmaster-configure", "stream-senders", "stream-add", "stream-remove", "stream-events"];
 // The host-wide settings for system agents. The host's settings
 // answer also holds other settings and a secret's state; only these leave it.
 // Each is optional: a host older than agentEffort answers without it.
@@ -682,7 +706,7 @@ function checkWebmasterCommand(input) {
     activate: ["manager", "editor", "channel", "generation"],
     upgrade: ["manager", "editor", "channel", "inviteId", "managerSeq"],
     invite: ["generation", "email", "timeZone"],
-    reconcile: ["generation", "messageId", "outcome"],
+    reconcile: ["generation", "messageId", "outcome", "ownerCopyRevision"],
     lead: ["generation", "lead"],
     revoke: ["generation"],
   };
@@ -698,7 +722,12 @@ function checkWebmasterCommand(input) {
     if (action === "activate" && key === "generation" && input.generation === undefined) continue;
     // An explicit null disconnects the lead. A missing key is a mistake.
     if (key === "lead" && input.lead === null) continue;
-    if (key === "managerSeq") {
+    if (key === "ownerCopyRevision") {
+      if (input[key] === undefined) continue;
+      if (input.outcome !== "unsent" || !Number.isSafeInteger(input[key]) || input[key] < 0) {
+        throw new Error("Use ownerCopyRevision only for unsent mail with a reviewed nonnegative host settings revision.");
+      }
+    } else if (key === "managerSeq") {
       if (!Number.isSafeInteger(input.managerSeq) || input.managerSeq < 1) throw new Error("Use the manager's latestSeq as a positive integer for managerSeq.");
     } else if (typeof input[key] !== "string" || !input[key].trim()) throw new Error(`Provide ${key} for webmaster ${action}.`);
   }
@@ -725,8 +754,9 @@ function soleAgent({ agents }) {
 
 /** The system agent routes. A system has several agents, each found by its
  * key, and one event stream with its senders. The log follows hasMore unless
- * onePage is requested. The stream always reads one page. */
-async function systemAgentRequest(command, host, system, { key, name, role, servers, company, gateway, server, tool, arguments: args, value, kind, after = 0, limit, onePage = false, event, seq, species, webmaster, onAgentSelected } = {}) {
+ * onePage is requested. The stream and decisions always read one page. */
+async function systemAgentRequest(command, host, system, agent = {}) {
+  let { key, name, role, servers, company, gateway, server, tool, arguments: args, value, kind, after = 0, limit, offset, onePage = false, event, seq, species, webmaster, onAgentSelected } = agent;
   try {
     if (command === "stream-senders") return await host.streamSenders(system);
     if (command === "stream-add") return await host.createStreamSender(system, { key, kind });
@@ -739,6 +769,11 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
     if (command === "agent-fleet") return await host.agentFleet(limit);
     if (command === "agent-inbox") return await host.agentInbox();
     if (command === "agent-list") return await host.agents(system);
+    if (command === "agent-decisions") return await host.agentDecisions(system, agent);
+    if (command === "agent-initiatives") {
+      if (key !== undefined) throw new Error("Initiatives belong to the system. Omit agent.key.");
+      return await host.agentInitiatives(system, offset);
+    }
     if (command === "agent-webmaster" || command === "agent-webmaster-configure") {
       if (key !== undefined) throw new Error("A webmaster assignment belongs to the system. Omit agent.key.");
       if (command === "agent-webmaster-configure") return await host.configureWebmaster(system, webmaster);
@@ -805,6 +840,7 @@ async function systemAgentRequest(command, host, system, { key, name, role, serv
       "agent-inbox": "the agent inbox", "agent-fleet": "the cross-system agent list", "agent-rename": "agent renaming",
       "agent-tools": "outside agent servers", "agent-servers": "outside agent servers", "agent-key-remove": "outside agent keys",
       "agent-gateway": "the tool gateway",
+      "agent-initiatives": "initiatives", "agent-decisions": "decisions",
       "agent-webmaster": "website-only webmasters", "agent-webmaster-configure": "website-only webmasters",
       "agent-tool-list": "listing an outside server's tools", "agent-tool-call": "calling an outside server's tools",
     }[command] ?? (command.startsWith("stream-") ? "the system event stream" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents");
@@ -860,17 +896,17 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   const destination = fixedRoot || command === "start" || command === "join" && !principalId;
   const selected = destination ? path.resolve(root) : await findHostedRoot(root);
   const manifest = await readJson(path.join(selected, "timds.json"));
+  const allDecisions = command === "agent-decisions" && agent.all === true;
+  if (allDecisions && systemId !== undefined) throw new Error("Omit systemId when reading decisions across all systems.");
+  const identityOnly = allDecisions || ["whoami", "systems", "agent-inbox", "agent-fleet", ...AGENT_SETTINGS_COMMANDS, ...AGENT_TREE_COMMANDS].includes(command);
   // Empty start/join destinations and identity lookups have no selected
   // workspace. Every operation on an existing workspace shares the CLI guard.
-  if (manifest && !["whoami", "systems", "principals", "agent-inbox", "agent-fleet", ...AGENT_SETTINGS_COMMANDS, ...AGENT_TREE_COMMANDS].includes(command)) await assertBinaryInstallation(selected);
+  if (manifest && !identityOnly && command !== "principals") await assertBinaryInstallation(selected);
   const state = await readJson(path.join(selected, SESSION_FILE));
   const configured = destination
     ? normalizeProvider(state?.provider || manifest?.provider)
     : await workspaceProvider(selected);
   const pending = command === "start" ? await readJson(path.join(selected, PENDING_START_FILE)) : null;
-  // whoami and systems read an identity and its catalog, not a workspace: they answer for any signed-in host.
-  // The agent settings are the host's own, so they need no design system either.
-  const identityOnly = ["whoami", "systems", "agent-inbox", "agent-fleet", ...AGENT_SETTINGS_COMMANDS, ...AGENT_TREE_COMMANDS].includes(command);
   // A command that acts on a design system named by --system-id (or by the
   // enclosing hosted workspace) is run from anywhere, the way the hosted
   // skill does before a workspace exists, so it falls back to the saved
@@ -909,7 +945,7 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   if (command === "whoami") return { ...await host.me(), portal: provider.url };
   // Every design system this principal can see, so an agent can move between them.
   if (command === "systems") return { ...await host.systems(), portal: provider.url };
-  if (command === "agent-inbox" || command === "agent-fleet") return systemAgentRequest(command, host, undefined, agent);
+  if (command === "agent-inbox" || command === "agent-fleet" || allDecisions) return systemAgentRequest(command, host, undefined, agent);
   if (command === "agent-settings") return host.agentSettings();
   if (command === "agent-settings-update") return host.updateAgentSettings(agent?.settings);
   if (AGENT_TREE_COMMANDS.includes(command)) return agentTreeRequest(command, host, agent);
