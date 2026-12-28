@@ -143,6 +143,18 @@ type AgentInitiative = {
   feedback?: "prepare" | "later" | "decline"; reason?: string; feedbackAt?: string;
 };
 type InitiativePage = { items: AgentInitiative[]; total: number; offset: number };
+type AgentMemoryFilters = { kind?: "guidance" | "finding"; q?: string; before?: number };
+export type AgentMemoryPage = HostResponse & {
+  sourceId: string;
+  items: Array<{ id: number; kind: "guidance" | "finding"; at: string; body: string; agentKey?: string; eventSeq?: number }>;
+  hasMore: boolean;
+  unresolved?: Array<{ id: number; agentKey: string; eventSeq: number; at: string; status: "unavailable" | "lapsed" }>;
+};
+export type AgentMemoryChange =
+  | { action: "add"; operationId: string; body: string }
+  | { action: "share"; operationId: string; agentId: string; eventSeq: number }
+  | { action: "withdraw"; id: number };
+type AgentMemoryReceipt = HostResponse & { sourceId: string; id: number };
 export type AgentDecision = {
   id: string; seq: number; to: "founder" | "client"; status: "open" | "decided" | "withdrawn";
   question: string | null; answer?: string | null; createdAt: string; updatedAt: string; updatedBy?: string;
@@ -332,7 +344,7 @@ type AgentAppendInput<E extends AgentEventInput> = { event: AgentEventWrite<E> }
   (Extract<E, AgentEventRequiringKey> extends never ? { key?: string } : { key: string });
 // Keep generic command dispatchers callable. These commands must match their
 // specific overloads instead of falling through to the optional options below.
-type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-company": never; "agent-initiatives": never; "agent-decisions": never; "agent-webmaster-configure": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
+type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-company": never; "agent-initiatives": never; "agent-memory": never; "agent-memory-change": never; "agent-decisions": never; "agent-webmaster-configure": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
 type EventPage<T = HostObject> = HostResponse & { events: Array<T & { seq: number }>; latestSeq: number; hasMore: boolean };
 type AgentEvent = HostObject & {
   id: string; seq: number; kind: string; writer: "owner" | "host" | "agent"; at: string; body: string | null;
@@ -340,6 +352,8 @@ type AgentEvent = HostObject & {
   data?: (AgentWake & {
     /** On a founder answer, "approved" indicates explicit approval. Other events have their own outcomes. */
     outcome?: string;
+    /** On wake_ended after the host prepared the ordinary agent's folder. */
+    guidanceIds?: number[]; guidanceHash?: string;
     deferredRetry?: true; webmaster?: true; clientAskSeq?: number; generation?: string;
     slack?: { generation: string; noteSeq?: number; channelId?: string; userId?: string; ts?: string; threadTs?: string };
     decider?: "client"; decisionId?: string; reported?: true; voice?: "coordinator" | "client"; to?: string;
@@ -394,6 +408,8 @@ export interface HostProvider {
   agentInbox(): Promise<HostResponse & { agents: Array<HostAgent & { sourceId: string; systemId: string }>; incomplete?: true }>;
   agents(id: string): Promise<HostResponse & { sourceId: string; agents: HostAgent[] }>;
   agentInitiatives(id: string, offset?: number): Promise<InitiativePage>;
+  agentMemory(id: string, filters?: AgentMemoryFilters): Promise<AgentMemoryPage>;
+  changeAgentMemory(id: string, input: AgentMemoryChange): Promise<AgentMemoryReceipt>;
   agentDecisions(systemId: string, filters?: AgentDecisionFilters & { all?: false }): Promise<AgentDecisionPage>;
   agentDecisions(systemId: undefined, filters: AgentDecisionFilters & { all: true }): Promise<AgentDecisionPage>;
   webmaster(id: string): Promise<WebmasterStatus>;
@@ -522,6 +538,7 @@ export interface HostedCommandOptions {
     settings?: AgentSettings;
     /** Number of initiatives to skip. */
     offset?: number;
+    memory?: AgentMemoryFilters | AgentMemoryChange;
     webmaster?: WebmasterCommand;
     /** agent-species: a species key, or null to clear it. */
     species?: string | null;
@@ -551,6 +568,8 @@ export function runHostedCommand(command: "submit", options: HostedCommandOption
 export function runHostedCommand(command: "submit" | "update", options?: HostedCommandOptions): Promise<HostedChangeResult>;
 export function runHostedCommand(command: "agent-status", options?: HostedCommandOptions): Promise<AgentStatus>;
 export function runHostedCommand(command: "agent-initiatives", options?: HostedCommandOptions & { agent?: { key?: never } }): Promise<InitiativePage>;
+export function runHostedCommand(command: "agent-memory", options?: HostedCommandOptions & { agent?: { key?: never; memory?: AgentMemoryFilters } }): Promise<AgentMemoryPage>;
+export function runHostedCommand(command: "agent-memory-change", options: HostedCommandOptions & { systemId: string; agent: { key?: never; memory: AgentMemoryChange } }): Promise<AgentMemoryReceipt>;
 export function runHostedCommand(command: "agent-decisions", options?: HostedCommandOptions & ({ agent?: { all?: false; key?: never } } | { systemId?: never; agent: { all: true; key?: never } })): Promise<AgentDecisionPage>;
 export function runHostedCommand(command: "agent-webmaster", options?: HostedCommandOptions): Promise<WebmasterStatus>;
 export function runHostedCommand(command: "agent-webmaster-configure", options: HostedCommandOptions & { agent: { webmaster: WebmasterCommand; key?: never } }): Promise<WebmasterStatus>;

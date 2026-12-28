@@ -195,6 +195,10 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
   const siteContactPath = (id, operation) => `/${encodeURIComponent(id)}/site/contact/${operation}`;
   const sessionPath = (id) => `/${encodeURIComponent(id)}`;
   const webmasterPath = id => `/${encodeURIComponent(id)}/webmaster`;
+  const memoryPath = id => {
+    if (blankTarget(id) || [".", ".."].includes(id)) throw new Error("Provide a design system for team memory.");
+    return `/${encodeURIComponent(id)}/team-memory`;
+  };
   return {
     me: () => request("GET", "", undefined, 'me'),
     systems: () => request("GET", "", undefined, 'design-systems'),
@@ -273,6 +277,28 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
       const { items, total } = await request("GET", path, undefined, "design-systems");
       if (!Array.isArray(items) || !Number.isSafeInteger(total) || total < 0) throw new Error("The host returned an invalid initiative list.");
       return { items, total, offset };
+    },
+    agentMemory: async (id, filters = {}) => {
+      const query = new URLSearchParams();
+      for (const [name, value] of Object.entries(filters)) {
+        if (!["kind", "q", "before"].includes(name)) throw new Error("Invalid memory filter.");
+        if (value !== undefined) query.set(name, value);
+      }
+      const page = await request("GET", memoryPath(id) + (query.size ? `?${query}` : ""), undefined, "design-systems");
+      const last = Array.isArray(page.items) && page.items.at(-1)?.id;
+      if (!Array.isArray(page.items) || typeof page.hasMore !== "boolean" || (page.unresolved !== undefined && !Array.isArray(page.unresolved))
+        || (page.hasMore && (!Number.isSafeInteger(last) || last < 1 || last >= (filters.before ?? Infinity)))) throw new Error("The host returned an invalid memory page.");
+      return page;
+    },
+    changeAgentMemory: async (systemId, input) => {
+      const fields = input?.action === "add" ? ["body", "operationId"]
+        : input?.action === "share" ? ["agentId", "eventSeq", "operationId"]
+        : input?.action === "withdraw" ? ["id"] : null;
+      if (!fields || Object.keys(input).some(key => key !== "action" && !fields.includes(key))
+        || (input.action !== "withdraw" && !uuid.test(input.operationId))) throw new Error("Invalid team memory change.");
+      const { apiVersion, sourceId, id } = await request("POST", memoryPath(systemId), input, "design-systems");
+      if (!Number.isSafeInteger(id) || id < 1 || (input.action === "withdraw" && id !== input.id)) throw new Error("The host did not confirm the memory change.");
+      return { apiVersion, sourceId, id };
     },
     webmaster: id => request("GET", webmasterPath(id), undefined, "design-systems"),
     configureWebmaster: async (id, input) => {
@@ -633,7 +659,7 @@ async function syncWorkspace(root, snapshot, previous, provider, { sent, baselin
   return { ...snapshot, conflicts: [], applied: true };
 }
 
-const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-company", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "agent-species", "agent-initiatives", "agent-decisions", "agent-webmaster", "agent-webmaster-configure", "stream-senders", "stream-add", "stream-remove", "stream-events"];
+const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-company", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "agent-species", "agent-initiatives", "agent-memory", "agent-memory-change", "agent-decisions", "agent-webmaster", "agent-webmaster-configure", "stream-senders", "stream-add", "stream-remove", "stream-events"];
 // The host-wide settings for system agents. The host's settings
 // answer also holds other settings and a secret's state; only these leave it.
 // Each is optional: a host older than agentEffort answers without it.
@@ -815,6 +841,11 @@ async function systemAgentRequest(command, host, system, agent = {}) {
     if (command === "agent-inbox") return await host.agentInbox();
     if (command === "agent-list") return await host.agents(system);
     if (command === "agent-decisions") return await host.agentDecisions(system, agent);
+    if (command === "agent-memory" || command === "agent-memory-change") {
+      if (key !== undefined) throw new Error("Team memory belongs to the system. Omit agent.key.");
+      if (command === "agent-memory-change") return await host.changeAgentMemory(system, agent.memory);
+      return await host.agentMemory(system, agent.memory);
+    }
     if (command === "agent-initiatives") {
       if (key !== undefined) throw new Error("Initiatives belong to the system. Omit agent.key.");
       return await host.agentInitiatives(system, offset);
@@ -889,10 +920,12 @@ async function systemAgentRequest(command, host, system, agent = {}) {
       "agent-tools": "outside agent servers", "agent-servers": "outside agent servers", "agent-key-remove": "outside agent keys",
       "agent-gateway": "the tool gateway",
       "agent-initiatives": "initiatives", "agent-decisions": "decisions",
+      "agent-memory": "team memory", "agent-memory-change": "team memory",
       "agent-webmaster": "client manager assignments", "agent-webmaster-configure": "client manager assignments",
       "agent-tool-list": "listing an outside server's tools", "agent-tool-call": "calling an outside server's tools",
     }[command] ?? (command.startsWith("stream-") ? "the system event stream" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents");
-    const message = missing === "Agent not found" && command === "agent-webmaster-configure" ? "Check the assignment's agent keys with timds agent list. The host could not find an agent."
+    const message = missing === "Agent not found" && command === "agent-memory-change" ? "Check the agent UUID with timds agent list --json."
+      : missing === "Agent not found" && command === "agent-webmaster-configure" ? "Check the assignment's agent keys with timds agent list. The host could not find an agent."
       : missing === "Agent not found" ? `This design system has no agent "${key}"; run timds agent list to see its agents.`
       : missing === "System agents are not enabled on this host" ? "The system agent is not enabled on this host."
       : command === "agent-species" && missing === "Route not found" ? "This host has no agent tree; it may need an update."
@@ -918,6 +951,12 @@ export async function runHostedCommand(command, { root = process.cwd(), fixedRoo
   validateAutoPublish(autoPublish);
   // Capture the event before workspace discovery or onAgentSelected can change it.
   if (command === "agent-append") agent = { ...agent, event: structuredClone(agent.event) };
+  if (command === "agent-memory-change") {
+    if (blankTarget(systemId) || [portalUrl, root, credentialsPath].some(part => part !== undefined && blankTarget(part))) {
+      throw new Error("Provide an explicit systemId and nonblank targets to change team memory.");
+    }
+    agent = { ...agent, memory: structuredClone(agent.memory) };
+  }
   const approval = command === "agent-append" && agent.event?.outcome !== undefined;
   // An empty shell variable must never redirect a grant or approval to a default target.
   if ((command === "agent-company" || approval) && [portalUrl, systemId, root, credentialsPath].some(

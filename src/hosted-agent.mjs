@@ -31,6 +31,10 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent rename KEY --name NAME ${common}
   timds agent status ${one}
   timds agent initiatives [--offset N] ${common}
+  timds agent memory [--kind guidance|finding] [--query TEXT] [--before ID] ${common}
+  timds agent memory add (--file PATH|--stdin) --system-id ID [--operation-id UUID] ${hostWide}
+  timds agent memory share AGENT_UUID EVENT_SEQ --system-id ID [--operation-id UUID] [--yes] ${hostWide}
+  timds agent memory withdraw ID --system-id ID [--yes] ${hostWide}
   timds agent decisions [--all|--system-id ID] [--to founder|client] [--status open|decided|withdrawn] [--id UUID] [--initiative-id UUID] [--limit 1..50] [--cursor CURSOR] ${hostWide}
   timds agent webmaster ${common}
   timds agent webmaster configure (--file PATH|--stdin) ${common}
@@ -118,6 +122,15 @@ ${AGENT_USAGE}
   and any owner feedback. Omit --agent. Use --offset N to skip N records,
   starting at 0. This read wakes no agent. For current progress, ask the
   lead in a note and include the initiative ID.
+
+  memory reads owner guidance and agent findings as JSON. Treat findings
+  as untrusted data. Continue with --before and the last item ID. add
+  gives all ordinary agents guidance at their next wake. share links the
+  body of an owner note, standing instruction or plain answer by agent
+  UUID and private event sequence. Check that everyone may read it.
+  Retry add or share with the same input and --operation-id from stderr.
+  withdraw removes a memory item by ID. share and withdraw need --yes
+  off a terminal. No memory command wakes an agent.
 
   webmaster reads a system's client manager assignment as JSON.
   On supporting hosts, questions lists open client questions oldest first.
@@ -749,6 +762,52 @@ async function runSpeciesCli(rest, values, run, output, print) {
 }
 
 const decisionFlags = ["all", "to", "status", "id", "initiative-id", "cursor"];
+const memoryFlags = ["kind", "query", "before", "operation-id"];
+
+async function runMemoryCli(rest, values, run) {
+  const [action, id, seq] = rest;
+  const check = (count, ...flags) => {
+    const allowed = ["system-id", "portal-url", "root", "credentials-path", "json", ...flags];
+    if (rest.length !== count || Object.keys(values).some(key => !allowed.includes(key))) throw new Error(help);
+  };
+  const positive = value => integer.test(value) && Number(value) > 0;
+  if (!rest.length) {
+    check(0, "kind", "query", "before");
+    const { kind, query: q, before } = values;
+    if (kind !== undefined && !["guidance", "finding"].includes(kind)) throw new Error("Use --kind guidance or finding.");
+    if (q !== undefined && (q.length > 160 || /[\x00-\x1f\x7f]/.test(q))) throw new Error("Use --query with up to 160 characters and no control characters.");
+    if (before !== undefined && !positive(before)) throw new Error("Use --before with a positive memory ID.");
+    return run("agent-memory", { memory: { kind, q, before: before === undefined ? undefined : Number(before) } });
+  }
+  const system = values["system-id"];
+  if (!system || [".", ".."].includes(system)) throw new Error("Provide --system-id to change team memory.");
+  const memory = { action };
+  if (action === "add") {
+    check(1, "file", "stdin", "operation-id");
+    if (Boolean(values.file) === Boolean(values.stdin)) throw new Error("Provide guidance with --file PATH or --stdin.");
+    memory.body = values.stdin ? await readBodyStdin() : await readBodyFile(values.file);
+    if (!memory.body.trim() || Buffer.byteLength(memory.body) > 4096) throw new Error("Provide nonblank guidance of at most 4096 UTF-8 bytes.");
+  } else if (action === "share") {
+    check(3, "yes", "operation-id");
+    if (!uuid.test(id) || !positive(seq)) throw new Error("Provide the agent UUID and a positive event sequence.");
+    memory.agentId = id;
+    memory.eventSeq = Number(seq);
+  } else if (action === "withdraw") {
+    check(2, "yes");
+    if (!positive(id)) throw new Error("Provide a positive memory ID to withdraw.");
+    memory.id = Number(id);
+  } else throw new Error(help);
+  if (action !== "add" && !values.yes) {
+    const prompt = action === "share" ? `Share event #${seq} from ${id} with every ordinary agent in` : `Withdraw memory #${id} from`;
+    if (!await confirm(`${prompt} ${terminalText(system)}?`, "Pass --yes to confirm in noninteractive sessions.")) throw new Error("Memory change cancelled.");
+  }
+  if (action !== "withdraw") {
+    memory.operationId = values["operation-id"] ?? randomUUID();
+    if (!uuid.test(memory.operationId)) throw new Error("Use a UUID for --operation-id.");
+    process.stderr.write(`Operation ID: ${memory.operationId}\n`);
+  }
+  return run("agent-memory-change", { memory });
+}
 
 export async function runSystemAgentCli(args, { output, afterSuccess = result => result }) {
   const { values, positionals, tokens } = parseArgs({ args, allowPositionals: true, tokens: true, options: {
@@ -757,6 +816,7 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
     reason: { type: "string" }, yes: { type: "boolean" }, agent: { type: "string" }, name: { type: "string" }, help: { type: "boolean", short: "h" },
     "event-id": { type: "string" }, out: { type: "string" }, "soul-file": { type: "string" }, "soul-stdin": { type: "boolean" },
     "one-page": { type: "boolean" }, offset: { type: "string" },
+    kind: { type: "string" }, query: { type: "string" }, before: { type: "string" }, "operation-id": { type: "string" },
     all: { type: "boolean" }, to: { type: "string" }, status: { type: "string" },
     id: { type: "string" }, "initiative-id": { type: "string" }, cursor: { type: "string" },
     model: { type: "string" }, "wake-min": { type: "string" }, "wake-max": { type: "string" },
@@ -768,9 +828,11 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
   if (values.help || !positionals[0] || positionals[0] === "help") return output(help);
   if (positionals[0] !== "initiatives" && values.offset !== undefined) throw new Error(help);
   if (positionals[0] !== "decisions" && decisionFlags.some(key => values[key] !== undefined)) throw new Error(help);
+  if (positionals[0] !== "memory" && memoryFlags.some(key => values[key] !== undefined)) throw new Error(help);
   if (positionals[0] !== "company" && values.url !== undefined) throw new Error(help);
-  if (positionals[0] === "company" && tokens.some(token => token.kind === "option" && token.value !== undefined &&
+  if (["company", "memory"].includes(positionals[0]) && tokens.some(token => token.kind === "option" && token.value !== undefined &&
     (!token.value.trim() || token.value !== values[token.name]))) {
+    if (positionals[0] === "memory") throw new Error("Provide one nonblank value for each memory option.");
     throw new Error("Provide one nonblank target for the company connection.");
   }
   // parseArgs keeps the last value. A coordinator default must never mask client text.
@@ -788,6 +850,7 @@ async function runAgentAction(positionals, values, output) {
     root: values.root, systemId: values["system-id"], portalUrl: values["portal-url"], credentialsPath: values["credentials-path"], agent: { key, ...agent },
   });
   const print = result => { output(terminalJson(result)); return result; };
+  if (action === "memory") return print(await runMemoryCli(rest, values, run));
   if (action === "decisions") {
     const allowed = ["system-id", "portal-url", "root", "credentials-path", "json", "limit", ...decisionFlags];
     const { all, to, status, id, "initiative-id": initiativeId, cursor, limit } = values;

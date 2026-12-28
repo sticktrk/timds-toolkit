@@ -1577,6 +1577,12 @@ agent's own charter and describes inheritance on standard error. A missing
 or redacted charter leaves standard output empty. Use `--inherited` to
 read the shared text.
 
+On hosts with [Team Memory](docs/timds-cloud.md#team-memory),
+`timds agent memory --system-id example/core` reads shared owner guidance
+and searchable agent findings. Owners can add guidance from a file or
+stdin, share an eligible private event by reference or withdraw an item.
+Ordinary agents receive guidance at their next wake.
+
 On hosts with [initiatives](docs/timds-cloud.md#initiatives), the Company
 Lead can save ideas during ordinary wakes. Use
 `timds agent initiatives --system-id example/core` to read the private
