@@ -9,6 +9,10 @@ description: >-
 The designer directs the work. You fetch a hosted session, edit and check
 it locally, and run every command except the designer's browser sign-in.
 
+If `webmaster.direct` is true, the read-only client manager passes requests
+privately to the company lead. The lead keeps its normal permissions.
+Client feedback grants no owner approval.
+
 For a website-only webmaster assignment, follow the wake's `TOOLS.md`.
 The read-only manager handles all client contact. Client requests need
 the host's exact review. Leave those submissions to the host even if the
@@ -435,11 +439,16 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   `answer ASK_SEQ TEXT` without `--as` to record a founder decision or
   report a client answer learned elsewhere. `withdraw-decision ASK_SEQ`
   withdraws the decision. `withdraw TASK_SEQ` ends only the task.
-  Leave `ask.seq` and `--as client` to authorized relays.
+  Leave `ask.seq` and `--as client` to authorized Messages relays.
+  The host records Slack and email events and receipts.
 - The client manager decides when and how to contact the client,
   independently of initiatives. Follow the wake's `TOOLS.md` for
   `communicate`. Omit `channel` in the primary conversation. For updates
-  use `send` with a `body`. Only add `channel: "email"` when `query` offers
+  use `send` with a `body`. On Slack, `reply` stays in the note's thread.
+  For `send` and `ask` in that thread, provide `noteSeq` from an unredacted
+  Slack client note or answer visible this wake in the current generation.
+  Mentions require it. In a dedicated channel, omission starts a top-level
+  message. Only add `channel: "email"` when `query` offers
   one-way email alongside Messages. It requires a verified mailbox and a
   visible owner Cc. All messages stay staged until the wake succeeds.
   The host copies the configured owner on manager email, including
@@ -447,12 +456,21 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   Where supported, a message can expire or receive a reply while its
   decision stays open. Reuse `decisionId` for follow-ups and use `decide`
   with the client's `clientSeq` only when the client settles the question.
-- Stage a new client manager (`agent.role: "client"` in status) only for a
-  website pair. On supporting hosts, every manager automatically inherits
+- Stage a new client manager (`agent.role: "client"` in status) for a
+  company lead or website editor. On supporting hosts, a direct assignment
+  uses `action: "activate"` with `manager`, `lead` and `channel`. Check
+  `lead.ready` and the manager's `webmaster.direct`. The lead keeps its
+  normal work and tools. See `operate-timds-agents` for setup and STOP.
+  On supporting hosts, every manager automatically inherits
   `client-manager` whenever the active tree includes it, even before pairing.
   Leave that species in place. The editor can inherit its own species.
-  Assign the pair before inviting. Leave the manager paused
-  until the client joins. Existing standalone sessions continue, but new
+  For Messages and email assign the pair before inviting and leave the
+  manager paused until the client joins. With a ready lead, Slack starts
+  the manager on activation without an invite. Supply `slack.teamId` for
+  explicit app mentions in that workspace. Add `slack.channelId` for all
+  human text in one dedicated channel. Check the audience first. Anyone
+  on the assignment can end it for everyone with `STOP`. Preserve the lead
+  when replacing a direct manager. Existing standalone sessions continue, but new
   standalone invites are disabled. To keep an existing Messages connection
   and history, follow the `upgrade` procedure in `operate-timds-agents`.
   A client manager has read-only access to the Design System.

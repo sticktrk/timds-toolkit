@@ -702,15 +702,20 @@ function checkAgentKey(key) {
 // Keep unrelated fields out of a private request. The host checks eligibility,
 // contact details and the assignment or connected manager the caller saw.
 function checkWebmasterCommand(input) {
+  const action = input?.action;
+  const direct = action === "activate" && Object.hasOwn(input, "lead");
+  const slack = direct && input.channel === "slack";
+  if (action === "activate" && direct === Object.hasOwn(input, "editor")) {
+    throw new Error("For activation, provide exactly one lead or website editor.");
+  }
   const fields = {
-    activate: ["manager", "editor", "channel", "generation"],
+    activate: ["manager", direct ? "lead" : "editor", "channel", "generation", ...(slack ? ["slack"] : [])],
     upgrade: ["manager", "editor", "channel", "inviteId", "managerSeq"],
     invite: ["generation", "email", "timeZone"],
-    reconcile: ["generation", "messageId", "outcome", "ownerCopyRevision"],
+    reconcile: ["generation", "messageId", "outcome", input?.outcome === "sent" ? "messageTs" : "ownerCopyRevision"],
     lead: ["generation", "lead"],
     revoke: ["generation"],
   };
-  const action = input?.action;
   if (typeof action !== "string" || !Object.hasOwn(fields, action)) {
     throw new Error("Choose a webmaster action of activate, upgrade, lead, invite, reconcile or revoke.");
   }
@@ -721,8 +726,19 @@ function checkWebmasterCommand(input) {
   for (const key of fields[action]) {
     if (action === "activate" && key === "generation" && input.generation === undefined) continue;
     // An explicit null disconnects the lead. A missing key is a mistake.
-    if (key === "lead" && input.lead === null) continue;
-    if (key === "ownerCopyRevision") {
+    if (action === "lead" && key === "lead" && input.lead === null) continue;
+    if (key === "slack") {
+      const target = input.slack;
+      if (!target || Object.keys(target).some(name => !["teamId", "channelId"].includes(name))
+        || typeof target.teamId !== "string" || !/^T[A-Z0-9]{2,31}$/.test(target.teamId)
+        || (Object.hasOwn(target, "channelId") && (typeof target.channelId !== "string" || !/^[CG][A-Z0-9]{2,31}$/.test(target.channelId)))) {
+        throw new Error("Provide a Slack teamId. Add channelId only for a dedicated client channel.");
+      }
+    } else if (key === "messageTs") {
+      if (input.messageTs !== undefined && (typeof input.messageTs !== "string" || !/^\d{10}\.\d{6}$/.test(input.messageTs))) {
+        throw new Error('Use the sent Slack message timestamp as a string such as "1733000123.000456".');
+      }
+    } else if (key === "ownerCopyRevision") {
       if (input[key] === undefined) continue;
       if (input.outcome !== "unsent" || !Number.isSafeInteger(input[key]) || input[key] < 0) {
         throw new Error("Use ownerCopyRevision only for unsent mail with a reviewed nonnegative host settings revision.");
@@ -731,12 +747,18 @@ function checkWebmasterCommand(input) {
       if (!Number.isSafeInteger(input.managerSeq) || input.managerSeq < 1) throw new Error("Use the manager's latestSeq as a positive integer for managerSeq.");
     } else if (typeof input[key] !== "string" || !input[key].trim()) throw new Error(`Provide ${key} for webmaster ${action}.`);
   }
-  if (action === "activate" && !["messages", "email"].includes(input.channel)) throw new Error("Choose messages or email.");
+  if (action === "activate" && !slack && !["messages", "email"].includes(input.channel)) {
+    throw new Error("Choose messages, email or, for a direct lead only, slack.");
+  }
+  const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
   if (action === "upgrade") {
     if (input.channel !== "messages") throw new Error("Only a connected Messages manager can upgrade.");
-    if (!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(input.inviteId)) throw new Error("Provide the redeemed invite's UUID as inviteId.");
+    if (!uuid.test(input.inviteId)) throw new Error("Provide the redeemed invite's UUID as inviteId.");
   }
-  if (action === "reconcile" && !["accepted", "unsent"].includes(input.outcome)) throw new Error("Specify accepted or unsent.");
+  if (action === "reconcile") {
+    if (!["accepted", "sent", "unsent"].includes(input.outcome)) throw new Error("Specify accepted for email, sent for Slack, or unsent.");
+    if (!uuid.test(input.messageId)) throw new Error("Use the current delivery's messageId UUID from slack.delivery or mail.delivery.");
+  }
 }
 
 function soleAgent({ agents }) {
@@ -841,10 +863,10 @@ async function systemAgentRequest(command, host, system, agent = {}) {
       "agent-tools": "outside agent servers", "agent-servers": "outside agent servers", "agent-key-remove": "outside agent keys",
       "agent-gateway": "the tool gateway",
       "agent-initiatives": "initiatives", "agent-decisions": "decisions",
-      "agent-webmaster": "website-only webmasters", "agent-webmaster-configure": "website-only webmasters",
+      "agent-webmaster": "client manager assignments", "agent-webmaster-configure": "client manager assignments",
       "agent-tool-list": "listing an outside server's tools", "agent-tool-call": "calling an outside server's tools",
     }[command] ?? (command.startsWith("stream-") ? "the system event stream" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents");
-    const message = missing === "Agent not found" && command === "agent-webmaster-configure" ? "Check both webmaster keys with timds agent list. The host could not find an agent."
+    const message = missing === "Agent not found" && command === "agent-webmaster-configure" ? "Check the assignment's agent keys with timds agent list. The host could not find an agent."
       : missing === "Agent not found" ? `This design system has no agent "${key}"; run timds agent list to see its agents.`
       : missing === "System agents are not enabled on this host" ? "The system agent is not enabled on this host."
       : command === "agent-species" && missing === "Route not found" ? "This host has no agent tree; it may need an update."

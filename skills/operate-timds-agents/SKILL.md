@@ -1,6 +1,6 @@
 ---
 name: operate-timds-agents
-description: Set up, start, check on and direct the agents of a Design System hosted on TimDS, as their owner, with the TimDS CLI. Connect a website-only AI webmaster through Messages or email and check client reviews. Create an agent, set its limit for recruiting teammates, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, assign its species and change the host's shared agent family tree, resume or pause it, inspect wakes, the fleet, inbox, log, snapshot and system stream, estimate model spend by wake, task and temporary worker, track work between agents, recover from failures, review founder and client decisions, answer or withdraw questions, open or withdraw tasks, give or lift standing instructions, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
+description: Set up, start, check on and direct the agents of a Design System hosted on TimDS, as their owner, with the TimDS CLI. Connect a client manager to a company lead or website editor through Messages or email, set up Slack for a direct lead and check client reviews. Create an agent, set its limit for recruiting teammates, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, assign its species and change the host's shared agent family tree, resume or pause it, inspect wakes, the fleet, inbox, log, snapshot and system stream, estimate model spend by wake, task and temporary worker, track work between agents, recover from failures, review founder and client decisions, answer or withdraw questions, open or withdraw tasks, give or lift standing instructions, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
 ---
 
 # Operate a Design System's agents
@@ -15,8 +15,9 @@ For an existing agent, start with `status --json` and the recent log. For
 new work, decide with the owner's request whether success means a review,
 a submission, an accepted publication or a verified live release. An ordinary
 agent can publish and roll back its own system. A client manager has
-read-only access to the system. If status includes `webmaster`, follow
-[the website procedure](#operate-a-website-only-webmaster)
+read-only access to the system. If `webmaster.direct` is true, follow
+[the direct client procedure](#connect-a-client-manager-to-a-company-lead).
+For other `webmaster` assignments, follow [the website procedure](#operate-a-website-only-webmaster)
 instead of the ordinary editing, team, tool and release instructions.
 Before an ordinary agent's first resume, check `agent tools --json` for Executor access
 that may come with the assigned species.
@@ -131,6 +132,70 @@ manager with a species gets its inherited sections in place of the host's
 default client charter. On hosts without tree support, `species` and
 `tree` report that no agent tree is available.
 
+## Connect a client manager to a company lead
+
+On supporting hosts a lead can receive bugs, requests and feedback
+through the existing manager without a hosted site. Confirm the owner
+has publish access. Check the lead key and [stage the client manager](#operate-a-client-manager).
+Read `timds agent webmaster --system-id ID --portal-url URL --json`.
+With `assignment: null` and a fresh paused manager, pass one private JSON
+object to `timds agent webmaster configure --system-id ID --portal-url URL --stdin`.
+
+```json
+{"action":"activate","manager":"client","lead":"lead","channel":"messages"}
+```
+
+Use the actual handles or keys. For email only, use `"channel":"email"`.
+Omit `editor`. In the system's `webmaster` response confirm
+`assignment.enabled`, `assignment.editor: null`, the expected
+`assignment.lead` and `lead.ready`. In `timds agent status --agent KEY --json`
+check the manager's `webmaster.direct: true`. The lead keeps ordinary status.
+Use `assignment.generation` as `generation` on every subsequent action.
+Reread the assignment after a conflict or lost reply before acting.
+For Messages and email use the [channel join steps](#join-through-messages-or-email).
+For Messages verify the relay recognizes direct assignments before inviting.
+
+The manager passes requests privately to the lead. The lead keeps its
+team, tools and schedule, links a task to accepted work and returns
+checked results. Use Decisions for owner approval. Website reviews and
+the separate `lead` action apply only to website pairs. STOP or revocation
+retires the manager alone. [Reconnect or replace the manager](#resolve-a-stall-or-disconnect)
+without deleting the lead or disturbing its work.
+
+### Connect Slack
+
+On a supporting host, check the workspace and audience, a ready lead
+and a default-paused client manager. Use the direct activation above
+with `channel: "slack"`. Keep the actual IDs private. The `slack` field
+accepts routing IDs only.
+
+- For app mentions, supply `"slack":{"teamId":"TEXAMPLE"}`. Omit
+  `channelId`. Only explicit @mentions the app receives in that workspace
+  reach the manager. Require a mention on every message, including
+  follow-ups. Each reply goes to the originating thread.
+- For a dedicated client channel, supply
+  `"slack":{"teamId":"TEXAMPLE","channelId":"CEXAMPLE"}`.
+  Human text in the channel and its threads counts as client input
+  without a mention.
+
+Everyone on an assignment shares its client history. Use distinct
+dedicated channels for separate clients in one workspace. A mention
+assignment must be the only Slack assignment in its workspace.
+Activation starts the manager. Skip invitations, codes and manual resume.
+Read the assignment and check `assignment.channel`, `slack.teamId` and
+`slack.channelId` (null for mentions). The host handles input and receipts.
+If `slack.delivery.state` is `uncertain`, verify the exact message in Slack.
+Use `action: "reconcile"` with the current `generation`, the attempt's
+`slack.delivery.messageId` UUID as `messageId` and `outcome: "sent"` or
+`"unsent"` only with proof. Leave an ambiguous delivery unresolved.
+For a sent client question include its exact Slack message timestamp in
+`messageTs`, for example `"1733000123.000456"`. Keep it as a string so
+the host can match later answers in that thread. It is optional for other
+sent Slack messages. Omit it for email and unsent messages. Never
+combine it with `ownerCopyRevision`.
+Any participant can end the assignment for everyone with `STOP` alone in
+the dedicated channel or an @mention of the app with `STOP` in mention mode.
+
 ## Operate a website-only webmaster
 
 The client talks only to the manager. The editor handles page updates.
@@ -187,6 +252,8 @@ Omit `generation`. Keep the manager's history, relay and opt-outs. Pin the
 first generation for this same manager and skip the join. Send no new
 invitation, introduction, resume or unsolicited contact card.
 
+### Join through Messages or email
+
 **New Messages connection.** Verify the receiving relay and expected sender. Create the
 manager's private invite with the client's IANA time zone via
 `POST /api/timds/design-systems/:id/agents/:key/invite`. Opening the
@@ -198,7 +265,7 @@ leave the invite unused. Match the source,
 system, immutable agent ID, key and generation to status. Require client
 role, enabled manager assignment and Messages channel. Pin the sender
 and current generation. Only for a requested join with `redeemedAt`
-null and a ready editor, use the same body with
+null and a ready editor or direct lead, use the same body with
 `POST /api/timds/client-invites/redemption`. After a lost response use
 lookup with the original UUID. A spent invite requires that UUID.
 Never spend an unused invite while reconciling STOP.
@@ -217,7 +284,8 @@ For a named card, the authenticated relay adds `"named": true` to
 for automatic assignment. To reserve a preferred name, include it on
 the first named request. The name is unique and permanent for that
 manager. Prefix the saved contact label with TimDS, as in `TimDS Avery Lane`.
-Keep the returned name and email unchanged. Use the named response’s
+Keep the returned name and email unchanged. With `webmaster.direct: true`,
+use `AI contact` and omit the organization. For a website pair use the named response’s
 `website` field, the client’s validated public hostname, as the card’s
 organization. Use the title `AI webmaster for <website>`. If `website` is
 absent or null, omit the organization and use `AI webmaster` as the title.
@@ -232,7 +300,7 @@ cancellation or client opt-out. Address replies to the validated sender.
 The host copies the configured owner. Keep Messages and other senders’
 correspondence private. Emailing `STOP` or `UNSUBSCRIBE` alone on the
 first line to the named inbox stops replies and one-way updates to that
-sender for this assignment. Texting `STOP` in Messages retires the pair.
+sender for this assignment. Texting `STOP` in Messages ends the assignment.
 
 **Private email alongside Messages.** A named inbox cannot verify a
 client mailbox. For a requested pairing, an administrator calls
@@ -320,7 +388,7 @@ Without a listed webmaster the lead can make its own authorized changes.
   holds, pending questions and delivery receipts. Respect owner pauses.
   A client message cannot clear a hold. For failed or uncertain mail,
   reconcile only with provider evidence using `action: "reconcile"`,
-  `generation`, `mail.delivery.messageId` as `messageId` and `outcome`
+  `generation`, the `mail.delivery.messageId` UUID as `messageId` and `outcome`
   of `accepted` or `unsent`. Leave unknown outcomes on hold.
   If a changed Cc blocks proven `unsent` mail, review
   `settings.agentMailOwnerEmail` and the top-level `revision` in
@@ -335,17 +403,22 @@ Without a listed webmaster the lead can make its own authorized changes.
   even while paused. Retry with the same event ID. For an email-only
   assignment the client can reply `STOP` or `UNSUBSCRIBE` alone on the
   first line. The owner can revoke with `action: "revoke"` and
-  `generation`. These stop the pair, withdraw decisions, expire outgoing
-  questions and drop pending work. They cannot recall messages or undo
-  completed writes. Revocation retains the private review record. Redacting a log entry leaves it intact.
-- Wait for `assignment.retiredAt`. The editor stays restricted. After opt-out
-  the same client can rejoin the idle pair on the same channel with a fresh
-  activation using the previous generation and a new invitation. Require the
-  same mailbox or pinned sender. Messages requires a recorded STOP for
-  that generation. Preserve any earlier manual pause until the owner resumes.
-  A new client, lost sender identity, channel change or administrative
-  revocation of a Messages manager needs a new pair.
-  Deleting both old agents erases their logs and requires explicit approval.
+  `generation`. These stop the manager and any dedicated editor, withdraw
+  their decisions, expire outgoing questions and drop pending work.
+  They cannot recall messages or undo completed writes. Revocation and
+  log redaction retain private review records. The editor stays restricted.
+- Wait for `assignment.retiredAt`. Reconnect the same client with the same
+  idle manager and its original lead or editor. Use the same channel
+  and previous generation. For Slack,
+  recheck the audience and keep the workspace, mode and channel ID unchanged.
+  For Messages or email, use a new invitation with the same pinned sender
+  or mailbox. Messages requires a recorded STOP for that generation.
+  Preserve any manual pause until the owner resumes the manager.
+- A new client, lost sender identity, channel change or administrative
+  revocation of a Messages manager needs a fresh manager. Replace only the
+  manager on a direct assignment. **Preserve the lead.** For a website pair
+  replace both the manager and dedicated editor. Deletion erases their logs
+  and requires explicit approval. Use fresh keys and the previous generation.
 
 See the [webmaster guide](https://github.com/sticktrk/timds-toolkit/blob/master/docs/timds-cloud.md#website-only-webmaster)
 for the exact invite, redemption and review rules.
@@ -356,13 +429,15 @@ Use `timds agent list --json` to find the entry with `role: "client"`.
 Its key may differ from its role. On supporting hosts, `--agent` also
 accepts the permanent `handle` returned by the list. Keep existing relay
 keys unchanged. On the owner's request, stage one for a
+[direct lead assignment](#connect-a-client-manager-to-a-company-lead) or
 [website pair](#operate-a-website-only-webmaster) on a system that already
 has an agent with `timds agent create --role client --name NAME`.
 If the default key `client` is taken or was deleted, supply another key
 after `create`. A system can have one active client manager. Always specify
 `--agent KEY` for it. Before a new manager's first connection, confirm the role and
-`pausedBy: "default"` in `status --json`. Assign the pair before inviting.
-Leave the manager paused until the client joins. Existing standalone
+`pausedBy: "default"` in `status --json`. For Messages and email assign
+the pair before inviting and leave the manager paused until the client
+joins. [Slack](#connect-slack) starts it on activation. Existing standalone
 connections continue, but new standalone invites are disabled.
 
 A legacy standalone manager reads the system and talks to its
@@ -377,7 +452,9 @@ above). Read the host default with
 - Check `openAsks[].to` in `status --json`. At most one outgoing client
   question can be open. Use its `seq` for relay replies.
   The question counts in `list` and `inbox` cover owner questions only.
-- For an authorized external relay, forward only an open client ask, a
+- Only the host records Slack and email events and receipts. Use the
+  following relay steps only for an authorized Messages connection.
+- For a Messages relay, forward only an open client ask, a
   `tell` or a `reply` whose `refs.noteSeq` names a client note. Skip prior
   deliveries. Recheck the message and any referenced note for redaction
   just before sending. Redaction leaves `latestSeq` unchanged.
@@ -449,6 +526,10 @@ available alternatives in `channels` and `recent` update receipts.
 
 - Use `reply`, `ask`, `expire` or `send` without a channel in the primary
   conversation. Use `send` with a `body` for an ordinary update.
+- On Slack, `reply` returns to the target note's thread. For `ask` and
+  `send` use the `noteSeq` of an unredacted Slack client note or answer
+  visible to this wake in the current generation. Mentions require it.
+  In a dedicated channel, omit it only to start a top-level message.
 - With decisions enabled, `open` records a private choice without sending.
   `ask` opens a choice and stages a message unless you give it an existing
   `decisionId`. Reuse that ID for follow-ups. `expire` ends only the attempt.
@@ -1105,10 +1186,11 @@ When `hasMore`, continue from the last returned event's `seq`.
   another trigger. The agent replaces the whole list. A stream wake waits
   at least 20 seconds from the first pending notice and five minutes from
   the preceding wake start.
-- Each webmaster agent receives private messages and results from its
-  partner and any connected lead. The pair's posts and all task results
-  on these private connections request a wake. A lead can leave a message
-  for later. Keep client feedback out of shared events and publication notes.
+- A direct manager receives stream messages and task results only from
+  its lead. A website pair receives them from each other and any connected
+  lead. Manager and editor posts and all task results on these private
+  connections request a wake. A lead can leave a message for later.
+  Keep client feedback out of shared events and publication notes.
 - Other agents see submission, publication, rollback and site outcomes. A matching
   rule such as `wake host.publication.*` wakes a watcher for another
   principal's work. The initiating agent's own outcome never wakes it.
@@ -1118,7 +1200,7 @@ When `hasMore`, continue from the last returned event's `seq`.
   up to six wakes in any 24 hours solely in response to peer messages
   or requested results. On supporting hosts,
   an active [daily model budget](#set-a-daily-model-budget) replaces that
-  limit for every recipient, including both webmaster agents. The usual
+  limit for every recipient, including managers and editors. The usual
   spacing, pauses, holds and retry delays still apply.
   Other agents can collect these messages too,
   except a client manager's or paired editor's messages and task results.
