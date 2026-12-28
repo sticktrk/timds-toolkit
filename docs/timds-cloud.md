@@ -521,8 +521,10 @@ the question and answer remain visible.
 An application using an authorized administrator's login can also approve
 through `appendAgentEvent(systemId, key, event)`. Send a fresh `eventId`,
 `kind: "answer"`, a nonempty `body`, the private sequence as `refs.askSeq`
-and `outcome: "approved"`. Omit `voice`. Client reports and coordinator
-answers cannot approve. Use a nonblank host URL, system ID and agent key.
+and `outcome: "approved"`. Answers marked with a client or coordinator
+`voice` cannot approve. Protect the administrator's write session. A
+coordinator using it can approve by omitting `voice`. Use a nonblank
+host URL, system ID and agent key.
 
 With `runHostedCommand("agent-append", …)`, set `agent.key` explicitly,
 including when a TypeScript union allows either a reply or an approval.
@@ -779,8 +781,9 @@ another approval. **Management can incur real charges.**
 
 On hosts with [Facebook Decisions](https://github.com/sticktrk/timds-host/pull/377),
 separate creation access lets an agent use `create_paused_image_ad` and
-`get_image_ad` to prepare and inspect an image ad. Management permits
-pauses and budget cuts. An administrator can also set `maxDailyBudget`
+`get_image_ad` to prepare and inspect an image ad. Set and verify an
+account spending limit at Facebook before granting management access.
+Management permits pauses and budget cuts. An administrator can also set `maxDailyBudget`
 on the management grant, for example `"12.50"` in account currency.
 Increases up to that resulting daily budget per campaign can take effect
 immediately. Without an allowance, every increase requires approval.
@@ -791,8 +794,10 @@ agent calls `set_ad_status`, `set_campaign_status` or `set_daily_budget`
 without `decisionSeq`. This can perform an allowed change immediately.
 When the result contains `decisionRequired: true`, have the agent ask the
 returned question verbatim. Check the target, affected ads and budget in
-Ads Manager before choosing **Approve** in Studio. The same agent can then
-repeat that change once on the same grant with the private `seq` as
+Ads Manager. The activation question shows the requesting grant's daily
+allowance per campaign or says every increase needs approval. Review it
+before choosing **Approve** in Studio. The same agent can then repeat
+that change once on the same grant with the private `seq` as
 `decisionSeq`. A status or budget write on the campaign invalidates pending
 approvals across agents. Check provider state after a lost response.
 
@@ -869,11 +874,16 @@ on disconnect). The typed client exposes the same receipt through
 For a [reviewed repository release](https://github.com/sticktrk/timds-host/pull/379),
 the authorized lead previews `release` with `area: "repository"` and
 `decisionSeq: 0`, then asks the exact returned [founder question](#decisions).
-Before approving, compare the repository, PR, main revision, reviewed head,
-request ID, review verdict and number of passed offline scripts with the
-private review. The migration count covers changed SQL files under
-`migration/` or `migrations/`. Check other schema changes and recovery
-steps separately. Approval alone queues nothing. Only the lead can submit
+Check the repository, PR and request ID. Open **Review on GitHub** and
+match the main revision and reviewed head to the linked private PR comment.
+Read the changes, independent verdict and remaining risks. The editor
+chose the one passing offline script. Inspect the script to decide
+whether it covers the change. Compare the migration count with the SQL
+paths under `migration/` or `migrations/` in the review. Check the diff
+for other schema changes and confirm recovery steps.
+
+An older receipt without the review link requires a fresh revision,
+review and decision. Approval alone queues nothing. Only the lead can submit
 the unchanged request on a later wake with the private `seq` as
 `decisionSeq`. A different revision or request ID needs fresh approval.
 

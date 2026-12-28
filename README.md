@@ -1701,7 +1701,9 @@ in `timds agent tool list SERVER --agent KEY` to see the allowed tools.
 Ad grants default to read-only. Google Ads management can incur charges
 without further approval. On supporting hosts, [Facebook management](docs/timds-cloud.md#studio-connections)
 requires explicit approval for activation and for budget increases above
-the daily allowance. Without an allowance, every increase requires approval.
+the grant's daily allowance per campaign. Without an allowance, every
+increase requires approval. Set an account spending limit at Facebook
+before granting management access.
 
 Manage an ordinary agent's other outside servers with `timds agent tools`,
 `servers` and `key set|remove`.

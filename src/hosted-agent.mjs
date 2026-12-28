@@ -292,10 +292,11 @@ ${AGENT_USAGE}
   Studio as SERVER in tool list SERVER and tool call SERVER TOOL.
   Ad grants default to read-only. Google Ads management can incur charges
   without further approval. On supporting hosts, Facebook activation and
-  budget increases above the grant's daily allowance require approval.
-  Without an allowance, every increase requires approval. Increases within
-  the allowance can take effect immediately. Paused image ad creation
-  requires a separate grant option.
+  budget increases above the grant's per-campaign daily allowance require
+  approval. Without an allowance, every increase requires approval.
+  Increases within it can take effect immediately. Set an account spending
+  limit at Facebook before granting management access. Paused image ad
+  creation requires a separate grant option.
 
   company connect installs a direct server named company with just call,
   or rotates its key at the same public HTTPS URL. Use the hidden prompt
