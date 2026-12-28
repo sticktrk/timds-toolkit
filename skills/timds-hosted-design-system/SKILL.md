@@ -437,8 +437,13 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   Retry an `incomplete` page. Follow `nextCursor` with `--cursor` until null.
   Use the item's `agent.key` and top-level `seq` for owner actions. Use
   `answer ASK_SEQ TEXT` without `--as` to record a founder decision or
-  report a client answer learned elsewhere. `withdraw-decision ASK_SEQ`
-  withdraws the decision. `withdraw TASK_SEQ` ends only the task.
+  report a client answer learned elsewhere. A CLI answer never approves.
+  For explicit approval, ask the administrator to review the open founder
+  question in Studio Decisions and choose **Approve**. Verify
+  `outcome: "approved"` on the decision after removing the open filter.
+  The answer records the same value in `data.outcome`.
+  Use `withdraw-decision ASK_SEQ` to withdraw a decision, the only option
+  for a redacted open question. `withdraw TASK_SEQ` ends only the task.
   Leave `ask.seq` and `--as client` to authorized Messages relays.
   The host records Slack and email events and receipts.
 - The client manager decides when and how to contact the client,
@@ -516,9 +521,17 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   access separately for each agent and service. On supporting hosts
   these grants are the only way client managers and website editors
   can use outside services. Website permissions stay unchanged.
-  Ad grants default to read-only. Management can pause or activate
-  campaigns and ads and change daily budgets. These changes can incur
-  charges without further approval.
+  Ad grants default to read-only. Google Ads management can activate
+  campaigns and ads and raise budgets without another approval.
+- On hosts with Facebook Decisions, management alone permits pauses,
+  budget cuts and increases within the daily allowance. Activation and
+  increases above it require founder approval, as does every increase
+  without an allowance. Separate creation access allows paused image ads.
+  The agent's first call omits `decisionSeq` and can spend money immediately.
+  If it returns `decisionRequired`, have the agent ask the exact returned
+  question. After approval it can repeat the change once with the private
+  `seq` as `decisionSeq`. A status or budget write on the same campaign
+  invalidates pending approvals.
 - As the owner, open the service in Studio Connections. Use the server
   name under **Agent access** as `SERVER` in
   `timds agent tool list SERVER --agent KEY` to check the allowed tools.
@@ -531,6 +544,11 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   can change outside systems even while paused. For an ordinary agent's
   `company` connection alongside the shared `tools` gateway, follow
   “Connect company tools” in `operate-timds-agents`.
+- For a reviewed repository release, the authorized lead previews with
+  `decisionSeq: 0` and asks the exact founder question. Check the PR,
+  revisions, request ID, verdict, passed checks and migration count before
+  approval. Only the lead can submit the unchanged request on a later
+  wake with the private `seq` as `decisionSeq`. Approval alone queues nothing.
 - Use `timds agent inbox`, `fleet`, `settings` or `tree` with
   `--portal-url "__HOST_ORIGIN__"` alone for host-wide reads. A settings
   change affects other agents and can affect designer Requests; a tree

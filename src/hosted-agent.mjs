@@ -105,10 +105,12 @@ ${AGENT_USAGE}
   with --cursor and the same filters until null, even for empty pages.
   A reply alone leaves the decision open until the manager cites an answer.
   Use answer with the private item's seq and no --as to answer a founder
-  question or report a client's answer received elsewhere. Use that same
-  seq with withdraw-decision to end it without an answer. This also closes
-  the linked outgoing question and needs --yes off a terminal. Use
-  withdraw with a task number to end only the task.
+  question or report a client's answer received elsewhere. Even the text
+  "Approved." is only an answer. To approve a founder decision, choose
+  Approve in Studio Decisions. Check for outcome "approved" on the item.
+  Use the private seq with withdraw-decision to end it without an answer.
+  This also closes the linked outgoing question and needs --yes off a
+  terminal. Use withdraw with a task number to end only the task.
 
   initiatives reads the selected system's private history as JSON
   (items, total, offset). Each idea has an ID, revision, creation time
@@ -286,8 +288,12 @@ ${AGENT_USAGE}
   includes client managers and website editors, whose only outside access
   is through these grants. Use the MCP server name under Agent access in
   Studio as SERVER in tool list SERVER and tool call SERVER TOOL.
-  Ad grants default to read-only. Management can incur charges without
-  further approval.
+  Ad grants default to read-only. Google Ads management can incur charges
+  without further approval. On supporting hosts, Facebook activation and
+  budget increases above the grant's daily allowance require approval.
+  Without an allowance, every increase requires approval. Increases within
+  the allowance can take effect immediately. Paused image ad creation
+  requires a separate grant option.
 
   company connect installs a direct server named company with just call,
   or rotates its key at the same public HTTPS URL. Use the hidden prompt

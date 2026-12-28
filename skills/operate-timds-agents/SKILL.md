@@ -493,6 +493,13 @@ Retry an `incomplete` page. Follow every non-null `nextCursor` with
 - With the owner's words, `timds agent answer ASK_SEQ TEXT` records a
   founder choice or reports a client answer learned elsewhere. Omit
   `--as`. Never substitute an owner report for formal client approval.
+- For explicit approval, ask the administrator to review the exact open
+  founder question in Studio Decisions and choose **Approve**. A CLI
+  answer, even `Approved.`, closes the question without approving it.
+  Recheck by `--id UUID` without the open filter. Look for
+  `outcome: "approved"` on the decision and the same value in the answer's
+  `data.outcome`. A decided status alone says nothing about approval.
+  A redacted open question can only be withdrawn.
 - Use `timds agent withdraw-decision ASK_SEQ` only for a specific withdrawal
   the owner requests. It takes no reason or voice. Answering or withdrawing
   closes any pending contact attempt. Recheck after a 409.
@@ -530,6 +537,8 @@ available alternatives in `channels` and `recent` update receipts.
   `send` use the `noteSeq` of an unredacted Slack client note or answer
   visible to this wake in the current generation. Mentions require it.
   In a dedicated channel, omit it only to start a top-level message.
+  If redaction removes the thread before delivery starts, the unsent
+  question expires. Reuse the private decision for a follow-up.
 - With decisions enabled, `open` records a private choice without sending.
   `ask` opens a choice and stages a message unless you give it an existing
   `decisionId`. Reuse that ID for follow-ups. `expire` ends only the attempt.
@@ -690,10 +699,21 @@ the gateway. Their website roles and review rules stay in effect.
 - Match the service, account or property, agent and access level to the
   owner's instructions. Use Studio Connections for grants and revocation.
   Keep provider credentials out of chat and agent keys.
-- Ad grants default to read-only for reports and ad listings. **Management**
-  can activate or pause campaigns and ads and change daily campaign budgets.
-  It can incur real charges without further approval. Use it only when
-  the owner requests that access.
+- Ad grants default to read-only for reports and ad listings. Enable
+  **Management** only on request. Google Ads management can activate ads
+  and campaigns and raise budgets without another approval. Facebook
+  offers separate access to create paused image ads.
+- On hosts with Facebook Decisions, management alone permits pauses,
+  budget cuts and increases within the daily allowance. Activation and
+  increases above it require [founder approval](#review-decisions).
+  Without an allowance, every increase requires approval.
+- The agent's first call omits `decisionSeq` and can spend money immediately.
+  If it returns `decisionRequired`, have the agent ask the returned question
+  verbatim. Check the target, affected ads and budget in Ads Manager.
+  After approval the same agent can repeat that change once with the
+  private `seq` as `decisionSeq`.
+  A status or budget write on that campaign invalidates pending approvals
+  across agents.
 - Keep the same host, system and agent. In Studio Connections, open the
   service and copy the **MCP server** name under **Agent access**. Use it as
   `SERVER` in `timds agent tool list SERVER --agent KEY --json` to check
@@ -737,6 +757,16 @@ needs a custom domain outside the host's reserved names. Run
 5. For authorized removal, revoke the grant at the issuer and run
    `timds agent company disconnect --url URL --agent KEY --json` with the
    exact saved address. Confirm `configured: false` and recheck `agent tools`.
+
+For a reviewed repository release, the authorized lead previews with
+`decisionSeq: 0` and asks the returned founder question verbatim. Before
+[approval](#review-decisions), compare the repository, PR, main revision,
+reviewed head, request ID, Codex verdict and counts of passed offline
+scripts and changed SQL migration files with the private review.
+Check other schema changes and recovery steps separately. Approval alone
+queues nothing. On a later wake the lead can submit the same request with
+the private `seq` as `decisionSeq`. A changed revision or request ID needs
+fresh approval.
 
 ## Use the tool gateway
 
@@ -1004,8 +1034,9 @@ timds agent task 'Review the latest submission and report missing alt text.' --a
    `resume`. A task arriving while a wake runs can trigger another wake.
 2. Read `timds agent status --json` with the same selectors. Look for that
    sequence in `openTasks`. Check `openAsks` for owner questions and
-   `timds agent decisions --status open` for client choices. For owner ask 12,
-   use `timds agent answer 12 --file answer.md` with the owner's response.
+   `timds agent decisions --status open` for client choices. For a written
+   response to ask 12, use `timds agent answer 12 --file answer.md`. For
+   [explicit approval](#review-decisions), direct the owner to Studio.
 3. Follow `timds agent log --one-page --after SEQ --json` from the last
    processed row. While `hasMore`, repeat with the last processed `seq`.
    Save it per host, source and agent. Jumping to `latestSeq` can skip

@@ -2505,7 +2505,8 @@ ${STREAM_USAGE}
   use Slack without an invitation. The Messages relay needs --agent KEY
   for client notes, answers, receipts and opt-out. agent decisions lists
   private questions for founders and clients. Use answer or withdraw-decision
-  with the private question's sequence number. agent initiatives reads
+  with the private question's sequence number. For explicit approval,
+  choose Approve in Studio Decisions. agent initiatives reads
   the system's private history as JSON. agent webmaster reads the
   client manager assignment. agent webmaster configure takes one private
   JSON action via --file or --stdin. The host allows these commands to

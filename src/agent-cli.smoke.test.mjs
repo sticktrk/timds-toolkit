@@ -450,6 +450,83 @@ test("agent initiatives reads only the selected system's page", async t => {
   ]);
 });
 
+test("explicit approval is separate from answer text and requires a matching receipt", async t => {
+  const approval = { eventId: randomUUID(), kind: "answer", refs: { askSeq: 3 }, body: "Proceed.", outcome: "approved" };
+  const receipt = event(5, "owner", "answer", approval.body, { id: approval.eventId, refs: approval.refs, data: { outcome: "approved" } });
+  const decision = { id: timeline[2].id, seq: 3, sourceId, systemId, systemName: "Core", agent: main, to: "founder",
+    question: timeline[2].body, answer: approval.body, status: "decided", outcome: "approved", createdAt: timeline[2].at, updatedAt: receipt.at };
+  const { portal, directory, run, requests } = await fixture(t, { outside: entry => {
+    if (entry.path === `${base}/decisions`) return { items: [decision], nextCursor: null };
+    if (entry.path === `${base}/agents/main/events` && entry.body?.outcome) return { sourceId, event: receipt };
+  } });
+  const options = { portalUrl: portal, systemId, root: directory, token: "synthetic-api-token" };
+  const append = (event, key) => runHostedCommand("agent-append", { ...options, agent: { key, event } });
+  await assert.rejects(append(approval), /agent\.key/);
+  await assert.rejects(append({ ...approval, eventId: "" }, main.key), /UUID/);
+  for (const voice of ["coordinator", "client"]) {
+    await assert.rejects(append({ ...approval, voice }, main.key), /direct answer/);
+  }
+  assert.equal(requests.length, 0);
+  await run(["answer", "7", "Approved.", "--agent", main.key]);
+  assert.equal(requests.at(-1).body.body, "Approved.");
+  assert.equal(requests.at(-1).body.outcome, undefined);
+  assert.deepEqual((await append(approval, main.key)).event, receipt);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, ...approval });
+  const page = await run(["decisions", "--id", decision.id, "--json"]);
+  assert.deepEqual(JSON.parse(page.stdout).items, [decision]);
+  await assert.rejects(append({ ...approval, eventId: randomUUID() }, main.key), /did not confirm approval/);
+  receipt.refs = { askSeq: 7 };
+  await assert.rejects(append(approval, main.key), /did not confirm approval/);
+  receipt.refs = approval.refs;
+  receipt.data = null;
+  await assert.rejects(append(approval, main.key), /did not confirm approval/);
+});
+
+test("approval writes reject blank selectors and keep omitted workspace defaults", async t => {
+  const approval = { eventId: randomUUID(), kind: "answer", body: "Proceed.", refs: { askSeq: 3 }, outcome: "approved" };
+  const { portal, directory, requests } = await fixture(t, { outside: entry => {
+    if (entry.path === `${base}/agents/main/events`) return { sourceId, event: event(5, "owner", "answer", approval.body,
+      { id: approval.eventId, refs: approval.refs, data: { outcome: "approved" } }) };
+  } });
+  await writeFile(path.join(directory, "timds.json"), JSON.stringify({ systemId, provider: { kind: "hosted", url: portal } }));
+  const token = "synthetic-api-token";
+  const options = { portalUrl: portal, root: directory, token, agent: { key: main.key, event: approval } };
+  const fetchImpl = () => assert.fail("A blank target must not make a request");
+  for (const blank of [{ systemId: "" }, { systemId: " " }, { portalUrl: "" }, { root: "" }, { credentialsPath: " " }]) {
+    await assert.rejects(runHostedCommand("agent-append", { ...options, fetchImpl, ...blank }), /cannot be blank/);
+  }
+  for (const [url, id] of [["", systemId], [portal, " "]]) {
+    const host = createHostProvider({ url, token, fetchImpl });
+    await assert.rejects(host.appendAgentEvent(id, main.key, approval), /cannot be blank/);
+  }
+  await runHostedCommand("agent-append", options);
+  assert.deepEqual(requests.map(row => row.path), [`${base}/agents/main/events`]);
+});
+
+test("agent selection and receipt checks use the submitted answer even if the caller edits it", async t => {
+  const { portal, directory, requests } = await fixture(t, { outside: ({ body }) => {
+    if (body?.outcome) return { sourceId, event: event(5, "owner", body.kind, body.body,
+      { id: body.eventId, refs: body.refs, data: { outcome: body.outcome } }) };
+  } });
+  const token = "synthetic-api-token";
+  const answer = { eventId: randomUUID(), kind: "answer", body: "Wait.", refs: { askSeq: 3 } };
+  const draft = structuredClone(answer);
+  const write = runHostedCommand("agent-append", { portalUrl: portal, systemId, root: directory, token,
+    agent: { event: draft, onAgentSelected() { draft.outcome = "approved"; draft.refs.askSeq = 7; } } });
+  draft.body = "Proceed.";
+  await write;
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, ...answer });
+
+  const host = createHostProvider({ url: portal, token });
+  draft.eventId = randomUUID();
+  const pending = host.appendAgentEvent(systemId, main.key, draft);
+  draft.eventId = randomUUID();
+  draft.refs.askSeq = 9;
+  const receipt = await pending;
+  assert.equal(receipt.event.id, requests.at(-1).body.eventId);
+  assert.equal(receipt.event.refs.askSeq, 7);
+});
+
 test("an owner pages through decisions and uses the private sequence for reports and withdrawals", async t => {
   const manager = { id: randomUUID(), key: "client", name: "Client manager" };
   const cursor = `${manager.id}.0`;

@@ -505,8 +505,35 @@ An invalid link leaves the question and any other valid link intact.
 
 Both actions close any outstanding contact attempt. Use the same
 `--event-id UUID` for an identical retry. A second resolution returns 409.
-Recheck the decision before acting. An answer grants no new permission
-to spend, publish or contact anyone.
+Recheck the decision before acting. A redacted question or answer reads
+as null. A redacted open question can only be withdrawn.
+
+On hosts with [Studio Decisions](https://github.com/sticktrk/timds-host/pull/376),
+review the exact open founder question and choose **Approve** once with
+your current administrator login. **Write answer** and `timds agent answer`
+record ordinary replies even when you type `Approved.` as the answer.
+**Dismiss** asks for
+confirmation before withdrawing the question. Check the decision again
+with `--id UUID` and no status filter. `status: "decided"` includes refusals.
+Only explicit approval shows `outcome: "approved"`, and only while both
+the question and answer remain visible.
+
+An application using an authorized administrator's login can also approve
+through `appendAgentEvent(systemId, key, event)`. Send a fresh `eventId`,
+`kind: "answer"`, a nonempty `body`, the private sequence as `refs.askSeq`
+and `outcome: "approved"`. Omit `voice`. Client reports and coordinator
+answers cannot approve. Use a nonblank host URL, system ID and agent key.
+
+With `runHostedCommand("agent-append", …)`, set `agent.key` explicitly,
+including when a TypeScript union allows either a reply or an approval.
+Omit `portalUrl`, `systemId`, `root` or `credentialsPath` to use their
+defaults. A blank value stops an approval before any request.
+The command copies the event and its references before selecting the agent.
+Changes made in `onAgentSelected` cannot change the submitted answer.
+
+The toolkit checks the event ID, question sequence and `data.outcome` on
+the answer receipt against the submitted approval. If confirmation fails,
+read the decision before retrying. Reuse the same event ID and outcome for a retry.
 
 A client decision's optional `ask` describes the latest outgoing message.
 Only an [authorized relay](#client-managers) uses `ask.seq` for a reply with
@@ -746,10 +773,28 @@ This works for every eligible role. The general settings command
 `timds agent tools --agent KEY --json` is for ordinary agents only.
 For client managers and website editors, it returns 403 even with a grant.
 
-Ad grants default to **Read only** for reports and ad listings.
-**Management** also allows changes to daily budgets and lets the agent
-pause or activate campaigns and ads. **These changes can spend real money
-without further approval.**
+Ad grants default to **Read only** for reports and ad listings. Google Ads
+**Management** permits activation, pauses and budget changes without
+another approval. **Management can incur real charges.**
+
+On hosts with [Facebook Decisions](https://github.com/sticktrk/timds-host/pull/377),
+separate creation access lets an agent use `create_paused_image_ad` and
+`get_image_ad` to prepare and inspect an image ad. Management permits
+pauses and budget cuts. An administrator can also set `maxDailyBudget`
+on the management grant, for example `"12.50"` in account currency.
+Increases up to that resulting daily budget per campaign can take effect
+immediately. Without an allowance, every increase requires approval.
+
+Activation or resumption and increases above the allowance each require
+their own [founder decision](#decisions). For an authorized change, the
+agent calls `set_ad_status`, `set_campaign_status` or `set_daily_budget`
+without `decisionSeq`. This can perform an allowed change immediately.
+When the result contains `decisionRequired: true`, have the agent ask the
+returned question verbatim. Check the target, affected ads and budget in
+Ads Manager before choosing **Approve** in Studio. The same agent can then
+repeat that change once on the same grant with the private `seq` as
+`decisionSeq`. A status or budget write on the campaign invalidates pending
+approvals across agents. Check provider state after a lost response.
 
 Revoke access in Studio Connections. Replacing or disconnecting a service
 clears its grants for that Design System.
@@ -820,6 +865,17 @@ returns only the API version and `configured` (`true` on connect, `false`
 on disconnect). The typed client exposes the same receipt through
 `changeAgentCompany(systemId, key, { url, value })` or
 `changeAgentCompany(systemId, key, { url, remove: true })`.
+
+For a [reviewed repository release](https://github.com/sticktrk/timds-host/pull/379),
+the authorized lead previews `release` with `area: "repository"` and
+`decisionSeq: 0`, then asks the exact returned [founder question](#decisions).
+Before approving, compare the repository, PR, main revision, reviewed head,
+request ID, review verdict and number of passed offline scripts with the
+private review. The migration count covers changed SQL files under
+`migration/` or `migrations/`. Check other schema changes and recovery
+steps separately. Approval alone queues nothing. Only the lead can submit
+the unchanged request on a later wake with the private `seq` as
+`decisionSeq`. A different revision or request ID needs fresh approval.
 
 ### Command reference
 
@@ -1063,6 +1119,8 @@ for `POST /api/timds/sources/{sourceId}/communicate`.
   or answer from the current assignment generation visible to this wake.
   This keeps the message in that thread. Mentions require `noteSeq`.
   In a dedicated channel, omit it only to start a top-level message.
+  Keep Slack plain text within 40,000 characters after escaping
+  `&`, `<` and `>`.
 - On hosts with [decisions](#decisions), `ask` opens a client decision
   unless you provide an existing `decisionId`. Reuse it for follow-ups.
   To record a choice without contacting anyone, use `open` with a `body`
@@ -1173,6 +1231,8 @@ sent question's channel and thread counts as an answer. The underlying
 [threaded updates](#client-updates), inspect `data.slack` with
 `timds agent log --agent client --system-id example/core --json`.
 Match the generation and use the client event's `seq` for `noteSeq`.
+If redaction removes the thread before delivery starts, the unsent
+question expires. Reuse the private decision for a follow-up.
 Keep channel IDs and thread timestamps private.
 
 `slack.delivery` is null or reports a `messageSeq`, a `messageId` UUID
@@ -1737,9 +1797,9 @@ selects the system’s only ordinary agent, it also prints that agent’s key. W
 `--json` these lines go to standard error and the host’s answer goes to standard output.
 After a lost response, repeat the write against the same host, system and
 agent key with the same event ID and content. Each agent keeps its own
-event IDs. Changing the kind, voice, delivery, references or unredacted
-body for an existing ID returns HTTP 409. After redaction, a matching retry
-returns the redacted event. `charter` without a file or standard input
+event IDs. Changing the kind, voice, delivery, approval outcome, references
+or unredacted body for an existing ID returns HTTP 409. After redaction,
+a matching retry returns the redacted event. `charter` without a file or standard input
 prints the agent's own charter. For a legacy standalone manager without a
 species or an override, it prints the default client charter. When the agent has a
 species, a line on standard error describes the inherited sections, and
@@ -2584,7 +2644,7 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/design-systems/:id/agents/:key/snapshot` | Latest snapshot sequence, timestamps and file contents |
 | GET | `/api/timds/design-systems/:id/agents/:key/events?after=&limit=` | Agent log page `{events,latestSeq,hasMore}`, ascending |
 | GET | `/api/timds/design-systems/:id/agents/:key/spend?after=&limit=&since=` | [Estimated model spend](#estimated-model-spend) for ended wakes, `{wakes,latestSeq,hasMore}` via REST |
-| POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?,voice?,delivery?}` for an owner kind. Use `answer` or `expired` with `refs.askSeq` for a [decision](#decisions). [`team_limit`](#delegating-teammate-creation) takes a decimal string. [`team_management`](#delegating-team-management) takes `"on"` or `"off"`. `model` and `effort` take an empty body to clear. |
+| POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?,voice?,delivery?,outcome?}` for an owner kind. Use `answer` or `expired` with `refs.askSeq` for a [decision](#decisions). Only a direct founder answer can include `outcome: "approved"`. [`team_limit`](#delegating-teammate-creation) takes a decimal string. [`team_management`](#delegating-team-management) takes `"on"` or `"off"`. `model` and `effort` take an empty body to clear. |
 | POST | `/api/timds/design-systems/:id/agents/:key/events/:seq/redaction` | `{apiVersion:1}`; blank one entry's body |
 | GET | `/api/timds/design-systems/:id/agents/:key/tools` | Ordinary agents only. Server configuration, key names, gateway policy and `contactSummary` when granted |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/contact-summary` | [Site contact totals](#site-contact-totals), `{apiVersion:1,enabled:boolean}` via REST |

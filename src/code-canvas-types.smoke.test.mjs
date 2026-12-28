@@ -145,6 +145,7 @@ export async function readDecisions(portalUrl: string, systemId: string, token: 
   const { items, nextCursor } = await host.agentDecisions(systemId, { to: "client", status: "open" });
   const all = await runHostedCommand("agent-decisions", { portalUrl, token, agent: { all: true, limit: 10 } });
   const cursor: string | null = all.nextCursor;
+  const outcome: "approved" | undefined = all.items[0]?.outcome;
   if (nextCursor) await runHostedCommand("agent-decisions", { portalUrl, systemId, token, agent: { to: "client", status: "open", cursor: nextCursor } });
   const decision = items[0];
   if (!decision) return;
@@ -155,7 +156,26 @@ export async function readDecisions(portalUrl: string, systemId: string, token: 
   await host.appendAgentEvent(systemId, key, { ...event, voice: "client" });
   // @ts-expect-error Decision pages span agents.
   await runHostedCommand("agent-decisions", { portalUrl, systemId, agent: { key } });
-  return { cursor, message: decision.ask?.status, withdrawn: receipt.event.refs.askSeq };
+  return { cursor, outcome, message: decision.ask?.status, withdrawn: receipt.event.refs.askSeq };
+}
+
+export async function answerDecision(portalUrl: string, systemId: string, key: string, token: string, eventId: string, askSeq: number, approve: boolean) {
+  const host = createHostProvider({ url: portalUrl, token });
+  const answer = { eventId, kind: "answer", body: "Wait.", refs: { askSeq } } as const;
+  const approval = { ...answer, body: "Proceed.", outcome: "approved" } as const;
+  const event = approve ? approval : answer;
+  const receipt = await runHostedCommand("agent-append", { portalUrl, systemId, token, agent: { key, event } });
+  await runHostedCommand("agent-append", { portalUrl, systemId, token, agent: { event: answer } });
+  // @ts-expect-error Explicit approval must name the agent.
+  await runHostedCommand("agent-append", { portalUrl, systemId, token, agent: { event: approval } });
+  // @ts-expect-error A conditional answer may still be an approval.
+  await runHostedCommand("agent-append", { portalUrl, systemId, token, agent: { event } });
+  // @ts-expect-error A coordinator cannot approve on behalf of an administrator.
+  await host.appendAgentEvent(systemId, key, { ...approval, voice: "coordinator" });
+  // @ts-expect-error A note cannot approve a decision.
+  await host.appendAgentEvent(systemId, key, { ...approval, kind: "note" });
+  const outcome: string | undefined = receipt.event.data?.outcome;
+  return outcome;
 }
 
 export async function connectLead(portalUrl: string, systemId: string, token: string) {
