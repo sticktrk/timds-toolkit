@@ -4,13 +4,12 @@
 
 ## Documentation
 
-<!-- Required. A PR that adds, changes or removes a feature updates its documents,
-     help text and skills in this PR (AGENTS.md, "Documentation requirement").
-     List them, or write "No feature change". Link the paired host PR when the
-     change follows or needs host behavior. -->
+<!-- List updated documents or explain why no updates were needed.
+     Link the paired host PR for changes that depend on host behavior.
+     See "Documentation requirement" in AGENTS.md. -->
 
-- [ ] Documents, CLI help, skills and the changelog agree with this change, or it changes no feature.
+- [ ] I checked the final diff against all affected guides, CLI help, skills, templates, API declarations and changelog entries and updated them as needed.
 
 ## Verification
 
-<!-- Targeted checks run and their results, and anything left unverified. -->
+<!-- Report npm run pack:check, focused checks and anything left unverified. -->

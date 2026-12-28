@@ -1351,6 +1351,10 @@ see [binary installation](docs/binary-installation.md).
 
 ## Toolkit development and release
 
+Coding agents follow the [repository guide](AGENTS.md) for focused checks and
+the [final documentation review](AGENTS.md#documentation-requirement).
+Maintainers and CI run the full validation below.
+
 ```bash
 npm test
 npm run pack:check
@@ -1393,7 +1397,8 @@ fails after the release was created, use **Re-run failed jobs** to continue the
 same release. On a manual release, **Run workflow** or **Re-run all jobs**
 creates another patch release.
 
-You can also cut a release locally from a clean, synced `master`:
+Maintainers can also cut a release locally from a clean, synced `master`.
+Even `--dry-run` runs the full suite.
 
 ```bash
 npm run release              # bump the current patch version
@@ -1413,10 +1418,11 @@ Original toolkit code is licensed under the Apache License 2.0; see
 respective licenses. Previously published versions retain the license
 distributed with that version; `0.1.471` was published with MIT metadata.
 
-Automation that provisions a system can pass immutable identity explicitly:
+When running the CLI from the toolkit checkout, provisioning scripts can
+pass the system's immutable identity explicitly.
 
 ```sh
-npm run timds -- init --standalone --root ./new-system --name "Client Design System" --system-id "client/unique-id" --description "Shared standards" --json
+node bin/timds.mjs init --standalone --root ../new-system --name "Client Design System" --system-id "client/unique-id" --description "Shared standards" --json
 ```
 
 `--json` returns the initialization result with the manifest, layout, exact toolkit package version, created paths, and validation artifact. Existing contracts retain their identity; conflicting explicit inputs are rejected.
@@ -1427,8 +1433,8 @@ gives hosts and build tools preparing toolkit upgrades deterministic resource
 metadata and exact managed-file bytes from the installed npm package. Starter
 seed templates, rendered hosted skills, and upgrade-managed files have
 separate policies and hashes. The `@dtconcepts/timds/merge` export is
-deprecated and will be removed in a later release; see the public toolkit
-boundary in [AGENTS.md](AGENTS.md).
+deprecated and will be removed in a later release. See the
+[public toolkit boundary](AGENTS.md#public-toolkit-boundary).
 
 ## TimDS Cloud
 
