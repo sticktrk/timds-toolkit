@@ -136,7 +136,7 @@ type SessionDiagnostics = HostResponse & {
   wakePhases?: Record<string, number> | null;
 };
 type HostAgent = { id: string; key: string; handle?: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
-/** A new client manager stays paused until assigned to a lead or website editor and connected. */
+/** A new client manager starts paused. Slack activation connects it immediately. */
 type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
 type AgentInitiative = {
   id: string; revision: number; createdAt: string; idea: string;
@@ -214,20 +214,25 @@ type AgentTreeVersionRead = HostResponse & { version: AgentTreeVersion; tree: Ag
 /** changed lists the species whose resolved soul, model, effort or sections differ from the active version. */
 type AgentTreePublishReceipt = HostResponse & { version: AgentTreeVersion; created: boolean; changed: string[] };
 type AgentTreeActivation = HostResponse & { current: AgentTreeCurrent; changed: string[] };
-type WebmasterChannel = "messages" | "email";
+type InviteChannel = "messages" | "email";
+type WebmasterChannel = InviteChannel | "slack";
 type ClientDelivery = "queued" | "sent" | "stalled";
 type WebmasterAgent = { ready: boolean; paused: boolean; held: boolean; lastWakeAt: string | null; nextWakeAt: string | null };
 /** Omit generation for a first activation or a connected Messages upgrade. Mail actions apply to email assignments only. */
 export type WebmasterCommand = { apiVersion?: 1 } & (
-  | { action: "activate"; manager: string; editor: string; lead?: never; channel: WebmasterChannel; generation?: string }
+  | { action: "activate"; manager: string; editor: string; lead?: never; channel: InviteChannel; slack?: never; generation?: string }
   /** Connect an ordinary lead directly, without a website editor. */
-  | { action: "activate"; manager: string; lead: string; editor?: never; channel: WebmasterChannel; generation?: string }
+  | { action: "activate"; manager: string; lead: string; editor?: never; channel: InviteChannel; slack?: never; generation?: string }
+  /** Omit channelId for app mentions only. A dedicated channel accepts every human message. */
+  | { action: "activate"; manager: string; lead: string; editor?: never; channel: "slack"; slack: { teamId: string; channelId?: string }; generation?: string }
   /** Keep the current relay and history. Use the redeemed invite.id UUID and the manager's latestSeq. */
   | { action: "upgrade"; manager: string; editor: string; channel: "messages"; inviteId: string; managerSeq: number; generation?: never }
   | { action: "invite"; generation: string; email: string; timeZone: string }
-  | { action: "reconcile"; generation: string; messageId: string; outcome: "accepted"; ownerCopyRevision?: never }
+  | { action: "reconcile"; generation: string; messageId: string; outcome: "accepted"; ownerCopyRevision?: never; messageTs?: never }
+  /** Use the Slack attempt's messageId UUID. The host requires messageTs for sent client questions. */
+  | { action: "reconcile"; generation: string; messageId: string; outcome: "sent"; ownerCopyRevision?: never; messageTs?: string }
   /** Confirm changed recipients only after reviewing agentMailOwnerEmail at this host settings revision. */
-  | { action: "reconcile"; generation: string; messageId: string; outcome: "unsent"; ownerCopyRevision?: number }
+  | { action: "reconcile"; generation: string; messageId: string; outcome: "unsent"; ownerCopyRevision?: number; messageTs?: never }
   /** Connect an ordinary agent outside the pair to the client manager, or null to disconnect it. */
   | { action: "lead"; generation: string; lead: string | null }
   | { action: "revoke"; generation: string }
@@ -250,6 +255,12 @@ export type WebmasterStatus = HostResponse & {
   editor?: WebmasterAgent;
   /** Present on an enabled direct assignment. */
   lead?: WebmasterAgent;
+  slack?: {
+    teamId: string;
+    /** Null for app mentions only. */
+    channelId: string | null;
+    delivery: { messageId: string; messageSeq: number; state: "sending" | "uncertain" | "sent" } | null;
+  };
   question?: { seq: number; delivery: ClientDelivery | "retry" | "failed" | "uncertain"; sentAt: string | null } | null;
   review?: { status: "pending" | "approved" | "dispatching" | "watching" | "finished" | "suppressed"; askSeq: number | null } | null;
   mail?: {

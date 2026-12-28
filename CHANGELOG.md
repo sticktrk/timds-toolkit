@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Route [Slack feedback](docs/timds-cloud.md#slack) to a client manager
+  and company lead on supporting hosts. Choose app mentions across one
+  workspace or all human messages in a dedicated channel. Supply the
+  Slack timestamp when reconciling a sent client question.
+
 - Connect a [client manager directly to a company lead](docs/timds-cloud.md#direct-line-to-a-company-lead)
   on supporting hosts. `timds agent webmaster configure` accepts `lead`
   for activation without a hosted website or dedicated editor.

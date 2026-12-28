@@ -2501,8 +2501,8 @@ ${STREAM_USAGE}
   status, log, notes, tasks, standing instructions, answers, charter, model,
   effort, pause, resume, redaction and outside tools. team-limit N requires
   --agent KEY and sets a lifetime recruitment limit. create --role client
-  stages a paused manager for a lead or website editor. Assign it before inviting
-  the client. Pass --agent KEY for its client notes,
+  stages a paused manager for a lead or website editor. A direct lead can
+  use Slack without an invitation. Pass --agent KEY for its client notes,
   answers, sent receipts and Messages opt-out. agent decisions lists
   private questions for founders and clients. Use answer or withdraw-decision
   with the private question's sequence number. agent initiatives reads

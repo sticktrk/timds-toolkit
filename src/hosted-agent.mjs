@@ -81,9 +81,10 @@ ${AGENT_USAGE}
 
   create --role client stages one paused, read-only manager on a system
   that already has an agent. Its key defaults to client.
-  Before assignment you can set its charter, model and effort. Assign
-  the pair before inviting, and leave the manager paused until the client
-  joins. Standalone invites are disabled. Existing connections continue.
+  Before assignment you can set its charter, model and effort. For Messages
+  and email, assign before inviting and leave the manager paused until the
+  client joins. Slack activation starts the manager without an invitation.
+  Standalone invites are disabled. Existing connections continue.
   On supporting hosts, every client manager automatically inherits
   client-manager when the active tree includes it, even before pairing.
   You cannot clear or switch that species.
@@ -120,6 +121,20 @@ ${AGENT_USAGE}
   or "email" and exactly one of lead or editor. On supporting hosts a lead
   connects directly without a website. Wait for lead.ready before inviting.
   The lead keeps its team, tools and schedule through activation and STOP.
+  A ready lead can also use channel "slack". For app mentions only, use
+  {"action":"activate","manager":"client","lead":"lead","channel":"slack",
+   "slack":{"teamId":"TEXAMPLE"}}
+  @mention the app in each message. Replies stay in the originating thread.
+  For a dedicated client channel, add "channelId":"CEXAMPLE" inside slack.
+  Every human message there is client input, even without a mention.
+  Activation starts the manager. Check slack.delivery before retrying.
+  To reconcile an uncertain result after checking Slack, use "reconcile",
+  generation, the current slack.delivery.messageId UUID and outcome "sent"
+  or "unsent". For "sent" include the sent message's Slack timestamp as
+  messageTs (a string like "1733000123.000456"). This is required for
+  client questions and optional for other sent Slack messages.
+  Send STOP in the dedicated channel or @mention the app
+  with STOP in mention mode to end the assignment.
   For a website pair use a fresh, default-paused editor.
   To keep a connected manager and its history on a first assignment, use
   "upgrade" with channel "messages", manager and fresh editor keys, inviteId
@@ -853,7 +868,7 @@ async function runAgentAction(positionals, values, output) {
     const result = await run("agent-create", { name, role: values.role });
     if (values.json) return print(result);
     const guidance = result.agent?.role === "client"
-      ? "Assign a lead or website editor with timds agent webmaster configure before inviting the client. Leave the manager paused until the client joins."
+      ? "Assign a lead or website editor with timds agent webmaster configure. Slack starts the manager on activation. For Messages and email, wait for the client to join."
       : `It starts paused. Leave a webmaster editor paused for activation. Otherwise run timds agent resume --agent ${key} to start it.`;
     output(`Created agent ${terminalText(result.agent?.name ?? name)} (${terminalText(result.agent?.key ?? key)}). ${guidance}`);
     return result;

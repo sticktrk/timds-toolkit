@@ -1,6 +1,6 @@
 ---
 name: operate-timds-agents
-description: Set up, start, check on and direct the agents of a Design System hosted on TimDS, as their owner, with the TimDS CLI. Connect a client manager to a company lead or website editor through Messages or email and check client reviews. Create an agent, set its limit for recruiting teammates, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, assign its species and change the host's shared agent family tree, resume or pause it, inspect wakes, the fleet, inbox, log, snapshot and system stream, estimate model spend by wake, task and temporary worker, track work between agents, recover from failures, review founder and client decisions, answer or withdraw questions, open or withdraw tasks, give or lift standing instructions, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
+description: Set up, start, check on and direct the agents of a Design System hosted on TimDS, as their owner, with the TimDS CLI. Connect a client manager to a company lead or website editor through Messages or email, set up Slack for a direct lead and check client reviews. Create an agent, set its limit for recruiting teammates, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, assign its species and change the host's shared agent family tree, resume or pause it, inspect wakes, the fleet, inbox, log, snapshot and system stream, estimate model spend by wake, task and temporary worker, track work between agents, recover from failures, review founder and client decisions, answer or withdraw questions, open or withdraw tasks, give or lift standing instructions, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
 ---
 
 # Operate a Design System's agents
@@ -148,14 +148,44 @@ object to `timds agent webmaster configure --system-id ID --portal-url URL --std
 Use the actual handles or keys. For email only, use `"channel":"email"`.
 Omit `editor`. Confirm `assignment.editor: null`, the expected
 `assignment.lead`, `lead.ready` and `webmaster.direct: true` in the manager's
-status. Use the [channel join steps](#join-through-messages-or-email) below. For Messages
-verify the relay recognizes direct assignments before inviting.
+status. For Messages and email use the [channel join steps](#join-through-messages-or-email).
+For Messages verify the relay recognizes direct assignments before inviting.
 
 The manager passes requests privately to the lead. The lead keeps its
 team, tools and schedule, links a task to accepted work and returns
 checked results. Use Decisions for owner approval. Website reviews and
 the separate `lead` action apply only to website pairs. On STOP or
 revocation, retire the manager alone. Preserve the lead and its work.
+
+### Connect Slack
+
+On a supporting host, check the workspace and audience, a ready lead
+and a default-paused client manager. Use the direct activation above
+with `channel: "slack"`. Keep the actual IDs private. The `slack` field
+accepts routing IDs only.
+
+- For app mentions, supply `"slack":{"teamId":"TEXAMPLE"}`. Omit
+  `channelId`. Only explicit @mentions the app receives in that workspace
+  reach the manager. Require a mention on every message, including
+  follow-ups. Each reply goes to the originating thread.
+- For a dedicated client channel, supply
+  `"slack":{"teamId":"TEXAMPLE","channelId":"CEXAMPLE"}`.
+  Every human message there counts as client input without a mention.
+
+Activation starts the manager. Skip invitations, codes and manual resume.
+Read the assignment and check `assignment.channel`, `slack.teamId` and
+`slack.channelId` (null for mentions). The host handles input and receipts.
+If `slack.delivery.state` is `uncertain`, verify the exact message in Slack.
+Use `action: "reconcile"` with the current `generation`, the attempt's
+`slack.delivery.messageId` UUID as `messageId` and `outcome: "sent"` or
+`"unsent"` only with proof. Leave an ambiguous delivery unresolved.
+For a sent client question include its exact Slack message timestamp in
+`messageTs`, for example `"1733000123.000456"`. Keep it as a string so
+the host can match later answers in that thread. It is optional for other
+sent Slack messages. Omit it for email and unsent messages. Never
+combine it with `ownerCopyRevision`.
+`STOP` in the dedicated channel or an @mention of the app with `STOP`
+in mention mode ends the assignment.
 
 ## Operate a website-only webmaster
 
@@ -391,8 +421,9 @@ has an agent with `timds agent create --role client --name NAME`.
 If the default key `client` is taken or was deleted, supply another key
 after `create`. A system can have one active client manager. Always specify
 `--agent KEY` for it. Before a new manager's first connection, confirm the role and
-`pausedBy: "default"` in `status --json`. Assign the pair before inviting.
-Leave the manager paused until the client joins. Existing standalone
+`pausedBy: "default"` in `status --json`. For Messages and email assign
+the pair before inviting and leave the manager paused until the client
+joins. [Slack](#connect-slack) starts it on activation. Existing standalone
 connections continue, but new standalone invites are disabled.
 
 A legacy standalone manager reads the system and talks to its

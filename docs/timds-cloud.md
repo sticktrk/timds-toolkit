@@ -957,9 +957,10 @@ is retried on its own with a growing delay and never holds the agent.
 An administrator can stage one read-only manager on a system that already
 has an agent. Assign the manager to a [company lead](#direct-line-to-a-company-lead)
 or [website editor](#website-only-webmaster) before inviting a client or starting work. Before assignment,
-you can set a personal charter, model and effort. Leave the manager
-paused until the client joins. Only the host handles email, including
-client events and receipts. The external relay handles Messages.
+you can set a personal charter, model and effort. For Messages or email
+leave the manager paused until the client joins. The host handles email
+and [Slack](#slack), including client events and receipts. The external
+relay handles Messages.
 
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/347),
 every agent with `role: "client"` automatically
@@ -1096,6 +1097,7 @@ pass one private JSON object to
 ```
 
 Choose either `lead` or `editor`. Use `channel: "email"` for email only.
+For [Slack](#slack), use the activation below with a ready lead.
 Check `assignment.editor: null`, the expected `assignment.lead` and
 `lead.ready` before [connecting the client](#connect-the-client). The
 manager's `status --json` has `webmaster.direct: true`. Use a Messages
@@ -1109,6 +1111,58 @@ owner authority. Website reviews and `action: "lead"` apply only to an
 editor assignment. A direct line keeps its lead for that generation.
 [STOP or revocation](#check-status-stop-or-reconnect) retires the manager
 alone. Deleting the lead ends the connection.
+
+#### Slack
+
+Slack works with a direct lead on hosts configured for Slack. Verify
+the workspace, the intended audience and a ready lead before activation.
+Use the workspace ID as `teamId`. Keep real identifiers and status in
+private storage. Send only routing IDs in `slack`.
+
+For **app mentions**, omit `channelId`. Only explicit @mentions of the
+app delivered as `app_mention` in this workspace reach the manager.
+Mention the app in every message, including follow-ups. Each reply stays
+in the originating thread.
+
+```json
+{"action":"activate","manager":"client","lead":"lead","channel":"slack","slack":{"teamId":"TEXAMPLE"}}
+```
+
+For a **dedicated channel**, supply its ID. Every human message in that
+channel is client input, including messages without an @mention.
+The host ignores mentions elsewhere. In either mode the manager has one
+client history. Keep unrelated clients on separate assignments. The host reads
+new text only, skipping direct messages, edits, attachments and bots.
+
+```json
+{"action":"activate","manager":"client","lead":"lead","channel":"slack","slack":{"teamId":"TEXAMPLE","channelId":"CEXAMPLE"}}
+```
+
+Activation starts the default-paused manager and can incur model charges.
+There is no invitation, connection code or separate resume. Read
+`timds agent webmaster --system-id example/core` and verify
+`assignment.channel: "slack"`, `slack.teamId` and `slack.channelId`.
+The latter is null in mention mode. Check `webmaster.direct: true` in
+the manager's status. The host handles Slack input and delivery.
+
+`slack.delivery` is null or reports a `messageSeq`, a `messageId` UUID
+specific to this delivery attempt and a state of
+`sending`, `uncertain` or `sent`. If uncertain, verify the original Slack
+conversation before using `webmaster configure` with `action: "reconcile"`,
+the current `generation` and the current `slack.delivery.messageId` as
+`messageId`. Set `outcome` to `"sent"` for a confirmed send or `"unsent"`
+for confirmed non-delivery. Leave it unresolved if the evidence is
+inconclusive.
+
+For a **sent client question**, the host requires `messageTs` to match
+the thread and a later answer. Copy the sent Slack message's exact
+timestamp as a string, for example `"1733000123.000456"`. Keep all six
+fractional digits. This field is optional for other sent Slack messages.
+Omit it for unsent messages and email. Never combine it with `ownerCopyRevision`.
+
+A `STOP` in the dedicated channel or an
+@mention of the app with `STOP` in mention mode ends the assignment.
+An owner can disconnect with `action: "revoke"` and the current generation.
 
 ### Website-only webmaster
 
@@ -1173,11 +1227,11 @@ supporting host. Existing agent commands work independently.
 
 | JSON `action` | Other fields |
 | --- | --- |
-| `activate` | `manager`, `editor`, `channel`. Include `generation` for every reactivation. |
+| `activate` | `manager`, either `editor` or `lead`, and `channel`. [Slack](#slack) requires `lead` and a `slack` object. Include `generation` for every reactivation. |
 | `upgrade` | `manager`, `editor`, `channel: "messages"`, `inviteId`, `managerSeq`. Omit `generation`. |
 | `lead` | `generation`, `lead` (an ordinary agent key or `null` to disconnect) |
 | `invite` | `generation`, `email`, `timeZone` for private email only |
-| `reconcile` | `generation`, `messageId`, `outcome` of `accepted` or `unsent`. Include `ownerCopyRevision` only to [approve changed recipients](#check-status-stop-or-reconnect) for proven `unsent` mail. |
+| `reconcile` | `generation`, `messageId`, `outcome` of `accepted` for email, `sent` for [Slack](#slack), or `unsent`. Use `messageTs` only for `sent` Slack messages and always for sent client questions. Include `ownerCopyRevision` only to [approve changed recipients](#check-status-stop-or-reconnect) for proven `unsent` mail. |
 | `revoke` | `generation` |
 
 For an existing assignment use the exact opaque `assignment.generation`
@@ -1505,8 +1559,8 @@ with the verified link.
   Already dispatched messages and completed writes stand.
   The editor stays restricted. Private review records survive revocation
   and log redaction. Wait for `retiredAt`. To reconnect the same client,
-  activate the idle pair on the same channel with the previous generation,
-  then require a fresh join with the same mailbox or pinned sender.
+  activate the idle pair on the same channel with the previous generation.
+  For Messages or email, require a fresh join with the same mailbox or pinned sender.
   Messages reuse requires a recorded STOP for that generation. A prior
   manual manager pause survives STOP and rejoining. Leave it for the owner.
   After administrative revocation of a Messages manager, loss of sender
@@ -2476,7 +2530,7 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/design-systems/:id/decisions` | One system's decisions. Both reads accept `to`, `status`, `id`, `initiativeId`, `limit` and `cursor`. |
 | GET/POST | `/api/timds/design-systems/:id/agents` | List agents, create `{key,name}` or stage a client manager with `{name,role:"client",key?}` |
 | GET/POST | `/api/timds/design-systems/:id/initiatives` | Read [initiatives](#initiatives) with optional `offset`, `id` or `q`. Configure lead access or record feedback via REST. |
-| GET/POST | `/api/timds/design-systems/:id/webmaster` | [Direct lead](#direct-line-to-a-company-lead) or [website editor](#website-only-webmaster) assignment and actions to activate, upgrade, connect a lead, invite by email, reconcile or revoke |
+| GET/POST | `/api/timds/design-systems/:id/webmaster` | [Direct lead](#direct-line-to-a-company-lead) including [Slack](#slack) or [website editor](#website-only-webmaster) assignment and actions to activate, upgrade, connect a lead, invite by email, reconcile or revoke |
 | GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Messages invite status or creation with `{timeZone,clientName?}` for an assigned Messages manager |
 | POST | `/api/timds/client-invites/lookup` | Authenticated Messages relay lookup with `{code,redemptionId}` via REST. Leaves an unused invite intact. |
 | POST | `/api/timds/client-invites/redemption` | Messages relay redemption with `{code,redemptionId}` via REST |

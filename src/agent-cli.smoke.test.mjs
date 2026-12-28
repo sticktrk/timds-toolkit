@@ -583,6 +583,54 @@ test("webmaster connects a client manager to a lead without a website editor", a
   assert.match((await run(["status", "--agent", agent.key])).stdout, /Client manager: direct lead via messages/);
 });
 
+test("webmaster supports Slack mentions or a dedicated channel for a direct lead and reconciles delivery", async t => {
+  const endpoint = `${base}/webmaster`, generation = randomUUID();
+  const slack = { teamId: "TEXAMPLE", channelId: "CEXAMPLE" };
+  const input = { action: "activate", manager: "contact", lead: "main", channel: "slack", slack };
+  const assignment = { manager: "contact", lead: "main", editor: null, channel: "slack", generation, enabled: true };
+  const reply = { assignment, slack: { ...slack, delivery: null } };
+  const { run, requests } = await fixture(t, { outside: entry => entry.path === endpoint && reply });
+  const configure = ["webmaster", "configure", "--stdin"];
+  for (const change of [
+    { lead: undefined, editor: "editor" }, { channel: "email" }, { channel: "messages" }, { slack: undefined },
+    { slack: { ...slack, teamId: "team" } }, { slack: { channelId: "CEXAMPLE" } },
+    { slack: { ...slack, channelId: null } }, { slack: { ...slack, channelId: "DTEST" } },
+    { slack: { ...slack, channelId: "C1" } }, { slack: { ...slack, extra: "private detail" } },
+  ]) {
+    const result = await run(configure, { input: JSON.stringify({ ...input, ...change }), code: 1 });
+    assert.doesNotMatch(result.stderr, /private detail|TEXAMPLE|CEXAMPLE/);
+  }
+  assert.equal(requests.length, 0);
+  const write = async body => {
+    const result = await run(configure, { input: JSON.stringify(body) });
+    assert.deepEqual(JSON.parse(result.stdout), { apiVersion: 1, ...reply });
+    assert.deepEqual([requests.at(-1).path, requests.at(-1).body], [endpoint, { apiVersion: 1, ...body }]);
+  };
+  await write(input);
+  assert.equal(requests.length, 1);
+  reply.slack.delivery = { messageId: randomUUID(), messageSeq: 7, state: "uncertain" };
+  assert.deepEqual(JSON.parse((await run(["webmaster"])).stdout).slack, reply.slack);
+  const reconcile = { action: "reconcile", generation, messageId: reply.slack.delivery.messageId, outcome: "sent" };
+  const messageTs = "1733000123.000456";
+  for (const change of [{ messageId: "7" }, { messageTs: Number(messageTs) }, { messageTs: "1733000123.00045" },
+    { messageTs: "1733000123x000456" }, { messageTs: null }, { messageTs, ownerCopyRevision: 0 },
+    { messageTs, outcome: "accepted" }, { messageTs, outcome: "unsent" }]) {
+    await run(configure, { input: JSON.stringify({ ...reconcile, ...change }), code: 1 });
+  }
+  assert.equal(requests.length, 2);
+  reply.slack.delivery.state = "sent";
+  await write({ ...reconcile, messageTs });
+  reply.slack.delivery = { messageId: randomUUID(), messageSeq: 8, state: "sent" };
+  await write({ ...reconcile, messageId: reply.slack.delivery.messageId });
+  reply.slack.delivery = null;
+  await write({ ...reconcile, messageId: randomUUID(), outcome: "unsent" });
+  reply.slack.channelId = "GEXAMPLE";
+  await write({ ...input, generation, slack: { ...slack, channelId: "GEXAMPLE" } });
+  reply.slack.channelId = null;
+  await write({ ...input, slack: { teamId: slack.teamId } });
+  assert.equal(Object.hasOwn(requests.at(-1).body.slack, "channelId"), false);
+});
+
 test("a webmaster upgrade sends the existing Messages invite and exact manager position once", async t => {
   const input = { action: "upgrade", channel: "messages", manager: "contact", editor: "editor", inviteId: randomUUID(), managerSeq: 42 };
   const endpoint = `${base}/webmaster`;

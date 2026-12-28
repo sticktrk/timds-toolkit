@@ -1610,8 +1610,8 @@ manager on a system that already has an agent. Its key
 defaults to `client`. On supporting hosts, all client managers automatically
 inherit `client-manager` whenever the active tree includes it, even during
 setup. You cannot clear or switch that species while the tree provides it.
-Assign a lead or dedicated website editor before inviting the client. Leave the
-manager paused until the client joins. Existing standalone connections
+For Messages and email, assign a lead or website editor before inviting
+the client. Leave the manager paused until the client joins. Existing standalone connections
 continue, but standalone invites are disabled. Select the manager with
 `--agent KEY`. The question counts in `list` and `inbox` cover owner questions.
 Check `status` for outgoing questions and delivery. For an authorized
@@ -1627,6 +1627,11 @@ On supporting hosts, [connect the manager directly to a company lead](docs/timds
 to collect bugs, requests and feedback without a hosted site. Use
 `timds agent webmaster configure` with `action: "activate"`, `manager`,
 `lead` and `channel`. The lead keeps its normal work, team and tools.
+For [Slack](docs/timds-cloud.md#slack), use `channel: "slack"` and a
+`slack` object with `teamId`. By default the manager receives explicit
+@mentions of the app in that workspace. Add `channelId` to receive all
+human messages in one dedicated channel. Slack activation starts the
+manager immediately with a ready lead, without an invitation.
 
 **[Website-only webmaster](docs/timds-cloud.md#website-only-webmaster).**
 On supporting hosts an owner can pair a dedicated client manager with a

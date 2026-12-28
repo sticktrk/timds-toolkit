@@ -455,8 +455,12 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   On supporting hosts, every manager automatically inherits
   `client-manager` whenever the active tree includes it, even before pairing.
   Leave that species in place. The editor can inherit its own species.
-  Assign the pair before inviting. Leave the manager paused
-  until the client joins. Existing standalone sessions continue, but new
+  For Messages and email assign the pair before inviting and leave the
+  manager paused until the client joins. With a ready lead, Slack starts
+  the manager on activation without an invite. Supply `slack.teamId` for
+  explicit app mentions in that workspace. Replies stay in the originating
+  thread. Add `slack.channelId` for all human messages in one dedicated
+  channel. Existing standalone sessions continue, but new
   standalone invites are disabled. To keep an existing Messages connection
   and history, follow the `upgrade` procedure in `operate-timds-agents`.
   A client manager has read-only access to the Design System.
