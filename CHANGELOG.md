@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Explain how to select Gemini models and check [timer routing and temporary
+  workers](docs/timds-cloud.md#timer-models-and-temporary-workers) on TimDS
+  Cloud hosts that support Google.
+
 - List [founder and client decisions](docs/timds-cloud.md#decisions)
   with `timds agent decisions` for one system or `--all` across systems.
   Answer with `timds agent answer` or withdraw an open question with
