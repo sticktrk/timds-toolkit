@@ -3,8 +3,9 @@
 ## Unreleased
 
 - Read explicit [founder approvals](docs/timds-cloud.md#decisions) in the
-  hosted client. Approval writes require an agent key and a matching host
-  receipt. CLI answers remain plain text. The agent guides explain when
+  hosted client. Approval writes require an agent key, reject blank targets
+  and check the host receipt against the original request. CLI answers
+  remain plain text. The agent guides explain when
   [Facebook ad changes](docs/timds-cloud.md#studio-connections) and
   [repository releases](docs/timds-cloud.md#company-tools) need approval.
 

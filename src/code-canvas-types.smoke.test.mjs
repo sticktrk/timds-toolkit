@@ -159,16 +159,21 @@ export async function readDecisions(portalUrl: string, systemId: string, token: 
   return { cursor, outcome, message: decision.ask?.status, withdrawn: receipt.event.refs.askSeq };
 }
 
-export async function approveDecision(portalUrl: string, systemId: string, key: string, token: string, eventId: string, askSeq: number) {
+export async function answerDecision(portalUrl: string, systemId: string, key: string, token: string, eventId: string, askSeq: number, approve: boolean) {
   const host = createHostProvider({ url: portalUrl, token });
-  const event = { eventId, kind: "answer", body: "Proceed.", refs: { askSeq }, outcome: "approved" } as const;
+  const answer = { eventId, kind: "answer", body: "Wait.", refs: { askSeq } } as const;
+  const approval = { ...answer, body: "Proceed.", outcome: "approved" } as const;
+  const event = approve ? approval : answer;
   const receipt = await runHostedCommand("agent-append", { portalUrl, systemId, token, agent: { key, event } });
+  await runHostedCommand("agent-append", { portalUrl, systemId, token, agent: { event: answer } });
   // @ts-expect-error Explicit approval must name the agent.
+  await runHostedCommand("agent-append", { portalUrl, systemId, token, agent: { event: approval } });
+  // @ts-expect-error A conditional answer may still be an approval.
   await runHostedCommand("agent-append", { portalUrl, systemId, token, agent: { event } });
   // @ts-expect-error A coordinator cannot approve on behalf of an administrator.
-  await host.appendAgentEvent(systemId, key, { ...event, voice: "coordinator" });
+  await host.appendAgentEvent(systemId, key, { ...approval, voice: "coordinator" });
   // @ts-expect-error A note cannot approve a decision.
-  await host.appendAgentEvent(systemId, key, { ...event, kind: "note" });
+  await host.appendAgentEvent(systemId, key, { ...approval, kind: "note" });
   const outcome: string | undefined = receipt.event.data?.outcome;
   return outcome;
 }

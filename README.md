@@ -1562,6 +1562,8 @@ An archive stops runs and keeps the agent's work. `timds agent status`
 names the agent that archived it and quotes pause reasons. With `--json`,
 check `archivedBy`. When using `runHostedCommand("agent-append", …)`,
 set `agent.key` explicitly for approvals, recruitment and team management changes.
+For [approvals](docs/timds-cloud.md#decisions), omit optional selectors to use
+the defaults. A blank host, system, root or credentials path stops the write.
 
 On hosts with the [agent family tree](docs/timds-cloud.md#agent-family-tree),
 an agent can inherit charter sections, a soul, a model and an effort from a

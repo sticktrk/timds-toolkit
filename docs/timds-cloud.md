@@ -522,10 +522,18 @@ An application using an authorized administrator's login can also approve
 through `appendAgentEvent(systemId, key, event)`. Send a fresh `eventId`,
 `kind: "answer"`, a nonempty `body`, the private sequence as `refs.askSeq`
 and `outcome: "approved"`. Omit `voice`. Client reports and coordinator
-answers cannot approve. With `runHostedCommand("agent-append", …)`, set
-`agent.key` explicitly. The toolkit checks the event ID, question sequence
-and `data.outcome` on the answer receipt. If confirmation fails, read the
-decision before retrying. Reuse the same event ID and outcome for a retry.
+answers cannot approve. Use a nonblank host URL, system ID and agent key.
+
+With `runHostedCommand("agent-append", …)`, set `agent.key` explicitly,
+including when a TypeScript union allows either a reply or an approval.
+Omit `portalUrl`, `systemId`, `root` or `credentialsPath` to use their
+defaults. A blank value stops an approval before any request.
+The command copies the event and its references before selecting the agent.
+Changes made in `onAgentSelected` cannot change the submitted answer.
+
+The toolkit checks the event ID, question sequence and `data.outcome` on
+the answer receipt against the submitted approval. If confirmation fails,
+read the decision before retrying. Reuse the same event ID and outcome for a retry.
 
 A client decision's optional `ask` describes the latest outgoing message.
 Only an [authorized relay](#client-managers) uses `ask.seq` for a reply with

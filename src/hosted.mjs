@@ -290,17 +290,21 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     appendAgentEvent: async (id, key, input) => {
       checkAgentKey(key);
       const approval = input?.outcome !== undefined;
-      if (approval && (typeof input.eventId !== "string" || !uuid.test(input.eventId))) {
+      if (approval && [url, id, key].some(blankTarget)) throw new Error("An approval target cannot be blank.");
+      // Compare the receipt with the values sent, even if the caller reuses its input.
+      const eventId = input?.eventId;
+      const askSeq = input?.refs?.askSeq;
+      if (approval && (typeof eventId !== "string" || !uuid.test(eventId))) {
         throw new Error("Provide a UUID as eventId and reuse it for an identical approval retry.");
       }
       if (approval && (input.outcome !== "approved" || input.kind !== "answer" || input.voice !== undefined ||
-          typeof input.body !== "string" || !input.body.trim() || !Number.isSafeInteger(input.refs?.askSeq) || input.refs.askSeq < 1)) {
+          typeof input.body !== "string" || !input.body.trim() || !Number.isSafeInteger(askSeq) || askSeq < 1)) {
         throw new Error("Approval requires a direct answer with text, the private question sequence and no voice.");
       }
       const result = await request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/events`, input, 'design-systems');
       const event = result.event;
-      if (approval && (event?.kind !== "answer" || event.writer !== "owner" || event.id !== input.eventId.toLowerCase() ||
-          event.refs?.askSeq !== input.refs.askSeq || event.data?.outcome !== "approved" || event.data.voice !== undefined)) {
+      if (approval && (event?.kind !== "answer" || event.writer !== "owner" || event.id !== eventId.toLowerCase() ||
+          event.refs?.askSeq !== askSeq || event.data?.outcome !== "approved" || event.data.voice !== undefined)) {
         throw new Error("The host did not confirm approval. Check the decision before retrying.");
       }
       return result;
@@ -711,6 +715,10 @@ async function agentTreeRequest(command, host, { version, tree, note, expectedCu
 
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 
+function blankTarget(value) {
+  return typeof value !== "string" || !value.trim();
+}
+
 function checkAgentKey(key) {
   if (typeof key !== "string" || ["", ".", ".."].includes(key)) throw new Error("Invalid agent key.");
 }
@@ -908,11 +916,13 @@ function authenticatedHost(url, { token, credentialsPath, fetchImpl }) {
 export async function runHostedCommand(command, { root = process.cwd(), fixedRoot = false, systemId, sourceId, note, autoPublish, on, patterns, brief, draft, name, from = "main", version, expectedCurrentVersionId, sessionId, principalId, portalUrl, token, fetchImpl, credentialsPath, dryRun = false, resolve = [], idempotencyKey, submission, kitApprovalId, yes = false, noWait = false, publicationId, confirm, onSummary, onAccepted, onPublished, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), pollIntervalMs = 2000, timeoutMs = 30 * 60_000, staleRetries = 1, reportSite = false, waitSite = false, siteTimeoutMs, siteCommit, siteContent, agent = {} } = {}) {
   if (autoPublish !== undefined && command !== "submit") throw new Error("autoPublish applies only to submit.");
   validateAutoPublish(autoPublish);
-  // An empty shell variable must not direct an agent grant to a saved login
-  // or a system inferred from the current working directory.
-  if (command === "agent-company" && [portalUrl, systemId, root, credentialsPath].some(
-    part => part !== undefined && (typeof part !== "string" || !part.trim())
-  )) throw new Error("A company connection target cannot be blank.");
+  // Capture the event before workspace discovery or onAgentSelected can change it.
+  if (command === "agent-append") agent = { ...agent, event: structuredClone(agent.event) };
+  const approval = command === "agent-append" && agent.event?.outcome !== undefined;
+  // An empty shell variable must never redirect a grant or approval to a default target.
+  if ((command === "agent-company" || approval) && [portalUrl, systemId, root, credentialsPath].some(
+    part => part !== undefined && blankTarget(part)
+  )) throw new Error(approval ? "An approval target cannot be blank." : "A company connection target cannot be blank.");
   if (command === "publication-show") {
     if (!isPublicationId(publicationId)) throw new Error("publication show requires a valid publication ID");
     const url = portalUrl || process.env.TIMDS_PORTAL_URL || (await workspaceProvider(root))?.url || await savedPortalUrl({ credentialsPath });

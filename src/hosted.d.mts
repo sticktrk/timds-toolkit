@@ -315,9 +315,11 @@ type AgentEventInput = { eventId: string; delivery?: "now" | "later" } & (
   | { kind: "answer"; body: string; refs: { askSeq: number }; voice?: never; outcome: "approved" }
 );
 type AgentEventWrite<E extends AgentEventInput> = E & (E extends { kind: "expired" } ? { refs: { askSeq: number }; body?: never; voice?: never } : unknown);
-/** Client writes, approvals and team permission changes require an explicit agent key. */
+type AgentEventRequiringKey = { voice: "client" } | { outcome: "approved" } |
+  { kind: "paused"; body: "Client opted out" } | { kind: "sent" | "team_limit" | "team_management" };
+/** Require the key if any possible event needs an explicit recipient. */
 type AgentAppendInput<E extends AgentEventInput> = { event: AgentEventWrite<E> } &
-  (E extends { voice: "client" } | { outcome: "approved" } | { kind: "paused"; body: "Client opted out" } | { kind: "sent" | "team_limit" | "team_management" } ? { key: string } : { key?: string });
+  (Extract<E, AgentEventRequiringKey> extends never ? { key?: string } : { key: string });
 // Keep generic command dispatchers callable. These commands must match their
 // specific overloads instead of falling through to the optional options below.
 type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-company": never; "agent-initiatives": never; "agent-decisions": never; "agent-webmaster-configure": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
@@ -522,6 +524,7 @@ export interface HostedCommandOptions {
     expectedCurrent?: string | null;
     /** agent-tree-activate: called with the version being replaced (or null) before activating; throw to stop. */
     onCurrent?: (current: { id: string; activatedAt?: string } | null) => void | Promise<void>;
+    /** For agent-append the event is already copied when this callback runs. */
     onAgentSelected?: (key: string) => void | Promise<void>;
   };
 }
