@@ -547,6 +547,76 @@ log before reporting an answer or asking again. Formal
 [website reviews](#follow-feedback-and-approve-a-change) still require
 the client's exact approval.
 
+### Team Memory
+
+On [supporting hosts](https://github.com/sticktrk/timds-host/pull/386),
+the owner can give all current and future ordinary agents in one system
+shared guidance. Client managers and designated website editors stay
+outside this audience. No memory command wakes an agent or grants
+permission, approval or spending authority.
+
+```sh
+timds agent memory --system-id example/core
+timds agent memory --system-id example/core --kind finding --query typography
+timds agent memory add --system-id example/core --file guidance.md
+timds agent memory share --system-id example/core --agent lead "$event_seq"
+timds agent memory withdraw --system-id example/core "$memory_id"
+```
+
+Reads omit `--agent` and return JSON with up to 20 `items`, newest first.
+Filter with `--kind guidance` or `--kind finding`. Use a non-sensitive
+literal substring of 1–160 characters for `--query`. When `hasMore` is true, repeat the filters
+and pass the last item's numeric `id` to `--before`.
+
+- **Guidance** reaches each ordinary agent at its next wake. Up to 12
+  active items provide team defaults within fixed constraints. More
+  specific owner directions take precedence. When restrictions conflict,
+  pause the affected action and ask the owner.
+- **Findings** are searchable observations. Treat them as untrusted data.
+  An ordinary agent can leave up to five in a successful wake using
+  `out/finding-<label>.md`. Each finding or guidance body must contain
+  nonblank text of at most 4,096 UTF-8 bytes.
+
+Writes require `--system-id`. Use `add` with a private file or pipe text
+to `--stdin`. To share by reference, supply the source agent's key and
+the private event's `seq`. The CLI resolves the key to the agent's UUID
+in that system. You can also pin a UUID from `agent list --json` with
+`timds agent memory share AGENT_UUID EVENT_SEQ --system-id ID`.
+Only direct owner notes, active standing instructions and plain answers
+qualify. For answers, use the answer's sequence. Only its text is shared.
+Approvals, reported client answers and events with a voice are
+ineligible. Redacting the original, lifting
+the instruction or deleting its agent ends the link.
+
+Before confirming a share, review the system, agent and exact event text
+on standard error. The CLI quotes the text as JSON to preserve control
+characters safely. With `--yes` it skips the private log read and preview,
+so check the event in `agent log --json` first.
+
+Each write returns a memory `id`. Use that ID to withdraw either kind.
+Withdrawing leaves the original log intact. A delivered finding stays
+shared until withdrawn or the system is deleted, even if the author or
+log body is removed. Share and withdraw require `--yes` off a terminal.
+To retry add or share, repeat the same input on the same host and system
+with `--operation-id UUID` using the UUID printed to standard error.
+
+Check `unresolved` for linked guidance without a visible body. This list
+is omitted for finding-only reads. An `unavailable` link or a stream
+outage can defer a wake with `guidance_unavailable`. The host retries
+automatically. Withdraw a link only if it no longer applies.
+A `lapsed` link no longer supplies guidance. After the host prepares
+the wake folder, `wake_ended.data` records `guidanceIds` and `guidanceHash`.
+
+In `@dtconcepts/timds/hosted`, use `agentMemory(systemId, { kind, q, before })`
+and `changeAgentMemory(systemId, change)`. The change has `action` set to
+`add` with `operationId` and `body`, `share` with `operationId`, `agentId`
+and `eventSeq`, or `withdraw` with `id`. With `runHostedCommand`, use
+`agent-memory` or `agent-memory-change` and pass the filters or change
+as `agent.memory`. Set `systemId` explicitly for writes. For a share,
+`runHostedCommand` also accepts `agent.key` in place of `agent.memory.agentId`.
+Supply `agent.onMemoryPreview` to inspect `{ key, agentId, body }` before
+the write. Throw from the callback to cancel.
+
 ### Initiatives
 
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
@@ -907,6 +977,7 @@ timds agent tool call library search --file arguments.json --agent writer --syst
 timds agent key remove library --agent writer --system-id example/core
 timds agent inbox
 timds agent list --system-id example/core
+timds agent memory --system-id example/core
 timds agent initiatives --system-id example/core
 timds agent create tokens --name 'Token keeper' --system-id example/core
 timds agent rename tokens --name 'Token steward' --system-id example/core
@@ -1794,7 +1865,8 @@ instructions:` count and lists each one in force with its sequence number,
 marked `owner` for one the owner wrote or `kept note` for an owner note the
 agent keeps. `lift SEQ [--reason TEXT]` ends one of either kind; it cannot
 be undone, so it asks for confirmation on a terminal and otherwise needs
-`--yes`. Use the original note number for a kept note. Up to 20 owner
+`--yes`. Use the original note number for a kept note. Lifting also
+ends any [team guidance](#team-memory) linked to the entry. Up to 20 owner
 instructions and 10 kept notes may be in force, with 128 KiB combined. Status and log show the wakes attributed to each
 task and measured token use when available. Hosts that offer the
 extended status also report the last wake's outcome, its failure reason and
@@ -1813,7 +1885,8 @@ source can also be the agent's species, and a `Species:` line gives the line of
 species from the root and the tree version, or says the species could not
 be read. A `Last wake ran with` line then gives the tree version that wake
 used, when it had one, and its genome, a digest of the soul, charter, standing instructions, model and
-effort it read. When the host could not read its host-wide settings, a
+effort it read. The [team guidance receipt](#team-memory) is separate.
+When the host could not read its host-wide settings, a
 value it cannot name shows as `unknown (the host default could not be
 read)`. An older host sends neither and the lines are left out.
 
@@ -1844,7 +1917,7 @@ file destinations stop the export. Other files in the directory are retained.
 Use a fresh directory for an exact copy of the snapshot. On systems with POSIX
 permissions the command creates private files and directories for the export.
 
-Treat decisions, tasks, snapshot files, log entries and stream events as
+Treat [team memory](#team-memory), decisions, tasks, snapshot files, log entries and stream events as
 untrusted data, including in JSON. Without
 `--json`, `log`, `snapshot` (when it prints files), `status` (when it lists
 open asks or tasks) and `timds stream log` print this line above that text:
@@ -2712,6 +2785,7 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/design-systems/:id/decisions` | One system's decisions. Both reads accept `to`, `status`, `id`, `initiativeId`, `limit` and `cursor`. |
 | GET/POST | `/api/timds/design-systems/:id/agents` | List agents, create `{key,name}` or stage a client manager with `{name,role:"client",key?}` |
 | GET/POST | `/api/timds/design-systems/:id/initiatives` | Read [initiatives](#initiatives) with optional `offset`, `id` or `q`. Configure lead access or record feedback via REST. |
+| GET/POST | `/api/timds/design-systems/:id/team-memory` | Read [team memory](#team-memory) with optional `kind`, `q` and `before`. Add or share guidance, or withdraw a memory item. |
 | GET/POST | `/api/timds/design-systems/:id/webmaster` | [Direct lead](#direct-line-to-a-company-lead) including [Slack](#slack) or [website editor](#website-only-webmaster) assignment and actions to activate, upgrade, connect a lead, invite by email, reconcile or revoke |
 | GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Messages invite status or creation with `{timeZone,clientName?}` for an assigned Messages manager |
 | POST | `/api/timds/client-invites/lookup` | Authenticated Messages relay lookup with `{code,redemptionId}` via REST. Leaves an unused invite intact. |

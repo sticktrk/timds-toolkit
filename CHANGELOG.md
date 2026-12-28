@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add [Team Memory](docs/timds-cloud.md#team-memory) to the CLI and
+  hosted client on [supporting hosts](https://github.com/sticktrk/timds-host/pull/386).
+  Owners can search guidance and findings, add guidance, share an eligible
+  owner event by reference and withdraw an item with `timds agent memory`.
+  Interactive shares preview the exact text by agent key or UUID.
+
 - Track multiple open [client questions](docs/timds-cloud.md#client-managers)
   on supporting hosts. Hosted types now include `questions` in webmaster
   status and `openAsks[].review` in agent status. The CLI help and agent
