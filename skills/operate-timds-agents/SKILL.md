@@ -184,7 +184,13 @@ assignment must be the only Slack assignment in its workspace.
 Activation starts the manager. Skip invitations, codes and manual resume.
 Read the assignment and check `assignment.channel`, `slack.teamId` and
 `slack.channelId` (null for mentions). The host handles input and receipts.
-If `slack.delivery.state` is `uncertain`, verify the exact message in Slack.
+Slack edits and deletions leave the original text in the manager's log.
+Redact the event separately if the owner requests it.
+
+Check `slack.delivery.state`. For `retry`, let the host retry after a
+rate limit. For `failed`, check app access before asking for a
+new message. A failed question expires and its private decision stays
+open. Only `uncertain` needs reconciliation. Verify the exact message in Slack.
 Use `action: "reconcile"` with the current `generation`, the attempt's
 `slack.delivery.messageId` UUID as `messageId` and `outcome: "sent"` or
 `"unsent"` only with proof. Leave an ambiguous delivery unresolved.
@@ -703,13 +709,17 @@ the gateway. Their website roles and review rules stay in effect.
   **Management** only on request. Google Ads management can activate ads
   and campaigns and raise budgets without another approval. Facebook
   offers separate access to create paused image ads.
-- On hosts with Facebook Decisions, management alone permits pauses,
-  budget cuts and increases within the daily allowance. Activation and
-  increases above it require [founder approval](#review-decisions).
+- Verify the owner's account spending limit at Facebook before granting
+  management access. On hosts with Facebook Decisions, management permits
+  pauses, budget cuts and increases within the grant's daily allowance
+  for each campaign. Activation and increases above it require
+  [founder approval](#review-decisions).
   Without an allowance, every increase requires approval.
 - The agent's first call omits `decisionSeq` and can spend money immediately.
   If it returns `decisionRequired`, have the agent ask the returned question
   verbatim. Check the target, affected ads and budget in Ads Manager.
+  On activation, check the allowance shown for the requesting agent
+  or confirm that every increase needs approval.
   After approval the same agent can repeat that change once with the
   private `seq` as `decisionSeq`.
   A status or budget write on that campaign invalidates pending approvals
@@ -760,13 +770,15 @@ needs a custom domain outside the host's reserved names. Run
 
 For a reviewed repository release, the authorized lead previews with
 `decisionSeq: 0` and asks the returned founder question verbatim. Before
-[approval](#review-decisions), compare the repository, PR, main revision,
-reviewed head, request ID, Codex verdict and counts of passed offline
-scripts and changed SQL migration files with the private review.
-Check other schema changes and recovery steps separately. Approval alone
-queues nothing. On a later wake the lead can submit the same request with
-the private `seq` as `decisionSeq`. A changed revision or request ID needs
-fresh approval.
+[approval](#review-decisions), check the repository, PR and request ID.
+Open the linked private review and match both revisions. Check the
+verdict, remaining risks and SQL migration paths against the change.
+Read the one passing offline script chosen by the editor and assess its
+coverage. Check other schema changes and recovery steps separately.
+An older receipt without the link needs a fresh revision, review and
+decision. Approval alone queues nothing. On a later wake the lead can
+submit the same request with the private `seq` as `decisionSeq`. A changed
+revision or request ID needs fresh approval.
 
 ## Use the tool gateway
 

@@ -201,7 +201,10 @@ export async function connectSlack(portalUrl: string, systemId: string, token: s
     if (mentionsOnly) return host.configureWebmaster(systemId, { ...input, lead: "lead", slack: { teamId: slack.teamId } });
     return host.configureWebmaster(systemId, { ...input, lead: "lead", slack });
   }
-  if (status.assignment?.channel !== "slack" || status.slack?.delivery?.state !== "uncertain") return;
+  if (status.assignment.channel !== "slack" || !status.slack?.delivery) return;
+  if (status.slack.delivery.state === "retry") return "wait";
+  if (status.slack.delivery.state === "failed") return "check app access";
+  if (status.slack.delivery.state !== "uncertain") return;
   const { events } = await host.agentEvents(systemId, status.assignment.manager);
   const event = events.find(item => item.seq === status.slack?.delivery?.messageSeq);
   const noteSeq: number | undefined = event?.data?.slack?.noteSeq ?? event?.refs.noteSeq;

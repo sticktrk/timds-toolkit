@@ -7,13 +7,16 @@
   and check the host receipt against the original request. CLI answers
   remain plain text. The agent guides explain when
   [Facebook ad changes](docs/timds-cloud.md#studio-connections) and
-  [repository releases](docs/timds-cloud.md#company-tools) need approval.
+  [repository releases](docs/timds-cloud.md#company-tools) need approval
+  and how to check the per-campaign allowance or the linked PR review.
 
 - Route [Slack feedback](docs/timds-cloud.md#slack) to a client manager
   and company lead on supporting hosts. Choose app mentions across one
   workspace or human text messages in a dedicated channel. Agent log types
   include Slack thread details. Reconciliation requires the delivery UUID
   for Slack and email, plus the Slack timestamp for a sent client question.
+  Slack status distinguishes automatic retries (`retry`) and refused
+  sends (`failed`) from deliveries that need reconciliation (`uncertain`).
 
 - Connect a [client manager directly to a company lead](docs/timds-cloud.md#direct-line-to-a-company-lead)
   on supporting hosts. `timds agent webmaster configure` accepts `lead`

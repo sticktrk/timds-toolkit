@@ -132,8 +132,10 @@ ${AGENT_USAGE}
   Every human text there is client input, even without a mention.
   Everyone on the assignment shares one client history. Workspace-wide
   mentions cannot overlap another Slack assignment in that workspace.
-  Activation starts the manager. Check slack.delivery before retrying.
-  To reconcile an uncertain result after checking Slack, use "reconcile",
+  Activation starts the manager. Check slack.delivery.state. Wait for
+  automatic retries on "retry". For "failed", check app access before
+  asking the manager to send a new message. Only "uncertain" needs
+  reconciliation. Verify the message in Slack, then use "reconcile",
   generation, the current slack.delivery.messageId UUID and outcome "sent"
   or "unsent". For "sent" include the sent message's Slack timestamp as
   messageTs (a string like "1733000123.000456"). This is required for
@@ -290,10 +292,11 @@ ${AGENT_USAGE}
   Studio as SERVER in tool list SERVER and tool call SERVER TOOL.
   Ad grants default to read-only. Google Ads management can incur charges
   without further approval. On supporting hosts, Facebook activation and
-  budget increases above the grant's daily allowance require approval.
-  Without an allowance, every increase requires approval. Increases within
-  the allowance can take effect immediately. Paused image ad creation
-  requires a separate grant option.
+  budget increases above the grant's per-campaign daily allowance require
+  approval. Without an allowance, every increase requires approval.
+  Increases within it can take effect immediately. Set an account spending
+  limit at Facebook before granting management access. Paused image ad
+  creation requires a separate grant option.
 
   company connect installs a direct server named company with just call,
   or rotates its key at the same public HTTPS URL. Use the hidden prompt
