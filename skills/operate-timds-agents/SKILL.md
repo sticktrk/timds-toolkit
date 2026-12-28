@@ -184,7 +184,13 @@ assignment must be the only Slack assignment in its workspace.
 Activation starts the manager. Skip invitations, codes and manual resume.
 Read the assignment and check `assignment.channel`, `slack.teamId` and
 `slack.channelId` (null for mentions). The host handles input and receipts.
-If `slack.delivery.state` is `uncertain`, verify the exact message in Slack.
+Slack edits and deletions leave the original text in the manager's log.
+Redact the event separately if the owner requests it.
+
+Check `slack.delivery.state`. For `retry`, let the host retry after a
+rate limit. For `failed`, check app access before asking for a
+new message. A failed question expires and its private decision stays
+open. Only `uncertain` needs reconciliation. Verify the exact message in Slack.
 Use `action: "reconcile"` with the current `generation`, the attempt's
 `slack.delivery.messageId` UUID as `messageId` and `outcome: "sent"` or
 `"unsent"` only with proof. Leave an ambiguous delivery unresolved.

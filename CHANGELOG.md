@@ -14,6 +14,8 @@
   workspace or human text messages in a dedicated channel. Agent log types
   include Slack thread details. Reconciliation requires the delivery UUID
   for Slack and email, plus the Slack timestamp for a sent client question.
+  Slack status distinguishes automatic retries (`retry`) and refused
+  sends (`failed`) from deliveries that need reconciliation (`uncertain`).
 
 - Connect a [client manager directly to a company lead](docs/timds-cloud.md#direct-line-to-a-company-lead)
   on supporting hosts. `timds agent webmaster configure` accepts `lead`

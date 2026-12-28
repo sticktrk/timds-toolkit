@@ -261,7 +261,8 @@ export type WebmasterStatus = HostResponse & {
     teamId: string;
     /** Null for app mentions only. */
     channelId: string | null;
-    delivery: { messageId: string; messageSeq: number; state: "sending" | "uncertain" | "sent" } | null;
+    /** Only uncertain Slack deliveries need reconciliation. A retry is automatic and a failure ends the send. */
+    delivery: { messageId: string; messageSeq: number; state: "sending" | "retry" | "failed" | "uncertain" | "sent" } | null;
   };
   question?: { seq: number; delivery: ClientDelivery | "retry" | "failed" | "uncertain"; sentAt: string | null } | null;
   review?: { status: "pending" | "approved" | "dispatching" | "watching" | "finished" | "suppressed"; askSeq: number | null } | null;

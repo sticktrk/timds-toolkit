@@ -475,9 +475,11 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   explicit app mentions in that workspace. Add `slack.channelId` for all
   human text in one dedicated channel. Check the audience first. Anyone
   on the assignment can end it for everyone with `STOP`. Preserve the lead
-  when replacing a direct manager. Existing standalone sessions continue, but new
-  standalone invites are disabled. To keep an existing Messages connection
-  and history, follow the `upgrade` procedure in `operate-timds-agents`.
+  when replacing a direct manager. For `slack.delivery.state`, wait on
+  `retry`, check app access on `failed` and reconcile only `uncertain`.
+  Existing standalone sessions continue, but new standalone invites are
+  disabled. To keep an existing Messages connection and history, follow
+  the `upgrade` procedure in `operate-timds-agents`.
   A client manager has read-only access to the Design System.
   Leave questions marked `to: "client"` to the client.
   Follow `operate-timds-agents` for authorized Messages relay work.

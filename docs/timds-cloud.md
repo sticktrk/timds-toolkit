@@ -1210,8 +1210,11 @@ in the originating thread.
 For a **dedicated channel**, supply its ID. Every new human text message in
 that channel and its threads is client input, even without an @mention.
 The host ignores mentions elsewhere. In either mode the host skips direct
-messages, edits and bots. It reads the text accompanying files and leaves
-the files in Slack.
+messages and bots. It reads the text accompanying files and leaves
+the files in Slack. Editing or deleting a Slack message leaves the
+original text in the manager's log. To redact it there, the owner can
+use `timds agent redact SEQ --agent client --system-id example/core`
+with the manager's key and the original event number.
 
 ```json
 {"action":"activate","manager":"client","lead":"lead","channel":"slack","slack":{"teamId":"TEXAMPLE","channelId":"CEXAMPLE"}}
@@ -1236,8 +1239,19 @@ question expires. Reuse the private decision for a follow-up.
 Keep channel IDs and thread timestamps private.
 
 `slack.delivery` is null or reports a `messageSeq`, a `messageId` UUID
-specific to this delivery attempt and a state of
-`sending`, `uncertain` or `sent`. An uncertain delivery blocks later sends.
+specific to this delivery attempt and a `state`.
+
+| State | What to do |
+| --- | --- |
+| `sending` | Wait for the attempt to finish. |
+| `retry` | Slack rate-limited the send. Let the host retry automatically. |
+| `failed` | Slack refused the send or retries ran out. Check app membership and permissions. Ask the manager for a fresh message if still needed. |
+| `uncertain` | Delivery is unknown. Later sends wait for reconciliation. |
+| `sent` | Slack accepted the message. Check separately for a client answer. |
+
+A failed send allows later messages through. A failed client question
+expires, leaving the private decision open for follow-up.
+Only `uncertain` needs reconciliation on Slack.
 Verify the original Slack conversation before using
 `timds agent webmaster configure` with `action: "reconcile"`,
 the current `generation` and the current `slack.delivery.messageId` as
@@ -1622,7 +1636,7 @@ with the verified link.
   hours for `queued`, access or configuration for `blocked`. Compare
   `mail.delivery.messageSeq` with `question.seq` before attributing a
   failure to that question. Let retries and accepted handoffs finish.
-  For `failed` or `uncertain`, reconcile the
+  For `failed` or `uncertain` email, reconcile the
   reported `messageId` only with proof of acceptance or no handoff.
   `unsent` requeues the message. Leave ambiguous cases on hold.
 - If `unsent` returns 409 because the owner copy policy changed, inspect
