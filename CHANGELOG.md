@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Track multiple open [client questions](docs/timds-cloud.md#client-managers)
+  on supporting hosts. Hosted types now include `questions` in webmaster
+  status and `openAsks[].review` in agent status. The CLI help and agent
+  guides explain how to match replies, record notes without closing a
+  question and follow the manager's shared client contact rules.
+
 - Read explicit [founder approvals](docs/timds-cloud.md#decisions) in the
   hosted client. Approval writes require an agent key, reject blank targets
   and check the host receipt against the original request. CLI answers

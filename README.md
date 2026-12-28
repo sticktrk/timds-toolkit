@@ -1620,13 +1620,18 @@ the client. Leave the manager paused until the client joins. Existing
 standalone connections continue, but standalone invites are disabled.
 Select the manager with
 `--agent KEY`. The question counts in `list` and `inbox` cover owner questions.
-Check `status` for outgoing questions and delivery. The host records
-Slack and email events and receipts. For an authorized Messages relay,
-use `note` or `answer` with `--as client` for the client's words.
-Use the outgoing question's number for `answer` and for a late reply
-with `note --as client --ask SEQ`. After delivery,
-`timds agent sent MESSAGE_SEQ --agent KEY` records a receipt without sending a message or waking the manager. Client
-messages and receipts never clear a failure hold.
+On supporting hosts, several client questions can be open at once.
+Check `status --json` for each outgoing question's `seq`, delivery and
+`review` flag. For enabled assignments, `timds agent webmaster` lists
+`questions` oldest first and keeps `question` for the oldest or null.
+
+The host records Slack and email events and receipts. For an authorized
+Messages relay, use `answer SEQ --as client` for a [matched reply](docs/timds-cloud.md#matching-messages-replies)
+and `note --as client` for ambiguous text. On supporting hosts, add
+`--ask SEQ` to reference an open or closed question without answering it.
+After delivery, `timds agent sent MESSAGE_SEQ --agent KEY` records a
+receipt without sending a message or waking the manager. Client messages
+and receipts never clear a failure hold.
 On supporting hosts, `--agent` also accepts the permanent `handle` from
 `timds agent list --json`. `timds agent settings` shows the ordinary manager's default charter.
 
