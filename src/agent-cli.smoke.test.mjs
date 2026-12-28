@@ -450,6 +450,38 @@ test("agent initiatives reads only the selected system's page", async t => {
   ]);
 });
 
+test("explicit approval is separate from answer text and requires a matching receipt", async t => {
+  const approval = { eventId: randomUUID(), kind: "answer", refs: { askSeq: 3 }, body: "Proceed.", outcome: "approved" };
+  const receipt = event(5, "owner", "answer", approval.body, { id: approval.eventId, refs: approval.refs, data: { outcome: "approved" } });
+  const decision = { id: timeline[2].id, seq: 3, sourceId, systemId, systemName: "Core", agent: main, to: "founder",
+    question: timeline[2].body, answer: approval.body, status: "decided", outcome: "approved", createdAt: timeline[2].at, updatedAt: receipt.at };
+  const { portal, directory, run, requests } = await fixture(t, { outside: entry => {
+    if (entry.path === `${base}/decisions`) return { items: [decision], nextCursor: null };
+    if (entry.path === `${base}/agents/main/events` && entry.body?.outcome) return { sourceId, event: receipt };
+  } });
+  const options = { portalUrl: portal, systemId, root: directory, token: "synthetic-api-token" };
+  const append = (event, key) => runHostedCommand("agent-append", { ...options, agent: { key, event } });
+  await assert.rejects(append(approval), /agent\.key/);
+  await assert.rejects(append({ ...approval, eventId: "" }, main.key), /UUID/);
+  for (const voice of ["coordinator", "client"]) {
+    await assert.rejects(append({ ...approval, voice }, main.key), /direct answer/);
+  }
+  assert.equal(requests.length, 0);
+  await run(["answer", "7", "Approved.", "--agent", main.key]);
+  assert.equal(requests.at(-1).body.body, "Approved.");
+  assert.equal(requests.at(-1).body.outcome, undefined);
+  assert.deepEqual((await append(approval, main.key)).event, receipt);
+  assert.deepEqual(requests.at(-1).body, { apiVersion: 1, ...approval });
+  const page = await run(["decisions", "--id", decision.id, "--json"]);
+  assert.deepEqual(JSON.parse(page.stdout).items, [decision]);
+  await assert.rejects(append({ ...approval, eventId: randomUUID() }, main.key), /did not confirm approval/);
+  receipt.refs = { askSeq: 7 };
+  await assert.rejects(append(approval, main.key), /did not confirm approval/);
+  receipt.refs = approval.refs;
+  receipt.data = null;
+  await assert.rejects(append(approval, main.key), /did not confirm approval/);
+});
+
 test("an owner pages through decisions and uses the private sequence for reports and withdrawals", async t => {
   const manager = { id: randomUUID(), key: "client", name: "Client manager" };
   const cursor = `${manager.id}.0`;

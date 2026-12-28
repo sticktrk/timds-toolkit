@@ -146,6 +146,8 @@ type InitiativePage = { items: AgentInitiative[]; total: number; offset: number 
 export type AgentDecision = {
   id: string; seq: number; to: "founder" | "client"; status: "open" | "decided" | "withdrawn";
   question: string | null; answer?: string | null; createdAt: string; updatedAt: string; updatedBy?: string;
+  /** Explicit founder approval, visible only while both the question and answer are visible. */
+  outcome?: "approved";
   taskSeq?: number; initiativeId?: string; clientSeq?: number;
   /** The latest outgoing question. Answer or withdraw the private decision using the outer seq. */
   ask?: { seq: number; status: "open" | "answered" | "expired"; delivery: ClientDelivery; sentAt: string | null };
@@ -308,11 +310,14 @@ type AgentStatus = HostResponse & {
   toolGatewayAvailable?: true;
 };
 type AgentResponse = HostResponse & { sourceId: string; agent: HostAgent };
-type AgentEventInput = { eventId: string; kind: string; body?: string; refs?: HostObject; voice?: "coordinator" | "client"; delivery?: "now" | "later" };
+type AgentEventInput = { eventId: string; delivery?: "now" | "later" } & (
+  | { kind: string; body?: string; refs?: HostObject; voice?: "coordinator" | "client"; outcome?: never }
+  | { kind: "answer"; body: string; refs: { askSeq: number }; voice?: never; outcome: "approved" }
+);
 type AgentEventWrite<E extends AgentEventInput> = E & (E extends { kind: "expired" } ? { refs: { askSeq: number }; body?: never; voice?: never } : unknown);
-/** Client writes and team permission changes require an explicit agent key. */
+/** Client writes, approvals and team permission changes require an explicit agent key. */
 type AgentAppendInput<E extends AgentEventInput> = { event: AgentEventWrite<E> } &
-  (E extends { voice: "client" } | { kind: "paused"; body: "Client opted out" } | { kind: "sent" | "team_limit" | "team_management" } ? { key: string } : { key?: string });
+  (E extends { voice: "client" } | { outcome: "approved" } | { kind: "paused"; body: "Client opted out" } | { kind: "sent" | "team_limit" | "team_management" } ? { key: string } : { key?: string });
 // Keep generic command dispatchers callable. These commands must match their
 // specific overloads instead of falling through to the optional options below.
 type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-company": never; "agent-initiatives": never; "agent-decisions": never; "agent-webmaster-configure": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
@@ -321,6 +326,8 @@ type AgentEvent = HostObject & {
   id: string; seq: number; kind: string; writer: "owner" | "host" | "agent"; at: string; body: string | null;
   refs: HostObject & { askSeq?: number; noteSeq?: number; taskSeq?: number; initiativeId?: string; clientSeq?: number; answerSeq?: number; messageSeq?: number };
   data?: (AgentWake & {
+    /** On a founder answer, "approved" indicates explicit approval. Other events have their own outcomes. */
+    outcome?: string;
     deferredRetry?: true; webmaster?: true; clientAskSeq?: number; generation?: string;
     slack?: { generation: string; noteSeq?: number; channelId?: string; userId?: string; ts?: string; threadTs?: string };
     decider?: "client"; decisionId?: string; reported?: true; voice?: "coordinator" | "client"; to?: string;

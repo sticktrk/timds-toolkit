@@ -1525,7 +1525,10 @@ On supporting hosts, `timds agent decisions --status open` lists
 system. Use `--all` to read across systems. Pin the system and agent,
 then use the item's `seq` for `timds agent answer ASK_SEQ TEXT` or
 `timds agent withdraw-decision ASK_SEQ`. An outgoing question can expire
-while the decision stays open.
+while the decision stays open. For explicit founder approval, review the
+question in Studio Decisions and choose **Approve** with your current
+administrator login. Typing `Approved.` records an ordinary answer.
+Check for `outcome: "approved"` on the decision.
 
 Open tasks stay in `status` until closed
 or withdrawn. An open task alone does not schedule a wake. `timds agent
@@ -1558,7 +1561,7 @@ or [read site contact totals](docs/timds-cloud.md#site-contact-totals).
 An archive stops runs and keeps the agent's work. `timds agent status`
 names the agent that archived it and quotes pause reasons. With `--json`,
 check `archivedBy`. When using `runHostedCommand("agent-append", …)`,
-set `agent.key` explicitly for recruitment and team management changes.
+set `agent.key` explicitly for approvals, recruitment and team management changes.
 
 On hosts with the [agent family tree](docs/timds-cloud.md#agent-family-tree),
 an agent can inherit charter sections, a soul, a model and an effort from a
@@ -1690,8 +1693,10 @@ to each service separately. On supporting hosts, these grants are the only
 way client managers and website editors can use outside services.
 Use the **MCP server** name under **Agent access** in Studio as `SERVER`
 in `timds agent tool list SERVER --agent KEY` to see the allowed tools.
-Ad grants default to read-only. Enabling management can incur real charges
-without further approval.
+Ad grants default to read-only. Google Ads management can incur charges
+without further approval. On supporting hosts, [Facebook management](docs/timds-cloud.md#studio-connections)
+requires explicit approval for activation and for budget increases above
+the daily allowance. Without an allowance, every increase requires approval.
 
 Manage an ordinary agent's other outside servers with `timds agent tools`,
 `servers` and `key set|remove`.

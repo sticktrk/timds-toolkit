@@ -289,7 +289,21 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     agentEvents: (id, key, { after = 0, limit } = {}) => request("GET", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/events?after=${encodeURIComponent(after)}${limit === undefined ? "" : `&limit=${encodeURIComponent(limit)}`}`, undefined, 'design-systems'),
     appendAgentEvent: async (id, key, input) => {
       checkAgentKey(key);
-      return request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/events`, input, 'design-systems');
+      const approval = input?.outcome !== undefined;
+      if (approval && (typeof input.eventId !== "string" || !uuid.test(input.eventId))) {
+        throw new Error("Provide a UUID as eventId and reuse it for an identical approval retry.");
+      }
+      if (approval && (input.outcome !== "approved" || input.kind !== "answer" || input.voice !== undefined ||
+          typeof input.body !== "string" || !input.body.trim() || !Number.isSafeInteger(input.refs?.askSeq) || input.refs.askSeq < 1)) {
+        throw new Error("Approval requires a direct answer with text, the private question sequence and no voice.");
+      }
+      const result = await request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/events`, input, 'design-systems');
+      const event = result.event;
+      if (approval && (event?.kind !== "answer" || event.writer !== "owner" || event.id !== input.eventId.toLowerCase() ||
+          event.refs?.askSeq !== input.refs.askSeq || event.data?.outcome !== "approved" || event.data.voice !== undefined)) {
+        throw new Error("The host did not confirm approval. Check the decision before retrying.");
+      }
+      return result;
     },
     redactAgentEvent: (id, key, seq) => request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/events/${encodeURIComponent(seq)}/redaction`, {}, 'design-systems'),
     renameAgent: (id, key, input) => request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/name`, input, 'design-systems'),
@@ -695,6 +709,8 @@ async function agentTreeRequest(command, host, { version, tree, note, expectedCu
   }
 }
 
+const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+
 function checkAgentKey(key) {
   if (typeof key !== "string" || ["", ".", ".."].includes(key)) throw new Error("Invalid agent key.");
 }
@@ -750,7 +766,6 @@ function checkWebmasterCommand(input) {
   if (action === "activate" && !slack && !["messages", "email"].includes(input.channel)) {
     throw new Error("Choose messages, email or, for a direct lead only, slack.");
   }
-  const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
   if (action === "upgrade") {
     if (input.channel !== "messages") throw new Error("Only a connected Messages manager can upgrade.");
     if (!uuid.test(input.inviteId)) throw new Error("Provide the redeemed invite's UUID as inviteId.");
@@ -807,6 +822,9 @@ async function systemAgentRequest(command, host, system, agent = {}) {
     if (command === "agent-create") return await host.createAgent(system, { key, name, role });
     if (command === "agent-delete") return await host.deleteAgent(system, key);
     if (command === "agent-rename") return await host.renameAgent(system, key, { name });
+    if (key === undefined && command === "agent-append" && event?.outcome !== undefined) {
+      throw new Error("Provide agent.key to approve a founder decision.");
+    }
     // Always name the agent receiving a team permission, even on a one-agent system.
     if (key === undefined && command === "agent-append" && ["team_limit", "team_management"].includes(event?.kind)) {
       throw new Error("Provide agent.key to select the agent whose team permissions will change.");
