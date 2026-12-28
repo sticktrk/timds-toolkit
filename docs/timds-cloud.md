@@ -955,8 +955,8 @@ is retried on its own with a growing delay and never holds the agent.
 ### Client managers
 
 An administrator can stage one read-only manager on a system that already
-has an agent. A new manager requires a [website-only webmaster](#website-only-webmaster)
-assignment before it can invite a client or start work. Before assignment,
+has an agent. Assign the manager to a [company lead](#direct-line-to-a-company-lead)
+or [website editor](#website-only-webmaster) before inviting a client or starting work. Before assignment,
 you can set a personal charter, model and effort. Leave the manager
 paused until the client joins. Only the host handles email, including
 client events and receipts. The external relay handles Messages.
@@ -1081,6 +1081,34 @@ each other's addresses. Use **Reply** to reach the manager in an email
 conversation. **Reply All** can also reach the owner. Challenges,
 welcomes, review codes and publication receipts stay private.
 Without an owner address, ordinary email and public replies still work.
+
+### Direct line to a company lead
+
+On supporting hosts a client manager can send bugs, requests and feedback
+privately to an existing lead without a hosted site. Use an administrator
+with publish access. Read `timds agent webmaster --system-id example/core`
+and check the agent keys. With `assignment: null` and a fresh paused manager,
+pass one private JSON object to
+`timds agent webmaster configure --system-id example/core --stdin`.
+
+```json
+{"action":"activate","manager":"client","lead":"lead","channel":"messages"}
+```
+
+Choose either `lead` or `editor`. Use `channel: "email"` for email only.
+Check `assignment.editor: null`, the expected `assignment.lead` and
+`lead.ready` before [connecting the client](#connect-the-client). The
+manager's `status --json` has `webmaster.direct: true`. Use a Messages
+relay that recognizes this field. The lead keeps its ordinary status,
+team, tools and schedule. Activation starts no lead wake.
+
+The manager handles client contact. The lead links a task to each accepted
+request, works through its usual team and returns a checked result.
+Use [Decisions](#decisions) for owner approval. Client feedback grants no
+owner authority. Website reviews and `action: "lead"` apply only to an
+editor assignment. A direct line keeps its lead for that generation.
+[STOP or revocation](#check-status-stop-or-reconnect) retires the manager
+alone. Deleting the lead ends the connection.
 
 ### Website-only webmaster
 
@@ -1256,7 +1284,7 @@ or the target or sender is unexpected. For the pilot require
 `webmaster.channel: "messages"` and `webmaster.enabled: true`.
 Pin the sender, immutable manager ID and `webmaster.generation`.
 
-Only for a requested join with `redeemedAt: null` and a ready editor,
+Only for a requested join with `redeemedAt: null` and a ready lead or editor,
 POST the same private object to
 `/api/timds/client-invites/redemption` to use the invite. If the response
 is lost, repeat lookup with the original UUID. A spent invite requires
@@ -1284,7 +1312,7 @@ question, supply an approval code for the client or treat a reaction as approval
 without a Messages invite. Cloudflare and Resend are off until configured. Check
 `mail.configured` before `invite`. The client replies to the challenge with
 only `CONNECT` within 24 hours of creation. After verification check that
-the host resumed the manager and sent a welcome. An unavailable editor
+the host resumed the manager and sent a welcome. An unavailable lead or editor
 or an explicit pause can delay startup. Reply to the welcome for feedback.
 Reply to a specific question with `ANSWER` followed by the answer. Other
 ordinary replies become separate notes. Late answers leave newer asks open.
@@ -1331,7 +1359,8 @@ manager’s name is unique and fixed once assigned. Check the four original
 fields in the response before using the returned `name` and `email`.
 Both `connectCode` and `expiresAt` are null for a named card.
 
-A named contact response can include `website`, the client’s validated
+With `webmaster.direct: true`, use the title `AI contact` and omit the
+organization. For a website pair a named contact response can include `website`, the client’s validated
 public hostname. Use it for the card’s organization and title, for
 example `example.org` and `AI webmaster for example.org`. If `website` is
 absent or null, omit the organization and use the title `AI webmaster`.
@@ -1426,7 +1455,8 @@ with the verified link.
 #### Check status, stop or reconnect
 
 - `assignment` gives the keys, channel, generation, `enabled`, `changedAt`,
-  `stalledAt` and `retiredAt`. When enabled, `manager` and `editor` each show
+  `stalledAt` and `retiredAt`. When enabled, `manager` and its counterpart
+  (`lead` on a direct line, otherwise `editor`) each show
   `paused`, `held`, `ready`, `lastWakeAt` and `nextWakeAt`. On a stall check
   administrator access, both logs, pauses, holds, owner questions and
   existing handoffs. Incoming client messages cannot release a hold.
@@ -1469,8 +1499,9 @@ with the verified link.
   An ordinary pause preserves the assignment. For an email-only assignment
   the client can reply `STOP` or `UNSUBSCRIBE` alone on the first line.
   The owner can also use `revoke`.
-- Opt-out on the assigned channel or revocation stops the pair, withdraws
-  open decisions, expires outgoing questions and drops outstanding work.
+- Opt-out on the assigned channel or revocation stops the manager and
+  any dedicated editor, withdraws their open decisions, expires outgoing
+  questions and drops their outstanding work. The lead stays independent.
   Already dispatched messages and completed writes stand.
   The editor stays restricted. Private review records survive revocation
   and log redaction. Wait for `retiredAt`. To reconnect the same client,
@@ -2443,9 +2474,9 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/agent-inbox` | Agents with open questions for the owner across systems, with open counts and the oldest open question's time |
 | GET | `/api/timds/decisions` | One page of [decisions](#decisions) across systems |
 | GET | `/api/timds/design-systems/:id/decisions` | One system's decisions. Both reads accept `to`, `status`, `id`, `initiativeId`, `limit` and `cursor`. |
-| GET/POST | `/api/timds/design-systems/:id/agents` | List agents, create `{key,name}` or stage a website manager with `{name,role:"client",key?}` |
+| GET/POST | `/api/timds/design-systems/:id/agents` | List agents, create `{key,name}` or stage a client manager with `{name,role:"client",key?}` |
 | GET/POST | `/api/timds/design-systems/:id/initiatives` | Read [initiatives](#initiatives) with optional `offset`, `id` or `q`. Configure lead access or record feedback via REST. |
-| GET/POST | `/api/timds/design-systems/:id/webmaster` | [Website-only assignment](#website-only-webmaster) and actions to activate, upgrade, connect a lead, invite by email, reconcile or revoke |
+| GET/POST | `/api/timds/design-systems/:id/webmaster` | [Direct lead](#direct-line-to-a-company-lead) or [website editor](#website-only-webmaster) assignment and actions to activate, upgrade, connect a lead, invite by email, reconcile or revoke |
 | GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Messages invite status or creation with `{timeZone,clientName?}` for an assigned Messages manager |
 | POST | `/api/timds/client-invites/lookup` | Authenticated Messages relay lookup with `{code,redemptionId}` via REST. Leaves an unused invite intact. |
 | POST | `/api/timds/client-invites/redemption` | Messages relay redemption with `{code,redemptionId}` via REST |

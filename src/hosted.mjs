@@ -702,15 +702,19 @@ function checkAgentKey(key) {
 // Keep unrelated fields out of a private request. The host checks eligibility,
 // contact details and the assignment or connected manager the caller saw.
 function checkWebmasterCommand(input) {
+  const action = input?.action;
+  const direct = action === "activate" && Object.hasOwn(input, "lead");
+  if (action === "activate" && direct === Object.hasOwn(input, "editor")) {
+    throw new Error("For activation, provide exactly one lead or website editor.");
+  }
   const fields = {
-    activate: ["manager", "editor", "channel", "generation"],
+    activate: ["manager", direct ? "lead" : "editor", "channel", "generation"],
     upgrade: ["manager", "editor", "channel", "inviteId", "managerSeq"],
     invite: ["generation", "email", "timeZone"],
     reconcile: ["generation", "messageId", "outcome", "ownerCopyRevision"],
     lead: ["generation", "lead"],
     revoke: ["generation"],
   };
-  const action = input?.action;
   if (typeof action !== "string" || !Object.hasOwn(fields, action)) {
     throw new Error("Choose a webmaster action of activate, upgrade, lead, invite, reconcile or revoke.");
   }
@@ -721,7 +725,7 @@ function checkWebmasterCommand(input) {
   for (const key of fields[action]) {
     if (action === "activate" && key === "generation" && input.generation === undefined) continue;
     // An explicit null disconnects the lead. A missing key is a mistake.
-    if (key === "lead" && input.lead === null) continue;
+    if (action === "lead" && key === "lead" && input.lead === null) continue;
     if (key === "ownerCopyRevision") {
       if (input[key] === undefined) continue;
       if (input.outcome !== "unsent" || !Number.isSafeInteger(input[key]) || input[key] < 0) {
@@ -841,7 +845,7 @@ async function systemAgentRequest(command, host, system, agent = {}) {
       "agent-tools": "outside agent servers", "agent-servers": "outside agent servers", "agent-key-remove": "outside agent keys",
       "agent-gateway": "the tool gateway",
       "agent-initiatives": "initiatives", "agent-decisions": "decisions",
-      "agent-webmaster": "website-only webmasters", "agent-webmaster-configure": "website-only webmasters",
+      "agent-webmaster": "client manager assignments", "agent-webmaster-configure": "client manager assignments",
       "agent-tool-list": "listing an outside server's tools", "agent-tool-call": "calling an outside server's tools",
     }[command] ?? (command.startsWith("stream-") ? "the system event stream" : command === "agent-snapshot" && key !== undefined ? "agent snapshots" : "system agents");
     const message = missing === "Agent not found" && command === "agent-webmaster-configure" ? "Check both webmaster keys with timds agent list. The host could not find an agent."

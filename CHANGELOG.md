@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Connect a [client manager directly to a company lead](docs/timds-cloud.md#direct-line-to-a-company-lead)
+  on supporting hosts. `timds agent webmaster configure` accepts `lead`
+  for activation without a hosted website or dedicated editor.
+
 - Explain how to select Gemini models and check [timer routing and temporary
   workers](docs/timds-cloud.md#timer-models-and-temporary-workers) on TimDS
   Cloud hosts that support Google.

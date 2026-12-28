@@ -1606,11 +1606,11 @@ earlier version the same way to roll back.
 
 On hosts with [client managers](docs/timds-cloud.md#client-managers),
 `timds agent create --role client --name NAME` stages a paused, read-only
-manager for a website pair on a system that already has an agent. Its key
+manager on a system that already has an agent. Its key
 defaults to `client`. On supporting hosts, all client managers automatically
 inherit `client-manager` whenever the active tree includes it, even during
 setup. You cannot clear or switch that species while the tree provides it.
-Assign the pair before inviting the client. Leave the
+Assign a lead or dedicated website editor before inviting the client. Leave the
 manager paused until the client joins. Existing standalone connections
 continue, but standalone invites are disabled. Select the manager with
 `--agent KEY`. The question counts in `list` and `inbox` cover owner questions.
@@ -1622,6 +1622,11 @@ with `note --as client --ask SEQ`. After delivery,
 messages and receipts never clear a failure hold.
 On supporting hosts, `--agent` also accepts the permanent `handle` from
 `timds agent list --json`. `timds agent settings` shows the ordinary manager's default charter.
+
+On supporting hosts, [connect the manager directly to a company lead](docs/timds-cloud.md#direct-line-to-a-company-lead)
+to collect bugs, requests and feedback without a hosted site. Use
+`timds agent webmaster configure` with `action: "activate"`, `manager`,
+`lead` and `channel`. The lead keeps its normal work, team and tools.
 
 **[Website-only webmaster](docs/timds-cloud.md#website-only-webmaster).**
 On supporting hosts an owner can pair a dedicated client manager with a
@@ -1641,7 +1646,7 @@ Read `timds agent webmaster --system-id ID` before setup. Use
 with one private JSON action to activate, upgrade, connect a lead, invite by email, reconcile
 mail or revoke. Use [`upgrade`](docs/timds-cloud.md#upgrade-a-connected-messages-manager)
 for a connected Messages manager to keep the relay and conversation without
-another invite. Both commands return JSON. Activation and upgrade start the editor.
+another invite. Both commands return JSON. Website activation and upgrade start the editor.
 Check `timds agent status --agent KEY --json` for `webmaster` and
 `charter.webmaster` on both agents. Messages uses a private invite and
 an external relay. Its opt-out pause requires the manager's explicit

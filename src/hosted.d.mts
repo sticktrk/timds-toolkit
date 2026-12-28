@@ -136,7 +136,7 @@ type SessionDiagnostics = HostResponse & {
   wakePhases?: Record<string, number> | null;
 };
 type HostAgent = { id: string; key: string; handle?: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
-/** A new client manager stays paused until assigned to a webmaster pair and connected. */
+/** A new client manager stays paused until assigned to a lead or website editor and connected. */
 type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
 type AgentInitiative = {
   id: string; revision: number; createdAt: string; idea: string;
@@ -219,7 +219,9 @@ type ClientDelivery = "queued" | "sent" | "stalled";
 type WebmasterAgent = { ready: boolean; paused: boolean; held: boolean; lastWakeAt: string | null; nextWakeAt: string | null };
 /** Omit generation for a first activation or a connected Messages upgrade. Mail actions apply to email assignments only. */
 export type WebmasterCommand = { apiVersion?: 1 } & (
-  | { action: "activate"; manager: string; editor: string; channel: WebmasterChannel; generation?: string }
+  | { action: "activate"; manager: string; editor: string; lead?: never; channel: WebmasterChannel; generation?: string }
+  /** Connect an ordinary lead directly, without a website editor. */
+  | { action: "activate"; manager: string; lead: string; editor?: never; channel: WebmasterChannel; generation?: string }
   /** Keep the current relay and history. Use the redeemed invite.id UUID and the manager's latestSeq. */
   | { action: "upgrade"; manager: string; editor: string; channel: "messages"; inviteId: string; managerSeq: number; generation?: never }
   | { action: "invite"; generation: string; email: string; timeZone: string }
@@ -236,7 +238,8 @@ export type WebmasterStatus = HostResponse & {
     generation: string;
     channel: WebmasterChannel;
     manager: string;
-    editor: string;
+    /** Null on a direct assignment or after the assigned agent was deleted. */
+    editor: string | null;
     /** The agent connected to the client manager. Older hosts omit it. */
     lead?: string | null;
     changedAt: string | null;
@@ -245,6 +248,8 @@ export type WebmasterStatus = HostResponse & {
   } | null;
   manager?: WebmasterAgent;
   editor?: WebmasterAgent;
+  /** Present on an enabled direct assignment. */
+  lead?: WebmasterAgent;
   question?: { seq: number; delivery: ClientDelivery | "retry" | "failed" | "uncertain"; sentAt: string | null } | null;
   review?: { status: "pending" | "approved" | "dispatching" | "watching" | "finished" | "suppressed"; askSeq: number | null } | null;
   mail?: {
@@ -265,7 +270,7 @@ export type WebmasterStatus = HostResponse & {
 type AgentStatus = HostResponse & {
   sourceId: string;
   agent?: HostAgent;
-  webmaster?: { channel: WebmasterChannel; role: "manager" | "editor"; enabled: boolean; generation: string };
+  webmaster?: { channel: WebmasterChannel; role: "manager" | "editor"; enabled: boolean; generation: string; direct?: true };
   paused: boolean;
   pausedBy: "default" | "owner" | "agent" | "webmaster" | null;
   held?: boolean;

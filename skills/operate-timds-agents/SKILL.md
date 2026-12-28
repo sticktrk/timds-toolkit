@@ -1,6 +1,6 @@
 ---
 name: operate-timds-agents
-description: Set up, start, check on and direct the agents of a Design System hosted on TimDS, as their owner, with the TimDS CLI. Connect a website-only AI webmaster through Messages or email and check client reviews. Create an agent, set its limit for recruiting teammates, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, assign its species and change the host's shared agent family tree, resume or pause it, inspect wakes, the fleet, inbox, log, snapshot and system stream, estimate model spend by wake, task and temporary worker, track work between agents, recover from failures, review founder and client decisions, answer or withdraw questions, open or withdraw tasks, give or lift standing instructions, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
+description: Set up, start, check on and direct the agents of a Design System hosted on TimDS, as their owner, with the TimDS CLI. Connect a client manager to a company lead or website editor through Messages or email and check client reviews. Create an agent, set its limit for recruiting teammates, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, assign its species and change the host's shared agent family tree, resume or pause it, inspect wakes, the fleet, inbox, log, snapshot and system stream, estimate model spend by wake, task and temporary worker, track work between agents, recover from failures, review founder and client decisions, answer or withdraw questions, open or withdraw tasks, give or lift standing instructions, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
 ---
 
 # Operate a Design System's agents
@@ -15,8 +15,9 @@ For an existing agent, start with `status --json` and the recent log. For
 new work, decide with the owner's request whether success means a review,
 a submission, an accepted publication or a verified live release. An ordinary
 agent can publish and roll back its own system. A client manager has
-read-only access to the system. If status includes `webmaster`, follow
-[the website procedure](#operate-a-website-only-webmaster)
+read-only access to the system. If `webmaster.direct` is true, follow
+[the direct client procedure](#connect-a-client-manager-to-a-company-lead).
+For other `webmaster` assignments, follow [the website procedure](#operate-a-website-only-webmaster)
 instead of the ordinary editing, team, tool and release instructions.
 Before an ordinary agent's first resume, check `agent tools --json` for Executor access
 that may come with the assigned species.
@@ -131,6 +132,31 @@ manager with a species gets its inherited sections in place of the host's
 default client charter. On hosts without tree support, `species` and
 `tree` report that no agent tree is available.
 
+## Connect a client manager to a company lead
+
+On supporting hosts a lead can receive bugs, requests and feedback
+through the existing manager without a hosted site. Confirm the owner
+has publish access. Check the lead key and [stage the client manager](#operate-a-client-manager).
+Read `timds agent webmaster --system-id ID --portal-url URL --json`.
+With `assignment: null` and a fresh paused manager, pass one private JSON
+object to `timds agent webmaster configure --system-id ID --portal-url URL --stdin`.
+
+```json
+{"action":"activate","manager":"client","lead":"lead","channel":"messages"}
+```
+
+Use the actual handles or keys. For email only, use `"channel":"email"`.
+Omit `editor`. Confirm `assignment.editor: null`, the expected
+`assignment.lead`, `lead.ready` and `webmaster.direct: true` in the manager's
+status. Use the [channel join steps](#join-through-messages-or-email) below. For Messages
+verify the relay recognizes direct assignments before inviting.
+
+The manager passes requests privately to the lead. The lead keeps its
+team, tools and schedule, links a task to accepted work and returns
+checked results. Use Decisions for owner approval. Website reviews and
+the separate `lead` action apply only to website pairs. On STOP or
+revocation, retire the manager alone. Preserve the lead and its work.
+
 ## Operate a website-only webmaster
 
 The client talks only to the manager. The editor handles page updates.
@@ -187,6 +213,8 @@ Omit `generation`. Keep the manager's history, relay and opt-outs. Pin the
 first generation for this same manager and skip the join. Send no new
 invitation, introduction, resume or unsolicited contact card.
 
+### Join through Messages or email
+
 **New Messages connection.** Verify the receiving relay and expected sender. Create the
 manager's private invite with the client's IANA time zone via
 `POST /api/timds/design-systems/:id/agents/:key/invite`. Opening the
@@ -198,7 +226,7 @@ leave the invite unused. Match the source,
 system, immutable agent ID, key and generation to status. Require client
 role, enabled manager assignment and Messages channel. Pin the sender
 and current generation. Only for a requested join with `redeemedAt`
-null and a ready editor, use the same body with
+null and a ready editor or direct lead, use the same body with
 `POST /api/timds/client-invites/redemption`. After a lost response use
 lookup with the original UUID. A spent invite requires that UUID.
 Never spend an unused invite while reconciling STOP.
@@ -217,7 +245,8 @@ For a named card, the authenticated relay adds `"named": true` to
 for automatic assignment. To reserve a preferred name, include it on
 the first named request. The name is unique and permanent for that
 manager. Prefix the saved contact label with TimDS, as in `TimDS Avery Lane`.
-Keep the returned name and email unchanged. Use the named response’s
+Keep the returned name and email unchanged. With `webmaster.direct: true`,
+use `AI contact` and omit the organization. For a website pair use the named response’s
 `website` field, the client’s validated public hostname, as the card’s
 organization. Use the title `AI webmaster for <website>`. If `website` is
 absent or null, omit the organization and use `AI webmaster` as the title.
@@ -356,6 +385,7 @@ Use `timds agent list --json` to find the entry with `role: "client"`.
 Its key may differ from its role. On supporting hosts, `--agent` also
 accepts the permanent `handle` returned by the list. Keep existing relay
 keys unchanged. On the owner's request, stage one for a
+[direct lead assignment](#connect-a-client-manager-to-a-company-lead) or
 [website pair](#operate-a-website-only-webmaster) on a system that already
 has an agent with `timds agent create --role client --name NAME`.
 If the default key `client` is taken or was deleted, supply another key

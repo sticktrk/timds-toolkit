@@ -2501,13 +2501,13 @@ ${STREAM_USAGE}
   status, log, notes, tasks, standing instructions, answers, charter, model,
   effort, pause, resume, redaction and outside tools. team-limit N requires
   --agent KEY and sets a lifetime recruitment limit. create --role client
-  stages a paused manager for a website pair. Assign it before inviting
+  stages a paused manager for a lead or website editor. Assign it before inviting
   the client. Pass --agent KEY for its client notes,
   answers, sent receipts and Messages opt-out. agent decisions lists
   private questions for founders and clients. Use answer or withdraw-decision
   with the private question's sequence number. agent initiatives reads
   the system's private history as JSON. agent webmaster reads the
-  website-only assignment. agent webmaster configure takes one private
+  client manager assignment. agent webmaster configure takes one private
   JSON action via --file or --stdin. The host allows these commands to
   its administrators today. agent --help describes each command.
   stream manages the senders of a hosted design system's private event

@@ -562,6 +562,27 @@ test("webmaster controls use the selected system and preserve assignment, review
   assert.doesNotMatch(missing.stderr, /undefined/);
 });
 
+test("webmaster connects a client manager to a lead without a website editor", async t => {
+  const endpoint = `${base}/webmaster`;
+  const input = { action: "activate", manager: "contact", lead: "main", channel: "messages" };
+  const assignment = { manager: "contact", lead: "main", editor: null, channel: "messages", generation: randomUUID(), enabled: true };
+  const lead = { paused: false, held: false, ready: true, lastWakeAt: timeline[3].at, nextWakeAt: null };
+  const agent = { id: randomUUID(), key: "contact", role: "client", name: "Contact" };
+  const webmaster = { channel: "messages", role: "manager", enabled: true, direct: true, generation: assignment.generation };
+  const { run, requests } = await fixture(t, { agentStatus: { ...status, agent, webmaster }, initialAgents: [main, agent],
+    outside: entry => entry.path === endpoint && { assignment, lead } });
+  const configure = ["webmaster", "configure", "--stdin"];
+  for (const change of [{ lead: null }, { lead: "" }, { lead: undefined }, { editor: "editor" }]) {
+    await run(configure, { input: JSON.stringify({ ...input, ...change }), code: 1 });
+  }
+  assert.equal(requests.length, 0);
+  const result = await run(configure, { input: JSON.stringify(input) });
+  assert.deepEqual(JSON.parse(result.stdout), { apiVersion: 1, assignment, lead });
+  assert.equal(requests.length, 1);
+  assert.deepEqual([requests[0].method, requests[0].path, requests[0].body], ["POST", endpoint, { apiVersion: 1, ...input }]);
+  assert.match((await run(["status", "--agent", agent.key])).stdout, /Client manager: direct lead via messages/);
+});
+
 test("a webmaster upgrade sends the existing Messages invite and exact manager position once", async t => {
   const input = { action: "upgrade", channel: "messages", manager: "contact", editor: "editor", inviteId: randomUUID(), managerSeq: 42 };
   const endpoint = `${base}/webmaster`;

@@ -447,8 +447,12 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   Where supported, a message can expire or receive a reply while its
   decision stays open. Reuse `decisionId` for follow-ups and use `decide`
   with the client's `clientSeq` only when the client settles the question.
-- Stage a new client manager (`agent.role: "client"` in status) only for a
-  website pair. On supporting hosts, every manager automatically inherits
+- Stage a new client manager (`agent.role: "client"` in status) for a
+  company lead or website editor. On supporting hosts, a direct assignment
+  uses `action: "activate"` with `manager`, `lead` and `channel`. Check
+  `lead.ready` and the manager's `webmaster.direct`. The lead keeps its
+  normal work and tools. See `operate-timds-agents` for setup and STOP.
+  On supporting hosts, every manager automatically inherits
   `client-manager` whenever the active tree includes it, even before pairing.
   Leave that species in place. The editor can inherit its own species.
   Assign the pair before inviting. Leave the manager paused

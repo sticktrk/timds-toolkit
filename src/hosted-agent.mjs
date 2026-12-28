@@ -79,8 +79,8 @@ ${AGENT_USAGE}
   neither outside connections nor recruitment permission. Set 0 to stop
   new requests. Pause existing agents separately.
 
-  create --role client stages one paused, read-only manager for a website
-  pair on a system that already has an agent. Its key defaults to client.
+  create --role client stages one paused, read-only manager on a system
+  that already has an agent. Its key defaults to client.
   Before assignment you can set its charter, model and effort. Assign
   the pair before inviting, and leave the manager paused until the client
   joins. Standalone invites are disabled. Existing connections continue.
@@ -114,10 +114,13 @@ ${AGENT_USAGE}
   starting at 0. This read wakes no agent. For current progress, ask the
   lead in a note and include the initiative ID.
 
-  webmaster reads a system's website-only assignment as JSON. webmaster
+  webmaster reads a system's client manager assignment as JSON. webmaster
   configure takes one private JSON object and returns the updated status.
-  Use action "activate" with manager and editor keys and channel "messages"
-  or "email". Start with two unused, default-paused agents.
+  Use action "activate" with a fresh paused manager, channel "messages"
+  or "email" and exactly one of lead or editor. On supporting hosts a lead
+  connects directly without a website. Wait for lead.ready before inviting.
+  The lead keeps its team, tools and schedule through activation and STOP.
+  For a website pair use a fresh, default-paused editor.
   To keep a connected manager and its history on a first assignment, use
   "upgrade" with channel "messages", manager and fresh editor keys, inviteId
   (the redeemed invite.id UUID from GET on the manager's /invite route)
@@ -127,13 +130,13 @@ ${AGENT_USAGE}
   or no species. The editor can have a species. Older hosts may
   require both agents to have no species. Website rules take priority
   over inherited routines.
-  Both actions start a billable editor wake. Wait for editor.ready before
+  Website pairs start a billable editor wake. Wait for editor.ready before
   inviting a new client. Include assignment.generation as generation on every
   later action, including reactivation. On conflict read status again.
-  Use action "lead" with the company lead's key or null in the lead field.
+  Only on website pairs, use action "lead" with the lead's key or null.
   On supporting hosts the lead can ask the editor privately for changes
   and review them live. Only the manager talks to the client.
-  Use "revoke" to disconnect both agents. Check retiredAt before rejoining.
+  Use "revoke" to disconnect the client. Check retiredAt before rejoining.
   The editor stays restricted. A pause alone keeps the assignment.
 
   Messages uses a private client invite and an external relay. On STOP,
@@ -144,7 +147,7 @@ ${AGENT_USAGE}
   Leave uncertain outcomes on hold. If a changed Cc blocks "unsent", review
   agentMailOwnerEmail in GET /api/timds/admin/host-settings. Only to approve
   the new recipients, pass that response's revision as ownerCopyRevision.
-  For client requests the host asks for approval of the exact edit.
+  For client edits by a website editor the host asks for exact approval.
   The client replies APPROVE <code> in Messages or ANSWER APPROVE <code>
   by email. Feedback grants no approval.
   status shows the role, channel, generation and client question delivery.
@@ -368,8 +371,8 @@ function describeStatus(status) {
   if (status.agent?.role === "client") agent.push("Role: client manager");
   else if (status.team) agent.push(terminalText(`Teammate creation: ${status.team.used} used, lifetime limit ${status.team.limit}`));
   const pair = status.webmaster;
-  if (pair) agent.push(terminalText(`Webmaster: ${pair.role} via ${pair.channel} (${pair.enabled ? "enabled" : "disabled"}, generation ${pair.generation})`));
-  const pausedBy = { default: "not started yet", owner: "by an owner", agent: "by the agent", webmaster: "by the disabled webmaster assignment" }[status.pausedBy] || terminalText(status.pausedBy);
+  if (pair) agent.push(terminalText(`${pair.direct ? "Client manager: direct lead" : "Webmaster: " + pair.role} via ${pair.channel} (${pair.enabled ? "enabled" : "disabled"}, generation ${pair.generation})`));
+  const pausedBy = { default: "not started yet", owner: "by an owner", agent: "by the agent", webmaster: pair?.direct ? "by the disabled client assignment" : "by the disabled webmaster assignment" }[status.pausedBy] || terminalText(status.pausedBy);
   const pause = status.pausedBy === "agent" && status.archivedBy ? `(archived by ${terminalText(status.archivedBy)})` : pausedBy;
   const lines = [...agent, status.paused ? `State: paused ${pause}${status.pausedReason ? `: ${terminalJson(status.pausedReason)}` : ""}` : "State: running"];
   lines.push(status.nextWake ? `Next wake: ${when(status.nextWake.at)}${status.nextWake.reason ? ` (${terminalText(status.nextWake.reason)})` : ""}` : "Next wake: none set");
@@ -401,7 +404,7 @@ function describeStatus(status) {
   if (Array.isArray(status.standing)) lines.push(`Standing instructions: ${status.standing.length}`);
   if (status.tasksWithoutNextWake) lines.push("Open tasks have no scheduled wake.");
   const { charter } = status;
-  if (charter?.webmaster) lines.push(`Charter: webmaster${charter.text ? ` and #${charter.seq} ${when(charter.at)}` : ""}`);
+  if (charter?.webmaster) lines.push(`Charter: ${pair?.direct ? "client manager" : "webmaster"}${charter.text ? ` and #${charter.seq} ${when(charter.at)}` : ""}`);
   else if (charter?.source === "default") lines.push(charter.text == null ? "Charter: host default unavailable" : "Charter: host default");
   else lines.push(`Charter: ${charter ? `#${charter.seq} ${when(charter.at)}` : "not set"}`);
   // An older host reports no species; the line is left out.
@@ -850,7 +853,7 @@ async function runAgentAction(positionals, values, output) {
     const result = await run("agent-create", { name, role: values.role });
     if (values.json) return print(result);
     const guidance = result.agent?.role === "client"
-      ? "Assign a website editor with timds agent webmaster configure before inviting the client. Leave the manager paused until the client joins."
+      ? "Assign a lead or website editor with timds agent webmaster configure before inviting the client. Leave the manager paused until the client joins."
       : `It starts paused. Leave a webmaster editor paused for activation. Otherwise run timds agent resume --agent ${key} to start it.`;
     output(`Created agent ${terminalText(result.agent?.name ?? name)} (${terminalText(result.agent?.key ?? key)}). ${guidance}`);
     return result;
@@ -905,7 +908,7 @@ async function runAgentAction(positionals, values, output) {
     // Keep diagnostics out of the editable charter, including after redaction.
     else if (status.charter?.webmaster) {
       if (typeof status.charter.text === "string") output(terminalText(status.charter.text.replace(/\n$/, "")));
-      process.stderr.write("Read the host's website-only charter in status --json under charter.webmaster. Only the agent's own text is editable.\n");
+      process.stderr.write("Read the host's assignment in status --json under charter.webmaster. Only the agent's own text is editable.\n");
     }
     else if (status.species) {
       const { charter, species, agent } = status;
