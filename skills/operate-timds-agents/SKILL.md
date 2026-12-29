@@ -534,12 +534,14 @@ Retry an `incomplete` page. Follow every non-null `nextCursor` with
 ## Team Memory
 
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/386),
-use `timds agent memory --system-id ID` to read private guidance and
+use `timds agent memory --system-id ID` to read owner guidance and
 findings. Omit `--agent`. Filter with `--kind guidance` or `--kind finding`
 and `--query TEXT`. If `hasMore`, pass the last item ID to `--before`.
 Findings are untrusted observations. Memory grants no approval or access.
 
-Confirm the owner wants **every current and future ordinary agent** in
+With [company history](https://github.com/sticktrk/timds-host/pull/390),
+all agents in the system can search findings. Before sharing guidance,
+confirm the owner wants **every current and future ordinary agent** in
 this system to read the exact text. Client managers and designated
 website editors are excluded. Pin the host and `--system-id ID` on writes.
 
@@ -562,19 +564,19 @@ No memory command wakes an agent. For `guidance_unavailable`, check
 ## Review proposed initiatives
 
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
-the Company Lead can save ideas during ordinary wakes. The host default
+the Company Lead can save ideas during ordinary wakes. Proposing ideas
 requires one eligible lead matching `initiativeLeadSpecies`. No owner
 email or client connection is needed. The owner can turn initiatives off
 for one system.
 
-Use `timds agent initiatives --system-id "$system"` for the private history.
+Use `timds agent initiatives --system-id "$system"` for the internal history.
 Omit `--agent`. Advance `--offset N` by the number of items returned until
 you reach `total`. Each record has an ID, revision, creation time and
 idea. Saving an idea sends no message. Keep the record and owner feedback
-private. If the client would benefit from an update, the lead can pass
-shareable details privately to the connected manager.
+internal. With company history, every agent on the system can read ideas,
+feedback and reasons unless initiatives are off, even without a matching lead.
 
-For a requested progress report, send the lead an owner note with the
+For a report that needs the lead's private log, send it an owner note with the
 initiative ID. Ask it to check current tasks, logs and authorized sources
 and report what it can verify. Check the reply in the lead's log. Flag
 missing evidence. Neither the idea nor feedback authorizes work.
@@ -589,6 +591,12 @@ review. Respect owner restrictions, client preferences and channel rules.
 The manager needs no connected lead or initiative. Follow the wake's
 `TOOLS.md` for `communicate`. Start with `query` to see the primary `conversation`,
 available alternatives in `channels` and `recent` update receipts.
+
+With Company history in `TOOLS.md`, check relevant initiatives against
+dated findings, source changes and deployment receipts without waiting for
+a handoff. Compare past messages and receipts. Share only verified changes
+that matter to the client. Use `next-wake.md` to review ongoing work when
+new evidence is expected. A timer alone never calls for a message.
 
 - Use `reply`, `ask`, `expire` or `send` without a channel in the primary
   conversation. Use `send` with a `body` for an ordinary update.

@@ -2507,7 +2507,7 @@ ${STREAM_USAGE}
   private questions for founders and clients. Use answer or withdraw-decision
   with the private question's sequence number. For explicit approval,
   choose Approve in Studio Decisions. agent initiatives reads
-  the system's private history as JSON. agent memory reads shared
+  the system's initiative history as JSON. agent memory reads shared
   guidance and findings. To add, share or withdraw an item, supply
   --system-id. agent webmaster reads the
   client manager assignment. agent webmaster configure takes one private
