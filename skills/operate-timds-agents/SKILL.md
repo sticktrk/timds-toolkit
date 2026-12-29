@@ -183,7 +183,12 @@ use `{"action":"enableChannels","generation":"CURRENT"}` only on request.
 Check the client, idle running manager, lead and any existing Messages
 relay first. The host keeps the generation, conversation and existing
 connection. Verify `assignment.channel` is `multi`. Recheck the audience
-before adding anyone to the same client's history.
+before adding anyone to the same client's history. The manager uses context
+from all connected channels. Public senders stay separate. An active
+assignment can already receive public mail before opting in.
+If `canManageChannels` is false, the activating administrator handles Slack,
+email and the switch to independent channels. Other authorized administrators
+can still manage Messages.
 
 - **Slack.** Use Studio **Client channels → Connect Slack** to install
   the app. Have the owner choose and confirm the intended workspace.
@@ -195,7 +200,9 @@ before adding anyone to the same client's history.
   Only on a request to invite a private mailbox, use `verifyEmail` with
   `generation`, `email` and IANA `timeZone`. This sends a challenge. The
   client replies to it with only `CONNECT` within 24 hours. Verify
-  `clientEmail.state` is `verified`. Mail from that mailbox to the named
+  `clientEmail.state` is `verified`. When `mailboxPinned` is true, reconnect
+  only the original verified mailbox. Pending and disconnected mailboxes
+  cannot fall back to public correspondence. Mail from that mailbox to the named
   address can then request work. An answer requires replying to the
   specific question's email with `ANSWER` followed by the answer. For
   delivery reconciliation use `clientEmail.delivery.messageId` and

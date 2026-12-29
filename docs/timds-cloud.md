@@ -1401,8 +1401,12 @@ conversation, assignment generation and connected channel with this change.
 {"action":"enableChannels","generation":"CURRENT"}
 ```
 
-Verify `assignment.channel` is `multi`. Each private connection shares
-this client's history. Connect only people who may see that history.
+Verify `assignment.channel` is `multi`. The manager remembers work across
+verified email, Messages and Slack. Any linked participant may receive
+context learned on another channel. Connect only people who may share it.
+On an active direct line, `canManageChannels` identifies whether the current
+administrator can enable independent channels or change Slack and email.
+Other authorized administrators can manage Messages.
 The host delivers replies on the originating connection. A public
 correspondent has a separate conversation without access to private work.
 
@@ -1430,6 +1434,22 @@ leaves the other connections and the public inbox in place. Use `revoke`
 only to end the entire assignment. A public email opt-out applies to that
 sender. After a conflict or an uncertain response, read status again
 before taking further action.
+
+A private mailbox awaiting verification, disconnected or stopped cannot
+use the public inbox as an alternate route. If `clientEmail.mailboxPinned`
+is true, only the previously verified address can reconnect.
+
+When calling the hosted provider's `appendAgentEvent` from a Messages relay,
+use the explicit manager key and set `messagesId` to the redeemed
+`messages.connectionId` on introductions, client notes, answers and sent
+receipts. Discard stale links. Never retry an event against another link.
+
+**Lead notifications.** On a supporting host, the owner can approve email
+forwarding of site or app inquiries after the client confirms an address
+by Messages. A direct assignment with independent channels needs a current
+Messages link for this. Upgrading preserves an existing approval for that
+same link. After reconnecting Messages, disable the old forwarding route,
+obtain a new note on the new link and approve it again.
 
 For [email delivery recovery](#check-status-stop-or-reconnect), use
 `clientEmail.delivery.messageId` and include `"channel":"email"` with

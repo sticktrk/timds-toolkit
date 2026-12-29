@@ -316,6 +316,11 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     appendAgentEvent: async (id, key, input) => {
       checkAgentKey(key);
       const approval = input?.outcome !== undefined;
+      const messagesId = input?.messagesId;
+      if (messagesId !== undefined && (typeof messagesId !== "string" || !uuid.test(messagesId) || approval ||
+          !["note", "answer", "sent"].includes(input.kind))) {
+        throw new Error("Provide the current Messages connection ID only for a relay note, answer or receipt.");
+      }
       if (approval && [url, id, key].some(blankTarget)) throw new Error("An approval target cannot be blank.");
       // Compare the receipt with the values sent, even if the caller reuses its input.
       const eventId = input?.eventId;
@@ -329,6 +334,9 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
       }
       const result = await request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/events`, input, 'design-systems');
       const event = result.event;
+      if (messagesId !== undefined && event?.data?.messagesId !== messagesId) {
+        throw new Error("The host did not confirm the Messages connection. Check the event before retrying.");
+      }
       if (approval && (event?.kind !== "answer" || event.writer !== "owner" || event.id !== eventId.toLowerCase() ||
           event.refs?.askSeq !== askSeq || event.data?.outcome !== "approved" || event.data.voice !== undefined)) {
         throw new Error("The host did not confirm approval. Check the decision before retrying.");
@@ -903,7 +911,7 @@ async function systemAgentRequest(command, host, system, agent = {}) {
       throw new Error("Provide agent.key to select the agent whose team permissions will change.");
     }
     // Discovery selects an ordinary agent. Never send client text or receipts there.
-    const clientEvent = event?.voice === "client" || event?.kind === "sent" || (event?.kind === "paused" && event.body === "Client opted out");
+    const clientEvent = event?.messagesId !== undefined || event?.voice === "client" || event?.kind === "sent" || (event?.kind === "paused" && event.body === "Client opted out");
     if (key === undefined && (role === "client" || (command === "agent-append" && clientEvent))) {
       throw new Error("Provide agent.key to select the client manager.");
     }

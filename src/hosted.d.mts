@@ -279,6 +279,8 @@ export type WebmasterStatus = HostResponse & {
   inbox?: { enabled: boolean; ready: boolean; pending: number; uncertain: number; failed: number };
   messages?: { connected: boolean; connectionId: string | null };
   slackSetup?: { oauth: boolean; static: boolean; installations: Array<{ teamId: string; teamName: string }> };
+  /** On an active direct assignment, the administrator who can change Slack and email. */
+  canManageChannels?: boolean;
   clientEmail?: WebmasterStatus["mail"];
   manager?: WebmasterAgent;
   editor?: WebmasterAgent;
@@ -302,6 +304,8 @@ export type WebmasterStatus = HostResponse & {
     configured: boolean;
     state: "unconfigured" | "unlinked" | "pending" | "verified" | "stopped" | "revoked" | "expired" | "blocked";
     verifiedAt: string | null;
+    /** Only the previously verified mailbox may reconnect, including during a retry. */
+    mailboxPinned?: boolean;
     pendingInbound: number;
     delivery: {
       messageId: string;
@@ -349,11 +353,14 @@ type AgentStatus = HostResponse & {
 };
 type AgentResponse = HostResponse & { sourceId: string; agent: HostAgent; contact?: ClientContact };
 type AgentEventInput = { eventId: string; delivery?: "now" | "later" } & (
-  | { kind: string; body?: string; refs?: HostObject; voice?: "coordinator" | "client"; outcome?: never }
-  | { kind: "answer"; body: string; refs: { askSeq: number }; voice?: never; outcome: "approved" }
+  | { kind: string; body?: string; refs?: HostObject; voice?: "coordinator" | "client"; outcome?: never; messagesId?: never }
+  | { kind: "answer"; body: string; refs: { askSeq: number }; voice?: never; outcome: "approved"; messagesId?: never }
+  | { kind: "note"; body: string; refs?: HostObject; voice?: "client"; messagesId: string; outcome?: never }
+  | { kind: "answer"; body: string; refs: { askSeq: number }; voice: "client"; messagesId: string; outcome?: never }
+  | { kind: "sent"; refs: { messageSeq: number }; voice?: never; messagesId: string; outcome?: never }
 );
 type AgentEventWrite<E extends AgentEventInput> = E & (E extends { kind: "expired" } ? { refs: { askSeq: number }; body?: never; voice?: never } : unknown);
-type AgentEventRequiringKey = { voice: "client" } | { outcome: "approved" } |
+type AgentEventRequiringKey = { messagesId: string } | { voice: "client" } | { outcome: "approved" } |
   { kind: "paused"; body: "Client opted out" } | { kind: "sent" | "team_limit" | "team_management" };
 /** Require the key if any possible event needs an explicit recipient. */
 type AgentAppendInput<E extends AgentEventInput> = { event: AgentEventWrite<E> } &

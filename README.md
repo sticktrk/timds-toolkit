@@ -1669,7 +1669,10 @@ to start the manager with `channel: "multi"` and a ready lead. Check
 `contact.email` for the manager's reserved address and `inbox.ready`
 for public replies. In Studio, open **Client channels** on the manager to
 connect Slack, verify a client's mailbox or issue a Messages invite.
-Each connection can end independently.
+Each connection can end independently. The manager shares context across
+all linked client channels. Public email senders have separate conversations.
+Existing active assignments can receive public mail automatically on a
+mail-enabled host.
 
 For [Slack alone](docs/timds-cloud.md#slack), use `channel: "slack"` and a
 `slack` object with `teamId`. By default the manager receives explicit

@@ -5,7 +5,9 @@
 - Manage [independent client channels](docs/timds-cloud.md#independent-client-channels)
   with `timds agent webmaster configure`. On supporting hosts a manager
   keeps its named inbox while the owner connects or disconnects Slack,
-  Messages and a verified client mailbox.
+  Messages and a verified client mailbox. The hosted provider accepts
+  `messagesId` on relay events and reports channel permissions and
+  whether a verified address is pinned.
 
 - Document [company history](docs/timds-cloud.md#company-history) search
   on [supporting hosts](https://github.com/sticktrk/timds-host/pull/395).
