@@ -19,10 +19,9 @@
 //                              llms.txt convention: one URL a person pastes into
 //                              any AI tool to produce something on-brand
 //   <entry-dir>/llms-full.txt  every page's Markdown in one file
-//   <page>/index.md            a Markdown mirror of every page
-//   robots.txt                 at the site root (entry at the artifact root),
-//                              naming llms.txt for a crawler; kept when the
-//                              build wrote its own
+//   <page>.md                  a Markdown mirror beside each guidance page
+//   robots.txt                 at the artifact root, naming llms.txt for a
+//                              crawler; kept when the build wrote its own
 //
 // Extraction keys on HTML semantics (main, section, h1/h2, table, figure, pre)
 // so it works with no configuration. A design system whose markup needs a hint
@@ -48,7 +47,7 @@ import {
   textOf,
   walk,
 } from "./html.mjs";
-import { robotsText } from "./agent-pointers.mjs";
+import { robotsText, withAgentLinks } from "./agent-pointers.mjs";
 import { annotationFor, buildBrandKit } from "./brand.mjs";
 import { bundleOutputDirectory } from "./bundle.mjs";
 import { isGeneratedConceptsCatalog, isGeneratedConceptsDirectory } from "./concept-assets.mjs";
@@ -661,6 +660,10 @@ export async function extractArtifact({ artifactRoot, manifest, manifestSource, 
 
   const pages = [];
   const written = [];
+  const entryPath = path.join(artifactRoot, manifest.artifact.entry);
+  // A consumer may pin a built page directly. Keep those bytes identical to
+  // the copy the bundle just recorded, including on repeated extraction.
+  const bundled = new Set((bundle?.files ?? []).map(file => file.path));
   const conceptsDirectory = path.join(baseDirectory, "concepts");
   const pageFiles = await htmlPages(baseDirectory, {
     skip: [
@@ -674,21 +677,25 @@ export async function extractArtifact({ artifactRoot, manifest, manifestSource, 
   });
   for (const file of pageFiles) {
     const relativeDirectory = path.relative(baseDirectory, path.dirname(file)).split(path.sep).filter(Boolean).join("/");
-    const name = path.basename(file, ".html");
+    const name = path.parse(file).name;
     const pageId = name === "index" ? relativeDirectory || "index" : [relativeDirectory, name].filter(Boolean).join("/");
     const url = `${basePrefix}${pageId === "index" ? "" : `/${pageId}`}` || "/";
 
-    const page = extractPage(await fs.readFile(file, "utf8"), { pageId, url, config, joinMedia });
-    if (!page.title) continue;
-    const markdownPath = name === "index"
-      ? path.join(path.dirname(file), "index.md")
-      : path.join(path.dirname(file), `${name}.md`);
-    page.markdownUrl = `/${path.relative(artifactRoot, markdownPath).split(path.sep).join("/")}`;
-    pages.push(page);
-
-    if (write) {
-      await fs.writeFile(markdownPath, pageToMarkdown(page));
-      written.push(markdownPath);
+    const html = await fs.readFile(file, "utf8");
+    const page = extractPage(html, { pageId, url, config, joinMedia });
+    const relative = path.relative(artifactRoot, file).split(path.sep).join("/");
+    if (page.title) {
+      page.markdownUrl = `/${relative.replace(/\.html$/i, ".md")}`;
+      pages.push(page);
+      if (write) {
+        const markdownPath = path.join(artifactRoot, page.markdownUrl);
+        await fs.writeFile(markdownPath, pageToMarkdown(page));
+        written.push(markdownPath);
+      }
+    }
+    if (write && (page.title || file === entryPath) && !bundled.has(`dist/${relative}`)) {
+      const linked = withAgentLinks(html, basePrefix, page.markdownUrl);
+      if (linked !== html) await fs.writeFile(file, linked);
     }
   }
   pages.sort((left, right) => left.id.localeCompare(right.id));
@@ -746,12 +753,10 @@ export async function extractArtifact({ artifactRoot, manifest, manifestSource, 
     // A crawler reads robots.txt before anything else, so at the site root it
     // names the entry point too. A robots.txt the build put there is the
     // system's own and is kept.
-    if (entryDirectory === ".") {
-      const robotsPath = path.join(artifactRoot, "robots.txt");
-      if (!existsSync(robotsPath)) {
-        await fs.writeFile(robotsPath, robotsText());
-        written.push(robotsPath);
-      }
+    const robotsPath = path.join(artifactRoot, "robots.txt");
+    if (!existsSync(robotsPath)) {
+      await fs.writeFile(robotsPath, robotsText(basePrefix));
+      written.push(robotsPath);
     }
     if (formatsDoc) {
       const formatsPath = path.join(baseDirectory, "formats.json");
