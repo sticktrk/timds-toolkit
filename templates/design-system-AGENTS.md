@@ -502,11 +502,13 @@ in place and the system becomes independent.
 (every website design's pages and journeys), `changelog.json` (the release
 history, with the `/changelog/` page), `bundle.json` and the `bundle/`
 directory when `bundle.include` is configured (the named files and their
-digests), `llms.txt`, `llms-full.txt`, and a Markdown mirror of every page.
-When the artifact entry is at the site root, extraction also writes a missing
-`robots.txt` naming `llms.txt`; it preserves one the build already wrote. Video, product repositories,
+digests), `llms.txt`, `llms-full.txt`, and a Markdown mirror of each guidance page.
+Extraction adds missing discovery links to the head of custom viewer pages.
+It writes a missing `robots.txt` at the artifact root pointing to `llms.txt`,
+even when the viewer lives in a subdirectory. It keeps any existing
+`robots.txt` and authored discovery links. Video, product repositories,
 other agents, and anyone given the system's public link consume only that
-layer, so page structure decides what they receive. The viewer points every
+layer, so page structure decides what they receive. The starter viewer points every
 rendered page at `llms.txt` and its own mirror (head links and one visible
 line at the end of the body), so an agent sent to the site finds the layer
 without a hint; nothing in `src/layout.html` needs to carry that.

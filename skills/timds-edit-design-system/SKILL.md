@@ -192,9 +192,11 @@ there, styled with the system's own classes.
 `index.json`, `tokens.json`, `brand.json`, `formats.json`, `designs.json`,
 `changelog.json` (with the `/changelog/` page, rendered from `CHANGELOG.md`),
 `bundle.json` with the `bundle/` copies when `bundle.include` is configured,
-`llms.txt`, `llms-full.txt`, and a Markdown mirror of every page. When the
-artifact entry is at the site root, extraction also writes a missing
-`robots.txt` naming `llms.txt`; it preserves one the build already wrote. Video, product repositories, consumer agents, and anyone
+`llms.txt`, `llms-full.txt`, and a Markdown mirror of each guidance page.
+Extraction fills in missing head links on custom viewer pages and writes a
+missing `robots.txt` at the artifact root pointing to `llms.txt`, even when
+the viewer lives in a subdirectory. Keep any existing `robots.txt` and
+authored discovery links. Video, product repositories, consumer agents, and anyone
 given the system's public link read only that layer, so structure the pages
 for it whatever the framework:
 

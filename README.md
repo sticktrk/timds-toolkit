@@ -267,10 +267,9 @@ the system keeps one), `designs.json` (the website designs, their pages and
 journeys), `changelog.json` (the release history, beside the rendered
 `/changelog/` page), `bundle.json` (the consumer bundle's digests, when the
 manifest declares `bundle.include`), `llms.txt` (the brand essentials and
-the page index), `llms-full.txt` (every page in one file), an `index.md`
-Markdown mirror of every page, and, when the entry page is at the artifact
-root, a `robots.txt` that names `llms.txt` (a `robots.txt` the build wrote
-is kept).
+the page index), and `llms-full.txt` (every page in one file). Each guidance
+page has a Markdown mirror beside it. For example, `voice/index.html` maps to
+`voice/index.md` and `color.html` maps to `color.md`.
 Every record carries a stable id such as `social/shorts#safe-zones/bottom-band`,
 so an agent can cite a rule and a reviewer can resolve the citation.
 
@@ -380,9 +379,24 @@ starter viewer renders points at it from both places an agent reads: the head
 holds a comment naming the entry point, a `<link rel="llms-txt">` to it, and a
 `<link rel="alternate" type="text/markdown">` to that page's own mirror; the
 body ends with one visible line saying the same, outside `<main>` so the
-mirrors stay free of it. The changelog page and the designs directory carry the
-same pointers; an authored design is published as written. `robots.txt` at the
-site root repeats it for a crawler that reads that file first.
+mirrors stay free of it. The changelog page and the designs directory also
+link to `llms.txt`. An authored design is published as written.
+
+For a custom viewer, `check` and `extract` add missing discovery links to the
+HTML head of the built entry and guidance pages. They keep existing links and
+visible content intact. A redirect with no mirror gets only the `llms.txt`
+link. HTML selected for the consumer bundle keeps its original bytes.
+The files follow `artifact.entry`. For example, `guide/index.html` puts the
+agent directory at `/guide/llms.txt`. TimDS names this path in `/robots.txt`
+at the artifact root and keeps an existing `robots.txt` unchanged.
+
+Hosts can use `@dtconcepts/timds/agent-pointers` to add discovery links to
+earlier builds. Pass unescaped paths to
+`withAgentLinks(html, "/guide", "/guide/color.md")` before rebasing HTML
+links for delivery. Use an empty prefix for a root viewer and omit the last
+argument when there is no mirror. `rewriteLlmsForPublish(text, publicBase)`
+resolves generated links in the agent files against the publication URL
+while preserving code examples.
 
 
 ### The blog posting template

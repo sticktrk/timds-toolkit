@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Help agents find [custom viewer guidance](README.md#machine-readable-artifacts).
+  `check` and `extract` add missing head links to `llms.txt` and each
+  page's Markdown mirror, including nested viewers and flat HTML files.
+  Generated `robots.txt` points to the viewer's actual directory.
+  [Supporting hosts](https://github.com/sticktrk/timds-host/pull/389)
+  use `@dtconcepts/timds/agent-pointers` to apply the same links on delivery
+  and resolve published URLs without rewriting code examples.
+
 - Add [Team Memory](docs/timds-cloud.md#team-memory) to the CLI and
   hosted client on [supporting hosts](https://github.com/sticktrk/timds-host/pull/386).
   Owners can search guidance and findings, add guidance, share an eligible

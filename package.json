@@ -125,6 +125,7 @@
   },
   "exports": {
     ".": "./src/core.mjs",
+    "./agent-pointers": "./src/agent-pointers.mjs",
     "./artifact": "./src/artifact.mjs",
     "./auth": "./src/auth.mjs",
     "./brand": "./src/brand.mjs",
@@ -237,6 +238,7 @@
     "src/bundle.d.mts",
     "src/changelog.mjs",
     "src/agent-pointers.mjs",
+    "src/agent-pointers.d.mts",
     "src/changelog.d.mts",
     "src/tokens.d.mts",
     "src/brand.mjs",

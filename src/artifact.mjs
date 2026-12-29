@@ -66,6 +66,8 @@ export const artifactContentType = (file) =>
 const sha256Of = (data) => createHash("sha256").update(data).digest("hex");
 
 import { MAX_ARTIFACT_FILE_BYTES, collectArtifactFiles } from "./artifact-files.mjs";
+import { rewriteLlmsForPublish } from "./agent-pointers.mjs";
+export { rewriteLlmsForPublish };
 import { eachBrandKitMedia } from "./brand.mjs";
 import { bundleManifestPublishPaths, bundlePublishPaths, rewriteBundleForPublish } from "./bundle.mjs";
 import { eachDesignReference } from "./designs.mjs";
@@ -275,21 +277,6 @@ export async function collectMachineDocFiles(artifactRoot, entryDirectory) {
   return found
     .map((file) => `${prefix}${path.relative(baseDirectory, file).split(path.sep).join("/")}`)
     .sort();
-}
-
-/**
- * llms.txt is the agents' directory into the published layer, so its
- * site-absolute targets — Markdown link destinations and the machine-index
- * pointer — must resolve against the CDN prefix, not a viewer origin.
- */
-export function rewriteLlmsForPublish(text, publicBase) {
-  const base = String(publicBase).replace(/\/+$/, "");
-  return String(text)
-    .replace(/\]\(\/(?!\/)/g, `](${base}/`)
-    .replace(/^(Machine-readable index: |Full text: |Design tokens: |Brand kit: |Asset formats: |Website designs: |Brand concepts: |Consumer bundle: |Changelog: )(\/(?!\/)\S+)/gm, (_match, label, target) => `${label}${base}${target}`)
-    // Logo and font file lines in the essentials name site-absolute files after a colon.
-    .replace(/^(\s*- .*?: )(\/(?!\/)\S+)$/gm, (_match, label, target) => `${label}${base}${target}`)
-    .replace(/^(<!-- source: )(\/(?!\/)\S*)/gm, (_match, label, target) => `${label}${base}${target}`);
 }
 
 /** formats.json names each format's page by its mirror URL; on the CDN that URL is absolute like every other link. */

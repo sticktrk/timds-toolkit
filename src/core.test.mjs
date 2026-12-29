@@ -944,6 +944,41 @@ test("loads and validates a standalone repository contract", async (t) => {
   assert.equal(checked.machine.counts.tokens, 0);
 });
 
+test("check and extract link a nested custom viewer to its agent files", async (t) => {
+  const root = await temporaryDirectory(t);
+  gitInit(root);
+  await writeJson(path.join(root, "timds.json"), {
+    schemaVersion: 2, systemId: "example/core", name: "Example", artifact: { entry: "guide/index.html" },
+  });
+  await writeJson(path.join(root, "tokens.json"), {});
+  const dist = path.join(root, "dist");
+  const read = name => fs.readFile(path.join(dist, name), "utf8");
+  await fs.mkdir(path.join(dist, "guide/voice"), { recursive: true });
+  await fs.writeFile(path.join(dist, "guide/index.html"), '<!doctype html><title>Redirect</title><meta http-equiv="refresh" content="0;url=/guide/start.html">');
+  const script = '<script>const end = "</head>";</script>';
+  await fs.writeFile(path.join(dist, "guide/start.html"), `<head>${script}</head><main><h1>Start</h1></main>`);
+  const authored = "<link href='https://example.org/guide.txt' rel='LLMS-TXT'>";
+  await fs.writeFile(path.join(dist, "guide/voice/index.html"), `<head>${authored}</head><main><h1>Voice</h1></main>`);
+
+  const run = command => runWithOutputSink(() => {}, () => runCli([command, "--root", root, "--skip-build"]));
+  await run("check");
+  const entry = await read("guide/index.html");
+  assert.match(entry, /href="\/guide\/llms\.txt"/);
+  assert.doesNotMatch(entry, /text\/markdown/);
+  assert.match(await read("robots.txt"), /\/guide\/llms\.txt/);
+  const page = await read("guide/start.html");
+  assert.ok(page.includes(script));
+  assert.match(page, /href="\/guide\/llms\.txt"[^]*href="\/guide\/start\.md"[^]*<\/head>/);
+  assert.match(await read("guide/start.md"), /^# Start/);
+  const voice = await read("guide/voice/index.html");
+  assert.ok(voice.includes(authored));
+  assert.doesNotMatch(voice, /\/guide\/llms\.txt/);
+  assert.match(voice, /href="\/guide\/voice\/index\.md"/);
+  await run("extract");
+  assert.equal(await read("guide/start.html"), page);
+  assert.equal(await read("guide/voice/index.html"), voice);
+});
+
 test("init creates a standalone root that does not exist yet", async (t) => {
   const parent = await temporaryDirectory(t);
   const repoRoot = path.join(parent, "fresh-design-system");
