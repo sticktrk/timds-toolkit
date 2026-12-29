@@ -1517,8 +1517,8 @@ If the receipt includes `submission.publicationId`, run the returned
 `checkCommand` to follow that release and skip manual publication.
 
 **[System agents](docs/timds-cloud.md#operating-system-agents).** A host
-administrator can manage up to 25 agents per Design System. Each has a
-private log. Agents you create with `timds agent create` start paused.
+administrator can manage up to 25 agents per Design System. Each has its
+own log. Agents you create with `timds agent create` start paused.
 Use `timds agent list --system-id ID` and
 `timds agent status --system-id ID --agent KEY --json` to check existing
 work before requesting a wake. `timds agent list|create|delete|rename` manages them, and
@@ -1598,7 +1598,9 @@ stdin, share an eligible private event by reference or withdraw an item.
 `timds agent memory share --agent KEY EVENT_SEQ --system-id example/core`
 previews the exact owner text before confirmation. Ordinary agents
 receive guidance at their next wake. On hosts with [company history](docs/timds-cloud.md#company-history),
-all agents in the system can search findings.
+all agents in the system can search findings. When the wake's `TOOLS.md`
+offers work and stream search, they can also look up a teammate's journal,
+tasks and founder decisions and filter shared events by text, sender and date.
 
 On hosts with [initiatives](docs/timds-cloud.md#initiatives), the Company
 Lead can save ideas during ordinary wakes. Use

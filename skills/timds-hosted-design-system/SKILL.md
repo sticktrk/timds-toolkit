@@ -436,6 +436,8 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   Ideas and owner feedback stay internal and authorize no work.
 - With [company history](https://github.com/sticktrk/timds-host/pull/390),
   every agent in the system can look up findings and enabled initiatives.
+  If the wake's `TOOLS.md` offers search, agents can also check a teammate's
+  work and filter shared events by text, sender and date.
   The client manager can verify progress against dated records, check
   earlier deliveries and send useful updates without a lead handoff.
 - On [supporting hosts](https://github.com/sticktrk/timds-host/pull/372),
