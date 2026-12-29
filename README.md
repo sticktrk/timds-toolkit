@@ -1597,15 +1597,16 @@ and searchable agent findings. Owners can add guidance from a file or
 stdin, share an eligible private event by reference or withdraw an item.
 `timds agent memory share --agent KEY EVENT_SEQ --system-id example/core`
 previews the exact owner text before confirmation. Ordinary agents
-receive guidance at their next wake.
+receive guidance at their next wake. On hosts with [company history](docs/timds-cloud.md#company-history),
+all agents in the system can search findings.
 
 On hosts with [initiatives](docs/timds-cloud.md#initiatives), the Company
 Lead can save ideas during ordinary wakes. Use
-`timds agent initiatives --system-id example/core` to read the private
-history and owner feedback. Add `--offset 20` for the next page. For
-[current progress](docs/timds-cloud.md#ask-about-progress), ask the lead
-in a note with the idea's ID. Saving or reviewing an idea starts no work
-and sends no client message.
+`timds agent initiatives --system-id example/core` to read the internal
+history and owner feedback. Add `--offset 20` for the next page. With
+company history, the client manager can [check progress](docs/timds-cloud.md#ask-about-progress)
+independently and share verified changes. Saving or reviewing an idea
+starts no work and sends no client message.
 
 The [client manager](docs/timds-cloud.md#client-updates) decides when
 and how to contact the client, independently of initiatives. A Messages

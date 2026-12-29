@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Clarify [company history](docs/timds-cloud.md#company-history) on
+  [supporting hosts](https://github.com/sticktrk/timds-host/pull/390).
+  Agents can look up shared evidence, and client managers can verify
+  progress and update clients without a lead handoff.
+
 - Help agents find [custom viewer guidance](README.md#machine-readable-artifacts).
   `check` and `extract` add missing head links to `llms.txt` and each
   page's Markdown mirror, including nested viewers and flat HTML files.
