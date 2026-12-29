@@ -169,6 +169,18 @@ without deleting the lead or disturbing its work.
 
 ### Independent client channels
 
+On hosts that offer optional signup, check for an existing direct
+connection between the Company Lead and Client manager on the starter
+Design System. With the customer's consent, the email address and phone
+number verified during signup can connect automatically.
+
+Before sending a manual invite or repeating a challenge, run
+`timds agent webmaster --json` and check each channel separately. For
+email, check whether `clientEmail.state` is `verified`. For Messages,
+check whether `messages.connected` is `true`. Verification alone does
+not guarantee delivery. Skip connected channels and wait for pending
+connections. Respect `STOP` and other opt-outs. Never resend automatically.
+
 On supporting hosts, check `contact.name` and `contact.email` in
 `timds agent webmaster --json`. The manager keeps that public identity
 across channel changes. A null email requires host mail setup. Check

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Document [optional signup](docs/timds-cloud.md#optional-signup) on
+  supporting hosts and how to check email and Messages connections
+  before sending a manual invite or repeating a challenge.
+
 - Manage [independent client channels](docs/timds-cloud.md#independent-client-channels)
   with `timds agent webmaster configure`. On supporting hosts a manager
   keeps its named inbox while the owner connects or disconnects Slack,

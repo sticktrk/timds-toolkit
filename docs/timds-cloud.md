@@ -1374,6 +1374,25 @@ editor assignment. A direct line keeps its lead for that generation.
 [Revocation](#check-status-stop-or-reconnect) retires the manager alone.
 Deleting the lead ends the connection.
 
+#### Optional signup
+
+On hosts that offer this signup flow, the customer completes two steps
+before checkout. They confirm their email once and send the prefilled
+text privately from the phone they want to link. TimDS uses the sender's
+number without asking them to enter a number or confirm it again.
+
+After successful setup, the customer's starter Design System has a
+Company Lead and a Client manager connected directly to each other.
+With the customer's consent, TimDS can automatically connect the manager
+to both verified contacts through email and Messages.
+
+Signup verification alone does not tell you whether messages can be
+delivered. Before sending a manual invite or repeating a challenge,
+check each channel separately with `timds agent webmaster`. Look for
+`clientEmail.state` set to `verified` for email and `messages.connected`
+set to `true` for Messages. Wait if a channel is still connecting.
+Respect `STOP` and other opt-outs. Never resend automatically.
+
 #### Independent client channels
 
 On supporting hosts, `timds agent webmaster --system-id example/core`
