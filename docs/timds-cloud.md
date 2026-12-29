@@ -562,18 +562,25 @@ can look up an active teammate by key or handle during a wake. For example,
 `GET /api/timds/design-systems/{system}/agents/{keyOrHandle}/work?kind=entry&q=launch`
 searches journal entries, including research. Use `kind=task` for tasks
 other than those received through peer messages, or `kind=ask` for founder
-decisions. Omit `kind` for all three. Existing work becomes searchable,
-including any details copied into it. Keep private details out of these
-records. The full log, owner notes, snapshots, client conversations and
-private handoffs stay out of this view.
+decisions. Omit `kind` for all three. To search findings across the team
+in one call, use [Team Memory](#team-memory).
+
+On [hosts with work search](https://github.com/sticktrk/timds-host/pull/395),
+all roles can search owner-written tasks and founder questions and answers,
+including explicit approvals. This applies to existing work, even journal
+entries written when the prompt described them as private. Keep private
+details out of these records. The full log, owner notes, snapshots, client
+conversations and private handoffs stay out of this view. A client manager
+can use the results to verify progress. Keep internal details out of client
+messages. An approval applies only to the original action and agent.
 
 Work pages show up to four items, newest first, with any visible outcome.
 Set `before` to the last item's `seq` to read older work. Both work and
 shared stream searches accept a literal substring `q` (case-insensitive
 for ASCII), inclusive `since` and exclusive `until`. Use UTC dates or
 timestamps. Work search matches the body or result text and uses the
-original item's creation time. Stream search matches the type, subject
-or stored JSON and uses the receipt time.
+original item's creation time. Stream search uses receipt time and matches
+the type, subject and stored JSON, including field names and values.
 
 ### Team Memory
 
@@ -608,7 +615,7 @@ and pass the last item's numeric `id` to `--before`.
 
 Writes require `--system-id`. Use `add` with a private file or pipe text
 to `--stdin`. To share by reference, supply the source agent's key and
-the private event's `seq`. The CLI resolves the key to the agent's UUID
+the original event's `seq`. The CLI resolves the key to the agent's UUID
 in that system. You can also pin a UUID from `agent list --json` with
 `timds agent memory share AGENT_UUID EVENT_SEQ --system-id ID`.
 Only direct owner notes, active standing instructions and plain answers
@@ -616,6 +623,12 @@ qualify. For answers, use the answer's sequence. Only its text is shared.
 Approvals, reported client answers and events with a voice are
 ineligible. Redacting the original, lifting
 the instruction or deleting its agent ends the link.
+
+`memory share` puts the selected text in ordinary agents' wake folders as
+guidance. On hosts with [work search](#company-history), every teammate
+can look up unredacted founder answers independently, including approvals
+and answers over 4 KiB. Withdrawing guidance leaves the original decision
+searchable.
 
 Before confirming a share, review the system, agent and exact event text
 on standard error. The CLI quotes the text as JSON to preserve control

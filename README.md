@@ -1594,7 +1594,7 @@ read the shared text.
 On hosts with [Team Memory](docs/timds-cloud.md#team-memory),
 `timds agent memory --system-id example/core` reads shared owner guidance
 and searchable agent findings. Owners can add guidance from a file or
-stdin, share an eligible private event by reference or withdraw an item.
+stdin, share an eligible owner input by reference or withdraw an item.
 `timds agent memory share --agent KEY EVENT_SEQ --system-id example/core`
 previews the exact owner text before confirmation. Ordinary agents
 receive guidance at their next wake. On hosts with [company history](docs/timds-cloud.md#company-history),

@@ -543,7 +543,9 @@ With [company history](https://github.com/sticktrk/timds-host/pull/390),
 all agents in the system can search findings. Before sharing guidance,
 confirm the owner wants **every current and future ordinary agent** in
 this system to read the exact text. Client managers and designated
-website editors are excluded. Pin the host and `--system-id ID` on writes.
+website editors cannot read guidance. On hosts with [work search](https://github.com/sticktrk/timds-host/pull/395),
+they can look up founder questions and answers even if the owner never
+shared them as guidance. Pin the host and `--system-id ID` on writes.
 
 - `timds agent memory add --file PATH` or `--stdin` adds guidance.
 - `timds agent memory share --agent KEY EVENT_SEQ` links a direct owner
