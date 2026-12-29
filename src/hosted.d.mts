@@ -136,7 +136,7 @@ type SessionDiagnostics = HostResponse & {
   wakePhases?: Record<string, number> | null;
 };
 type HostAgent = { id: string; key: string; handle?: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
-/** A new client manager starts paused. Slack activation connects it immediately. */
+/** A new client manager starts paused. Slack and multi-channel activation start it immediately. */
 type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
 type AgentInitiative = {
   id: string; revision: number; createdAt: string; idea: string;
@@ -230,25 +230,32 @@ type AgentTreeVersionRead = HostResponse & { version: AgentTreeVersion; tree: Ag
 type AgentTreePublishReceipt = HostResponse & { version: AgentTreeVersion; created: boolean; changed: string[] };
 type AgentTreeActivation = HostResponse & { current: AgentTreeCurrent; changed: string[] };
 type InviteChannel = "messages" | "email";
-type WebmasterChannel = InviteChannel | "slack";
+type WebmasterChannel = InviteChannel | "slack" | "multi";
+type ClientContact = { name: string; email: string | null };
+type SlackTarget = { teamId: string; channelId?: string };
 type ClientDelivery = "queued" | "sent" | "stalled";
 type WebmasterQuestion = { seq: number; delivery: ClientDelivery | "retry" | "failed" | "uncertain"; sentAt: string | null };
 type WebmasterAgent = { ready: boolean; paused: boolean; held: boolean; lastWakeAt: string | null; nextWakeAt: string | null };
-/** Omit generation for a first activation or a connected Messages upgrade. Mail actions apply to email assignments only. */
+/** Omit generation for a first activation or a connected Messages upgrade. */
 export type WebmasterCommand = { apiVersion?: 1 } & (
   | { action: "activate"; manager: string; editor: string; lead?: never; channel: InviteChannel; slack?: never; generation?: string }
   /** Connect an ordinary lead directly, without a website editor. */
-  | { action: "activate"; manager: string; lead: string; editor?: never; channel: InviteChannel; slack?: never; generation?: string }
+  | { action: "activate"; manager: string; lead: string; editor?: never; channel: InviteChannel | "multi"; slack?: never; generation?: string }
   /** Omit channelId for app mentions only. A dedicated channel accepts every human message. */
-  | { action: "activate"; manager: string; lead: string; editor?: never; channel: "slack"; slack: { teamId: string; channelId?: string }; generation?: string }
+  | { action: "activate"; manager: string; lead: string; editor?: never; channel: "slack"; slack: SlackTarget; generation?: string }
   /** Keep the current relay and history. Use the redeemed invite.id UUID and the manager's latestSeq. */
   | { action: "upgrade"; manager: string; editor: string; channel: "messages"; inviteId: string; managerSeq: number; generation?: never; lead?: never; slack?: never }
+  /** Add independent channels to an existing direct assignment. */
+  | { action: "enableChannels"; generation: string }
+  | { action: "connectSlack"; generation: string; slack: SlackTarget }
+  | { action: "disconnectMessages" | "disconnectSlack" | "disconnectEmail"; generation: string; connectionId: string }
   | { action: "invite"; generation: string; email: string; timeZone: string }
-  | { action: "reconcile"; generation: string; messageId: string; outcome: "accepted"; ownerCopyRevision?: never; messageTs?: never }
+  | { action: "verifyEmail"; generation: string; email: string; timeZone: string }
+  | { action: "reconcile"; generation: string; messageId: string; outcome: "accepted"; channel?: "email"; ownerCopyRevision?: never; messageTs?: never }
   /** Use the Slack attempt's messageId UUID. The host requires messageTs for sent client questions. */
-  | { action: "reconcile"; generation: string; messageId: string; outcome: "sent"; ownerCopyRevision?: never; messageTs?: string }
+  | { action: "reconcile"; generation: string; messageId: string; outcome: "sent"; channel?: never; ownerCopyRevision?: never; messageTs?: string }
   /** Confirm changed recipients only after reviewing agentMailOwnerEmail at this host settings revision. */
-  | { action: "reconcile"; generation: string; messageId: string; outcome: "unsent"; ownerCopyRevision?: number; messageTs?: never }
+  | { action: "reconcile"; generation: string; messageId: string; outcome: "unsent"; channel?: "email"; ownerCopyRevision?: number; messageTs?: never }
   /** Website pairs only. Connect an ordinary agent outside the pair, or null to disconnect it. */
   | { action: "lead"; generation: string; lead: string | null }
   | { action: "revoke"; generation: string }
@@ -267,11 +274,20 @@ export type WebmasterStatus = HostResponse & {
     stalledAt: string | null;
     retiredAt: string | null;
   } | null;
+  /** The public identity can be reserved while the manager is still paused. */
+  contact?: ClientContact | null;
+  inbox?: { enabled: boolean; ready: boolean; pending: number; uncertain: number; failed: number };
+  messages?: { connected: boolean; connectionId: string | null };
+  slackSetup?: { oauth: boolean; static: boolean; installations: Array<{ teamId: string; teamName: string }> };
+  /** On an active direct assignment, the administrator who can change Slack and email. */
+  canManageChannels?: boolean;
+  clientEmail?: WebmasterStatus["mail"];
   manager?: WebmasterAgent;
   editor?: WebmasterAgent;
   /** Present on an enabled direct assignment. */
   lead?: WebmasterAgent;
   slack?: {
+    connectionId?: string;
     teamId: string;
     /** Null for app mentions only. */
     channelId: string | null;
@@ -284,9 +300,12 @@ export type WebmasterStatus = HostResponse & {
   question?: WebmasterQuestion | null;
   review?: { status: "pending" | "approved" | "dispatching" | "watching" | "finished" | "suppressed"; askSeq: number | null } | null;
   mail?: {
+    connectionId?: string | null;
     configured: boolean;
     state: "unconfigured" | "unlinked" | "pending" | "verified" | "stopped" | "revoked" | "expired" | "blocked";
     verifiedAt: string | null;
+    /** Only the previously verified mailbox may reconnect, including during a retry. */
+    mailboxPinned?: boolean;
     pendingInbound: number;
     delivery: {
       messageId: string;
@@ -301,7 +320,7 @@ export type WebmasterStatus = HostResponse & {
 type AgentStatus = HostResponse & {
   sourceId: string;
   agent?: HostAgent;
-  webmaster?: { channel: WebmasterChannel; role: "manager" | "editor"; enabled: boolean; generation: string; direct?: true };
+  webmaster?: { channel: WebmasterChannel; role: "manager" | "editor"; enabled: boolean; generation: string; direct?: true; messagesId?: string | null; priorMessagesId?: string | null; priorThrough?: number | null };
   paused: boolean;
   pausedBy: "default" | "owner" | "agent" | "webmaster" | null;
   held?: boolean;
@@ -332,13 +351,16 @@ type AgentStatus = HostResponse & {
   /** Present when the host offers the tool gateway. */
   toolGatewayAvailable?: true;
 };
-type AgentResponse = HostResponse & { sourceId: string; agent: HostAgent };
+type AgentResponse = HostResponse & { sourceId: string; agent: HostAgent; contact?: ClientContact };
 type AgentEventInput = { eventId: string; delivery?: "now" | "later" } & (
-  | { kind: string; body?: string; refs?: HostObject; voice?: "coordinator" | "client"; outcome?: never }
-  | { kind: "answer"; body: string; refs: { askSeq: number }; voice?: never; outcome: "approved" }
+  | { kind: string; body?: string; refs?: HostObject; voice?: "coordinator" | "client"; outcome?: never; messagesId?: never }
+  | { kind: "answer"; body: string; refs: { askSeq: number }; voice?: never; outcome: "approved"; messagesId?: never }
+  | { kind: "note"; body: string; refs?: HostObject; voice?: "client"; messagesId: string; outcome?: never }
+  | { kind: "answer"; body: string; refs: { askSeq: number }; voice: "client"; messagesId: string; outcome?: never }
+  | { kind: "sent"; refs: { messageSeq: number }; voice?: never; messagesId: string; outcome?: never }
 );
 type AgentEventWrite<E extends AgentEventInput> = E & (E extends { kind: "expired" } ? { refs: { askSeq: number }; body?: never; voice?: never } : unknown);
-type AgentEventRequiringKey = { voice: "client" } | { outcome: "approved" } |
+type AgentEventRequiringKey = { messagesId: string } | { voice: "client" } | { outcome: "approved" } |
   { kind: "paused"; body: "Client opted out" } | { kind: "sent" | "team_limit" | "team_management" };
 /** Require the key if any possible event needs an explicit recipient. */
 type AgentAppendInput<E extends AgentEventInput> = { event: AgentEventWrite<E> } &

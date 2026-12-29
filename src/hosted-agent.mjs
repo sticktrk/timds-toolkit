@@ -87,7 +87,7 @@ ${AGENT_USAGE}
   that already has an agent. Its key defaults to client.
   Before assignment you can set its charter, model and effort. For Messages
   and email, assign before inviting and leave the manager paused until the
-  client joins. Slack activation starts the manager without an invitation.
+  client joins. Slack and multi-channel activation start it immediately.
   Standalone invites are disabled. Existing connections continue.
   On supporting hosts, every client manager automatically inherits
   client-manager when the active tree includes it, even before pairing.
@@ -143,6 +143,15 @@ ${AGENT_USAGE}
   or "email" and exactly one of lead or editor. On supporting hosts a lead
   connects directly without a website. Wait for lead.ready before inviting.
   The lead keeps its team, tools and schedule through activation and STOP.
+  On supporting hosts, contact gives the reserved name and email. Check
+  inbox.ready separately. For a ready lead, channel "multi" starts the
+  manager with independent channels. For an existing active direct line
+  use "enableChannels" with its generation. Keep this generation on
+  subsequent actions. Use Studio Client channels to install Slack, or
+  "connectSlack" with slack for an installed workspace. "verifyEmail"
+  takes email and timeZone and sends a private challenge. Check clientEmail.
+  Use "disconnectMessages", "disconnectSlack" or "disconnectEmail" with
+  that channel's current connectionId. Keep OAuth secrets out of the CLI.
   A ready lead can also use channel "slack". For app mentions only, use
   {"action":"activate","manager":"client","lead":"lead","channel":"slack",
    "slack":{"teamId":"TEXAMPLE"}}
@@ -160,7 +169,9 @@ ${AGENT_USAGE}
   messageTs (a string like "1733000123.000456"). This is required for
   client questions and optional for other sent Slack messages.
   Send STOP in the dedicated channel or @mention the app
-  with STOP in mention mode to end the assignment for everyone.
+  with STOP in mention mode. This ends a Slack-only assignment. On
+  "multi" it disconnects only Slack. To reconcile unsent email with
+  Slack connected, include channel "email".
   Reactivate with the same lead, workspace, mode and channel.
   For a website pair use a fresh, default-paused editor.
   To keep a connected manager and its history on a first assignment, use
@@ -182,7 +193,8 @@ ${AGENT_USAGE}
   rejoining. Keep the lead when replacing a direct manager. A dedicated
   editor stays restricted. A pause alone keeps the assignment.
 
-  Messages uses a private client invite and an external relay. On STOP,
+  Messages uses a private invite and an external relay. On "multi", use
+  an updated relay that pins each connection ID. For Messages-only STOP,
   block delivery and pause --agent KEY --reason "Client opted out" with a
   stable --event-id even during a pause. Only the host relays pilot email.
   Use "invite" with email and timeZone for a configured mailbox, "reconcile"
@@ -960,7 +972,7 @@ async function runAgentAction(positionals, values, output) {
     const result = await run("agent-create", { name, role: values.role });
     if (values.json) return print(result);
     const guidance = result.agent?.role === "client"
-      ? "Assign a lead or website editor with timds agent webmaster configure. Slack starts the manager on activation. For Messages and email, wait for the client to join."
+      ? "Assign a lead or website editor with timds agent webmaster configure. Slack and multi-channel assignments start the manager on activation. For Messages or email alone, wait for the client to join."
       : `It starts paused. Leave a webmaster editor paused for activation. Otherwise run timds agent resume --agent ${key} to start it.`;
     output(`Created agent ${terminalText(result.agent?.name ?? name)} (${terminalText(result.agent?.key ?? key)}). ${guidance}`);
     return result;

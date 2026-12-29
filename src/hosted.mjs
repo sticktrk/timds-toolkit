@@ -316,6 +316,11 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
     appendAgentEvent: async (id, key, input) => {
       checkAgentKey(key);
       const approval = input?.outcome !== undefined;
+      const messagesId = input?.messagesId;
+      if (messagesId !== undefined && (typeof messagesId !== "string" || !uuid.test(messagesId) || approval ||
+          !["note", "answer", "sent"].includes(input.kind))) {
+        throw new Error("Provide the current Messages connection ID only for a relay note, answer or receipt.");
+      }
       if (approval && [url, id, key].some(blankTarget)) throw new Error("An approval target cannot be blank.");
       // Compare the receipt with the values sent, even if the caller reuses its input.
       const eventId = input?.eventId;
@@ -329,6 +334,9 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
       }
       const result = await request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/events`, input, 'design-systems');
       const event = result.event;
+      if (messagesId !== undefined && event?.data?.messagesId !== messagesId) {
+        throw new Error("The host did not confirm the Messages connection. Check the event before retrying.");
+      }
       if (approval && (event?.kind !== "answer" || event.writer !== "owner" || event.id !== eventId.toLowerCase() ||
           event.refs?.askSeq !== askSeq || event.data?.outcome !== "approved" || event.data.voice !== undefined)) {
         throw new Error("The host did not confirm approval. Check the decision before retrying.");
@@ -755,19 +763,26 @@ function checkWebmasterCommand(input) {
   const action = input?.action;
   const direct = action === "activate" && Object.hasOwn(input, "lead");
   const slack = direct && input.channel === "slack";
+  const multi = direct && input.channel === "multi";
   if (action === "activate" && direct === Object.hasOwn(input, "editor")) {
     throw new Error("For activation, provide exactly one lead or website editor.");
   }
   const fields = {
     activate: ["manager", direct ? "lead" : "editor", "channel", "generation", ...(slack ? ["slack"] : [])],
     upgrade: ["manager", "editor", "channel", "inviteId", "managerSeq"],
+    enableChannels: ["generation"],
+    connectSlack: ["generation", "slack"],
+    verifyEmail: ["generation", "email", "timeZone"],
+    disconnectSlack: ["generation", "connectionId"],
+    disconnectMessages: ["generation", "connectionId"],
+    disconnectEmail: ["generation", "connectionId"],
     invite: ["generation", "email", "timeZone"],
-    reconcile: ["generation", "messageId", "outcome", input?.outcome === "sent" ? "messageTs" : "ownerCopyRevision"],
+    reconcile: ["generation", "messageId", "outcome", ...(input?.outcome === "sent" ? ["messageTs"] : ["ownerCopyRevision", "channel"])],
     lead: ["generation", "lead"],
     revoke: ["generation"],
   };
   if (typeof action !== "string" || !Object.hasOwn(fields, action)) {
-    throw new Error("Choose a webmaster action of activate, upgrade, lead, invite, reconcile or revoke.");
+    throw new Error("Choose a supported webmaster action. See timds agent --help.");
   }
   if ((input.apiVersion !== undefined && input.apiVersion !== HOST_API_VERSION)
     || Object.keys(input).some(key => !["action", "apiVersion", ...fields[action]].includes(key))) {
@@ -777,7 +792,9 @@ function checkWebmasterCommand(input) {
     if (action === "activate" && key === "generation" && input.generation === undefined) continue;
     // An explicit null disconnects the lead. A missing key is a mistake.
     if (action === "lead" && key === "lead" && input.lead === null) continue;
-    if (key === "slack") {
+    if (action === "reconcile" && key === "channel") {
+      if (input.channel !== undefined && input.channel !== "email") throw new Error('Use channel "email" only to reconcile email delivery.');
+    } else if (key === "slack") {
       const target = input.slack;
       if (!target || Object.keys(target).some(name => !["teamId", "channelId"].includes(name))
         || typeof target.teamId !== "string" || !/^T[A-Z0-9]{2,31}$/.test(target.teamId)
@@ -797,8 +814,8 @@ function checkWebmasterCommand(input) {
       if (!Number.isSafeInteger(input.managerSeq) || input.managerSeq < 1) throw new Error("Use the manager's latestSeq as a positive integer for managerSeq.");
     } else if (typeof input[key] !== "string" || !input[key].trim()) throw new Error(`Provide ${key} for webmaster ${action}.`);
   }
-  if (action === "activate" && !slack && !["messages", "email"].includes(input.channel)) {
-    throw new Error("Choose messages, email or, for a direct lead only, slack.");
+  if (action === "activate" && !slack && !multi && !["messages", "email"].includes(input.channel)) {
+    throw new Error("Choose messages or email. A direct lead can also use slack or multi.");
   }
   if (action === "upgrade") {
     if (input.channel !== "messages") throw new Error("Only a connected Messages manager can upgrade.");
@@ -806,7 +823,7 @@ function checkWebmasterCommand(input) {
   }
   if (action === "reconcile") {
     if (!["accepted", "sent", "unsent"].includes(input.outcome)) throw new Error("Specify accepted for email, sent for Slack, or unsent.");
-    if (!uuid.test(input.messageId)) throw new Error("Use the current delivery's messageId UUID from slack.delivery or mail.delivery.");
+    if (!uuid.test(input.messageId)) throw new Error("Use the current delivery's messageId UUID from slack.delivery, mail.delivery or clientEmail.delivery.");
   }
 }
 
@@ -894,7 +911,7 @@ async function systemAgentRequest(command, host, system, agent = {}) {
       throw new Error("Provide agent.key to select the agent whose team permissions will change.");
     }
     // Discovery selects an ordinary agent. Never send client text or receipts there.
-    const clientEvent = event?.voice === "client" || event?.kind === "sent" || (event?.kind === "paused" && event.body === "Client opted out");
+    const clientEvent = event?.messagesId !== undefined || event?.voice === "client" || event?.kind === "sent" || (event?.kind === "paused" && event.body === "Client opted out");
     if (key === undefined && (role === "client" || (command === "agent-append" && clientEvent))) {
       throw new Error("Provide agent.key to select the client manager.");
     }

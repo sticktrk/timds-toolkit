@@ -1640,8 +1640,8 @@ manager on a system that already has an agent. Its key
 defaults to `client`. On supporting hosts, all client managers automatically
 inherit `client-manager` whenever the active tree includes it, even during
 setup. You cannot clear or switch that species while the tree provides it.
-For Messages and email, assign a lead or website editor before inviting
-the client. Leave the manager paused until the client joins. Existing
+For a single Messages or email channel, assign a lead or website editor
+before inviting the client. Leave the manager paused until the client joins. Existing
 standalone connections continue, but standalone invites are disabled.
 Select the manager with
 `--agent KEY`. The question counts in `list` and `inbox` cover owner questions.
@@ -1651,7 +1651,7 @@ Check `status --json` for each outgoing question's `seq`, delivery and
 `questions` oldest first and keeps `question` for the oldest or null.
 
 The host records Slack and email events and receipts. For an authorized
-Messages relay, use `answer SEQ --as client` for a [matched reply](docs/timds-cloud.md#matching-messages-replies)
+Messages-only relay, use `answer SEQ --as client` for a [matched reply](docs/timds-cloud.md#matching-messages-replies)
 and `note --as client` for ambiguous text. On supporting hosts, add
 `--ask SEQ` to reference an open or closed question without answering it.
 After delivery, `timds agent sent MESSAGE_SEQ --agent KEY` records a
@@ -1664,7 +1664,17 @@ On supporting hosts, [connect the manager directly to a company lead](docs/timds
 to collect bugs, requests and feedback without a hosted site. Use
 `timds agent webmaster configure` with `action: "activate"`, `manager`,
 `lead` and `channel`. The lead keeps its normal work, team and tools.
-For [Slack](docs/timds-cloud.md#slack), use `channel: "slack"` and a
+Use [independent client channels](docs/timds-cloud.md#independent-client-channels)
+to start the manager with `channel: "multi"` and a ready lead. Check
+`contact.email` for the manager's reserved address and `inbox.ready`
+for public replies. In Studio, open **Client channels** on the manager to
+connect Slack, verify a client's mailbox or issue a Messages invite.
+Each connection can end independently. The manager shares context across
+all linked client channels. Public email senders have separate conversations.
+Existing active assignments can receive public mail automatically on a
+mail-enabled host.
+
+For [Slack alone](docs/timds-cloud.md#slack), use `channel: "slack"` and a
 `slack` object with `teamId`. By default the manager receives explicit
 @mentions of the app in that workspace. Add `channelId` to receive all
 human text messages in one dedicated channel. Check the audience first.
@@ -1700,8 +1710,8 @@ for a connected Messages manager to keep the relay and conversation without
 another invite. Both commands return JSON. Website activation and upgrade start the editor.
 Check `timds agent status --agent KEY --json` for `webmaster` and
 `charter.webmaster` on the manager and any dedicated editor. Messages uses a private invite and
-an external relay. Its opt-out pause requires the manager's explicit
-`--agent KEY`. Only the host handles email events and receipts.
+an external relay. A Messages-only opt-out pause requires the manager's
+explicit `--agent KEY`. Independent channels need an updated relay. Only the host handles email events and receipts.
 Cloudflare and Resend stay off until configured.
 For [email recovery](docs/timds-cloud.md#check-status-stop-or-reconnect),
 leave uncertain delivery on hold. Only use `ownerCopyRevision` after
