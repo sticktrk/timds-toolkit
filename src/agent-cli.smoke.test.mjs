@@ -661,6 +661,32 @@ test("webmaster connects a client manager to a lead without a website editor", a
   assert.match((await run(["status", "--agent", agent.key])).stdout, /Client manager: direct lead via messages/);
 });
 
+test("webmaster keeps a manager's named inbox while connecting and disconnecting channels", async t => {
+  const generation = randomUUID(), connectionId = randomUUID();
+  const contact = { name: "Avery", email: "avery@example.invalid" };
+  const setup = { manager: "client", lead: "main", channel: "multi" };
+  const assignment = { ...setup, editor: null, generation, enabled: true };
+  const reply = { assignment, contact, slack: null };
+  const { run, requests } = await fixture(t, { outside: entry => entry.path === `${base}/webmaster` && reply });
+  const command = ["webmaster", "configure", "--stdin"];
+  await run(command, { input: JSON.stringify({ action: "activate", channel: "multi", editor: "editor", manager: "client" }), code: 1 });
+  await run(command, { input: JSON.stringify({ action: "disconnectSlack", generation }), code: 1 });
+  assert.equal(requests.length, 0);
+  const configure = async body => {
+    const result = await run(command, { input: JSON.stringify(body) });
+    assert.deepEqual(requests.at(-1).body, { apiVersion: 1, ...body });
+    return JSON.parse(result.stdout);
+  };
+  const started = await configure({ action: "activate", ...setup });
+  const slack = { teamId: "TEXAMPLE" };
+  reply.slack = { ...slack, channelId: null, connectionId, delivery: null };
+  const connected = await configure({ action: "connectSlack", generation: started.assignment.generation, slack });
+  delete reply.slack;
+  const disconnected = await configure({ action: "disconnectSlack", generation, connectionId: connected.slack.connectionId });
+  assert.deepEqual(disconnected.contact, contact);
+  assert.deepEqual(disconnected.assignment, assignment);
+});
+
 test("webmaster supports Slack mentions or a dedicated channel for a direct lead and reconciles delivery", async t => {
   const endpoint = `${base}/webmaster`, generation = randomUUID();
   const slack = { teamId: "TEXAMPLE", channelId: "CEXAMPLE" };

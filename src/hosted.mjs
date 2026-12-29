@@ -755,19 +755,26 @@ function checkWebmasterCommand(input) {
   const action = input?.action;
   const direct = action === "activate" && Object.hasOwn(input, "lead");
   const slack = direct && input.channel === "slack";
+  const multi = direct && input.channel === "multi";
   if (action === "activate" && direct === Object.hasOwn(input, "editor")) {
     throw new Error("For activation, provide exactly one lead or website editor.");
   }
   const fields = {
     activate: ["manager", direct ? "lead" : "editor", "channel", "generation", ...(slack ? ["slack"] : [])],
     upgrade: ["manager", "editor", "channel", "inviteId", "managerSeq"],
+    enableChannels: ["generation"],
+    connectSlack: ["generation", "slack"],
+    verifyEmail: ["generation", "email", "timeZone"],
+    disconnectSlack: ["generation", "connectionId"],
+    disconnectMessages: ["generation", "connectionId"],
+    disconnectEmail: ["generation", "connectionId"],
     invite: ["generation", "email", "timeZone"],
-    reconcile: ["generation", "messageId", "outcome", input?.outcome === "sent" ? "messageTs" : "ownerCopyRevision"],
+    reconcile: ["generation", "messageId", "outcome", ...(input?.outcome === "sent" ? ["messageTs"] : ["ownerCopyRevision", "channel"])],
     lead: ["generation", "lead"],
     revoke: ["generation"],
   };
   if (typeof action !== "string" || !Object.hasOwn(fields, action)) {
-    throw new Error("Choose a webmaster action of activate, upgrade, lead, invite, reconcile or revoke.");
+    throw new Error("Choose a supported webmaster action. See timds agent --help.");
   }
   if ((input.apiVersion !== undefined && input.apiVersion !== HOST_API_VERSION)
     || Object.keys(input).some(key => !["action", "apiVersion", ...fields[action]].includes(key))) {
@@ -777,7 +784,9 @@ function checkWebmasterCommand(input) {
     if (action === "activate" && key === "generation" && input.generation === undefined) continue;
     // An explicit null disconnects the lead. A missing key is a mistake.
     if (action === "lead" && key === "lead" && input.lead === null) continue;
-    if (key === "slack") {
+    if (action === "reconcile" && key === "channel") {
+      if (input.channel !== undefined && input.channel !== "email") throw new Error('Use channel "email" only to reconcile email delivery.');
+    } else if (key === "slack") {
       const target = input.slack;
       if (!target || Object.keys(target).some(name => !["teamId", "channelId"].includes(name))
         || typeof target.teamId !== "string" || !/^T[A-Z0-9]{2,31}$/.test(target.teamId)
@@ -797,8 +806,8 @@ function checkWebmasterCommand(input) {
       if (!Number.isSafeInteger(input.managerSeq) || input.managerSeq < 1) throw new Error("Use the manager's latestSeq as a positive integer for managerSeq.");
     } else if (typeof input[key] !== "string" || !input[key].trim()) throw new Error(`Provide ${key} for webmaster ${action}.`);
   }
-  if (action === "activate" && !slack && !["messages", "email"].includes(input.channel)) {
-    throw new Error("Choose messages, email or, for a direct lead only, slack.");
+  if (action === "activate" && !slack && !multi && !["messages", "email"].includes(input.channel)) {
+    throw new Error("Choose messages or email. A direct lead can also use slack or multi.");
   }
   if (action === "upgrade") {
     if (input.channel !== "messages") throw new Error("Only a connected Messages manager can upgrade.");
@@ -806,7 +815,7 @@ function checkWebmasterCommand(input) {
   }
   if (action === "reconcile") {
     if (!["accepted", "sent", "unsent"].includes(input.outcome)) throw new Error("Specify accepted for email, sent for Slack, or unsent.");
-    if (!uuid.test(input.messageId)) throw new Error("Use the current delivery's messageId UUID from slack.delivery or mail.delivery.");
+    if (!uuid.test(input.messageId)) throw new Error("Use the current delivery's messageId UUID from slack.delivery, mail.delivery or clientEmail.delivery.");
   }
 }
 

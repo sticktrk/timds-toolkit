@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Manage [independent client channels](docs/timds-cloud.md#independent-client-channels)
+  with `timds agent webmaster configure`. On supporting hosts a manager
+  keeps its named inbox while the owner connects or disconnects Slack,
+  Messages and a verified client mailbox.
+
 - Document [company history](docs/timds-cloud.md#company-history) search
   on [supporting hosts](https://github.com/sticktrk/timds-host/pull/395).
   During a wake, agents can look up a teammate's work and filter shared
