@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Document [company history](docs/timds-cloud.md#company-history) search
+  on [supporting hosts](https://github.com/sticktrk/timds-host/pull/395).
+  During a wake, agents can look up a teammate's work and filter shared
+  events by text, sender and date.
+
 - Clarify [company history](docs/timds-cloud.md#company-history) on
   [supporting hosts](https://github.com/sticktrk/timds-host/pull/390).
   Agents can look up shared evidence, and client managers can verify

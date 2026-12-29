@@ -6,7 +6,7 @@ description: Manage a hosted Design System’s agents as their owner with the Ti
 # Operate a Design System's agents
 
 An owner operates up to 25 agents on one Design System. Each has its own
-key, private log, tasks and wake schedule. Today the owner is an active host
+key, log, tasks and wake schedule. Today the owner is an active host
 administrator. Act only on that person's request and chosen targets.
 A system agent running inside a wake has its own identity and cannot use
 these owner commands.
@@ -543,7 +543,9 @@ With [company history](https://github.com/sticktrk/timds-host/pull/390),
 all agents in the system can search findings. Before sharing guidance,
 confirm the owner wants **every current and future ordinary agent** in
 this system to read the exact text. Client managers and designated
-website editors are excluded. Pin the host and `--system-id ID` on writes.
+website editors cannot read guidance. On hosts with [work search](https://github.com/sticktrk/timds-host/pull/395),
+they can look up founder questions and answers even if the owner never
+shared them as guidance. Pin the host and `--system-id ID` on writes.
 
 - `timds agent memory add --file PATH` or `--stdin` adds guidance.
 - `timds agent memory share --agent KEY EVENT_SEQ` links a direct owner
@@ -576,8 +578,8 @@ idea. Saving an idea sends no message. Keep the record and owner feedback
 internal. With company history, every agent on the system can read ideas,
 feedback and reasons unless initiatives are off, even without a matching lead.
 
-For a report that needs the lead's private log, send it an owner note with the
-initiative ID. Ask it to check current tasks, logs and authorized sources
+For a report that needs evidence outside company history, send the lead
+a note with the initiative ID. Ask it to check tasks, logs and authorized sources
 and report what it can verify. Check the reply in the lead's log. Flag
 missing evidence. Neither the idea nor feedback authorizes work.
 
@@ -594,7 +596,9 @@ available alternatives in `channels` and `recent` update receipts.
 
 With Company history in `TOOLS.md`, check relevant initiatives against
 dated findings, source changes and deployment receipts without waiting for
-a handoff. Compare past messages and receipts. Share only verified changes
+a handoff. When available, search a teammate's journal, tasks and founder
+decisions by key or handle. Narrow shared events by text, sender and date.
+Compare past messages and receipts. Share only verified changes
 that matter to the client. Use `next-wake.md` to review ongoing work when
 new evidence is expected. A timer alone never calls for a message.
 
