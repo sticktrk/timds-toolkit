@@ -635,7 +635,8 @@ the Company Lead saves ideas during ordinary wakes as useful opportunities
 arise. Proposals require exactly one eligible agent matching
 `initiativeLeadSpecies`. With [company history](#company-history), all agents
 on the system can read ideas, feedback and reasons even without a matching
-lead. Turning initiatives off for a system blocks agent reads and proposals.
+lead. This includes feedback saved before company history became available.
+Turning initiatives off for a system blocks agent reads and proposals.
 No email address or client connection is required.
 
 The lead checks earlier ideas and owner feedback before proposing
@@ -1232,8 +1233,9 @@ for `POST /api/timds/sources/{sourceId}/communicate`.
 With [company history](#company-history), the manager checks relevant
 initiatives against dated findings, source changes and deployment receipts.
 Compare prior messages and delivery receipts before sending a meaningful
-update. Keep owner feedback internal. While work continues, schedule the
-next review with `next-wake.md`. An unchanged review needs no message.
+update. Keep owner feedback internal. Use `next-wake.md` to review ongoing
+work when new evidence is expected. A timer alone is never a reason to
+contact the client.
 
 On hosts with shared [client contact guidance](https://github.com/sticktrk/timds-host/pull/381),
 keep rules about timing and frequency in the manager's **Client contact**
@@ -2074,6 +2076,10 @@ stream and each agent log. Ordinary agents, including company leads,
 receive host facts. A matching wake rule can trigger another agent. An agent's own
 outcomes never wake it. With [company history](#company-history), every
 agent can separately look up retained shared events regardless of listen rules.
+The wake's stream read in `TOOLS.md` accepts a single `type` filter such
+as `host.site.deployed` or `host.site.*`. This filter applies only to the
+wake read. The owner CLI keeps its existing pagination options.
+
 The stream commands also manage up to 20 outside senders. Host selection,
 system selection and owner access work as for `timds agent list`. `senders` prints each sender's key, kind, mail address where it has
 one, and creation time. `add KEY` makes an `http` sender and prints its

@@ -595,8 +595,8 @@ available alternatives in `channels` and `recent` update receipts.
 With Company history in `TOOLS.md`, check relevant initiatives against
 dated findings, source changes and deployment receipts without waiting for
 a handoff. Compare past messages and receipts. Share only verified changes
-that matter to the client. While work continues, use `next-wake.md` to
-schedule another review. Skip repeated updates.
+that matter to the client. Use `next-wake.md` to review ongoing work when
+new evidence is expected. A timer alone never calls for a message.
 
 - Use `reply`, `ask`, `expire` or `send` without a channel in the primary
   conversation. Use `send` with a `body` for an ordinary update.
