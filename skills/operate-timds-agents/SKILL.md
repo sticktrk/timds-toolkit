@@ -173,7 +173,8 @@ Where available, customers use a separate TimDS app to sign up, verify
 their email and phone, choose a plan and check out. On supporting hosts,
 TimDS Cloud sets up the customer's own starter Design System. Check for
 an existing direct connection between the Company Lead and Client manager
-before starting manual setup.
+before starting manual setup. If workspace setup or the direct connection
+is still in progress, wait and recheck.
 
 With the customer's consent, email and Messages can connect automatically
 using the contacts verified during signup. Keep unrelated contact details
@@ -186,6 +187,10 @@ check whether `messages.connected` is `true`. Skip connected channels and
 wait for pending connections even after workspace setup finishes. Check
 delivery separately. Respect `STOP` and other opt-outs. Never resend
 automatically.
+
+On an enabled direct assignment, check `manager.ready` and `lead.ready`
+individually, even when both channels are connected. Respect pauses and
+holds. Do not resume either agent automatically.
 
 On supporting hosts, check `contact.name` and `contact.email` in
 `timds agent webmaster --json`. The manager keeps that public identity

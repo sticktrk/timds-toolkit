@@ -3,8 +3,8 @@
 ## Unreleased
 
 - Document [optional signup](docs/timds-cloud.md#optional-signup) and
-  billing in a separate TimDS app. Explain what TimDS Cloud sets up and
-  how to check email and Messages connections before inviting a client.
+  billing in a separate TimDS app. Distinguish agent readiness in TimDS
+  Cloud from email and Messages connections and actual delivery.
 
 - Manage [independent client channels](docs/timds-cloud.md#independent-client-channels)
   with `timds agent webmaster configure`. On supporting hosts a manager
