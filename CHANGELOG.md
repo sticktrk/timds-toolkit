@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Clarify how [Studio Connections](docs/timds-cloud.md#studio-connections)
+  shares a company Executor dashboard while keeping agent grants on each
+  Design System. Update CLI help and hosted skills to direct owners to
+  the company Worker API for existing provider grants.
+
 - Describe [company Executor apps](docs/timds-cloud.md#company-executor-apps)
   in agent help and hosted skills. The hosted client type now includes the
   optional `executor` flag for agents with app grants on supporting hosts.
