@@ -26,7 +26,7 @@ import { isBinaryRuntime, javascriptCommand, packageIdentity, runtimeEnvironment
 import { assertBinaryInstallation, binaryInstallationRecord, binaryWorkspaceCommand, isStockWorkspace, readBinaryInstallation, readInstallation, renderBinaryInstructions, requireBinaryRelease, stockWorkspaceCommands, withBinarySelection, withFileRollback } from "./binary-installation.mjs";
 import { CONTRACT_LAYOUT_FILE, checkSingleFileTokens, hasContractGroups, migrateContractGroups, syncContractViews } from "./contract-groups.mjs";
 import { parentLineage, readParentRecord, regularPath, validateOffshootRecords } from "./offshoot-contract.mjs";
-import { loadOffshootSource, readOffshootSourceFile, severOffshoot, shootOffshoot } from "./offshoots.mjs";
+import { loadOffshootSource, readOffshootSourceFile, requireLocalSever, severOffshoot, shootOffshoot } from "./offshoots.mjs";
 import { describeFeed, feedOffshoot } from "./feed.mjs";
 import { requireCleanPaths } from "./clean-tree.mjs";
 import { findingError, parseJsonSource, readJsonSource } from "./json-source.mjs";
@@ -206,8 +206,8 @@ function output(message = "") {
  * error reaches the caller, so the process exits non-zero with a
  * machine-readable reason on stdout. `code` is the error's `failureCode` (set
  * where a refusal or a failed check is thrown, so a host job can branch on it)
- * or `fallbackCode`; `step` names the command a selection stopped at. Returns
- * the task's `result`, the same value the prose form of the command returns.
+ * or `fallbackCode`. A selection can report the failed command in `step`
+ * or the dirty files in `paths`. Returns the same `result` as the prose form.
  */
 async function runJsonCommand(task, { fallbackCode }) {
   let outcome;
@@ -216,7 +216,10 @@ async function runJsonCommand(task, { fallbackCode }) {
   } catch (caught) {
     const message = caught instanceof Error ? caught.message : String(caught);
     const code = typeof caught?.failureCode === "string" ? caught.failureCode : fallbackCode;
-    output(JSON.stringify({ ok: false, error: { code, message, ...(typeof caught?.step === "string" ? { step: caught.step } : {}) } }, null, 2));
+    const error = { code, message };
+    if (typeof caught?.step === "string") error.step = caught.step;
+    if (code === "dirty_worktree" && Array.isArray(caught.paths)) error.paths = caught.paths;
+    output(JSON.stringify({ ok: false, error }, null, 2));
     throw caught;
   }
   output(JSON.stringify(outcome.report, null, 2));
@@ -534,7 +537,7 @@ export async function loadWorkspace(repoRootInput = process.cwd(), options = {})
   }
 }
 
-async function readWorkspace({ repoRoot, designSystemRoot, layout, scopePath }, { editing = false, allowVersionMismatch = false, allowNpm = false, onTokenSource, tokenSources }) {
+async function readWorkspace({ repoRoot, designSystemRoot, layout, scopePath }, { editing = false, writeViews = true, allowVersionMismatch = false, allowNpm = false, onTokenSource, tokenSources }) {
   await assertBinaryInstallation(designSystemRoot, { allowMismatch: allowVersionMismatch, allowNpm: allowNpm || allowVersionMismatch });
   const manifestPath = path.join(designSystemRoot, "timds.json");
   const manifestSource = await readJsonSource(designSystemRoot, "timds.json").catch(error => {
@@ -542,8 +545,10 @@ async function readWorkspace({ repoRoot, designSystemRoot, layout, scopePath }, 
     throw error;
   });
   const manifest = validateManifest(manifestSource.value, manifestSource);
-  const contractGroups = editing ? await hasContractGroups(designSystemRoot) : await syncContractViews(designSystemRoot, { tokenSources });
-  await readJsonObject(path.join(designSystemRoot, "tokens.json"), "tokens.json", { onSource: contractGroups ? undefined : onTokenSource });
+  const contractGroups = editing ? await hasContractGroups(designSystemRoot) : await syncContractViews(designSystemRoot, { tokenSources, write: writeViews });
+  if (!contractGroups || writeViews) {
+    await readJsonObject(path.join(designSystemRoot, "tokens.json"), "tokens.json", { onSource: contractGroups ? undefined : onTokenSource });
+  }
   const { catalog: mediaCatalog, catalogPath: mediaCatalogPath } = await readMediaCatalog(designSystemRoot, { grouped: !editing });
   // Resolve ancestry once per workspace operation. Callers pass this snapshot
   // through extraction/readers; a later request loads it anew after feed/sever.
@@ -2364,6 +2369,8 @@ Authoring and maintenance:
   upgrade refreshes the selected installation's managed boundary. --version
   selects one exact tested release; npm selection refreshes the lockfile and
   checks the workspace, while binary selection requires that exact executable.
+  npm selection checks Git before regenerating token and media views. A dirty
+  tree blocks selection and --json lists the changed files in error.paths.
   --own-runtime adopts npm React/Remotion declarations. --auto-release and
   --dependency-prs explicitly adopt stock automation. Upgrade also migrates
   aggregate token/media contracts into authored key maps and generated root
@@ -2406,8 +2413,8 @@ Authoring and maintenance:
   font literals that match exactly one system token and report other gaps.
   Run check separately for the system. The stock dev server serves the site
   under /site; custom dev commands must provide their own integration.
-  Select --content-profile html before first setup for the nine-field writer
-  contract; the default portable-text profile keeps four base fields.
+  Select --content-profile html before first setup to add eight optional
+  fields to the four base fields in the default portable-text profile.
   Section routes follow site/sections.json and site/section-schema.json; after
   changing them, explicitly run npm run sections:sync inside site/. Build and
   consumer check validate the declaration and seed without synchronizing them.
@@ -2492,6 +2499,8 @@ ${STREAM_USAGE}
   status gives the live site preview
   address, and diagnostics reads the session's dev output and last wake.
   Hosted init writes a source workspace; it does not create a hosted system.
+  sever is local only. A host administrator severs a hosted offshoot and
+  the host removes .timds/parent.json on the next publication.
   extract --publish uploads the derived layer, provenance and referenced assets;
   consumer bundles also get an immutable v/<version>/ prefix.
   consumer update --draft replaces only the ignored bundle, never the pin.
@@ -2554,7 +2563,8 @@ async function runUpgradeCommand(root, options) {
   }
   if (isBinaryRuntime()) await assertBinaryInstallation(designSystemRoot);
   if (options.version) {
-    const workspace = await loadWorkspace(root);
+    // Only the selected CLI should regenerate views, after the clean-tree check.
+    const workspace = await loadWorkspace(root, { writeViews: false });
     const previousVersion = await readInstalledToolkitVersion(workspace.designSystemRoot);
     const result = await upgradeToRelease(workspace, {version: options.version, ownRuntime: options.ownRuntime, force: options.force, json: Boolean(options.json)});
     if (!options.json) output(`Prepared TimDS ${result.version}; review dependency, lockfile, and managed-file changes before merging`);
@@ -2855,19 +2865,20 @@ export async function runCli(argv) {
   }
   if (command === "sever") {
     if (positional.length) throw new Error('Usage: timds sever [--root PATH] [--yes]');
-    const workspace = await loadWorkspace(root);
+    const workspace = await loadWorkspace(root, { writeViews: false });
     const parent = workspace.parentRecord;
     if (!parent) throw new Error('This system has no parent to sever');
     let confirmed = Boolean(options.yes);
     if (!confirmed && process.stdin.isTTY && process.stdout.isTTY && !outputContext.getStore()) {
+      await requireLocalSever(workspace.designSystemRoot, workspace.repoRoot);
       const {createInterface} = await import('node:readline/promises');
       const prompt = createInterface({input: process.stdin, output: process.stdout});
       try { confirmed = (await prompt.question(`Permanently sever the feed from ${parent.systemId}? Type sever to confirm: `)).trim() === 'sever'; }
       finally { prompt.close(); }
     }
-    const result = await severOffshoot(workspace.designSystemRoot, {confirmed});
+    const result = await severOffshoot(workspace.designSystemRoot, {confirmed, repoRoot: workspace.repoRoot});
     if (options.json) output(JSON.stringify(result, null, 2));
-    else output(`Severed ${parent.systemId}; this is now an independent system. Review and commit the removed parent record.${workspace.manifest.provider?.kind === 'hosted' ? ' The host catalog must also be severed before publication; that host operation is not available yet.' : ''}`);
+    else output(`Severed ${parent.systemId}; this is now an independent system. Review and commit the removed parent record.`);
     return result;
   }
   if (command === "installation") return runInstallationCommand(root, positional, options);

@@ -154,9 +154,9 @@ System workspace or a site/ that exists and is not empty. Unless --skip-install,
 runs npm ci in site/. Article routes whose classes the system's stylesheets
 do not declare are listed as having no port yet.
 
-Choose --content-profile html before first setup for the nine-field native writer
-contract; portable-text keeps the four base fields. This selects fresh source
-only and never changes an existing site or database.
+Choose --content-profile html before first setup to add eight optional fields
+to the four base fields in the default portable-text profile. This selects
+fresh source only and never changes an existing site or database.
 
 For a workspace site, edit site/sections.json and site/section-schema.json,
 then explicitly run npm run sections:sync inside site/. Build, dev and

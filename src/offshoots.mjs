@@ -18,7 +18,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { cleanPortalUrl, resolveAccessToken, savedPortalUrl } from './auth.mjs';
-import { createHostProvider } from './hosted.mjs';
+import { createHostProvider, SESSION_FILE, workspaceProvider } from './hosted.mjs';
 import { isPlumbingPath, readParentRecord, validateParentRecord, validateStockRecord } from './offshoot-contract.mjs';
 import { readBlobs } from './git-blobs.mjs';
 import { compareDesignSystemVersions } from './changelog.mjs';
@@ -251,7 +251,10 @@ export function structureSite(site) {
 function placeholderTokens(tokens) {
   return Object.fromEntries(Object.entries(tokens).filter(([, value]) => value && typeof value === 'object' && !Array.isArray(value)).map(([key, value]) => [key, Object.hasOwn(value, 'value') || Object.hasOwn(value, '$value') ? {value: 'initial'} : placeholderTokens(value)]));
 }
-const neutralLayout = '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{title}} · {{name}}</title><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/styles/system.css"><link rel="stylesheet" href="/styles/viewer.css"></head><body><header><a href="/">{{name}}</a><nav>{{views}}</nav></header><nav>{{sidenav}}</nav><main>{{content}}{{pagenav}}</main></body></html>\n';
+function neutralLayout(hasCanvas) {
+  const canvas = hasCanvas ? '<link rel="stylesheet" href="/styles/canvas.css">' : '';
+  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{title}} · {{name}}</title><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/styles/system.css">${canvas}<link rel="stylesheet" href="/styles/viewer.css"></head><body><header><a href="/">{{name}}</a><nav>{{views}}</nav></header><nav>{{sidenav}}</nav><main>{{content}}{{pagenav}}</main></body></html>\n`;
+}
 
 /** Pure transform, keeping full and structure creation testable without a host. */
 async function transformDecodedOffshoot(source, {mode = 'full', systemId, name} = {}) {
@@ -298,7 +301,7 @@ async function transformDecodedOffshoot(source, {mode = 'full', systemId, name} 
     if (formats) set('src/formats.json', json(formats));
     for (const file of original.keys()) if (file === 'tokens.json' || /^tokens\/.+\.json$/.test(file)) set(file, json(placeholderTokens(parse(original, file))));
     if (!result.has('tokens.json')) throw new Error('Structure offshoots require tokens.json');
-    if (!result.has('src/layout.html')) set('src/layout.html', neutralLayout);
+    if (!result.has('src/layout.html')) set('src/layout.html', neutralLayout(result.has('src/styles/canvas.css')));
     if (!result.has('src/styles/system.css')) set('src/styles/system.css', '/* Replace placeholder tokens and author the system styles. */\n');
     if (!result.has('src/pages/index.html')) set('src/pages/index.html', '<h1>{{name}}</h1><p>Design System structure. Author the planned pages and replace placeholder tokens.</p>\n{{sitemap}}\n');
     set('media.json', '{"schemaVersion":2,"assets":[]}\n'); set('media/assets.json', '{}\n');
@@ -449,10 +452,21 @@ export async function shootOffshoot({destination, source, mode = 'full', systemI
   return {designSystemRoot: target, parent: transformed.parent, files: [...transformed.files.keys()], ...(transformed.siteGuidance ? {siteGuidance: transformed.siteGuidance} : {})};
 }
 
-export async function severOffshoot(root, {confirmed = false} = {}) {
+// A session can wrap an embedded Design System. Check for the marker itself,
+// even if its contents are unreadable or the source names a local provider.
+export async function requireLocalSever(root, repoRoot = root) {
+  const guidance = 'Ask a host administrator to sever this offshoot with POST /api/timds/admin/systems/{source}/sever. The host removes .timds/parent.json on the next publication.';
+  for (const folder of new Set([root, repoRoot])) {
+    const session = await fs.lstat(path.join(folder, SESSION_FILE)).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
+    if (session) throw new Error(`Offshoot lineage cannot be severed in a hosted session. ${guidance}`);
+  }
+  if ((await workspaceProvider(root))?.kind === 'hosted') throw new Error(`Hosted offshoots cannot be severed locally. ${guidance}`);
+}
+
+export async function severOffshoot(root, {confirmed = false, repoRoot = root} = {}) {
   const parent = await readParentRecord(root);
   if (!parent) throw new Error('This system has no parent to sever');
-  if (await fs.lstat(path.join(root, '.timds/session.json')).catch(error => { if (error.code === 'ENOENT') return null; throw error; })) throw new Error('Offshoot lineage cannot be severed in a hosted session');
+  await requireLocalSever(root, repoRoot);
   if (!confirmed) throw new Error('Sever permanently removes the parent feed baseline. Confirm with timds sever --yes');
   await fs.unlink(path.join(root, '.timds/parent.json'));
   return {parent, severed: true};

@@ -234,8 +234,10 @@ the mark and `copy.ctas.0`. Cards are type-only (no photo), decorative
 (`aria-hidden`) and keep their `{{canvas:ID}}` proportions; unfilled slots
 show the stock samples and are reported like any other page’s. The sizing
 rules (`.asset-card__thumb--canvas`, `.asset-card__preview`) are viewer
-plumbing; the ordinary starter’s landing keeps its blank
-`.asset-card__shape` thumbnails because a stock system has no slot data.
+plumbing shared by both starters. The ordinary landing uses its own format
+catalog, the system name as the fallback mark, and the same logo, headline
+and button slots. It needs no copy file. Starter sync refreshes an unedited
+ordinary landing and keeps a customized one.
 Existing kits keep their authored landing until their parent republishes it.
 No upgrade changes the authored `home` choice; existing kits with it unset
 keep the overview at `/` and Landing at `/use/`.

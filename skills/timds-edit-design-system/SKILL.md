@@ -152,6 +152,11 @@ built hidden and filled when the page is viewed: a hosted system shows the
 dated release label its host assigned (`YYYY.MM.DD-N`), and the local preview
 shows nothing there. Do not write a label into the pages by hand.
 
+For the ordinary starter's landing previews, use the approved local
+`logo` and `logo-on-dark` media slots and the first three `headlines` and
+two `ctas` lines in `src/copy.json`. The system name and sample copy fill
+gaps. Change those inputs to keep the landing eligible for starter sync.
+
 The scaffolded `AGENTS.md` carries the same starter map. Once the system moves
 to another framework, follow `timds.json` `workspace` and that framework's
 layout instead.
@@ -462,11 +467,14 @@ upgrade does), and it never replaces grafts, tokens, media or designs.
 Feed refuses uncommitted changes to files it writes, checks the workspace and
 restores its writes on failure; success advances the parent baseline.
 
-Sever permanently removes that local baseline and needs confirmation. Use
-`timds sever --yes` only for an explicitly authorized sever; source stays and
-the system becomes independent. Feed and sever cannot run in a hosted session.
-For a hosted system, report that host catalog lineage must also be updated
-before publishing severed source; the local command cannot perform that step.
+Sever permanently removes the local baseline and needs confirmation. Use
+`timds sever --yes` only for an explicitly authorized local sever. Source
+stays and the system becomes independent.
+
+**If you use TimDS Cloud**, leave `.timds/parent.json` in place. Do not run
+feed in a hosted session. Ask a host administrator to sever the hosted
+offshoot. The host removes the record on the next publication. Local sever
+refuses hosted sources and sessions.
 
 ## Upgrade protected tooling only when requested
 
@@ -481,6 +489,10 @@ before publishing severed source; the local command cannot perform that step.
 npm run timds -- upgrade --version 0.1.x
 npm run timds -- defaults
 ```
+
+   If npm selection reports `dirty_worktree`, review the files in `error.paths`
+   with `--json`. Selection leaves the token and media views untouched until
+   the tree is clean. Preserve any local edits.
 
    Bootstrap an older CLI with `npm update @dtconcepts/timds` and ordinary
    `upgrade` once. Dependency selection installs one exact lockfile, validates

@@ -89,8 +89,14 @@ async function selectRelease(root, version, invoke) {
   const line = declaredReleaseLine(pkg.devDependencies?.[packageName] ?? pkg.dependencies?.[packageName]);
   if (pkg.scripts?.timds !== "timds" || !line) throw refusal("unsupported_requirement", "Keep scripts.timds at timds and select a bounded MAJOR.MINOR.x dependency line before upgrading");
   if (version !== line && !(exactRelease(version) && releaseLineOf(version) === line)) throw refusal("unsupported_requirement", `upgrade --version requires an exact stable ${line} release or ${line} to resolve the newest compatible release once`);
-  const status = await invoke("git", ["status", "--porcelain", "--untracked-files=all"]);
-  if (status.stdout.trim()) throw refusal("dirty_worktree", "Dependency upgrades require a clean working tree; commit or restore existing changes before selecting a release");
+  // NUL delimiters preserve literal filenames. List both sides of a rename
+  // as separate paths so every record has the same two status columns.
+  const { stdout } = await invoke("git", ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"]);
+  if (stdout) {
+    const paths = stdout.split("\0").filter(Boolean).map(entry => entry.slice(3));
+    const list = paths.map(file => JSON.stringify(file)).join(", ");
+    throw Object.assign(refusal("dirty_worktree", `Dependency upgrades require a clean working tree. Commit or restore these changes before selecting a release: ${list}`), { paths });
+  }
   const previousLock = await readJson(lockPath); // A committed baseline is required for rollback and review.
   const dependencyKey = pkg.devDependencies?.[packageName] ? "devDependencies" : "dependencies";
   if (![2, 3].includes(previousLock.lockfileVersion) || previousLock.packages?.[""]?.[dependencyKey]?.[packageName] !== pkg[dependencyKey][packageName]) throw refusal("unsupported_requirement", "Commit a matching npm v2/v3 package-lock.json before selecting a dependency upgrade");

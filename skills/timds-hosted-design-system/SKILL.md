@@ -233,7 +233,7 @@ one authored source per page. Read `site/.timds/emdash.json` first.
   Follow `site/divisions.json` for division pages and layouts. EmDash owns
   entries, topics and their media. Keep intentional reference designs
   separate and check their consumers before removing them.
-- On template 16 use `POST /contact` with `data-timds-contact` and a stable
+- On template 16 or later use `POST /contact` with `data-timds-contact` and a stable
   `data-timds-contact-id`. Declare extra text fields under `answersByForm`
   in `site/src/lib/contact/config.ts`. Check the handler, migration,
   delivery mode and an actual save in a disposable site. Keep existing

@@ -2973,7 +2973,7 @@ each binding. After an uncertain response, retry the same command with the
 printed `--operation-id` and `--site-id`. The toolkit supports `RESEND_API_KEY`,
 `META_CAPI_ACCESS_TOKEN` and `TURNSTILE_SECRET_KEY`. Configure public tag IDs
 and consent in the [workspace site](emdash.md#contact-forms-and-tracking).
-On hosts supporting template 16, add a stable ID and list each form's extra
+On hosts supporting template 16 or later, add a stable ID and list each form's extra
 text fields under `answersByForm` in `site/src/lib/contact/config.ts`.
 Deploy the markup and registration together. Check deployment and retry
 behavior in a disposable site before launch. The answers stay in site D1
@@ -2995,6 +2995,10 @@ portal's promotion step and no part of a host's publication.
 The host's runner feeds an offshoot's session workspace with `timds feed --source-file` (and, for a child
 shot before stock hashes, `--baseline-file`) and `--json`. Hosted change sets omit the generated `tokens.json` and `media.json` views, so
 independent group changes do not create aggregate-file conflicts.
+
+To end a hosted offshoot's parent feed, ask a host administrator to
+[sever the offshoot](offshoots.md#sever). The host removes
+`.timds/parent.json` on the next publication. Leave the file in place.
 
 ## Session API version 1
 

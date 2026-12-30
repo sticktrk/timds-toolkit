@@ -245,7 +245,7 @@ Hosted workspace templates use `emdashWorkspaceContract: 3` and
 `emdashCompositionContract: 1`. Template 5 adds `emdashTrackingContract: 1`
 for the contact schema. Template 6 retains that tracking contract and extends
 contact forms to mounted previews and custom layouts. Template 7 raises it to
-`emdashTrackingContract: 2`, and templates 8 through 16 use template 7's
+`emdashTrackingContract: 2`, and templates 8 through 17 use template 7's
 capabilities. A hosted build of any of them acknowledges
 `{ template: 7, workspace: 3, sections: 2, composition: 1, tracking: 2 }`. The host selects the acknowledgment from the site's
 recorded template and verifies the matching build metadata. Standalone Astro

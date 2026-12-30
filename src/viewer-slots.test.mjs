@@ -36,7 +36,7 @@ test('copy and media placeholders preserve ordinary starters and render escaped 
   assert.match(html, /&lt;Brand &amp; &quot;words&quot;&gt; \/ A custom sample/);
   assert.ok(html.includes(brandKitCopySamples.tagline));
   assert.match(html, /src="\/assets\/logo\.svg"/);
-  assert.match(log, /Stock samples used for unfilled slots: copy\.tagline, media\.photo-1/);
+  assert.match(log, /Stock samples used for unfilled slots: copy\.ctas, copy\.headlines, copy\.tagline, media\.logo-on-dark, media\.photo-1/);
   assert.equal(await read('dist/assets/logo.svg'), await read('src/assets/logo.svg'));
   await write('src/copy.json', json({ name: ['not a string'] }));
   assert.throws(run, /src\/copy.json must be an object of string values/);

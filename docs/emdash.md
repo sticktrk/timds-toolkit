@@ -598,14 +598,21 @@ taxonomy attachments. Sections are routable collections: sync writes
 value before setup can create a nonroutable collection. An omitted value uses
 EmDash's default of true. Build and development also validate the seed.
 
-Fresh workspace scaffolds select their content profile before database setup:
-`consumer scaffold emdash --workspace --content-profile html` adds the optional
-`body_html` (text), `short_answer` (text), `state` (string), `video_id` (string)
-and `related_guide` (JSON) fields to `title`, `summary`, Portable Text `body`
-and `cover`. The default `portable-text` profile keeps those four base fields.
+Fresh workspace scaffolds select their content profile before database setup.
+The default `portable-text` profile installs `title`, `summary`, Portable Text
+`body` and `cover`. Running `consumer scaffold emdash --workspace --content-profile html`
+adds [eight optional fields](../templates/emdash/content-profile-html.json).
+
+| Type | Additional fields |
+| --- | --- |
+| Text | `body_html`, `short_answer` |
+| String | `state`, `video_id`, `article_piece_id`, `article_revision` (the article plan's SHA-256 digest) |
+| JSON | `related_guide`, `article_blocks` |
+
 The scaffold records `contentProfile` in `.timds/emdash.json`. Hosted fresh
-creation selects `html`; sixteen sections use 144 physical field definitions.
-Profile selection never updates an installed site or database.
+creation selects `html`. With 12 fields per collection, 12 sections use
+all 144 allowed field definitions. Profile selection never updates an
+installed site or database.
 
 The writer discovers optional fields per collection and always supplies
 Portable Text `body`. Nonempty `body_html` renders with its original bytes
@@ -698,7 +705,7 @@ must be captured from the original configuration. A hosted discovery integration
 must acknowledge the installed template, workspace, sections, composition and
 tracking capabilities, through
 `api.acknowledgeHostedSections({ template: 7, workspace: 3, sections: 2, composition: 1, tracking: 2 })`
-before configuration resolves. Templates 8 through 16 use template 7's
+before configuration resolves. Templates 8 through 17 use template 7's
 capabilities, so their integration accepts `template: 7` while the site's
 record keeps its own version. A hosted build without that acknowledgement
 fails; standalone builds do not need it.
@@ -760,7 +767,7 @@ contract 2. Set up that contact schema with a fresh site database. The
 [workspace handover](../templates/emdash/site-workspace/docs/emdash-handover.md#contact-forms-and-browser-tags)
 covers configuration and deployment.
 
-In template 16, use `data-timds-contact-id="estimate.v1"` on a marked form
+From template 16 onward, use `data-timds-contact-id="estimate.v1"` on a marked form
 and set `answersByForm: { "estimate.v1": ["service", "town"] }` in
 `site/src/lib/contact/config.ts` to keep those two text fields. The stock
 handler stores them in the site's D1 with the receipt and keeps them out
@@ -865,8 +872,11 @@ The generated canonical link and discovery entry assume division pages
 are public and indexable. Sites can use the template without adding a
 divisions declaration.
 
-The scaffold writes the current template, 16, for a new workspace site. For an existing
-site, generate a comparison scaffold in a disposable workspace and port
+New workspace sites use template 17. Its only change from template 16 is a
+correction to the writer guide. Existing template 16 sites need no migration.
+
+To add divisions to an older site without composition support, generate
+a comparison scaffold in a disposable workspace and port
 the composition integration, virtual module types, catch-all page, article
 routes and layout wrappers into the existing site while preserving local
 customizations. Keep the site's declaration, seed, collection schema and

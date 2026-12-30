@@ -92,7 +92,7 @@ codes a host job can branch on:
 | --- | --- |
 | `below_floor` | The system is starter-based and predates starter levels (no `.timds/starter.json`, or one without `level` or below the floor). Nothing was written; regenerate it from the current starter. |
 | `managed_file_conflict` | A managed file (skill, installation record, starter record) is locally modified; commit or restore it, or rerun with `--force`. |
-| `dirty_worktree` | Uncommitted changes to files the starter sync writes, or (for a selection) any uncommitted change. |
+| `dirty_worktree` | Uncommitted changes to files the starter sync writes, or (for a selection) any uncommitted change. The npm selection check lists repository-relative paths in `error.paths`, including untracked files and both sides of renames. |
 | `unsupported_requirement` | The `@dtconcepts/timds` requirement, `scripts.timds`, the requested version, or the lockfile is not in the form a selection needs. |
 | `install_failed` | `npm install`, `npm dedupe`, or `npm ci` failed during a selection. |
 | `dependency_check_failed` | `timds dependencies check` failed after the selection installed. |
@@ -211,6 +211,10 @@ opted-in forms. Deploy each form's markup and registration together. Leave
 the answers table in place during code rollback. Earlier schemas need a
 separate database plan before adopting the tracking contract.
 
+Template 17 corrects the [HTML field count](emdash.md#article-sections) in the writer guide.
+Sites on template 16 can update `site/docs/content-api.md` by hand.
+The schema and database stay the same.
+
 The managed editing skill can bring updated
 [page ownership guidance](emdash.md#where-to-edit-a-page) to existing
 workspaces. Older scaffold notes may describe every page as a design.
@@ -227,6 +231,10 @@ compatible upgrade on a clean feature branch:
 npm run timds -- upgrade --version 0.1.x
 # Or select an exact reviewed patch with --version 0.1.<patch>.
 ```
+
+Selection checks the Git working tree before regenerating `tokens.json` or
+`media.json`. A committed view with a different key order can be upgraded.
+The selected CLI regenerates it as part of the reviewable upgrade diff.
 
 This resolves the patch once, restores the bounded package requirement, installs
 with `npm ci` from the exact lockfile, synchronizes adopted managed files with

@@ -109,7 +109,8 @@ Structure retains verified plumbing and exact designer-declared stock:
   both `media.json` and `media/assets.json`; designs and authored media go away.
 - A neutral shell, system stylesheet and overview are generated when absent.
   They use the viewer's `{{title}}`, `{{name}}`, `{{views}}`, `{{sidenav}}`,
-  `{{content}}`, `{{pagenav}}` and `{{sitemap}}` placeholders.
+  `{{content}}`, `{{pagenav}}` and `{{sitemap}}` placeholders. The shell links
+  the verified `canvas.css` when present so stock previews keep their layout.
 - The package keeps dependency/runtime fields and standard `timds` and
   `build:preview` scripts; existing exact lockfile resolutions remain. Installation
   metadata selects the recorded toolkit release. `timds.json` keeps the
@@ -294,9 +295,14 @@ npm run timds -- sever         # terminal confirmation
 npm run timds -- sever --yes   # explicit noninteractive confirmation
 ```
 
-Sever removes only `.timds/parent.json`, permanently discarding its feed
-baseline. Source remains as it was and the system becomes independent.
-Review and commit the deletion. It is unavailable in a hosted session, and
-no local step applies to a hosted source: a host administrator severs it
-with `POST /api/timds/admin/systems/{source}/sever`, and the host removes
-`.timds/parent.json` itself in the system's next publication.
+For a local offshoot, sever removes only `.timds/parent.json`, permanently
+discarding the feed baseline. Source stays intact and the system becomes
+independent.
+Review and commit the deletion.
+
+The CLI refuses to sever a hosted source or session, even with `--yes`.
+Ask a host administrator to sever it with
+`POST /api/timds/admin/systems/{source}/sever`. The host removes
+`.timds/parent.json` on the next publication. A hosted source with
+`lineage: null` and `severedFrom` is already independent. Its former
+parent is historical and cannot feed the source.

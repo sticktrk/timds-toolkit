@@ -179,8 +179,10 @@ export async function syncContractViews(root, options) {
   if (!await hasContractGroups(root)) return null;
   const groups = await readContractGroups(root, options);
   for (const [name, value] of [['tokens.json', groups.tokens], ['media.json', groups.media]]) {
-    const target = path.join(root, name), content = json(value);
+    const target = path.join(root, name);
     if ((await fs.lstat(target).catch(() => null))?.isSymbolicLink()) throw new Error(`${name} cannot be a symbolic link`);
+    if (options?.write === false) continue;
+    const content = json(value);
     if (await fs.readFile(target, 'utf8').catch(() => null) !== content) await fs.writeFile(target, content);
   }
   return groups;
