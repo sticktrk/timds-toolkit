@@ -14,9 +14,9 @@
   with the system's logo or name and editable copy. Starter sync preserves
   customized landings. Structure offshoots link the canvas stylesheet when
   they inherit it without a layout.
-- [EmDash template 17](docs/emdash.md#article-sections) corrects the writer
-  guide and CLI help to describe all eight optional HTML profile fields.
-  The schema stays the same.
+- Correct the [EmDash guide](docs/emdash.md#article-sections) and CLI help
+  to describe all eight optional HTML profile fields. The site template
+  stays at version 16.
 
 - Explain how to connect [Executor apps](docs/timds-cloud.md#executor-apps)
   on [supporting hosts](https://github.com/sticktrk/timds-host/pull/405).

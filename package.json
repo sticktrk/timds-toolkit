@@ -9,7 +9,7 @@
   },
   "appWorkspaceContract": 1,
   "emdashTemplate": {
-    "version": 17,
+    "version": 16,
     "history": [
       {
         "version": 1,
@@ -115,12 +115,6 @@
         "version": 16,
         "changes": [
           "Allows workspace contact forms to declare extra text answers by form ID. A separate D1 migration stores them with the receipt while tracking, delivery and webhook formats stay unchanged."
-        ]
-      },
-      {
-        "version": 17,
-        "changes": [
-          "Corrects the writer guide to describe all eight optional HTML profile fields. The schema and database are unchanged."
         ]
       }
     ]

@@ -211,10 +211,6 @@ opted-in forms. Deploy each form's markup and registration together. Leave
 the answers table in place during code rollback. Earlier schemas need a
 separate database plan before adopting the tracking contract.
 
-Template 17 corrects the [HTML field count](emdash.md#article-sections) in the writer guide.
-Sites on template 16 can update `site/docs/content-api.md` by hand.
-The schema and database stay the same.
-
 The managed editing skill can bring updated
 [page ownership guidance](emdash.md#where-to-edit-a-page) to existing
 workspaces. Older scaffold notes may describe every page as a design.

@@ -47,11 +47,10 @@ alongside an authored schema change before the collection is first created.
 
 <!-- timds:content-profile -->
 
-`portable-text` installs the four base fields. `html` adds eight optional
-fields, including `article_blocks`, `article_piece_id` and `article_revision`.
-Use the writer credential to look up the collection's fields in
-`GET /_emdash/api/schema` (`data.collections[].fields`) or consult the site's
-published collection inventory.
+`portable-text` installs the four base fields. `html` installs those plus
+the five optional fields below. Discover supported fields for the selected
+collection in `GET /_emdash/api/schema` (`data.collections[].fields`) with
+the writer credential, or use the site's published collection inventory.
 Always send Portable Text `body` when writing article content. Send an
 optional field only when the collection declares that name and type.
 Report skipped fields without treating them as publishing failures.

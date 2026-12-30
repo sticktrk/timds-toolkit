@@ -2973,7 +2973,7 @@ each binding. After an uncertain response, retry the same command with the
 printed `--operation-id` and `--site-id`. The toolkit supports `RESEND_API_KEY`,
 `META_CAPI_ACCESS_TOKEN` and `TURNSTILE_SECRET_KEY`. Configure public tag IDs
 and consent in the [workspace site](emdash.md#contact-forms-and-tracking).
-On hosts supporting template 16 or later, add a stable ID and list each form's extra
+On hosts supporting template 16, add a stable ID and list each form's extra
 text fields under `answersByForm` in `site/src/lib/contact/config.ts`.
 Deploy the markup and registration together. Check deployment and retry
 behavior in a disposable site before launch. The answers stay in site D1
