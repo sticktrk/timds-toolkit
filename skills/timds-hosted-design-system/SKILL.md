@@ -532,10 +532,27 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   chosen by the parent. Flag partial or missing costs. See
   `operate-timds-agents` for per-assignment estimates, task totals and
   setting a daily or weekly model budget for a lead with team management.
-- Check Studio Connections for available services. The owner grants
-  access separately for each agent and service. On supporting hosts
-  these grants are the only way client managers and website editors
-  can use outside services. Website permissions stay unchanged.
+- On supporting hosts, link the selected Design System’s Executor dashboard
+  in Studio **Connections**. Scope the optional API key to the intended
+  organization in Executor. Other Design Systems in the TimDS organization
+  inherit no connection or access. Choose **Open Executor** to manage apps
+  and accounts. Changing the address, replacing the key or disconnecting
+  revokes Executor grants and disconnects Executor Slack for this Design
+  System only. Leave the shared staff gateway (`tools`) unchanged.
+- On the intended Design System, choose **Refresh apps** and review the
+  listed accounts before granting an ordinary agent read access per app.
+  Check `timds agent tool call executor list_apps --agent KEY --system-id __SYSTEM_ID__ --json`.
+  Only confirmed read-only queries are available. Client managers,
+  designated website editors and sponsored workspaces cannot use this
+  server. For TimDS Slack, review the workspace separately under the
+  manager's **Channels → Use Executor Slack…**.
+- For existing [company Worker grants](https://github.com/sticktrk/timds-host/blob/master/docs/system-agent.md#company-worker-connections),
+  open **Connections → Existing agent access** in Studio. Choose **Manage**
+  and verify the provider account and agent before granting or revoking
+  access. For ads, choose **Set access…** or **Edit access…** and review
+  the Facebook budget allowance where applicable. To revoke an ad grant,
+  choose **No access → Revoke access**. Client managers and designated
+  website editors can also receive company Worker grants.
   Ad grants default to read-only. Google Ads management can activate
   campaigns and ads and raise budgets without another approval.
 - Verify the owner's account spending limit at Facebook before granting
@@ -549,13 +566,8 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   that every increase needs approval. After approval the agent can repeat
   the change once with the private `seq` as `decisionSeq`. A status or
   budget write on the same campaign invalidates pending approvals.
-- For company Executor apps on supporting hosts, add accounts in Executor
-  and grant ordinary agents read access in Studio. Check the agent's
-  available apps with `timds agent tool call executor list_apps --agent KEY --json`.
-  Client managers, designated website editors and sponsored workspaces
-  cannot use this server. Its grants are separate from the shared gateway.
-- As the owner, open the service in Studio Connections. Use the server
-  name under **Agent access** as `SERVER` in
+- Use the granted provider server name (`search-console`, `google-analytics`,
+  `resend`, `google-ads` or `facebook-ads`) as `SERVER` in
   `timds agent tool list SERVER --agent KEY` to check the allowed tools.
   For an authorized read, call a listed tool with
   `timds agent tool call SERVER TOOL --stdin --agent KEY --json` and its

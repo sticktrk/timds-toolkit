@@ -1732,19 +1732,24 @@ changes in Messages.
 Use `timds agent fleet` for up to 200 agents by default, 500 with
 `--limit 500`. Check `incomplete` and `hasMore` for gaps.
 
-[Studio Connections](docs/timds-cloud.md#studio-connections) shows the services
-available for the selected Design System. Owners grant each agent access
-to each service separately. On supporting hosts, these grants are the only
-way client managers and website editors can use outside services.
-Use the **MCP server** name under **Agent access** in Studio as `SERVER`
-in `timds agent tool list SERVER --agent KEY` to see the allowed tools.
-On hosts with [company Executor apps](docs/timds-cloud.md#company-executor-apps),
-connect accounts in Executor and grant ordinary agents read access in Studio.
-Use `timds agent tool call executor list_apps --agent KEY --json` to see
-the apps available to that agent.
+On supporting hosts, use [Studio Connections](docs/timds-cloud.md#studio-connections)
+to link an [Executor dashboard](docs/timds-cloud.md#executor-apps) to the
+selected Design System. Other Design Systems in the same TimDS organization
+inherit no connection, agent grants or Slack route. Add apps and authorize
+accounts in Executor. In Studio, grant read access separately to each
+ordinary agent. Use
+`timds agent tool call executor list_apps --agent KEY --system-id ID --json` to see
+the apps available to that agent. The shared staff gateway has separate
+permissions.
+
+For accounts already connected through the [company Worker](docs/timds-cloud.md#company-worker-grants),
+open **Connections → Existing agent access** in Studio. Review, grant,
+change or revoke access per agent, including ad management and Facebook
+budget allowances. These grants remain the only outside services available
+to client managers and designated website editors.
 
 Ad grants default to read-only. Google Ads management can incur charges
-without further approval. On supporting hosts, [Facebook management](docs/timds-cloud.md#studio-connections)
+without further approval. On supporting hosts, [Facebook management](docs/timds-cloud.md#company-worker-grants)
 requires explicit approval for activation and for budget increases above
 the grant's daily allowance per campaign. Without an allowance, every
 increase requires approval. Set an account spending limit at Facebook

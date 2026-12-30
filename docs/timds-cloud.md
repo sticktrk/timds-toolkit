@@ -868,19 +868,83 @@ provides neither contact details nor delivery controls.
 
 ### Studio Connections
 
-Check Studio Connections on the selected Design System to see which services
-the host offers. Connecting a service gives no agent access automatically.
-The owner grants access separately for each agent and service. On supporting
-hosts, [client managers](#client-managers) and [website editors](#website-only-webmaster)
-can also receive these grants. They cannot use other outside servers,
-the [company server](#company-tools) or the shared tool gateway.
+On supporting hosts, select a Design System and open **Connections**.
+Its Executor dashboard link, optional key, agent grants and Executor Slack
+route apply only to that Design System. Configure any other Design System
+separately, even in the same TimDS organization. The staff gateway (`tools`)
+and the direct [company server](#company-tools) have independent permissions.
+
+#### Executor apps
+
+Choose **Set up Executor…** and verify the selected Design System and
+the self-hosted dashboard’s HTTPS URL. A link alone grants no access.
+To load apps, enter a dedicated member’s key in **Executor API key**.
+“Organization-specific” refers to the organization selected in Executor.
+Limit that member’s access to the apps and accounts this Design System
+needs.
+
+Choose **Open Executor** to add apps and authorize provider accounts.
+Studio lists compatible apps with accounts visible to the key owner.
+Check the listed accounts before granting an ordinary agent read access.
+Client managers, designated website editors and sponsored workspaces
+cannot use these grants.
+
+Changing the dashboard address, replacing the key or disconnecting
+Executor revokes app grants and disconnects Executor Slack for this
+Design System only. Review grants and the [Slack route](#independent-client-channels)
+again after reconnecting. Existing [company Worker grants](#company-worker-grants)
+stay active until separately revoked.
+
+With a grant, `timds agent tools --agent KEY --system-id ID --json` includes
+`executor: true`.
+The virtual server `executor` uses no direct server or key slot. Rename any
+direct server with that name before granting access. The shared gateway
+named `tools` has its own permissions.
+
+```sh
+timds agent tool call executor list_apps --agent KEY --system-id ID --json
+timds agent tool list executor --agent KEY --system-id ID --json
+```
+
+Pass an app’s returned `id` as `appId` to `list_tools`. Pass `appId` and `tool` to
+`describe` for the input schema. For an authorized query, pass those
+fields and `input` to `call`. Use `--stdin` for JSON arguments. Only
+confirmed read-only queries are available. New grants take effect on
+the next wake. Revoke access before switching accounts, then review
+and grant again in Studio.
+
+#### Company Worker grants
+
+For accounts already connected through the company tools Worker, select
+the Design System in Studio and open **Connections → Existing agent access**.
+Choose **Manage** on the provider and check the account, property or sender
+and the agent before changing access.
+
+- For Search Console, Google Analytics or Resend, choose **Grant access**
+  or **Revoke access** beside the agent.
+- For Google Ads or Facebook Ads, choose **Set access…** or **Edit access…**
+  to review or change permissions. To revoke the grant, select **No access**
+  and choose **Revoke access**.
+- If a grant is unpaired, choose **Review** and revoke it before granting
+  access again.
+
+Authorize new provider accounts in [Executor](#executor-apps). When moving
+an integration, verify the new read access before revoking the old grant
+in Studio. Executor grants do not cover ad management. Replacing or
+disconnecting a company Worker provider clears all its grants on this
+Design System.
+The [owner API reference](https://github.com/sticktrk/timds-host/blob/master/docs/system-agent.md#company-worker-connections)
+documents the same grant operations for existing providers.
+
+[Client managers](#client-managers) and [website editors](#website-only-webmaster)
+can use their own managed Worker grants. They cannot use other outside
+servers, the [company server](#company-tools) or the shared tool gateway.
 Website review rules and Design System permissions stay unchanged.
 
-Use the existing agent commands even for newly available services. Keep
-the same host, Design System and agent throughout.
+Keep the same host, Design System and agent throughout.
 
-1. In Studio Connections, open the service and copy the **MCP server**
-   name under **Agent access**.
+1. Check the **MCP server** name under **Agent access**, such as `google-analytics`,
+   `search-console`, `resend`, `google-ads` or `facebook-ads`.
 2. Use that name as `SERVER` in
    `timds agent tool list SERVER --agent KEY --system-id ID --json`.
    Check the allowed tools and their inputs.
@@ -901,8 +965,9 @@ On hosts with [Facebook Decisions](https://github.com/sticktrk/timds-host/pull/3
 separate creation access lets an agent use `create_paused_image_ad` and
 `get_image_ad` to prepare and inspect an image ad. Set and verify an
 account spending limit at Facebook before granting management access.
-Management permits pauses and budget cuts. An administrator can also set `maxDailyBudget`
-on the management grant, for example `"12.50"` in account currency.
+Management permits pauses and budget cuts. In Studio, an administrator
+can set **Maximum daily budget without approval** (`maxDailyBudget`) on
+the management grant, for example `12.50` in account currency.
 Increases up to that resulting daily budget per campaign can take effect
 immediately. Without an allowance, every increase requires approval.
 
@@ -918,34 +983,6 @@ before choosing **Approve** in Studio. The same agent can then repeat
 that change once on the same grant with the private `seq` as
 `decisionSeq`. A status or budget write on the campaign invalidates pending
 approvals across agents. Check provider state after a lost response.
-
-Revoke access in Studio Connections. Replacing or disconnecting a service
-clears its grants for that Design System.
-
-#### Company Executor apps
-
-On supporting hosts, add apps and authorize accounts in the company's
-Executor dashboard. Studio lists the apps visible to the connected account.
-Check the listed accounts before granting an ordinary agent read access.
-Client managers, designated website editors and sponsored workspaces
-cannot use this integration.
-
-With a grant, `timds agent tools --agent KEY --json` includes `executor: true`.
-The virtual server `executor` uses no direct server or key slot. Rename any
-direct server with that name before granting access. The shared gateway
-named `tools` has its own permissions.
-
-```sh
-timds agent tool call executor list_apps --agent KEY --system-id ID --json
-timds agent tool list executor --agent KEY --system-id ID --json
-```
-
-Pass an app’s returned `id` as `appId` to `list_tools`. Pass `appId` and `tool` to
-`describe` for the input schema. For an authorized query, pass those
-fields and `input` to `call`. Use `--stdin` for JSON arguments. Only
-confirmed read-only queries are available. New grants take effect on
-the next wake. Revoke access before switching accounts, then review
-and grant again in Studio.
 
 ### Company tools
 
@@ -1110,12 +1147,13 @@ allowed tools. Omitting it allows every tool that server offers.
 [company server](#company-tools). Omitting that entry leaves its bound
 key in place. While bound, the key cannot be redirected, shared with
 another server or rotated with `agent key set`. Preserve the exact
-company entry and all [Studio Connections](#studio-connections) entries
+company entry and all [company Worker](#company-worker-grants) entries
 when editing other servers. Supply a JSON array, for example
 `[{"name":"library","url":"https://tools.example.com/mcp","key":"library","tools":["search"]}]`.
 Send `[]` to clear it. The host sends an entry's key as
-`Authorization: Bearer <value>` and takes no other sign-in form; reach a
-service that does not take a bearer key through the tool gateway. `key set` takes a hidden prompt on a terminal, or
+`Authorization: Bearer <value>` and takes no other sign-in form. For
+shared staff services with other sign-in methods, use the tool gateway.
+`key set` takes a hidden prompt on a terminal, or
 `--stdin` with a pipe from a secret manager. Its receipt confirms `configured: true`. `tool list` shows the
 allowlisted tools. `tool call` takes a JSON arguments object via `--file`
 or `--stdin`, defaulting to `{}`. It needs write scope because the tool may
@@ -1190,7 +1228,7 @@ The pair has separate charters and peer rules.
 A legacy standalone manager can read the Design System and communicate
 with its agents. It cannot edit, publish or use gateway or app tools.
 Standalone and paired managers can receive individual grants through
-[Studio Connections](#studio-connections). Read the default charter with
+[the company Worker](#company-worker-grants). Read the default charter with
 `timds agent settings` or `settings.clientCharter.effective` in its JSON
 output. A charter written on the manager takes precedence. A manager with a
 [species](#agent-family-tree) gets its inherited sections instead of the
@@ -1466,13 +1504,13 @@ correspondent has a separate conversation without access to private work.
 
 | Connection | How to connect | What to verify |
 | --- | --- | --- |
-| Slack | Open **Client channels → Connect Slack** for the manager in Studio. Sign in, check the workspace and confirm it. The installed app receives explicit @mentions. | Check `slack.teamId`, `slack.channelId` and the [audience and event delivery](#slack). |
+| Slack | For TimDS Slack, authorize the workspace in the selected Design System’s [Executor dashboard](#executor-apps), then review it under the manager's **Channels → Use Executor Slack…** in Studio. This route requires no agent grant. For direct sign-in, choose **Connect Slack**. Both routes use explicit @mentions. | Check `slack.teamId`, `slack.channelId` and the [audience and event delivery](#slack). |
 | Client email | With permission to send a challenge, use `verifyEmail` with `email` and the client's IANA `timeZone`. The client replies to that challenge with only `CONNECT` within 24 hours. | Wait for `clientEmail.state` to become `verified`. The same mailbox can then send requests to the manager's named address. To answer a question, reply to its specific email with `ANSWER` and the answer. |
 | Messages | Use **Connect Messages** in Studio to issue a private invitation. Use a relay that pins the current Messages connection ID for input and receipts. | Check `messages.connected` and `messages.connectionId`. Keep an active manager running across the join. |
 
-If the app is already installed, use `connectSlack` with the workspace
+For an existing direct installation, use `connectSlack` with the workspace
 from `slackSetup.installations` or a host-configured installation.
-Keep OAuth credentials in Studio. Use only routing IDs in CLI input.
+Keep OAuth credentials out of CLI input. Supply only routing IDs.
 A dedicated channel requires a host installation with access to that
 channel's messages. Studio sign-in uses mention mode.
 
@@ -1893,7 +1931,7 @@ addressed messages and results request wakes in both directions, subject to
 pauses, holds and rate limits. Only the pair and authorized owner can follow
 that exchange. Neither agent gets team controls, contact totals, outside
 subscriptions, gateway or app tools. Each can use the services the owner
-grants it through [Studio Connections](#studio-connections).
+grants it through [the company Worker](#company-worker-grants).
 
 When the editor or a connected lead needs a choice, the manager links
 a task to the request's `streamSeq`. Use the task label on `open` or
