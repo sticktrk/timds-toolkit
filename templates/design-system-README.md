@@ -100,6 +100,12 @@ Fresh scaffolds select `home: "use"` in `src/site.json`, serving Use at
 this routing choice, including its absence, so existing authored links keep
 working.
 
+The ordinary starter previews social, digital and print formats on the front
+page. Each card opens its preset in Compose. The cards use the system name
+until the media catalog points to a local `logo` or `logo-on-dark` asset.
+To replace the sample copy, put up to three headlines and two button labels
+in `src/copy.json` as the strings `headlines` and `ctas`, one entry per line.
+
 ## Brand-kit systems
 
 When the starter record says `brand-kit`, a fresh kit opens on Landing and
@@ -410,7 +416,9 @@ npm run timds -- defaults
 npm run timds -- defaults --apply
 ```
 
-The selection command resolves one exact patch, restores the bounded requirement,
+Selection checks Git before regenerating `tokens.json` and `media.json`.
+If local changes block selection, `--json` lists them in `error.paths`.
+The command resolves one exact patch, restores the bounded requirement,
 installs with `npm ci`, synchronizes adopted managed files, and checks the runtime
 graph and workspace. Bootstrap an older CLI once with `npm update @dtconcepts/timds`
 and ordinary `upgrade`. Adopt `--own-runtime` once to align existing direct
@@ -566,9 +574,10 @@ __TIMDS_CLI__ assets pull founder-interview
 
 ### Offshoots and hosted sessions
 
-Feed and sever run outside hosted sessions. A severed hosted system
-additionally needs its host catalog lineage updated before publication;
-`sever` does not change the host catalog.
+Leave `.timds/parent.json` in place and avoid running a local feed in a
+hosted session. Ask a host administrator to sever a hosted offshoot.
+The host removes the record on the next publication.
+The local `sever` command refuses hosted sources and sessions.
 
 Humans direct work and inspect status and history. The agent follows the
 installed hosted skill to start or join a session, edit and check the work.

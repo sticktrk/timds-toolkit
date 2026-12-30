@@ -2996,6 +2996,10 @@ The host's runner feeds an offshoot's session workspace with `timds feed --sourc
 shot before stock hashes, `--baseline-file`) and `--json`. Hosted change sets omit the generated `tokens.json` and `media.json` views, so
 independent group changes do not create aggregate-file conflicts.
 
+To end a hosted offshoot's parent feed, ask a host administrator to
+[sever the offshoot](offshoots.md#sever). The host removes
+`.timds/parent.json` on the next publication. Leave the file in place.
+
 ## Session API version 1
 
 The public provider interface is exported from `@dtconcepts/timds/hosted`:

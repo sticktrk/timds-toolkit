@@ -598,14 +598,25 @@ taxonomy attachments. Sections are routable collections: sync writes
 value before setup can create a nonroutable collection. An omitted value uses
 EmDash's default of true. Build and development also validate the seed.
 
-Fresh workspace scaffolds select their content profile before database setup:
-`consumer scaffold emdash --workspace --content-profile html` adds the optional
-`body_html` (text), `short_answer` (text), `state` (string), `video_id` (string)
-and `related_guide` (JSON) fields to `title`, `summary`, Portable Text `body`
-and `cover`. The default `portable-text` profile keeps those four base fields.
+Fresh workspace scaffolds select their content profile before database setup.
+The default `portable-text` profile installs `title`, `summary`, Portable Text
+`body` and `cover`. Running `consumer scaffold emdash --workspace --content-profile html`
+adds [eight optional fields](../templates/emdash/content-profile-html.json).
+
+| Type | Additional fields |
+| --- | --- |
+| Text | `body_html`, `short_answer` |
+| String | `state`, `video_id`, `article_piece_id`, `article_revision` (the article plan's SHA-256 digest) |
+| JSON | `related_guide`, `article_blocks` |
+
+The writer guide in template 16 says five optional fields. Its table lists
+all eight. Check `site/section-schema.json` for the site's declared fields
+and `GET /_emdash/api/schema` for the fields installed in each collection.
+
 The scaffold records `contentProfile` in `.timds/emdash.json`. Hosted fresh
-creation selects `html`; sixteen sections use 144 physical field definitions.
-Profile selection never updates an installed site or database.
+creation selects `html`. With 12 fields per collection, 12 sections use
+all 144 allowed field definitions. Profile selection never updates an
+installed site or database.
 
 The writer discovers optional fields per collection and always supplies
 Portable Text `body`. Nonempty `body_html` renders with its original bytes

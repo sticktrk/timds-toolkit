@@ -1235,7 +1235,7 @@ test("the starter viewer renders its site model, and its build guards pages, pla
   assert.doesNotMatch(front, /class="pagenav"/, "a landing page has no previous/next links");
   assert.match(front, /<h1 class="portal-hero__title lines"><span class="line"><span>Every asset,<\/span><\/span> <span class="line"><span>already <em>on brand\.<\/em><\/span><\/span><\/h1>/);
   assert.match(front, /<div class="stat"><b>48<\/b><span>ready-sized formats<\/span><\/div>\s*<div class="stat"><b>6<\/b><span>views, one brand<\/span><\/div>/, "{{count:formats}} and {{count:views}} come from the catalogs");
-  assert.match(front, /<a class="asset-card" href="\/use\/compose\/\?format=business-card" data-reveal><span class="asset-card__thumb" style="--cw:3\.5;--ch:2;--safe:0\.125;/, "a rail card opens the composer on its format and draws its proportion from the catalog");
+  assert.match(front, /<a class="asset-card" href="\/use\/compose\/\?format=business-card" data-reveal><span class="asset-card__thumb asset-card__thumb--canvas" style="--cw:3\.5;--ch:2;--safe:0\.125;/, "a rail card opens the composer on its format and draws its proportion from the catalog");
   assert.doesNotMatch(front, /<b>Use<\/b>/, "the front view is reached by the brand link, not listed in the row");
   // Every page of the front view leaves it out of the row and marks the brand link, which stands in for its tab.
   for (const built of ["dist/index.html", "dist/use/compose/index.html", "dist/use/install/index.html"]) {

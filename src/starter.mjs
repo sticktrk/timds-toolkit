@@ -157,6 +157,7 @@ const starterLayoutStylesheets = Object.freeze(["/styles/canvas.css", "/styles/v
  */
 export const legacyStarterFileHashes = new Map([
   ["src/pages/use/index.html", [
+    "86dd15a184e6eb08c6bfe0d27ec046338dc4933489387007e6c0c8b3d82df4af", // v0.1.515
     "303d543615eae55669b56c0fd6d3d650a09ffde8de9a8ab593a065c67705be82", // v0.1.510
     "90989bf940c87529163b6ce0216de3fc02b3ef5e4396d7a5ae65b3625dfa7a99", // v0.1.497
   ]],
@@ -174,6 +175,7 @@ export const legacyStarterFileHashes = new Map([
     "0c28093d58d002b3817bcfcda1e92f05256ac8ef9d401b25f2b11e9a6691c610", // v0.1.497
   ]],
   ["src/styles/viewer.css", [
+    "25794ed79e7cb645763903f2e33478230fb38e35dee91e6c8681d0ef558aed40", // v0.1.515
     "49f5f5b6f820f30bb298a7341d68c0bbc2b8773c285041f11d80c1c04d6eb91b", // v0.1.499
     "0df3b332bd6cd5c92312ab14727bf484e3171dddbc94416dd37c55719bbb9bb7", // v0.1.497
     "c130004906cac7b7849fb73eec1d13a5988c8de693c14da93c39ea5b3662297b", // v0.1.498

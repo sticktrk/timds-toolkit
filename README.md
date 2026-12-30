@@ -107,8 +107,12 @@ The ordinary starter is organized as views (Brand, Web DS, Digital DS, Social
 DS, Print DS, Use) declared in `src/site.json`, each a list of authored or
 `planned` pages rendered into one shared shell. It opens on the Use view's
 own page, a portal landing (`"layout": "landing"`, rendered without the side
-navigation): a hero, rails of asset cards from the format catalog that open
-the composer on that format, the kit, three steps, and every other way in.
+navigation). The social, digital and print cards preview each format at
+its catalog proportions and open that preset in Compose. They use the
+system name until a local logo is available. Optional `headlines` and
+`ctas` in `src/copy.json` supply text, one line per sample. Missing lines
+use stock copy. Starter sync refreshes the ordinary landing while it is
+unmodified and preserves authored landings.
 `use/compose` is the composer, promoted as "Start making" in the app bar of
 every page, with every entry of `src/formats.json` as a preset. When the host
 asks for a human check, the first message in a conversation needs a fresh
@@ -1151,10 +1155,11 @@ npm run timds -- consumer scaffold emdash --workspace
 ```
 
 For a new site receiving machine-authored HTML, add `--content-profile html`
-before first setup. This declares the nine-field article contract, including
-HTML, short answer, optional state, video and related-guide metadata. The
-default `portable-text` profile keeps the four base fields. Both use site-owned
-article regions; profile selection never migrates an installed database.
+before first setup. This adds [eight optional fields](docs/emdash.md#article-sections)
+for HTML, short answers, state, video, related guides, article blocks and
+publication identifiers to the four base fields in the default `portable-text`
+profile. Both use site-owned article regions. Selecting a profile leaves
+installed databases unchanged.
 
 Run at the root of a Design System workspace, it writes a complete EmDash
 site for Cloudflare Workers into `site/` (`design-system/site/` when
@@ -1234,7 +1239,8 @@ other authored file is never replaced; failed checks roll back the feed.
 of a checkout (see [TimDS Cloud](#timds-cloud)). Ordinary upgrades
 keep plumbing current and leave the parent's structure alone, while
 maintaining the layout's stock stylesheet links.
-`timds sever` confirms before removing the parent baseline. See
+`timds sever` confirms before removing a local offshoot's parent baseline.
+It leaves hosted sources and sessions untouched. See
 [offshoots](docs/offshoots.md) for local Git parents, stock declarations,
 lineage readers and the hosted catalog boundary.
 
@@ -1332,7 +1338,10 @@ Graphic scenes, chapters and static files, the board catalog, brand colors and f
 
 ## Upgrade a client repository
 
-An operator selects an approved release. In an npm repository,
+An operator selects an approved release from a clean working tree. npm
+selection checks Git before refreshing generated token and media views.
+If local changes block selection, `--json` lists them in `error.paths`.
+In an npm repository,
 `upgrade --version` resolves it once, keeps the manifest on `0.1.x`, updates
 the lockfile, runs `npm ci`, and synchronizes managed files with that selected
 CLI. Use an exact release in place of `0.1.x` when one has been approved:
