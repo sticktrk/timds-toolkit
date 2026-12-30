@@ -884,7 +884,9 @@ Limit that member’s access to the apps and accounts this Design System
 needs.
 
 Choose **Open Executor** to add apps and authorize provider accounts.
-Studio lists compatible apps with accounts visible to the key owner.
+Sign in to Executor as the dedicated member whose key you entered, or
+use shared app accounts. Studio lists compatible apps with accounts
+visible to the key owner.
 Check the listed accounts before granting an ordinary agent read access.
 Client managers, designated website editors and sponsored workspaces
 cannot use these grants.

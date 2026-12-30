@@ -859,8 +859,10 @@ connection, agent grants or Slack route. Leave the shared staff gateway
    **Confirm setup**. Changing the address, replacing the key or
    disconnecting revokes Executor grants and disconnects Executor Slack
    for this Design System only.
-2. Choose **Open Executor** to manage apps and accounts, then return to
-   Studio and choose **Refresh apps**. Under **Manage**, verify every
+2. Choose **Open Executor** to manage apps and accounts. Sign in to
+   Executor as the dedicated member whose key you entered, or use shared
+   app accounts. Studio sees only that member’s personal links. Return
+   to Studio and choose **Refresh apps**. Under **Manage**, verify every
    listed account before granting an ordinary agent read access.
    Revoke access before switching accounts. Client managers,
    designated website editors and sponsored workspaces are excluded.

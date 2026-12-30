@@ -7,8 +7,10 @@
   Each Design System has its own dashboard link, optional API key, agent
   grants and Executor Slack route. CLI help and hosted skills explain how
   to manage [existing provider grants](docs/timds-cloud.md#company-worker-grants)
-  in Studio and authorize new accounts in Executor. The hosted client type
-  includes the optional `executor` flag for agents with app grants.
+  in Studio and authorize new accounts in Executor. The owner skill and
+  cloud guide say to sign in to Executor as the key’s owner before linking
+  accounts. The hosted client type includes the optional `executor` flag
+  for agents with app grants.
 
 - Document [optional signup](docs/timds-cloud.md#optional-signup) and
   billing in a separate TimDS app. Distinguish agent readiness in TimDS
