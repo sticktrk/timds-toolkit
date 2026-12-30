@@ -872,19 +872,26 @@ connection, agent grants or Slack route. Leave the shared staff gateway
 
 ## Company Worker grants
 
-Existing provider grants stay on the separate company Worker. Use the
-owner API for setup, grants and revocation. Match the service, account
-or property, agent and access level to the owner's request. Keep provider
-credentials out of chat and agent keys. On supporting hosts these grants
-are available to client managers and designated website editors too.
-Their website roles and review rules stay in effect.
+For existing [company Worker grants](https://github.com/sticktrk/timds-host/blob/master/docs/system-agent.md#company-worker-connections),
+open **Connections → Existing agent access** on the selected Design System
+in Studio. Choose **Manage** and check the account, property or sender.
+Match the agent and access level to the owner's request. Client managers
+and designated website editors can receive these grants too. Their website
+roles and review rules stay in effect. Authorize new accounts in
+[Executor](#studio-connections). Keep provider credentials out of chat
+and agent keys.
 
+- Choose **Grant access** or **Revoke access** for the intended agent.
+  For ads, use **Set access…** or **Edit access…**. To revoke an ad grant,
+  choose **No access → Revoke access**. If a grant is unpaired, choose
+  **Review** and revoke it before granting access again.
 - Ad grants default to read-only for reports and ad listings. Enable
-  management only on request. Google Ads management can activate ads
+  **Management** only on request. Google Ads management can activate ads
   and campaigns and raise budgets without another approval. Facebook
   offers separate access to create paused image ads.
 - Verify the owner's account spending limit at Facebook before granting
-  management access. On hosts with Facebook Decisions, management permits
+  management access. Check **Maximum daily budget without approval** in
+  account currency. On hosts with Facebook Decisions, management permits
   pauses, budget cuts and increases within the grant's daily allowance
   for each campaign. Activation and increases above it require
   [founder approval](#review-decisions).
@@ -898,7 +905,8 @@ Their website roles and review rules stay in effect.
   private `seq` as `decisionSeq`.
   A status or budget write on that campaign invalidates pending approvals
   across agents.
-- Keep the same host, system and agent. Use the granted server name
+- Keep the same host, system and agent. Use the **MCP server** name
+  under **Agent access**
   (`search-console`, `google-analytics`, `resend`, `google-ads` or
   `facebook-ads`) as `SERVER` in
   `timds agent tool list SERVER --agent KEY --json` to check

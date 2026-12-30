@@ -1742,10 +1742,11 @@ ordinary agent. Use
 the apps available to that agent. The shared staff gateway has separate
 permissions.
 
-Use the [company Worker](docs/timds-cloud.md#company-worker-grants)
-owner API for existing provider grants and ad management. These grants
-remain the only outside services available to client managers and
-designated website editors.
+For accounts already connected through the [company Worker](docs/timds-cloud.md#company-worker-grants),
+open **Connections → Existing agent access** in Studio. Review, grant,
+change or revoke access per agent, including ad management and Facebook
+budget allowances. These grants remain the only outside services available
+to client managers and designated website editors.
 
 Ad grants default to read-only. Google Ads management can incur charges
 without further approval. On supporting hosts, [Facebook management](docs/timds-cloud.md#company-worker-grants)

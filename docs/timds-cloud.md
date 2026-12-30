@@ -915,11 +915,26 @@ and grant again in Studio.
 
 #### Company Worker grants
 
-On hosts with a company tools Worker, the owner API manages existing
-provider grants and ad management separately for each Design System.
-Replacing or disconnecting a provider clears its grants on that system.
-When moving to Executor, authorize the provider again, verify the new
-agent access and retire the old grant through the owner API.
+For accounts already connected through the company tools Worker, select
+the Design System in Studio and open **Connections → Existing agent access**.
+Choose **Manage** on the provider and check the account, property or sender
+and the agent before changing access.
+
+- For Search Console, Google Analytics or Resend, choose **Grant access**
+  or **Revoke access** beside the agent.
+- For Google Ads or Facebook Ads, choose **Set access…** or **Edit access…**
+  to review or change permissions. To revoke the grant, select **No access**
+  and choose **Revoke access**.
+- If a grant is unpaired, choose **Review** and revoke it before granting
+  access again.
+
+Authorize new provider accounts in [Executor](#executor-apps). When moving
+an integration, verify the new read access before revoking the old grant
+in Studio. Executor grants do not cover ad management. Replacing or
+disconnecting a company Worker provider clears all its grants on this
+Design System.
+The [owner API reference](https://github.com/sticktrk/timds-host/blob/master/docs/system-agent.md#company-worker-connections)
+documents the same grant operations for existing providers.
 
 [Client managers](#client-managers) and [website editors](#website-only-webmaster)
 can use their own managed Worker grants. They cannot use other outside
@@ -928,7 +943,7 @@ Website review rules and Design System permissions stay unchanged.
 
 Keep the same host, Design System and agent throughout.
 
-1. Check the provider's server name, such as `google-analytics`,
+1. Check the **MCP server** name under **Agent access**, such as `google-analytics`,
    `search-console`, `resend`, `google-ads` or `facebook-ads`.
 2. Use that name as `SERVER` in
    `timds agent tool list SERVER --agent KEY --system-id ID --json`.
@@ -950,8 +965,9 @@ On hosts with [Facebook Decisions](https://github.com/sticktrk/timds-host/pull/3
 separate creation access lets an agent use `create_paused_image_ad` and
 `get_image_ad` to prepare and inspect an image ad. Set and verify an
 account spending limit at Facebook before granting management access.
-Management permits pauses and budget cuts. An administrator can also set `maxDailyBudget`
-on the management grant, for example `"12.50"` in account currency.
+Management permits pauses and budget cuts. In Studio, an administrator
+can set **Maximum daily budget without approval** (`maxDailyBudget`) on
+the management grant, for example `12.50` in account currency.
 Increases up to that resulting daily budget per campaign can take effect
 immediately. Without an allowance, every increase requires approval.
 

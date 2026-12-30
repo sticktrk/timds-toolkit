@@ -325,10 +325,11 @@ ${AGENT_USAGE}
   executor: true. Use tool call executor list_apps to see that agent's
   apps. The shared staff gateway has separate permissions.
 
-  Use the company Worker owner API for existing provider grants and ad
-  management. Use the provider's server name in tool list SERVER and
-  tool call SERVER TOOL. Client managers and designated website editors
-  can use only their own managed provider grants for outside access.
+  In Studio, open Connections → Existing agent access to review, grant,
+  change or revoke company Worker access per agent, including ad management
+  and Facebook budget allowances. Use the MCP server name in tool list
+  SERVER and tool call SERVER TOOL. Client managers and designated website
+  editors can use only their own managed provider grants for outside access.
   Ad grants default to read-only. Google Ads management can incur charges
   without further approval. On supporting hosts, Facebook activation and
   budget increases above the grant's per-campaign daily allowance require

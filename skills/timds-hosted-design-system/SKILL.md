@@ -546,8 +546,13 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   designated website editors and sponsored workspaces cannot use this
   server. For TimDS Slack, review the workspace separately under the
   manager's **Channels → Use Executor Slack…**.
-- Existing company Worker provider grants use the owner API. On supporting
-  hosts, client managers and website editors can also receive these grants.
+- For existing [company Worker grants](https://github.com/sticktrk/timds-host/blob/master/docs/system-agent.md#company-worker-connections),
+  open **Connections → Existing agent access** in Studio. Choose **Manage**
+  and verify the provider account and agent before granting or revoking
+  access. For ads, choose **Set access…** or **Edit access…** and review
+  the Facebook budget allowance where applicable. To revoke an ad grant,
+  choose **No access → Revoke access**. Client managers and designated
+  website editors can also receive company Worker grants.
   Ad grants default to read-only. Google Ads management can activate
   campaigns and ads and raise budgets without another approval.
 - Verify the owner's account spending limit at Facebook before granting
