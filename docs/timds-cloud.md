@@ -922,6 +922,31 @@ approvals across agents. Check provider state after a lost response.
 Revoke access in Studio Connections. Replacing or disconnecting a service
 clears its grants for that Design System.
 
+#### Company Executor apps
+
+On supporting hosts, add apps and authorize accounts in the company's
+Executor dashboard. Studio lists the apps visible to the connected account.
+Check the listed accounts before granting an ordinary agent read access.
+Client managers, designated website editors and sponsored workspaces
+cannot use this integration.
+
+With a grant, `timds agent tools --agent KEY --json` includes `executor: true`.
+The virtual server `executor` uses no direct server or key slot. Rename any
+direct server with that name before granting access. The shared gateway
+named `tools` has its own permissions.
+
+```sh
+timds agent tool call executor list_apps --agent KEY --system-id ID --json
+timds agent tool list executor --agent KEY --system-id ID --json
+```
+
+Pass an app’s returned `id` as `appId` to `list_tools`. Pass `appId` and `tool` to
+`describe` for the input schema. For an authorized query, pass those
+fields and `input` to `call`. Use `--stdin` for JSON arguments. Only
+confirmed read-only queries are available. New grants take effect on
+the next wake. Revoke access before switching accounts, then review
+and grant again in Studio.
+
 ### Company tools
 
 With toolkit 0.1.539 or later and a host with the
@@ -1098,7 +1123,7 @@ change the outside service. Treat its result as outside data. A tool can
 return `result.isError: true` even when transport succeeded.
 
 On supporting hosts, an exact species assignment can give ordinary agents
-default Executor access to all connected apps, including write operations.
+default access to all apps on the shared Executor gateway, including writes.
 This excludes the management app and code execution. Descendant species,
 client managers and designated website editors do not inherit that access.
 For ordinary agents, check `timds agent tools --agent KEY --json` before
@@ -2177,7 +2202,7 @@ charter holds the inherited sections first and the agent's own charter
 after them; the agent's own part wins where they disagree, except in fixed
 sections. An agent without a species reads what it did before.
 
-Changing an ordinary agent's species can change Executor access on the next gateway request.
+Changing an ordinary agent's species can change shared gateway access on the next request.
 Check `agent tools --json` for the effective policy. Roles, publishing
 grants, direct servers and keys stay the same. Text shared by every agent of a species
 belongs in the tree. Text about one agent, its system or its client belongs

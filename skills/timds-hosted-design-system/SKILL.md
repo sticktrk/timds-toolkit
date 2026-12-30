@@ -549,6 +549,11 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   that every increase needs approval. After approval the agent can repeat
   the change once with the private `seq` as `decisionSeq`. A status or
   budget write on the same campaign invalidates pending approvals.
+- For company Executor apps on supporting hosts, add accounts in Executor
+  and grant ordinary agents read access in Studio. Check the agent's
+  available apps with `timds agent tool call executor list_apps --agent KEY --json`.
+  Client managers, designated website editors and sponsored workspaces
+  cannot use this server. Its grants are separate from the shared gateway.
 - As the owner, open the service in Studio Connections. Use the server
   name under **Agent access** as `SERVER` in
   `timds agent tool list SERVER --agent KEY` to check the allowed tools.
@@ -557,7 +562,7 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   JSON arguments. Keep the same host, Design System and agent throughout.
 - Only ordinary agents have general `tools` settings. Check
   `gatewayDefault` in `tools --json` when changing species. The assignment
-  can grant or remove write access to Executor apps. Owner tool calls
+  can grant or remove write access on the shared gateway. Owner tool calls
   can change outside systems even while paused. For an ordinary agent's
   `company` connection alongside the shared `tools` gateway, follow
   “Connect company tools” in `operate-timds-agents`.

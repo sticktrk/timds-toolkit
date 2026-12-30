@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Describe [company Executor apps](docs/timds-cloud.md#company-executor-apps)
+  in agent help and hosted skills. The hosted client type now includes the
+  optional `executor` flag for agents with app grants on supporting hosts.
+
 - Document [optional signup](docs/timds-cloud.md#optional-signup) and
   billing in a separate TimDS app. Distinguish agent readiness in TimDS
   Cloud from email and Messages connections and actual delivery.

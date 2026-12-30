@@ -272,7 +272,7 @@ ${AGENT_USAGE}
   precedence. species without KEY prints the agent's species, its line of
   ancestors from the root and the tree version. species KEY assigns a species
   from the active tree. --clear removes it. Inheritance changes at the next
-  wake. Changing species can also change Executor app access immediately.
+  wake. Changing species can also change shared gateway access immediately.
   For ordinary agents, check tools --json for gatewayDefault and the
   effective policy. charter prints only the agent's own charter for an
   agent with a species. If the charter is missing or redacted, standard
@@ -321,6 +321,10 @@ ${AGENT_USAGE}
   includes client managers and website editors, whose only outside access
   is through these grants. Use the MCP server name under Agent access in
   Studio as SERVER in tool list SERVER and tool call SERVER TOOL.
+  For company Executor apps, add accounts in Executor and grant read
+  access in Studio. On supporting hosts, tools --json shows executor: true
+  for ordinary agents with grants. Use tool call executor list_apps to
+  see available apps. Client managers and website editors are excluded.
   Ad grants default to read-only. Google Ads management can incur charges
   without further approval. On supporting hosts, Facebook activation and
   budget increases above the grant's per-campaign daily allowance require
@@ -771,7 +775,7 @@ async function runSpeciesCli(rest, values, run, output, print) {
   if (values.json) return print(result);
   const key = terminalText(result.agent?.key ?? values.agent);
   output(species === null ? `Cleared the species of agent ${key}.` : `Agent ${key} now has species ${terminalText(result.agent?.species ?? species)}.`);
-  output("Inheritance changes at the next wake. Check timds agent tools --json for any change to Executor access.");
+  output("Inheritance changes at the next wake. Check timds agent tools --json for any change to shared gateway access.");
   return result;
 }
 
