@@ -108,7 +108,7 @@ type AgentCompanyReceipt = HostResponse & { configured: boolean };
 /** An agent's use of the host's tool gateway. execute cannot be combined with pathPrefixes. */
 type AgentGatewayPolicy = { enabled: boolean; execute?: boolean; pathPrefixes?: string[] };
 /** gateway is present while the host offers the tool gateway, or while this agent is still opted in. */
-type AgentToolsResponse = HostResponse & { sourceId: string; servers: AgentServer[]; keys: { name: string; updatedAt: string }[]; gateway?: AgentGatewayPolicy; gatewayDefault?: true; contactSummary?: true };
+type AgentToolsResponse = HostResponse & { sourceId: string; servers: AgentServer[]; keys: { name: string; updatedAt: string }[]; gateway?: AgentGatewayPolicy; gatewayDefault?: true; executor?: true; contactSummary?: true };
 type SignalOptions = { signal?: AbortSignal };
 type CurrentSubmissions = HostResponse & {
   /** Whether this principal may publish manually. */

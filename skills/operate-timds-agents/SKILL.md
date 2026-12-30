@@ -19,7 +19,7 @@ read-only access to the system. If `webmaster.direct` is true, follow
 [the direct client procedure](#connect-a-client-manager-to-a-company-lead).
 For other `webmaster` assignments, follow [the website procedure](#operate-a-website-only-webmaster)
 instead of the ordinary editing, team, tool and release instructions.
-Before an ordinary agent's first resume, check `agent tools --json` for Executor access
+Before an ordinary agent's first resume, check `agent tools --json` for shared gateway access
 that may come with the assigned species.
 
 Before delegating edits, check `timds submissions --system-id ID --json` on
@@ -126,7 +126,7 @@ either only when the person asks. Clearing drops the inherited sections and
 the species' soul, model and effort, so show the person what
 `charter --inherited` prints first. For ordinary agents outside the website
 pair, check `agent tools --json` before and after the change. Default
-Executor access can change immediately.
+shared gateway access can change immediately.
 Roles, publishing grants, direct servers and keys stay the same.
 
 On supporting hosts, every agent with `role: "client"` automatically
@@ -848,6 +848,14 @@ On supporting hosts these grants also let client managers and website
 editors use outside services. They cannot use other outside servers or
 the gateway. Their website roles and review rules stay in effect.
 
+- On hosts with company Executor apps, add accounts in Executor. Review
+  the account list in Studio before granting read access. Client managers,
+  designated website editors and sponsored workspaces are excluded.
+  When `timds agent tools --agent KEY --json` reports `executor: true`,
+  use `timds agent tool call executor list_apps --agent KEY --json`.
+  Use the app ID with `list_tools`, then `describe` and `call` for approved
+  queries. This server is independent of the shared gateway `tools` and
+  uses no direct server or key slot.
 - Match the service, account or property, agent and access level to the
   owner's instructions. Use Studio Connections for grants and revocation.
   Keep provider credentials out of chat and agent keys.
@@ -931,7 +939,7 @@ revision or request ID needs fresh approval.
 A host administrator can set up one tool gateway for the whole host in
 Studio's Host settings: its address, key and approval mode. That is not done
 with the CLI. An exact species match can give ordinary agents default
-Executor access to all connected apps, including writes. It excludes
+access to all apps on the shared Executor gateway, including writes. It excludes
 management and code execution. Check top-level `gatewayDefault: true`
 and the effective `gateway` policy. Preserve saved restrictions and
 opt-outs. A direct server called `tools` also suppresses the default.

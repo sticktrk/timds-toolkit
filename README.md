@@ -1583,7 +1583,7 @@ On hosts with the [agent family tree](docs/timds-cloud.md#agent-family-tree),
 an agent can inherit charter sections, a soul, a model and an effort from a
 species in one versioned, host-wide tree. `timds agent species [KEY|--clear]`
 shows or sets one agent's species. Inheritance changes at the next wake.
-An exact species assignment can also grant or remove default Executor app
+An exact species assignment can also grant or remove default shared gateway
 access immediately. For ordinary agents, check `gatewayDefault` and `gateway` in
 `timds agent tools --agent KEY --json`. For agents with a species,
 `timds agent charter` prints only the
@@ -1738,6 +1738,11 @@ to each service separately. On supporting hosts, these grants are the only
 way client managers and website editors can use outside services.
 Use the **MCP server** name under **Agent access** in Studio as `SERVER`
 in `timds agent tool list SERVER --agent KEY` to see the allowed tools.
+On hosts with [company Executor apps](docs/timds-cloud.md#company-executor-apps),
+connect accounts in Executor and grant ordinary agents read access in Studio.
+Use `timds agent tool call executor list_apps --agent KEY --json` to see
+the apps available to that agent.
+
 Ad grants default to read-only. Google Ads management can incur charges
 without further approval. On supporting hosts, [Facebook management](docs/timds-cloud.md#studio-connections)
 requires explicit approval for activation and for budget increases above
