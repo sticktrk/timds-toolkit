@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Document [optional signup](docs/timds-cloud.md#optional-signup) and
+  billing in a separate TimDS app. Distinguish agent readiness in TimDS
+  Cloud from email and Messages connections and actual delivery.
+
 - Manage [independent client channels](docs/timds-cloud.md#independent-client-channels)
   with `timds agent webmaster configure`. On supporting hosts a manager
   keeps its named inbox while the owner connects or disconnects Slack,

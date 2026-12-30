@@ -1374,6 +1374,35 @@ editor assignment. A direct line keeps its lead for that generation.
 [Revocation](#check-status-stop-or-reconnect) retires the manager alone.
 Deleting the lead ends the connection.
 
+#### Optional signup
+
+Where available, customers use a separate TimDS app for signup and
+billing, including plan selection and checkout. Before checkout, they
+confirm their email once and send one prefilled text privately from the
+phone they want to link. The app uses the sender's number without asking
+them to enter a number or confirm it again.
+
+On supporting hosts, TimDS Cloud sets up the customer's own starter
+Design System and connects the Company Lead directly to the Client
+manager. Both steps can still be in progress after checkout. The starter
+preview shows the original sample. Ask the Client manager for updates
+in private chat.
+
+With the customer's consent, the manager can automatically connect to
+both verified contacts through email and Messages. Workspace setup can
+finish before either channel is ready.
+
+Before sending a manual invite or repeating a challenge, check each
+channel with `timds agent webmaster`. Look for `clientEmail.state` set to
+`verified` for email and `messages.connected` set to `true` for Messages.
+If setup or a connection is still in progress, wait and recheck.
+Respect `STOP` and other opt-outs. Never resend automatically.
+
+A verified mailbox or connected phone does not mean either agent is
+ready. On an enabled direct assignment, check `manager.ready` and
+`lead.ready` for each agent's current status. Neither agent readiness
+nor a channel connection confirms message delivery.
+
 #### Independent client channels
 
 On supporting hosts, `timds agent webmaster --system-id example/core`
