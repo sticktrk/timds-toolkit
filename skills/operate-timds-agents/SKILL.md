@@ -214,14 +214,15 @@ email and the switch to independent channels. Other authorized administrators
 can still manage Messages.
 
 - **Slack.** For TimDS Slack, have the customer authorize the workspace
-  in the [company's Executor dashboard](#studio-connections). Refresh apps
-  in Studio, then have the activating administrator select the manager,
-  choose **Channels → Use Executor Slack…** and verify the workspace name
-  and ID. This route needs no agent grant. Direct Studio sign-in remains
-  available where configured. Both routes require explicit @mentions.
-  For an existing direct installation, inspect `slackSetup` and use `connectSlack` with the current `generation`
-  and a [Slack target](#connect-slack). Keep tokens, codes and OAuth
-  redirects out of CLI input and transcripts.
+  in the [Executor dashboard](#studio-connections) for the selected Design
+  System. Refresh apps in Studio, then have the activating administrator
+  select the manager, choose **Channels → Use Executor Slack…** and
+  verify the workspace name and ID. This route needs no agent grant.
+  Direct Studio sign-in remains available where configured. Both routes
+  require explicit @mentions. For an existing direct installation, inspect
+  `slackSetup` and use `connectSlack` with the current `generation` and
+  a [Slack target](#connect-slack). Keep tokens, codes and OAuth redirects
+  out of CLI input and transcripts.
 - **Client email.** A named public inbox needs no verification email.
   Only on a request to invite a private mailbox, use `verifyEmail` with
   `generation`, `email` and IANA `timeZone`. This sends a challenge. The
@@ -845,24 +846,27 @@ unusable and the grant active at its issuer.
 
 ## Studio Connections
 
-On supporting hosts, **Company Executor** opens the company's self-hosted
-dashboard. One TimDS organization shares one dashboard and optional key
-across its Design Systems. Leave the shared staff gateway (`tools`) alone.
-Never derive a dashboard from an MCP endpoint.
+On supporting hosts, select the intended Design System in Studio.
+Other Design Systems in its TimDS organization inherit no Executor
+connection, agent grants or Slack route. Leave the shared staff gateway
+(`tools`) alone. Never derive a dashboard from an MCP endpoint.
 
-1. Choose **Open Executor** to manage apps and accounts. For first setup,
-   the owner chooses **Set up Executor…**, checks the company name, TimDS
-   organization ID and HTTPS address, and enters a key scoped to that
-   Executor organization in the masked field. A link alone grants no access.
-   Check the scope before **Confirm setup**. Setup, replacement and removal
-   revoke prior Executor grants and disconnect Executor Slack channels
-   across the company.
-2. Choose **Refresh apps** on the intended Design System. Under **Manage**,
-   verify every listed account before granting an ordinary agent read
-   access. Revoke access before switching accounts. Client managers,
+1. In **Connections → Set up Executor…**, check the Design System and
+   HTTPS dashboard address. A link alone grants no access. To load apps,
+   have the owner enter a dedicated member’s key in the masked field.
+   Scope the key to the intended organization in Executor and limit
+   the member to this system’s accounts. Review the connection before
+   **Confirm setup**. Changing the address, replacing the key or
+   disconnecting revokes Executor grants and disconnects Executor Slack
+   for this Design System only.
+2. Choose **Open Executor** to manage apps and accounts, then return to
+   Studio and choose **Refresh apps**. Under **Manage**, verify every
+   listed account before granting an ordinary agent read access.
+   Revoke access before switching accounts. Client managers,
    designated website editors and sponsored workspaces are excluded.
-3. When `timds agent tools --agent KEY --json` reports `executor: true`,
-   use `timds agent tool call executor list_apps --agent KEY --json`.
+3. When `timds agent tools --agent KEY --system-id ID --json` reports
+   `executor: true`, use
+   `timds agent tool call executor list_apps --agent KEY --system-id ID --json`.
    Use the app ID with `list_tools`, then `describe` and `call` for confirmed
    read-only queries. This server uses no direct server or key slot.
 

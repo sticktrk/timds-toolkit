@@ -147,8 +147,8 @@ ${AGENT_USAGE}
   inbox.ready separately. For a ready lead, channel "multi" starts the
   manager with independent channels. For an existing active direct line
   use "enableChannels" with its generation. Keep this generation on
-  subsequent actions. In Studio Client channels, review TimDS Slack
-  through Company Executor or sign in directly where available. Use
+  subsequent actions. In Studio, review TimDS Slack through the selected
+  Design System's Executor or sign in directly where available. Use
   "connectSlack" with slack for a direct installation. "verifyEmail"
   takes email and timeZone and sends a private challenge. Check clientEmail.
   Use "disconnectMessages", "disconnectSlack" or "disconnectEmail" with
@@ -317,11 +317,13 @@ ${AGENT_USAGE}
   key set reads a hidden value or a pipe. tool call accepts a JSON arguments
   object (default {}). Its result is data from the outside service.
 
-  On supporting hosts, Studio Connections opens the company's Executor
-  dashboard. Add apps and accounts there. In Studio, grant read access
-  per ordinary agent on the selected Design System. With a grant, tools
-  --json shows executor: true. Use tool call executor list_apps to see
-  that agent's apps. The shared staff gateway has separate permissions.
+  On supporting hosts, link an Executor dashboard in Studio Connections.
+  Scope the optional API key to the intended organization in Executor.
+  The connection, agent grants and Executor Slack route apply only to
+  the selected Design System. Add apps and accounts in Executor. In Studio,
+  grant read access per ordinary agent. With a grant, tools --json shows
+  executor: true. Use tool call executor list_apps to see that agent's
+  apps. The shared staff gateway has separate permissions.
 
   Use the company Worker owner API for existing provider grants and ad
   management. Use the provider's server name in tool list SERVER and

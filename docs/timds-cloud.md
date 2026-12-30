@@ -868,13 +868,20 @@ provides neither contact details nor delivery controls.
 
 ### Studio Connections
 
-On supporting hosts, Studio opens one self-hosted Executor dashboard
-per TimDS organization. Its Design Systems share the dashboard and
-organization key. Agent grants and Slack routes belong to each Design
-System. The staff gateway (`tools`) and the direct [company server](#company-tools)
-have independent permissions.
+On supporting hosts, select a Design System and open **Connections**.
+Its Executor dashboard link, optional key, agent grants and Executor Slack
+route apply only to that Design System. Configure any other Design System
+separately, even in the same TimDS organization. The staff gateway (`tools`)
+and the direct [company server](#company-tools) have independent permissions.
 
-#### Company Executor apps
+#### Executor apps
+
+Choose **Set up Executor…** and verify the selected Design System and
+the self-hosted dashboard’s HTTPS URL. A link alone grants no access.
+To load apps, enter a dedicated member’s key in **Executor API key**.
+“Organization-specific” refers to the organization selected in Executor.
+Limit that member’s access to the apps and accounts this Design System
+needs.
 
 Choose **Open Executor** to add apps and authorize provider accounts.
 Studio lists compatible apps with accounts visible to the key owner.
@@ -882,13 +889,14 @@ Check the listed accounts before granting an ordinary agent read access.
 Client managers, designated website editors and sponsored workspaces
 cannot use these grants.
 
-First company setup replaces older per-system Executor connections.
-Setup, address or key replacement, and removal clear Executor app grants
-and Executor Slack routes across the company. Review access for each
-Design System afterward. Existing [company Worker grants](#company-worker-grants)
+Changing the dashboard address, replacing the key or disconnecting
+Executor revokes app grants and disconnects Executor Slack for this
+Design System only. Review grants and the [Slack route](#independent-client-channels)
+again after reconnecting. Existing [company Worker grants](#company-worker-grants)
 stay active until separately revoked.
 
-With a grant, `timds agent tools --agent KEY --json` includes `executor: true`.
+With a grant, `timds agent tools --agent KEY --system-id ID --json` includes
+`executor: true`.
 The virtual server `executor` uses no direct server or key slot. Rename any
 direct server with that name before granting access. The shared gateway
 named `tools` has its own permissions.
@@ -1480,7 +1488,7 @@ correspondent has a separate conversation without access to private work.
 
 | Connection | How to connect | What to verify |
 | --- | --- | --- |
-| Slack | For TimDS Slack, authorize the workspace in [Company Executor](#company-executor-apps), then review it under the manager's **Channels → Use Executor Slack…** in Studio. For direct sign-in, choose **Connect Slack**. Both routes use explicit @mentions. | Check `slack.teamId`, `slack.channelId` and the [audience and event delivery](#slack). |
+| Slack | For TimDS Slack, authorize the workspace in the selected Design System’s [Executor dashboard](#executor-apps), then review it under the manager's **Channels → Use Executor Slack…** in Studio. This route requires no agent grant. For direct sign-in, choose **Connect Slack**. Both routes use explicit @mentions. | Check `slack.teamId`, `slack.channelId` and the [audience and event delivery](#slack). |
 | Client email | With permission to send a challenge, use `verifyEmail` with `email` and the client's IANA `timeZone`. The client replies to that challenge with only `CONNECT` within 24 hours. | Wait for `clientEmail.state` to become `verified`. The same mailbox can then send requests to the manager's named address. To answer a question, reply to its specific email with `ANSWER` and the answer. |
 | Messages | Use **Connect Messages** in Studio to issue a private invitation. Use a relay that pins the current Messages connection ID for input and receipts. | Check `messages.connected` and `messages.connectionId`. Keep an active manager running across the join. |
 

@@ -1732,12 +1732,13 @@ changes in Messages.
 Use `timds agent fleet` for up to 200 agents by default, 500 with
 `--limit 500`. Check `incomplete` and `hasMore` for gaps.
 
-On supporting hosts, [Studio Connections](docs/timds-cloud.md#studio-connections)
-opens one [Executor dashboard](docs/timds-cloud.md#company-executor-apps)
-per company. Add apps and authorize accounts in Executor. In Studio,
-grant confirmed read-only queries separately to each ordinary agent on
-the selected Design System. Use
-`timds agent tool call executor list_apps --agent KEY --json` to see
+On supporting hosts, use [Studio Connections](docs/timds-cloud.md#studio-connections)
+to link an [Executor dashboard](docs/timds-cloud.md#executor-apps) to the
+selected Design System. Other Design Systems in the same TimDS organization
+inherit no connection, agent grants or Slack route. Add apps and authorize
+accounts in Executor. In Studio, grant read access separately to each
+ordinary agent. Use
+`timds agent tool call executor list_apps --agent KEY --system-id ID --json` to see
 the apps available to that agent. The shared staff gateway has separate
 permissions.
 
