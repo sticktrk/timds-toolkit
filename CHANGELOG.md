@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Explain how [staff subscription wakes](docs/timds-cloud.md#staff-subscriptions)
+  wait for Codex or Claude Code on
+  [supporting hosts](https://github.com/sticktrk/timds-host/pull/426).
+  The hosted client types expose the next check and subscription used
+  in agent status and count subscription wakes separately in task costs.
+
 - On supporting hosts, use `timds agent webmaster configure` to name and
   verify [additional client mailboxes](https://github.com/sticktrk/timds-host/pull/417)
   and connect a workspace with a [customer Slack app](https://github.com/sticktrk/timds-host/pull/418).
@@ -112,8 +118,9 @@
   and how a Messages client can verify or disconnect an email address.
 - Support `ownerCopyRevision` in [webmaster mail recovery](docs/timds-cloud.md#check-status-stop-or-reconnect)
   to approve changed recipients after confirming the message was never sent.
-- On supporting hosts, an active daily model budget replaces the limit of
-  six [peer-triggered wakes](docs/timds-cloud.md#shared-system-stream) per
+- On supporting hosts, a daily model budget replaces the
+  [peer wake limit](docs/timds-cloud.md#shared-system-stream) only for
+  Pi (API) wakes. Subscription wakes keep the limit of six starts per
   recipient in 24 hours.
 
 - Explain how to [trace a delegated task](docs/timds-cloud.md#follow-one-task)
@@ -160,9 +167,10 @@
   and check the live result. Client requests still require exact approval.
   The editor can inherit a species while keeping its website-only role.
 
-- On supporting TimDS Cloud hosts, GPT-6.3 Astra uses GPT-6.2 Sol for
+- On supporting TimDS Cloud hosts, agents configured for GPT-6.3 Astra
+  keep that model on
   [timer wakes](docs/timds-cloud.md#timer-models-and-temporary-workers).
-  When Astra runs, it can delegate to GPT-6.2 Sol or GPT-6 Luna.
+  They can delegate to GPT-6.2 Sol or GPT-6 Luna only on Pi.
 
 ## 0.1.539
 

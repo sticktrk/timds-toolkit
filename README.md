@@ -1535,13 +1535,13 @@ work before requesting a wake. `timds agent list|create|delete|rename` manages t
 one agent's state and manages its log. `timds agent model NAME` and `timds agent effort VALUE` set one agent's
 default model and effort without waking it. `--clear` restores inheritance.
 On supporting hosts, a [timer wake](docs/timds-cloud.md#timer-models-and-temporary-workers)
-can use a cheaper model. The running agent can choose a temporary worker
+can use a cheaper model. An agent on Pi (API) can choose a temporary worker
 for a single assignment without recruiting a teammate.
 
 Read [estimated model spend](docs/timds-cloud.md#estimated-model-spend) in
 `timds agent status --json` for the current and latest wakes, or in
-`timds agent log --json` for history. Wake estimates include temporary
-workers. Check for missing prices and partial receipts before adding costs.
+`timds agent log --json` for history. API estimates include temporary
+workers. Count subscription wakes separately using `harness`.
 
 On supporting hosts, `timds agent decisions --status open` lists
 [founder and client decisions](docs/timds-cloud.md#decisions) for the selected
@@ -1630,16 +1630,21 @@ the manager's messages only when the wake succeeds.
 
 On hosts with [daily model budgets](docs/timds-cloud.md#daily-model-budget),
 a direct owner standing instruction like `Daily model budget: USD 15` on
-a team manager gives the system one allowance per day. The default reset
-is midnight Eastern. Supporting hosts also offer 10 AM Eastern.
-Pending work waits for the reset once measured usage reaches the limit.
-Use Pi for these agents. The host refuses subscription wakes under a
-daily dollar budget.
+a team manager gives the system one daily allowance for Pi (API) wakes.
+It resets at midnight Eastern by default. Supporting hosts also offer
+10 AM Eastern. When the allowance runs out, pending Pi work waits for
+the reset.
 
 On supporting hosts, the owner can set a [weekly model budget](docs/timds-cloud.md#weekly-model-budget)
 for a lead with team management. A direct standing instruction such as
-`Weekly model budget: USD 20` gives the lead a system-wide estimate to
-pace work across the week. Spending can exceed this amount.
+`Weekly model budget: USD 20` helps the lead pace work using an estimate
+of the team's Pi spending. Spending can exceed this amount.
+
+[Staff subscription wakes](docs/timds-cloud.md#staff-subscriptions) wait
+for the selected provider and never switch to API billing. Updated staff
+runners can run one Codex job and one Claude Code job at the same time.
+Subscription wakes count toward neither budget. Check `nextWake` in
+`timds agent status --json` to see when the host will check again.
 
 `timds agent tree` shows the tree and its versions. Download it with
 `--file PATH` and keep the active version ID. After editing,

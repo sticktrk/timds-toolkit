@@ -211,10 +211,18 @@ type AgentWakeSpend = AgentModelSpend & {
     spend: AgentModelSpend | null;
   }>;
 };
-type AgentWake = HostObject & { model?: string | null; effort?: string | null; spend?: AgentWakeSpend };
+type AgentWake = HostObject & {
+  /** Subscription used for this wake. Absent on Pi and possibly on older hosts. */
+  harness?: "codex" | "claude";
+  model?: string | null;
+  effort?: string | null;
+  spend?: AgentWakeSpend;
+};
 type AgentTaskCost = {
   wakeCount: number;
   measuredWakes: number;
+  /** Included in wakeCount. Omitted when zero or on older hosts. */
+  subscriptionWakes?: number;
   pricedWakes?: number;
   partialWakes?: number;
   partial?: boolean;
@@ -379,6 +387,8 @@ type AgentStatus = HostResponse & {
   /** null for an agent without a species; an older host omits it. */
   species?: AgentSpecies | null;
   wake?: AgentWake | null;
+  /** The scheduled timer or the next check during a subscription or budget wait. */
+  nextWake?: (HostObject & { at: string; reason: string | null; requestedAt?: string | null }) | null;
   /** treeVersion and genome are null when the wake did not record them; an older host omits them. */
   lastWake?: (AgentWake & { treeVersion?: string | null; genome?: string | null }) | null;
   /** Present when the host could not read its host-wide settings or the agent's species; a null effective then means unknown. */
@@ -414,8 +424,6 @@ type AgentEvent = HostObject & {
     outcome?: string;
     /** On wake_ended after the host prepared the ordinary agent's folder. */
     guidanceIds?: number[]; guidanceHash?: string;
-    /** On wake_ended for a native subscription run. */
-    harness?: "codex" | "claude";
     deferredRetry?: true; webmaster?: true; clientAskSeq?: number; generation?: string;
     messagesId?: string; clientEmail?: string;
     slack?: { generation: string; noteSeq?: number; channelId?: string; userId?: string; ts?: string; threadTs?: string };

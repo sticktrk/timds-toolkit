@@ -249,20 +249,24 @@ ${AGENT_USAGE}
   lastWake.spend for the latest completed wake. For history, count each
   wake_ended.data.spend once in log --json. The total includes temporary
   workers. Use spend.direct and spend.assignments for the breakdown.
-  Check usd.low, usd.high and partial. A missing price is unknown.
+  Check usd.low, usd.high and partial. A missing API price is unknown.
   Each task's cost repeats on related entries. Read it once per task.
+  Count subscriptionWakes separately. On subscription runs, wake.harness,
+  lastWake.harness and wake_ended.data.harness identify codex or claude.
+  These wakes have no temporary workers. Reported tokens are unpriced.
+
   On supporting hosts, a direct owner standing instruction starting with
   the line "Weekly model budget: USD 20" gives a team manager a weekly
-  estimate for the whole system. Use the owner's amount. The week starts
-  Monday at 00:00 UTC. The manager decides how to pace spending.
+  estimate of Pi (API) spending across the system. Use the owner's amount.
+  The manager paces spending from Monday at 00:00 UTC.
   On hosts with daily enforcement, "Daily model budget: USD 15" instead
-  shares a daily allowance across all agents, resetting at midnight
+  shares a daily Pi allowance across all agents, resetting at midnight
   Eastern by default. Hosts with morning resets accept the second line
   "Daily reset: 10:00 America/New_York" for 10 AM Eastern. Charges can
-  arrive after a call. Check status for reset waits. Keep agents on Pi
-  with a daily budget. The host refuses subscription wakes under that
-  limit. Native Codex and Claude Code wakes report unpriced usage and
-  cannot use temporary workers.
+  arrive after a call. Check status for reset waits.
+  Subscription wakes count toward neither budget. They wait for their
+  provider's slot or quota and never switch to API billing. During a wait,
+  nextWake.reason explains the delay and nextWake.at gives the next check.
 
   model and effort configure the agent's defaults. Timer wakes can use a
   cheaper model. Read wake.model and lastWake.model to see what ran.
