@@ -1633,10 +1633,12 @@ conflict or uncertain response.
 | `disconnectMessages` | An entry in `messageLinks` or the original `messages` |
 | `disconnectSlack` | `slack`. The customer app stays saved and installed. |
 
-On a texted STOP, block that sender, clear their queue and disconnect
-only their link. A rejoin needs a fresh link. Email STOP affects only
-that mailbox. Other connections and the public inbox stay active. A public
-email opt-out applies to that sender. Use `revoke` only to end the assignment.
+On a texted `STOP`, block that sender, clear their queue and disconnect
+only their link. A rejoin needs a fresh link. Email `STOP` affects only
+that mailbox. A [Slack `STOP`](#slack) disconnects Slack for everyone on
+the assignment. Other connections and the public inbox stay active.
+A public email opt-out applies to that sender. Use `revoke` only to end
+the assignment.
 
 **Lead notifications.** On a supporting host, the owner can approve email
 forwarding of site or app inquiries after the client confirms an address
@@ -1656,8 +1658,9 @@ also connected. Leave the channel field out for Slack.
 Slack works with a direct lead on hosts configured for Slack. Before
 activation, check the lead is ready and confirm who can reach the app.
 Everyone on one assignment shares the same client history, including
-external members of shared channels. Use separate dedicated channels
-for different clients in a workspace. A workspace-wide mention assignment
+external members of shared channels. Only a fixed host installation can
+serve different clients in separate dedicated channels in one workspace.
+A workspace-wide mention assignment
 cannot coexist with another Slack assignment there. Use the workspace ID
 as `teamId`. Keep real IDs and status private. Send only routing IDs in
 `slack`.

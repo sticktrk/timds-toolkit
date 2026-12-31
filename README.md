@@ -1687,9 +1687,11 @@ phone its own Messages link and verify each mailbox separately. Use
 `verifyEmail` for the original mailbox and `addEmail` for another.
 The activating administrator can connect Slack using the host app or
 set up a customer app in Studio for this assignment.
-The manager shares context across all linked contacts. Replies follow
-the original connection and each contact can opt out independently.
-Public email senders have separate conversations.
+The manager shares context across linked contacts. Replies follow the
+original connection. On `multi`, a text or email `STOP` disconnects only
+that phone or mailbox. A [Slack `STOP`](docs/timds-cloud.md#slack)
+disconnects Slack for everyone on the assignment. Public email senders
+have separate conversations.
 Existing active assignments can receive public mail automatically on a
 mail-enabled host.
 
