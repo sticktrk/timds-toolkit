@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- On supporting hosts, use `timds agent webmaster configure` to name and
+  verify [additional client mailboxes](https://github.com/sticktrk/timds-host/pull/417)
+  and connect a workspace with a [customer Slack app](https://github.com/sticktrk/timds-host/pull/418).
+  The hosted client and [channel guide](docs/timds-cloud.md#independent-client-channels)
+  cover individual phone links, mailbox status and Slack app revisions.
+
+- Expose [personal runner](docs/timds-cloud.md#personal-runners) availability
+  and the native harness used for an agent wake in the hosted client types
+  on [supporting hosts](https://github.com/sticktrk/timds-host/pull/415).
+
 - [Selecting an npm release](docs/upgrade.md) checks the working tree
   before regenerating token and media views. If local changes block
   selection, `upgrade --version … --json` lists them in `error.paths`.

@@ -1570,6 +1570,9 @@ Host administrators can use `timds agent settings` to read or change the soul,
 default model, reasoning effort and wake bounds for system agents.
 Check `status` for agent overrides and species inheritance. The model and
 effort also apply to designer Requests, toolkit repairs and follower updates.
+On supporting hosts, [My runner](docs/timds-cloud.md#personal-runners)
+in Studio lets you choose a subscription model for your own Designer
+Requests on one Design System.
 
 **[Teammate creation](docs/timds-cloud.md#delegating-teammate-creation).**
 `timds agent team-limit N --agent KEY` sets how many teammates an ordinary
@@ -1630,6 +1633,8 @@ a direct owner standing instruction like `Daily model budget: USD 15` on
 a team manager gives the system one allowance per day. The default reset
 is midnight Eastern. Supporting hosts also offer 10 AM Eastern.
 Pending work waits for the reset once measured usage reaches the limit.
+Use Pi for these agents. The host refuses subscription wakes under a
+daily dollar budget.
 
 On supporting hosts, the owner can set a [weekly model budget](docs/timds-cloud.md#weekly-model-budget)
 for a lead with team management. A direct standing instruction such as
@@ -1677,10 +1682,14 @@ Use [independent client channels](docs/timds-cloud.md#independent-client-channel
 to start the manager with `channel: "multi"` and a ready lead. Check
 `contact.email` for the manager's reserved address and `inbox.ready`
 for public replies. In Studio, open **Agents**, select the manager and
-choose **Channels** to connect Slack, verify a client's mailbox or issue
-a Messages invite.
-Each connection can end independently. The manager shares context across
-all linked client channels. Public email senders have separate conversations.
+choose **Channels**. On supporting non-sponsored assignments, give each
+phone its own Messages link and verify each mailbox separately. Use
+`verifyEmail` for the original mailbox and `addEmail` for another.
+The activating administrator can connect Slack using the host app or
+set up a customer app in Studio for this assignment.
+The manager shares context across all linked contacts. Replies follow
+the original connection and each contact can opt out independently.
+Public email senders have separate conversations.
 Existing active assignments can receive public mail automatically on a
 mail-enabled host.
 

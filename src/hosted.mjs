@@ -771,8 +771,9 @@ function checkWebmasterCommand(input) {
     activate: ["manager", direct ? "lead" : "editor", "channel", "generation", ...(slack ? ["slack"] : [])],
     upgrade: ["manager", "editor", "channel", "inviteId", "managerSeq"],
     enableChannels: ["generation"],
-    connectSlack: ["generation", "slack"],
-    verifyEmail: ["generation", "email", "timeZone"],
+    connectSlack: ["generation", "slack", "appRevision"],
+    verifyEmail: ["generation", "email", "timeZone", "clientName"],
+    addEmail: ["generation", "email", "timeZone", "clientName"],
     disconnectSlack: ["generation", "connectionId"],
     disconnectMessages: ["generation", "connectionId"],
     disconnectEmail: ["generation", "connectionId"],
@@ -801,6 +802,15 @@ function checkWebmasterCommand(input) {
         || (Object.hasOwn(target, "channelId") && (typeof target.channelId !== "string" || !/^[CG][A-Z0-9]{2,31}$/.test(target.channelId)))) {
         throw new Error("Provide a Slack teamId. Add channelId only for a dedicated client channel.");
       }
+    } else if (key === "appRevision") {
+      if (input.appRevision === undefined || input.appRevision === null) continue;
+      if (typeof input.appRevision !== "string" || !uuid.test(input.appRevision) || input.slack.channelId !== undefined) {
+        throw new Error("For a customer Slack app, use the confirmed workspace's appRevision UUID and omit channelId.");
+      }
+    } else if (key === "clientName") {
+      if (input.clientName === undefined) continue;
+      const name = typeof input.clientName === "string" ? input.clientName.trim() : "";
+      if (!name || name.length > 80 || /[\p{C}\p{Zl}\p{Zp}]/u.test(name)) throw new Error("Use a clientName of 1 to 80 characters on one line.");
     } else if (key === "messageTs") {
       if (input.messageTs !== undefined && (typeof input.messageTs !== "string" || !/^\d{10}\.\d{6}$/.test(input.messageTs))) {
         throw new Error('Use the sent Slack message timestamp as a string such as "1733000123.000456".');
@@ -823,7 +833,7 @@ function checkWebmasterCommand(input) {
   }
   if (action === "reconcile") {
     if (!["accepted", "sent", "unsent"].includes(input.outcome)) throw new Error("Specify accepted for email, sent for Slack, or unsent.");
-    if (!uuid.test(input.messageId)) throw new Error("Use the current delivery's messageId UUID from slack.delivery, mail.delivery or clientEmail.delivery.");
+    if (!uuid.test(input.messageId)) throw new Error("Use the current delivery.messageId UUID from slack, mail, clientEmail or the matching entry in additionalEmails.");
   }
 }
 

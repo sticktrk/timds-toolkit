@@ -147,12 +147,18 @@ ${AGENT_USAGE}
   inbox.ready separately. For a ready lead, channel "multi" starts the
   manager with independent channels. For an existing active direct line
   use "enableChannels" with its generation. Keep this generation on
-  subsequent actions. For Slack in Studio, open Agents, select the manager
-  and choose Channels → Connect Slack… where available. Use
-  "connectSlack" with slack for a direct installation. "verifyEmail"
-  takes email and timeZone and sends a private challenge. Check clientEmail.
+  subsequent actions. In Studio, open Agents, select the manager and choose
+  Channels. On supporting hosts, non-sponsored assignments can have several
+  contacts. Use Add phone… once per phone. Use "verifyEmail" for the original
+  mailbox or "addEmail" for another. Each takes email, timeZone and an
+  optional clientName and sends a private challenge. Check clientEmail,
+  additionalEmails and messageLinks.
+  Use Connect Slack… in Studio or "connectSlack" with slack.teamId for a
+  confirmed installation. For a customer app, also pass the workspace's
+  appRevision from slackSetup.installations at the top level. Set up the
+  app in Studio. Keep credentials out of the CLI.
   Use "disconnectMessages", "disconnectSlack" or "disconnectEmail" with
-  that channel's current connectionId. Keep OAuth secrets out of the CLI.
+  the exact connectionId of the phone, workspace or mailbox.
   A ready lead can also use channel "slack". For app mentions only, use
   {"action":"activate","manager":"client","lead":"lead","channel":"slack",
    "slack":{"teamId":"TEXAMPLE"}}
@@ -253,7 +259,10 @@ ${AGENT_USAGE}
   shares a daily allowance across all agents, resetting at midnight
   Eastern by default. Hosts with morning resets accept the second line
   "Daily reset: 10:00 America/New_York" for 10 AM Eastern. Charges can
-  arrive after a call. Check status for reset waits.
+  arrive after a call. Check status for reset waits. Keep agents on Pi
+  with a daily budget. The host refuses subscription wakes under that
+  limit. Native Codex and Claude Code wakes report unpriced usage and
+  cannot use temporary workers.
 
   model and effort configure the agent's defaults. Timer wakes can use a
   cheaper model. Read wake.model and lastWake.model to see what ran.
@@ -358,7 +367,8 @@ ${AGENT_USAGE}
   reasoning effort and wake bounds in seconds for the whole host. Where
   available it also shows the default client manager charter. The model
   and effort also apply to designer Requests, toolkit repairs and follower
-  updates. Website authoring uses the model. An agent's own choices and
+  updates. A personal runner can override the Request model in Studio.
+  Website authoring uses the model. An agent's own choices and
   inherited species settings take precedence over the host defaults.
   Only a host administrator can read or change these settings. Pass
   --soul-file, --soul-stdin, --model, --effort, --wake-min or --wake-max to
