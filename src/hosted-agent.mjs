@@ -265,11 +265,11 @@ ${AGENT_USAGE}
   "Daily reset: 10:00 America/New_York" for 10 AM Eastern. Charges can
   arrive after a call. Check status for reset waits.
   Subscription wakes can run with no API balance and count toward neither
-  budget. In Studio, "Use my subscriptions first" lets a new staff wake
-  use the same model on Pi when its runner slot is busy or quota exhaustion
-  is confirmed. The host needs API access, a known price and a daily
-  budget with funds available for this Design System.
-  The setting is off by default. A started wake never switches routes.
+  budget. In Studio, "Allow paid API fallback" lets a new staff wake use
+  the same model on Pi when its runner slot is busy or the host confirms
+  quota exhaustion. The setting is off by default. A daily budget is
+  optional. If set, it requires a known price and available funds.
+  A started wake never switches routes.
 
   model and effort configure the agent's defaults. Timer wakes can use a
   cheaper model. Read wake.model and lastWake.model to see what ran.

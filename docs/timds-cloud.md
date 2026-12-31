@@ -362,25 +362,21 @@ By default, those agents wait for the selected runner. Updated staff
 runners can run one Codex and one Claude Code job at the same time.
 Older runners handle one job at a time.
 
-Turn on **Use my subscriptions first** (`subscriptionFirst: "on"`) to
-allow Pi for a new staff wake only when these conditions hold before
-the host claims the wake.
+Turn on **Allow paid API fallback** (`paidApiFallback: "on"`) to let
+a new staff wake use Pi if its runner slot is busy or the host confirms
+quota exhaustion before the wake starts. Pi uses the provider's API key
+and the same model selected after [timer routing](#timer-models-and-temporary-workers).
 
-- The selected runner slot is busy or the host has confirmed that the
-  subscription has reached its usage limit.
-- The host has API access and a price for the selected model.
-- This Design System has an explicit [daily model budget](#daily-model-budget)
-  with a known positive balance available for the wake.
+No [daily model budget](#daily-model-budget) is required. Without one,
+fallback can incur API charges even for a model without a catalog price.
+If the Design System has a daily budget, the host requires a known price
+and an available balance. A weekly estimate only guides spending.
 
-Pi runs the same model selected after [timer routing](#timer-models-and-temporary-workers)
-and uses the team's existing allowance. A weekly estimate alone gives no
-permission to spend. If the balance is unavailable, the wake waits for
-the runner. An offline runner, sign-in problem or other error never
-authorizes API use. The host never replays a started subscription run on Pi.
-
-The option is off by default. It leaves Designer Requests, [personal
-runners](#personal-runners) and follower updates unchanged. Client-role
-agents and sponsored wakes stay on Pi.
+Fallback is off by default. An offline runner, a sign-in problem or
+another error never triggers it. The host never replays a started
+subscription run on Pi. Designer Requests, [personal runners](#personal-runners)
+and follower updates keep their existing routes. Client-role agents
+and sponsored wakes stay on Pi.
 
 ### Daily model budget
 

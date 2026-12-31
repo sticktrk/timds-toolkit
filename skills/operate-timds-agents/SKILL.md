@@ -1136,16 +1136,17 @@ Designer Requests on one Design System. It never selects an agent's runner.
 In Studio, check **Host settings → Agent harnesses** for the provider
 selected after timer routing. Eligible staff agents resumed by the
 administrator who chose Codex or Claude Code normally wait for that
-runner. **Use my subscriptions first** is off by default. Confirm the
+runner. **Allow paid API fallback** is off by default. Confirm the
 owner wants paid API use before enabling it.
 
-With that option on, a new staff wake may use Pi with the same model
-only if the selected runner slot is busy or the host has confirmed quota
-exhaustion before claim. Check for configured API access, a known model
-price and a [daily model budget](#set-a-daily-model-budget) for this Design System
-with a known positive balance. Without one, wait for the runner. A
-weekly estimate, offline runner or sign-in error never authorizes API
-spending. Never replay a started subscription wake on Pi.
+With fallback enabled and API access configured, a new staff wake may use
+the same model on Pi if the runner slot is busy or the host confirms quota
+exhaustion before the wake starts. A [daily model budget](#set-a-daily-model-budget)
+is optional. If one applies, the host checks the model price and available
+balance before allowing paid work. Without one, even models without a
+catalog price can incur charges. Weekly estimates only guide spending.
+An offline runner or sign-in error never triggers fallback. Never replay
+a started subscription wake on Pi.
 
 Designer Requests and follower updates keep their existing routes.
 Client-role agents and sponsored wakes stay on Pi.

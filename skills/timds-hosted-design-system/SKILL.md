@@ -538,9 +538,9 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   `timds agent status --json`. Count `codex` and `claude` subscription
   wakes separately. They have no temporary workers and use no API budget.
   Pi estimates in `wake.spend` and `lastWake.spend` include workers.
-  Flag partial or missing API costs. With **Use my subscriptions first**
-  enabled, a busy runner or confirmed quota limit can send a new staff
-  wake to Pi under the system's available daily budget. See
+  Flag partial or missing API costs. With **Allow paid API fallback**
+  enabled, a busy slot or confirmed quota limit can send a new staff
+  wake to Pi on the same model. Any daily budget still applies. See
   `operate-timds-agents` for billing rules, task totals and budget setup.
 - On supporting hosts, open **Connections** under **Team tools** in Studio.
   Choose **Company apps → Browse apps**. Check the selected Design System

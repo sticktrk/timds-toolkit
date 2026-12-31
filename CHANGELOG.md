@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Explain how [staff agents can use subscriptions first](docs/timds-cloud.md#staff-subscriptions)
-  and draw on a Design System's daily API budget on
+- Explain how to [allow paid API fallback](docs/timds-cloud.md#staff-subscriptions)
+  for staff agents using subscriptions on
   [supporting hosts](https://github.com/sticktrk/timds-host/pull/426).
   The hosted client types now identify subscription runs in agent
   status and count them separately in task costs.

@@ -1641,10 +1641,10 @@ for a lead with team management. A direct standing instruction such as
 of the team's Pi spending. Spending can exceed this amount.
 
 Codex and Claude Code subscription wakes can run with no API balance
-and count toward neither budget. With [**Use my subscriptions first**](docs/timds-cloud.md#staff-subscriptions)
-enabled, a new staff wake can use the same model on Pi if its runner
-slot is busy or the subscription quota is exhausted. This requires a
-known API price and a daily budget with funds left for that Design System.
+and count toward neither budget. Turn on [**Allow paid API fallback**](docs/timds-cloud.md#staff-subscriptions)
+in Studio to let a new staff wake use the same model on Pi if its runner
+slot is busy or the host confirms quota exhaustion. A daily budget is
+optional. Pi honors any daily limit you set.
 
 `timds agent tree` shows the tree and its versions. Download it with
 `--file PATH` and keep the active version ID. After editing,
