@@ -249,21 +249,27 @@ ${AGENT_USAGE}
   lastWake.spend for the latest completed wake. For history, count each
   wake_ended.data.spend once in log --json. The total includes temporary
   workers. Use spend.direct and spend.assignments for the breakdown.
-  Check usd.low, usd.high and partial. A missing price is unknown.
+  Check usd.low, usd.high and partial. A missing API price is unknown.
   Each task's cost repeats on related entries. Read it once per task.
+  Count subscriptionWakes separately. On subscription runs, wake.harness,
+  lastWake.harness and wake_ended.data.harness identify codex or claude.
+  These wakes have no temporary workers. Reported tokens are unpriced.
+
   On supporting hosts, a direct owner standing instruction starting with
   the line "Weekly model budget: USD 20" gives a team manager a weekly
   estimate of Pi (API) spending across the system. Use the owner's amount.
-  The week starts Monday at 00:00 UTC. The manager decides how to pace
-  spending.
+  The manager paces spending from Monday at 00:00 UTC.
   On hosts with daily enforcement, "Daily model budget: USD 15" instead
   shares a daily Pi allowance across all agents, resetting at midnight
   Eastern by default. Hosts with morning resets accept the second line
   "Daily reset: 10:00 America/New_York" for 10 AM Eastern. Charges can
   arrive after a call. Check status for reset waits.
-  Codex and Claude Code subscription wakes can run with a zero or unknown
-  API balance. They do not count toward daily or weekly model budgets.
-  They cannot use temporary workers. Any reported tokens are unpriced.
+  Subscription wakes can run with no API balance and count toward neither
+  budget. In Studio, "Use my subscriptions first" lets a new staff wake
+  use the same model on Pi when its runner slot is busy or quota exhaustion
+  is confirmed. The host needs API access, a known price and a daily
+  budget with funds available for this Design System.
+  The setting is off by default. A started wake never switches routes.
 
   model and effort configure the agent's defaults. Timer wakes can use a
   cheaper model. Read wake.model and lastWake.model to see what ran.

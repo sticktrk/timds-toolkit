@@ -211,10 +211,18 @@ type AgentWakeSpend = AgentModelSpend & {
     spend: AgentModelSpend | null;
   }>;
 };
-type AgentWake = HostObject & { model?: string | null; effort?: string | null; spend?: AgentWakeSpend };
+type AgentWake = HostObject & {
+  /** Subscription used for this wake. Absent on Pi and possibly on older hosts. */
+  harness?: "codex" | "claude";
+  model?: string | null;
+  effort?: string | null;
+  spend?: AgentWakeSpend;
+};
 type AgentTaskCost = {
   wakeCount: number;
   measuredWakes: number;
+  /** Included in wakeCount. Omitted when zero or on older hosts. */
+  subscriptionWakes?: number;
   pricedWakes?: number;
   partialWakes?: number;
   partial?: boolean;
@@ -414,8 +422,6 @@ type AgentEvent = HostObject & {
     outcome?: string;
     /** On wake_ended after the host prepared the ordinary agent's folder. */
     guidanceIds?: number[]; guidanceHash?: string;
-    /** On wake_ended for a native subscription run. */
-    harness?: "codex" | "claude";
     deferredRetry?: true; webmaster?: true; clientAskSeq?: number; generation?: string;
     messagesId?: string; clientEmail?: string;
     slack?: { generation: string; noteSeq?: number; channelId?: string; userId?: string; ts?: string; threadTs?: string };

@@ -1131,6 +1131,25 @@ own choices and species before predicting what a wake will use.
 A personal runner in Studio can override the model for its owner's
 Designer Requests on one Design System. It never selects an agent's runner.
 
+## Check how staff wakes are billed
+
+In Studio, check **Host settings → Agent harnesses** for the provider
+selected after timer routing. Eligible staff agents resumed by the
+administrator who chose Codex or Claude Code normally wait for that
+runner. **Use my subscriptions first** is off by default. Confirm the
+owner wants paid API use before enabling it.
+
+With that option on, a new staff wake may use Pi with the same model
+only if the selected runner slot is busy or the host has confirmed quota
+exhaustion before claim. Check for configured API access, a known model
+price and a [daily model budget](#set-a-daily-model-budget) for this Design System
+with a known positive balance. Without one, wait for the runner. A
+weekly estimate, offline runner or sign-in error never authorizes API
+spending. Never replay a started subscription wake on Pi.
+
+Designer Requests and follower updates keep their existing routes.
+Client-role agents and sponsored wakes stay on Pi.
+
 ## Choose its model and effort
 
 Each agent can run on its own model and reasoning effort. A cheaper model or
@@ -1159,8 +1178,7 @@ suits design work. Change them only when the owner asks.
 
 On supporting hosts, `model.effective` is the configuration before timer
 routing. A `time` wake uses Sonnet 5.5 for Fable 5.2 or Opus 5.5, and
-GPT-6.2 Sol for GPT-6.2 Astra. Hosts with GPT-6.3 Astra routing also use
-GPT-6.2 Sol for `gpt-6.3-astra` and `openai:gpt-6.3-astra`.
+GPT-6.2 Sol for GPT-6.2 Astra. GPT-6.3 Astra keeps its model.
 On hosts with Google support, a timer for `google:gemini-4-neon` or
 `google:gemini-4-carbon` runs `google:gemini-4-hydrogen`.
 Other models and effort stay unchanged.
@@ -1183,7 +1201,7 @@ by default, Haiku 5.5 for simple checks or Opus 5.5 for harder work.
 Opus can use Sonnet or Haiku, and Sonnet can use Haiku. On supporting
 hosts, GPT-6.2 Astra and GPT-6.3 Astra can use GPT-6.2 Sol by default
 or GPT-6 Luna. GPT-6, 6.1 and 6.2 Sol can use only Luna, including
-when a timer routes Astra to Sol. On hosts with Google support, Gemini
+when a timer routes GPT-6.2 Astra to Sol. On hosts with Google support, Gemini
 4 Neon and Carbon can delegate to Gemini 4 Hydrogen. Hydrogen cannot
 delegate, including when it runs on a timer.
 The parent picks from the offered models for each assignment. Workers
@@ -1343,8 +1361,9 @@ use the exact second line `Daily reset: 10:00 America/New_York` to reset
 at 10 AM Eastern. This leaves overnight work available. Daily limits supersede
 weekly guidance. An admitted call can exceed the limit. Check `nextWake` for
 budget waits. Incoming requests can also wait. Check existing effects
-before retrying interrupted work. On Pi wakes, the manager has recent
-API cost summaries and can set `now` in `next-wake.md` to continue immediately.
+before retrying interrupted work. Managers can see recent API costs on
+either route. The subscription summary is read-only and may be unavailable.
+Only a daily manager on Pi can set `now` in `next-wake.md` to continue immediately.
 
 Codex and Claude Code subscription wakes can run even when the API
 balance is zero, exhausted or unknown. They do not consume the daily
@@ -1358,7 +1377,7 @@ Check `team.management` in status. On supporting hosts, use a direct
 owner standing instruction with the owner's amount, for example
 `timds agent standing 'Weekly model budget: USD 20' --agent lead --system-id ID --later`.
 The exact first line sets the budget. The newest active match wins.
-The lead's next Pi wake shows the estimate in `AGENT.md` for completed
+On either route, the lead can see an estimate in `AGENT.md` for completed
 Pi wakes across the system since Monday 00:00 UTC, including temporary
 workers once. Exclude subscription wakes, work in progress, deleted agents
 and external services. Report incomplete or unknown totals as such.
@@ -1367,25 +1386,29 @@ The lead paces spending across the week. The host does not enforce a cap.
 ## Estimate model spend
 
 1. Read `timds agent status --json` with the selected host, system and
-   agent. Report `lastWake.endedAt`, outcome, actual model and
-   `lastWake.spend.usd.low` through `high`. A future `nextWake.at` adds no
+   agent. Check `wake.harness` and `lastWake.harness` in status or
+   `wake_ended.data.harness` in the log. Count `codex` and `claude` wakes
+   separately. Report subscription tokens as unpriced. Pi omits `harness`
+   and older hosts can omit it on either route.
+   Report `lastWake.endedAt`, outcome, actual model and any API estimate
+   from `lastWake.spend.usd.low` through `high`. A future `nextWake.at` adds no
    cost now. For work in flight, report `wake.spend` separately. Replace
    that cumulative reading on each poll.
 2. For a period, page through `timds agent log --json` as in “Follow one
    task”. Use each `wake_ended` once by its end time `at`, including
-   failures and wakes without tasks. Sum `data.spend.usd.low` and `high`
+   failures and wakes without tasks. For the daily budget, use start times
+   from `wake_started` instead. Sum `data.spend.usd.low` and `high`
    separately. Status repeats the latest result. For several agents,
    report the time window, coverage and any missing agents or pages.
-3. Count priced wakes, missing receipts, null `usd` and `partial` receipts.
+3. For API wakes, count priced wakes, missing receipts, null `usd` and
+   `partial` receipts.
    Include known amounts from partial receipts and flag the gap. Missing
    prices are unknown. Zero input and output together mean unmeasured
    tokens even if calls are counted. `pricing: "pi"` uses run-time rates.
    `"catalog"` estimates from recorded totals at current rates, with a
    range for unknown cache writes and possible higher request tiers.
    These model estimates exclude hosting and outside tool fees. Provider
-   invoices can differ. On subscription wakes, `wake_ended.data.harness`
-   identifies `codex` or `claude`. Report any tokens as unpriced and
-   exclude these wakes from daily and weekly model budgets.
+   invoices can differ.
 4. For a split by model or provider, use `spend.direct` for the parent and
    each `spend.assignments[]` entry's model, kind when known, outcome and
    own spend. The wake total already includes these amounts. Without a
@@ -1393,8 +1416,9 @@ The lead paces spending across the week. The host does not enforce a cap.
    any unallocated usage out of model subtotals and report the gap.
 5. For one task, read `cost` once on the open task or its `task`, `closed`
    or attributed `wake_ended` entry. Only successful wakes naming it via
-   `refs.taskSeq` count. Compare `measuredWakes` and `pricedWakes` with
-   `wakeCount`. `usd` sums known estimates. `partialWakes` can overlap
+   `refs.taskSeq` count. Compare `measuredWakes` with `wakeCount`, and
+   `pricedWakes` with `wakeCount` minus any `subscriptionWakes`.
+   `usd` sums known API estimates. `partialWakes` can overlap
    `pricedWakes`. Missing measurements make token totals unavailable.
 
 To find savings, compare cost per verified result. Match `wake_started`
@@ -1474,9 +1498,8 @@ When `hasMore`, continue from the last returned event's `seq`.
   up to six wakes in any 24 hours solely in response to peer messages
   or requested results. On supporting hosts,
   an active [daily model budget](#set-a-daily-model-budget) replaces that
-  limit for every recipient, including managers and editors. Only Pi
-  wakes need an available balance. The usual spacing, pauses, holds and
-  retry delays still apply.
+  limit only on Pi. Subscription wakes keep the six-start limit.
+  The usual spacing, pauses, holds and retry delays still apply.
   Other agents can collect these messages too,
   except a client manager's or paired editor's messages and task results.
   Only the recipient and owner read those on the stream.

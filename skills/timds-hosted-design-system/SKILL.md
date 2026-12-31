@@ -534,14 +534,14 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   `google:`, for example `google:gemini-4-neon`. A timer wake can use
   a cheaper model. Check
   `wake_ended.data.model` in the JSON log to see which model ran.
-- On supporting hosts, read `wake.spend` and `lastWake.spend` in
-  `timds agent status --json`. The estimate includes temporary workers
-  chosen by the parent. Native Codex and Claude Code wakes have no
-  temporary workers. Any reported tokens are unpriced. Subscription wakes
-  can run with no API balance and are excluded from daily and weekly model
-  budgets. Flag partial or missing API costs. See
-  `operate-timds-agents` for per-assignment estimates, task totals and
-  setting a daily or weekly model budget for a lead with team management.
+- On supporting hosts, check `wake.harness` and `lastWake.harness` in
+  `timds agent status --json`. Count `codex` and `claude` subscription
+  wakes separately. They have no temporary workers and use no API budget.
+  Pi estimates in `wake.spend` and `lastWake.spend` include workers.
+  Flag partial or missing API costs. With **Use my subscriptions first**
+  enabled, a busy runner or confirmed quota limit can send a new staff
+  wake to Pi under the system's available daily budget. See
+  `operate-timds-agents` for billing rules, task totals and budget setup.
 - On supporting hosts, open **Connections** under **Team tools** in Studio.
   Choose **Company apps → Browse apps**. Check the selected Design System
   and app. Have the owner review permissions with **Start sign-in** or

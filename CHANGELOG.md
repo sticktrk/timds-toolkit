@@ -2,10 +2,11 @@
 
 ## Unreleased
 
-- Clarify how [model budgets](docs/timds-cloud.md#daily-model-budget) apply
-  to Pi (API) wakes on supporting hosts. Codex and Claude Code subscription
-  wakes can run with no API balance. They do not count toward the daily
-  allowance or the weekly estimate.
+- Explain how [staff agents can use subscriptions first](docs/timds-cloud.md#staff-subscriptions)
+  and draw on a Design System's daily API budget on
+  [supporting hosts](https://github.com/sticktrk/timds-host/pull/426).
+  The hosted client types now identify subscription runs in agent
+  status and count them separately in task costs.
 
 - On supporting hosts, use `timds agent webmaster configure` to name and
   verify [additional client mailboxes](https://github.com/sticktrk/timds-host/pull/417)
