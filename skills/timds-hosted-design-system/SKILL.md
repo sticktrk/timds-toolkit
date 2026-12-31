@@ -536,8 +536,10 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   `wake_ended.data.model` in the JSON log to see which model ran.
 - On supporting hosts, read `wake.spend` and `lastWake.spend` in
   `timds agent status --json`. The estimate includes temporary workers
-  chosen by the parent. Native Codex and Claude Code wakes report
-  unpriced tokens and have no temporary workers. Flag missing costs. See
+  chosen by the parent. Native Codex and Claude Code wakes have no
+  temporary workers. Any reported tokens are unpriced. Subscription wakes
+  can run with no API balance and are excluded from daily and weekly model
+  budgets. Flag partial or missing API costs. See
   `operate-timds-agents` for per-assignment estimates, task totals and
   setting a daily or weekly model budget for a lead with team management.
 - On supporting hosts, open **Connections** under **Team tools** in Studio.

@@ -1333,19 +1333,22 @@ An older host leaves some of these lines out.
 
 ## Set a daily model budget
 
-Confirm support, the owner's amount and `team.management: true`. Keep
-agents on Pi. A daily dollar limit blocks native subscription wakes. Check
-today's spend first. Use a direct owner instruction such as
+Confirm support, the owner's amount and `team.management: true`. Check
+today's Pi (API) spend first. Use a direct owner instruction such as
 `timds agent standing 'Daily model budget: USD 15' --agent lead --system-id ID --later`.
-Use the selected portal. The amount covers the whole team including
-temporary workers and earlier wakes started since the last reset. It resets
-at midnight Eastern by default, without rollover. On supporting hosts
+Use the selected portal. The amount covers Pi wakes across the team,
+including temporary workers and earlier Pi wakes since the last reset.
+It resets at midnight Eastern by default, without rollover. On supporting hosts
 use the exact second line `Daily reset: 10:00 America/New_York` to reset
-at 10 AM Eastern. This leaves overnight work available. Daily limits supersede weekly guidance. A call
-already admitted can take spending over the limit. Check `nextWake` for
+at 10 AM Eastern. This leaves overnight work available. Daily limits supersede
+weekly guidance. An admitted call can exceed the limit. Check `nextWake` for
 budget waits. Incoming requests can also wait. Check existing effects
-before retrying interrupted work. The manager has recent cost summaries
-and can set `now` in `next-wake.md` to continue immediately.
+before retrying interrupted work. On Pi wakes, the manager has recent
+API cost summaries and can set `now` in `next-wake.md` to continue immediately.
+
+Codex and Claude Code subscription wakes can run even when the API
+balance is zero, exhausted or unknown. They do not consume the daily
+allowance or count as missing API charges.
 
 ## Set a weekly model budget
 
@@ -1355,11 +1358,11 @@ Check `team.management` in status. On supporting hosts, use a direct
 owner standing instruction with the owner's amount, for example
 `timds agent standing 'Weekly model budget: USD 20' --agent lead --system-id ID --later`.
 The exact first line sets the budget. The newest active match wins.
-The lead's next wake shows the estimate in `AGENT.md` for completed
-wakes across the system since Monday 00:00 UTC, including temporary
-workers once. Exclude work in progress, deleted agents and external
-services. Report incomplete or unknown totals as such. The lead paces
-spending across the week. The host does not enforce a cap.
+The lead's next Pi wake shows the estimate in `AGENT.md` for completed
+Pi wakes across the system since Monday 00:00 UTC, including temporary
+workers once. Exclude subscription wakes, work in progress, deleted agents
+and external services. Report incomplete or unknown totals as such.
+The lead paces spending across the week. The host does not enforce a cap.
 
 ## Estimate model spend
 
@@ -1381,7 +1384,8 @@ spending across the week. The host does not enforce a cap.
    range for unknown cache writes and possible higher request tiers.
    These model estimates exclude hosting and outside tool fees. Provider
    invoices can differ. On subscription wakes, `wake_ended.data.harness`
-   identifies `codex` or `claude`. Report their token usage as unpriced.
+   identifies `codex` or `claude`. Report any tokens as unpriced and
+   exclude these wakes from daily and weekly model budgets.
 4. For a split by model or provider, use `spend.direct` for the parent and
    each `spend.assignments[]` entry's model, kind when known, outcome and
    own spend. The wake total already includes these amounts. Without a
@@ -1470,8 +1474,9 @@ When `hasMore`, continue from the last returned event's `seq`.
   up to six wakes in any 24 hours solely in response to peer messages
   or requested results. On supporting hosts,
   an active [daily model budget](#set-a-daily-model-budget) replaces that
-  limit for every recipient, including managers and editors. The usual
-  spacing, pauses, holds and retry delays still apply.
+  limit for every recipient, including managers and editors. Only Pi
+  wakes need an available balance. The usual spacing, pauses, holds and
+  retry delays still apply.
   Other agents can collect these messages too,
   except a client manager's or paired editor's messages and task results.
   Only the recipient and owner read those on the stream.

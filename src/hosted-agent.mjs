@@ -253,16 +253,17 @@ ${AGENT_USAGE}
   Each task's cost repeats on related entries. Read it once per task.
   On supporting hosts, a direct owner standing instruction starting with
   the line "Weekly model budget: USD 20" gives a team manager a weekly
-  estimate for the whole system. Use the owner's amount. The week starts
-  Monday at 00:00 UTC. The manager decides how to pace spending.
+  estimate of Pi (API) spending across the system. Use the owner's amount.
+  The week starts Monday at 00:00 UTC. The manager decides how to pace
+  spending.
   On hosts with daily enforcement, "Daily model budget: USD 15" instead
-  shares a daily allowance across all agents, resetting at midnight
+  shares a daily Pi allowance across all agents, resetting at midnight
   Eastern by default. Hosts with morning resets accept the second line
   "Daily reset: 10:00 America/New_York" for 10 AM Eastern. Charges can
-  arrive after a call. Check status for reset waits. Keep agents on Pi
-  with a daily budget. The host refuses subscription wakes under that
-  limit. Native Codex and Claude Code wakes report unpriced usage and
-  cannot use temporary workers.
+  arrive after a call. Check status for reset waits.
+  Codex and Claude Code subscription wakes can run with a zero or unknown
+  API balance. They do not count toward daily or weekly model budgets.
+  They cannot use temporary workers. Any reported tokens are unpriced.
 
   model and effort configure the agent's defaults. Timer wakes can use a
   cheaper model. Read wake.model and lastWake.model to see what ran.

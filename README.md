@@ -1630,16 +1630,18 @@ the manager's messages only when the wake succeeds.
 
 On hosts with [daily model budgets](docs/timds-cloud.md#daily-model-budget),
 a direct owner standing instruction like `Daily model budget: USD 15` on
-a team manager gives the system one allowance per day. The default reset
-is midnight Eastern. Supporting hosts also offer 10 AM Eastern.
-Pending work waits for the reset once measured usage reaches the limit.
-Use Pi for these agents. The host refuses subscription wakes under a
-daily dollar budget.
+a team manager gives the system one daily allowance for Pi (API) wakes.
+It resets at midnight Eastern by default. Supporting hosts also offer
+10 AM Eastern. When the allowance runs out, pending Pi work waits for
+the reset.
 
 On supporting hosts, the owner can set a [weekly model budget](docs/timds-cloud.md#weekly-model-budget)
 for a lead with team management. A direct standing instruction such as
-`Weekly model budget: USD 20` gives the lead a system-wide estimate to
-pace work across the week. Spending can exceed this amount.
+`Weekly model budget: USD 20` helps the lead pace work using an estimate
+of the team's Pi spending. Spending can exceed this amount.
+
+Codex and Claude Code subscription wakes do not count toward either budget.
+They can run even when the API balance is zero or unknown.
 
 `timds agent tree` shows the tree and its versions. Download it with
 `--file PATH` and keep the active version ID. After editing,

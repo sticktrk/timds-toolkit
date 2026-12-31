@@ -366,23 +366,26 @@ over weekly guidance. Lifting a rule can expose an older limit. A note or
 coordinator message cannot set the allowance. With `--later` the policy
 applies at the next admission without requesting an immediate wake.
 
-Use Pi for agents subject to a daily dollar limit. The host refuses
-subscription wakes because it cannot check the limit before each call.
-The system shares the allowance across agents and temporary assignments.
+All agents share the allowance for Pi (API) wakes, including temporary
+assignments. [Codex and Claude Code subscription wakes](#timer-models-and-temporary-workers)
+can run even when the API balance is zero, exhausted or unknown. They
+do not consume the allowance or count as missing API charges.
+
 The default reset is midnight in America/New_York. On hosts with a morning
 reset option, add the exact second line `Daily reset: 10:00 America/New_York`
 to the same instruction for 10 AM Eastern. This shifts the accounting day
-and leaves overnight work available. The allowance includes earlier runs
-started since the last reset and does not carry forward. Pending
+and leaves overnight work available. The allowance includes earlier Pi
+wakes started since the last reset and does not carry forward. Pending Pi
 work, including client messages, can wait until reset. Check `nextWake`
 in agent status. A call already admitted can exceed the remaining balance.
 Deleted agents, provider pricing differences and outside fees can affect
 reconciliation.
 
-The manager can use recent team cost summaries in `costs.json` and its own
-log for running and historical estimates. Each total includes worker costs
-once. The lead decides when to continue, including immediately with `now`
-in `next-wake.md`. Check for external effects before repeating interrupted work.
+On Pi wakes, the manager receives recent team API cost summaries in
+`costs.json` and can check its log for running and historical estimates.
+Each total includes worker costs once. The manager can request immediate
+continuation with `now` in `next-wake.md` on these wakes. Check for external
+effects before repeating interrupted work.
 
 ### Weekly model budget
 
@@ -401,10 +404,11 @@ two decimal places. The newest active matching instruction applies at the
 next wake. Lifting it can expose an earlier budget. With `--later` the
 instruction waits for a normal wake. A coordinator note cannot set it.
 
-The lead sees an estimate in `AGENT.md` for completed wakes across the
-system since Monday 00:00 UTC. It includes paused agents, failed wakes
-and temporary workers counted once. It excludes deleted agents, work in
-progress and external services. Gaps appear as incomplete or unknown.
+On Pi wakes, the lead sees an estimate in `AGENT.md` for completed Pi
+wakes across the system since Monday 00:00 UTC. It includes paused agents,
+failed wakes and temporary workers counted once. It excludes subscription
+wakes, deleted agents, work in progress and external services. Gaps in
+API costs appear as incomplete or unknown.
 The lead paces spending. The host does not stop work at the budget.
 Client managers and dedicated website editors contribute to the total
 without receiving it.
@@ -427,8 +431,9 @@ is running, report `wake.spend` separately. Its cumulative estimate can
 lag behind the work. Replace it on each poll.
 
 For native subscription wakes, `wake_ended.data.harness` identifies
-`codex` or `claude`. Reported tokens are unpriced. Check the provider
-for charges and quota.
+`codex` or `claude`. Tokens, when reported, are unpriced. Exclude these
+wakes from daily and weekly model budgets even if token counts are missing.
+Check the provider for charges and quota.
 
 For a period, count each `wake_ended` in the [log](#agent-identity-and-private-log)
 once by its end time `at`. Sum `data.spend.usd.low` and `high` separately.
@@ -2448,7 +2453,8 @@ solely in response to peer messages or requested results. On
 [supporting hosts](https://github.com/sticktrk/timds-host/pull/370),
 an active [daily model budget](#daily-model-budget) replaces that limit
 for every agent on the system, including client managers and website editors.
-When the team exhausts the budget, pending requests wait for the reset.
+When the team exhausts the budget, pending Pi wakes wait for the reset.
+Subscription wakes can continue.
 Stream wakes still wait at least 20 seconds after the first pending
 notice and five minutes after the previous wake started. Pauses, holds
 and retry delays still apply.
