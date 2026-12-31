@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The [client email guide](docs/timds-cloud.md#connect-the-client) and
+  agent operations skill explain how to answer ordinary questions by
+  replying naturally from a verified mailbox on supporting hosts.
+  Formal website approvals still require the exact approval command.
+
 - On supporting hosts, use `timds agent webmaster configure` to name and
   verify [additional client mailboxes](https://github.com/sticktrk/timds-host/pull/417)
   and connect a workspace with a [customer Slack app](https://github.com/sticktrk/timds-host/pull/418).
