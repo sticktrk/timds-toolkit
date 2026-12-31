@@ -213,8 +213,8 @@ If `canManageChannels` is false, the activating administrator handles Slack,
 email and the switch to independent channels. Other authorized administrators
 can still manage Messages.
 
-- **Slack.** In Studio, have the activating administrator open **Agent**,
-  select the manager and choose **Client channels → Connect Slack…**.
+- **Slack.** In Studio, have the activating administrator open **Agents**,
+  select the manager and choose **Channels → Connect Slack…**.
   Check the workspace name and ID before **Connect workspace**. Mention
   the app in every message, including thread replies. Connecting an app
   in [Studio Connections](#studio-connections) never routes messages.
@@ -846,13 +846,14 @@ unusable and the grant active at its issuer.
 ## Studio Connections
 
 On supporting hosts, select the intended Design System in Studio.
+Open **Connections** under **Team tools**. On small screens, open **More** first.
 OpenConnector keeps accounts and grants separate for each Design System,
 even within one organization. Leave the shared staff gateway (`tools`)
 alone. When moving from a company Executor dashboard, reconnect each
-account and grant access again. Reconnect client Slack separately under
-**Client channels**.
+account and grant access again. Reconnect client Slack separately on
+the manager's **Channels** tab.
 
-1. In **Connections → Company apps → Browse apps**, check the system ID,
+1. Choose **Company apps → Browse apps**. Check the system ID,
    search for the app and select a connection method. Have the owner use
    **Start sign-in** and review permissions in the provider tab while
    keeping Studio open. For credentials such as an API key, have the owner

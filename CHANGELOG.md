@@ -19,8 +19,9 @@
   stays at version 16.
 
 - Browse [company apps](docs/timds-cloud.md#openconnector-apps) in Studio
-  on hosts with OpenConnector. The CLI help and hosted skills cover
-  per-account read grants, the `openconnector` server and connecting
+  on [hosts with OpenConnector](https://github.com/sticktrk/timds-host/pull/414).
+  The CLI help and hosted skills cover per-account read grants,
+  the `openconnector` server and connecting
   [Slack](docs/timds-cloud.md#independent-client-channels) separately for
   client messages. The hosted client type includes `openconnector?: true`.
 

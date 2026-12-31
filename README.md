@@ -1676,8 +1676,9 @@ to collect bugs, requests and feedback without a hosted site. Use
 Use [independent client channels](docs/timds-cloud.md#independent-client-channels)
 to start the manager with `channel: "multi"` and a ready lead. Check
 `contact.email` for the manager's reserved address and `inbox.ready`
-for public replies. In Studio, open **Client channels** on the manager to
-connect Slack, verify a client's mailbox or issue a Messages invite.
+for public replies. In Studio, open **Agents**, select the manager and
+choose **Channels** to connect Slack, verify a client's mailbox or issue
+a Messages invite.
 Each connection can end independently. The manager shares context across
 all linked client channels. Public email senders have separate conversations.
 Existing active assignments can receive public mail automatically on a
@@ -1742,7 +1743,8 @@ Use `timds agent fleet` for up to 200 agents by default, 500 with
 `--limit 500`. Check `incomplete` and `hasMore` for gaps.
 
 On supporting hosts, select the Design System in Studio and open
-**Connections → Company apps → Browse apps**. [Connect an account](docs/timds-cloud.md#openconnector-apps)
+**Connections** under **Team tools**. Choose **Company apps → Browse apps**.
+[Connect an account](docs/timds-cloud.md#openconnector-apps)
 and grant each ordinary agent read access separately. Each Design System
 has its own accounts and grants, even within one organization. Use
 `timds agent tool call openconnector list_apps --agent KEY --system-id ID --json`

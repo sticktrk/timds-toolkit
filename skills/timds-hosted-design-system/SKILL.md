@@ -532,19 +532,19 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   chosen by the parent. Flag partial or missing costs. See
   `operate-timds-agents` for per-assignment estimates, task totals and
   setting a daily or weekly model budget for a lead with team management.
-- On supporting hosts, open **Connections → Company apps → Browse apps**
-  in Studio. Check the selected Design System and app. Have the owner
-  review permissions with **Start sign-in** or enter provider credentials
-  only in Studio and choose **Connect account**. Each Design System has
-  its own accounts and grants. Leave the shared staff gateway (`tools`)
-  unchanged.
+- On supporting hosts, open **Connections** under **Team tools** in Studio.
+  Choose **Company apps → Browse apps**. Check the selected Design System
+  and app. Have the owner review permissions with **Start sign-in** or
+  enter provider credentials only in Studio and choose **Connect account**.
+  Each Design System has its own accounts and grants. Leave the shared
+  staff gateway (`tools`) unchanged.
 - Choose **Manage** on the intended account, verify the agent and choose
   **Grant read access**. For Search Console, the first grant sets the
   verified property for all agents on that connection. Check
   `timds agent tool call openconnector list_apps --agent KEY --system-id __SYSTEM_ID__ --json`.
   Client managers, designated website editors and sponsored workspaces
-  cannot use these grants. For client Slack messages, open **Agent**,
-  select the manager and choose **Client channels → Connect Slack…**.
+  cannot use these grants. For client Slack messages, open **Agents**,
+  select the manager and choose **Channels → Connect Slack…**.
 - For existing [company Worker grants](https://github.com/sticktrk/timds-host/blob/master/docs/system-agent.md#company-worker-connections),
   open **Connections → Existing agent access** in Studio. Choose **Manage**
   and verify the provider account and agent before granting or revoking

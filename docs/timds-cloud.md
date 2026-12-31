@@ -868,7 +868,8 @@ provides neither contact details nor delivery controls.
 
 ### Studio Connections
 
-On hosts with OpenConnector, select a Design System and open **Connections**.
+On hosts with OpenConnector, select a Design System in Studio and open
+**Connections** under **Team tools**. On smaller screens, open **More** first.
 New and existing Design Systems each have their own accounts and grants,
 even in the same organization. You don’t need a dashboard URL or setup key.
 The staff gateway (`tools`) and the direct [company server](#company-tools)
@@ -888,13 +889,22 @@ have independent permissions.
    each intended agent. Client managers, designated website editors and
    sponsored workspaces cannot use these grants.
 
+If access is refused, choose **Refresh apps**. When OpenConnector rejects
+a missing or revoked setup token, the host replaces it and tries to load
+accounts once more. If access still fails, check account permissions and
+the agent's grant.
+
+Each grant supports up to 128 distinct read actions, with at most 256 bytes
+per action ID. The app's full action catalog must fit within 1 MiB.
+Exceeding any limit blocks the grant. TimDS never grants a partial list.
+
 For Google Search Console, select a verified property for the first grant.
 All agents using that connection share the property. To change it, revoke
 all grants for that connection and grant access again.
 
 When moving from a company Executor dashboard, reconnect each account
 and grant access again. Reconnect any former Executor Slack route under
-[Client channels](#independent-client-channels). Connecting an app here
+[Channels](#independent-client-channels). Connecting an app here
 never routes client messages. Existing [company Worker grants](#company-worker-grants)
 stay active until separately revoked.
 
@@ -925,7 +935,8 @@ with the provider separately.
 #### Company Worker grants
 
 For accounts already connected through the company tools Worker, select
-the Design System in Studio and open **Connections → Existing agent access**.
+the Design System in Studio. Under **Team tools**, open
+**Connections → Existing agent access**.
 Choose **Manage** on the provider and check the account, property or sender
 and the agent before changing access.
 
@@ -1511,9 +1522,12 @@ Other authorized administrators can manage Messages.
 The host delivers replies on the originating connection. A public
 correspondent has a separate conversation without access to private work.
 
+In Studio, **Manage channels** on **Home** or **Messages** opens the
+manager's **Channels** tab.
+
 | Connection | How to connect | What to verify |
 | --- | --- | --- |
-| Slack | In Studio, open **Agent**, select the manager and choose **Client channels → Connect Slack…**. Check the workspace name and ID before choosing **Connect workspace**. Mention the app in every message, including thread replies. | Check `slack.teamId`, `slack.channelId` and the [audience and event delivery](#slack). |
+| Slack | In Studio, open **Agents**, select the manager and choose **Channels → Connect Slack…**. Check the workspace name and ID before choosing **Connect workspace**. Mention the app in every message, including thread replies. | Check `slack.teamId`, `slack.channelId` and the [audience and event delivery](#slack). |
 | Client email | With permission to send a challenge, use `verifyEmail` with `email` and the client's IANA `timeZone`. The client replies to that challenge with only `CONNECT` within 24 hours. | Wait for `clientEmail.state` to become `verified`. The same mailbox can then send requests to the manager's named address. To answer a question, reply to its specific email with `ANSWER` and the answer. |
 | Messages | Use **Connect Messages** in Studio to issue a private invitation. Use a relay that pins the current Messages connection ID for input and receipts. | Check `messages.connected` and `messages.connectionId`. Keep an active manager running across the join. |
 
