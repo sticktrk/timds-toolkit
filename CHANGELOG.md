@@ -18,15 +18,11 @@
   to describe all eight optional HTML profile fields. The site template
   stays at version 16.
 
-- Explain how to connect [Executor apps](docs/timds-cloud.md#executor-apps)
-  on [supporting hosts](https://github.com/sticktrk/timds-host/pull/405).
-  Each Design System has its own dashboard link, optional API key, agent
-  grants and Executor Slack route. CLI help and hosted skills explain how
-  to manage [existing provider grants](docs/timds-cloud.md#company-worker-grants)
-  in Studio and authorize new accounts in Executor. The owner skill and
-  cloud guide say to sign in to Executor as the key’s owner before linking
-  accounts. The hosted client type includes the optional `executor` flag
-  for agents with app grants.
+- Browse [company apps](docs/timds-cloud.md#openconnector-apps) in Studio
+  on hosts with OpenConnector. The CLI help and hosted skills cover
+  per-account read grants, the `openconnector` server and connecting
+  [Slack](docs/timds-cloud.md#independent-client-channels) separately for
+  client messages. The hosted client type includes `openconnector?: true`.
 
 - Document [optional signup](docs/timds-cloud.md#optional-signup) and
   billing in a separate TimDS app. Distinguish agent readiness in TimDS

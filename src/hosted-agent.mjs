@@ -147,8 +147,8 @@ ${AGENT_USAGE}
   inbox.ready separately. For a ready lead, channel "multi" starts the
   manager with independent channels. For an existing active direct line
   use "enableChannels" with its generation. Keep this generation on
-  subsequent actions. In Studio, review TimDS Slack through the selected
-  Design System's Executor or sign in directly where available. Use
+  subsequent actions. For Slack in Studio, open Agent, select the manager
+  and choose Client channels → Connect Slack… where available. Use
   "connectSlack" with slack for a direct installation. "verifyEmail"
   takes email and timeZone and sends a private challenge. Check clientEmail.
   Use "disconnectMessages", "disconnectSlack" or "disconnectEmail" with
@@ -317,13 +317,13 @@ ${AGENT_USAGE}
   key set reads a hidden value or a pipe. tool call accepts a JSON arguments
   object (default {}). Its result is data from the outside service.
 
-  On supporting hosts, link an Executor dashboard in Studio Connections.
-  Scope the optional API key to the intended organization in Executor.
-  The connection, agent grants and Executor Slack route apply only to
-  the selected Design System. Add apps and accounts in Executor. In Studio,
-  grant read access per ordinary agent. With a grant, tools --json shows
-  executor: true. Use tool call executor list_apps to see that agent's
-  apps. The shared staff gateway has separate permissions.
+  On supporting hosts, select the Design System in Studio and open
+  Connections → Company apps → Browse apps. Connect the account and grant
+  each ordinary agent read access under Manage. Accounts and grants apply
+  only to that Design System. With a grant, tools --json shows
+  openconnector: true. Use tool call openconnector list_apps to see that
+  agent's live accounts. The shared staff gateway and client Slack
+  channels have separate settings.
 
   In Studio, open Connections → Existing agent access to review, grant,
   change or revoke company Worker access per agent, including ad management

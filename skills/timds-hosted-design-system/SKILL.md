@@ -532,20 +532,19 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   chosen by the parent. Flag partial or missing costs. See
   `operate-timds-agents` for per-assignment estimates, task totals and
   setting a daily or weekly model budget for a lead with team management.
-- On supporting hosts, link the selected Design System’s Executor dashboard
-  in Studio **Connections**. Scope the optional API key to the intended
-  organization in Executor. Other Design Systems in the TimDS organization
-  inherit no connection or access. Choose **Open Executor** to manage apps
-  and accounts. Changing the address, replacing the key or disconnecting
-  revokes Executor grants and disconnects Executor Slack for this Design
-  System only. Leave the shared staff gateway (`tools`) unchanged.
-- On the intended Design System, choose **Refresh apps** and review the
-  listed accounts before granting an ordinary agent read access per app.
-  Check `timds agent tool call executor list_apps --agent KEY --system-id __SYSTEM_ID__ --json`.
-  Only confirmed read-only queries are available. Client managers,
-  designated website editors and sponsored workspaces cannot use this
-  server. For TimDS Slack, review the workspace separately under the
-  manager's **Channels → Use Executor Slack…**.
+- On supporting hosts, open **Connections → Company apps → Browse apps**
+  in Studio. Check the selected Design System and app. Have the owner
+  review permissions with **Start sign-in** or enter provider credentials
+  only in Studio and choose **Connect account**. Each Design System has
+  its own accounts and grants. Leave the shared staff gateway (`tools`)
+  unchanged.
+- Choose **Manage** on the intended account, verify the agent and choose
+  **Grant read access**. For Search Console, the first grant sets the
+  verified property for all agents on that connection. Check
+  `timds agent tool call openconnector list_apps --agent KEY --system-id __SYSTEM_ID__ --json`.
+  Client managers, designated website editors and sponsored workspaces
+  cannot use these grants. For client Slack messages, open **Agent**,
+  select the manager and choose **Client channels → Connect Slack…**.
 - For existing [company Worker grants](https://github.com/sticktrk/timds-host/blob/master/docs/system-agent.md#company-worker-connections),
   open **Connections → Existing agent access** in Studio. Choose **Manage**
   and verify the provider account and agent before granting or revoking

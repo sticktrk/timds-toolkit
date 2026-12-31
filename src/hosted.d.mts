@@ -107,8 +107,19 @@ type AgentCompanyChange = { url: string } & ({ value: string; remove?: never } |
 type AgentCompanyReceipt = HostResponse & { configured: boolean };
 /** An agent's use of the host's tool gateway. execute cannot be combined with pathPrefixes. */
 type AgentGatewayPolicy = { enabled: boolean; execute?: boolean; pathPrefixes?: string[] };
-/** gateway is present while the host offers the tool gateway, or while this agent is still opted in. */
-type AgentToolsResponse = HostResponse & { sourceId: string; servers: AgentServer[]; keys: { name: string; updatedAt: string }[]; gateway?: AgentGatewayPolicy; gatewayDefault?: true; executor?: true; contactSummary?: true };
+type AgentToolsResponse = HostResponse & {
+  sourceId: string;
+  servers: AgentServer[];
+  keys: { name: string; updatedAt: string }[];
+  /** Present while the host offers the tool gateway, or while this agent is still opted in. */
+  gateway?: AgentGatewayPolicy;
+  gatewayDefault?: true;
+  /** The agent has stored grants. Check list_apps for live accounts. */
+  openconnector?: true;
+  /** @deprecated Only older hosts report company Executor grants. */
+  executor?: true;
+  contactSummary?: true;
+};
 type SignalOptions = { signal?: AbortSignal };
 type CurrentSubmissions = HostResponse & {
   /** Whether this principal may publish manually. */

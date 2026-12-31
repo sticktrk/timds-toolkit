@@ -213,13 +213,12 @@ If `canManageChannels` is false, the activating administrator handles Slack,
 email and the switch to independent channels. Other authorized administrators
 can still manage Messages.
 
-- **Slack.** For TimDS Slack, have the customer authorize the workspace
-  in the [Executor dashboard](#studio-connections) for the selected Design
-  System. Refresh apps in Studio, then have the activating administrator
-  select the manager, choose **Channels → Use Executor Slack…** and
-  verify the workspace name and ID. This route needs no agent grant.
-  Direct Studio sign-in remains available where configured. Both routes
-  require explicit @mentions. For an existing direct installation, inspect
+- **Slack.** In Studio, have the activating administrator open **Agent**,
+  select the manager and choose **Client channels → Connect Slack…**.
+  Check the workspace name and ID before **Connect workspace**. Mention
+  the app in every message, including thread replies. Connecting an app
+  in [Studio Connections](#studio-connections) never routes messages.
+  For an existing direct installation, inspect
   `slackSetup` and use `connectSlack` with the current `generation` and
   a [Slack target](#connect-slack). Keep tokens, codes and OAuth redirects
   out of CLI input and transcripts.
@@ -724,7 +723,7 @@ receipts stay private.
    on one line. `timds agent rename KEY --name NAME` changes the display name.
    `timds agent delete KEY` permanently erases the log and credentials and
    reserves the key. Use pause when work may continue.
-3. For [Executor apps](#studio-connections), [company Worker grants](#company-worker-grants)
+3. For [OpenConnector apps](#studio-connections), [company Worker grants](#company-worker-grants)
    or the [company server](#connect-company-tools), follow its instructions
    below and continue at step 5. For another outside MCP server, read the current configuration
    with `timds agent tools`, then send the full server list using
@@ -847,30 +846,32 @@ unusable and the grant active at its issuer.
 ## Studio Connections
 
 On supporting hosts, select the intended Design System in Studio.
-Other Design Systems in its TimDS organization inherit no Executor
-connection, agent grants or Slack route. Leave the shared staff gateway
-(`tools`) alone. Never derive a dashboard from an MCP endpoint.
+OpenConnector keeps accounts and grants separate for each Design System,
+even within one organization. Leave the shared staff gateway (`tools`)
+alone. When moving from a company Executor dashboard, reconnect each
+account and grant access again. Reconnect client Slack separately under
+**Client channels**.
 
-1. In **Connections → Set up Executor…**, check the Design System and
-   HTTPS dashboard address. A link alone grants no access. To load apps,
-   have the owner enter a dedicated member’s key in the masked field.
-   Scope the key to the intended organization in Executor and limit
-   the member to this system’s accounts. Review the connection before
-   **Confirm setup**. Changing the address, replacing the key or
-   disconnecting revokes Executor grants and disconnects Executor Slack
-   for this Design System only.
-2. Choose **Open Executor** to manage apps and accounts. Sign in to
-   Executor as the dedicated member whose key you entered, or use shared
-   app accounts. Studio sees only that member’s personal links. Return
-   to Studio and choose **Refresh apps**. Under **Manage**, verify every
-   listed account before granting an ordinary agent read access.
-   Revoke access before switching accounts. Client managers,
-   designated website editors and sponsored workspaces are excluded.
+1. In **Connections → Company apps → Browse apps**, check the system ID,
+   search for the app and select a connection method. Have the owner use
+   **Start sign-in** and review permissions in the provider tab while
+   keeping Studio open. For credentials such as an API key, have the owner
+   enter them only in Studio and choose **Connect account**. If interrupted,
+   choose **Refresh apps** before retrying.
+2. Under **Manage**, verify the account and agent before **Grant read
+   access**. For Search Console, select the verified property. All agents
+   on this connection share it until all grants are revoked. Client
+   managers, designated website editors and sponsored workspaces cannot
+   use these grants.
 3. When `timds agent tools --agent KEY --system-id ID --json` reports
-   `executor: true`, use
-   `timds agent tool call executor list_apps --agent KEY --system-id ID --json`.
-   Use the app ID with `list_tools`, then `describe` and `call` for confirmed
-   read-only queries. This server uses no direct server or key slot.
+   `openconnector: true`, check live accounts with
+   `timds agent tool call openconnector list_apps --agent KEY --system-id ID --json`.
+   Pass the account's `id` as `appId` to `list_tools`, then use `describe`
+   and `call` for authorized reads. This server uses no direct server or
+   key slot.
+4. For **Needs review**, revoke the grant and check the account before
+   granting again. **Disconnect…** removes the connection and all its
+   grants from this Design System. Check provider authorization separately.
 
 ## Company Worker grants
 
@@ -880,7 +881,7 @@ in Studio. Choose **Manage** and check the account, property or sender.
 Match the agent and access level to the owner's request. Client managers
 and designated website editors can receive these grants too. Their website
 roles and review rules stay in effect. Authorize new accounts in
-[Executor](#studio-connections). Keep provider credentials out of chat
+[Company apps](#studio-connections). Keep provider credentials out of chat
 and agent keys.
 
 - Choose **Grant access** or **Revoke access** for the intended agent.
