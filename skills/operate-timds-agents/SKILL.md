@@ -229,8 +229,10 @@ the right destination. Use a separate manager for an unrelated client.
   `clientEmail.mailboxPinned` is true, only the original address can
   reconnect through `verifyEmail`. Each challenge needs its own plain-text
   reply of only `CONNECT` within 24 hours. Once verified, the client can
-  request work at the named address or reply to a question's email with
-  `ANSWER` followed by the answer. For [reconciliation](#resolve-a-stall-or-disconnect)
+  request work at the named address. For ordinary questions, open the
+  question in that mailbox and choose **Reply**. Supporting hosts
+  accept natural replies. Older hosts require the `ANSWER` prefix.
+  For [reconciliation](#resolve-a-stall-or-disconnect)
   use that contact's `delivery.messageId` from `clientEmail` or
   `additionalEmails` and include `"channel":"email"` when Slack is connected.
 - **Messages.** Update the relay before issuing links. Multiple phones
@@ -439,9 +441,13 @@ the private address, then obtain a fresh code and repeat verification.
 `generation`, the verified destination `email` and IANA `timeZone`.
 The client replies to the challenge with only `CONNECT` within 24 hours
 of creation. Verify the manager resumed and the host sent a welcome. Reply to
-the welcome for updates. To answer a question, reply to that specific
-email with `ANSWER` followed by the answer. A reply without `ANSWER`
-is a note even with only one question open.
+the welcome for updates. For an ordinary question on a supporting host,
+use **Reply** from the verified mailbox and write above the quoted history.
+At the named address the host matches `In-Reply-To` to the exact question
+delivered to that mailbox. An older private reply address still identifies
+its original message. Unmatched ordinary mail stays a note. The `ANSWER`
+prefix is optional on supporting hosts and required on older hosts.
+Formal website approval still requires exactly `ANSWER APPROVE <code>`.
 Sends run from 08:00 until 20:00 local time. Only the host handles
 client events and receipts here. Keep contact details, reply addresses,
 invite links and codes out of transcripts and source.

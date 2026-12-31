@@ -1365,9 +1365,9 @@ delivered on this connection that are still open and unredacted.
   `note`. If an unanswered question was closed and replaced, record the
   first ambiguous reply as a note naming the earlier question.
 
-Only Messages can infer a match from a plain text reply. [Slack](#slack)
-needs the matching thread and [email](#connect-the-client) needs an
-`ANSWER` reply to the question's own address, even with one question open.
+Only Messages can infer a match from a single open question. [Slack](#slack)
+needs the matching thread. For [email](#connect-the-client), open the
+question in the verified mailbox and choose **Reply**.
 
 ### Client updates
 
@@ -1576,8 +1576,10 @@ The client replies to that challenge with only `CONNECT` in plain text
 within 24 hours. Check `clientEmail` for the original mailbox and
 `additionalEmails` for the others. Wait for that contact's `state` to
 become `verified` before using the manager's named address for private
-requests. To answer a question, reply to its specific email with
-`ANSWER` and the answer. A pending, stopped or disconnected mailbox
+requests. To [answer an ordinary question](#connect-the-client), open
+the question in that mailbox and choose **Reply**. Supporting hosts
+accept a natural reply. On older hosts, start it with `ANSWER`.
+A pending, stopped or disconnected mailbox
 cannot use the public inbox as an alternate route. When
 `clientEmail.mailboxPinned` is true, `verifyEmail` can reconnect only
 the original address. Use `addEmail` to reverify an additional address.
@@ -1954,9 +1956,16 @@ without a Messages invite. Cloudflare and Resend are off until configured. Check
 only `CONNECT` within 24 hours of creation. After verification check that
 the host resumed the manager and sent a welcome. An unavailable lead or editor
 or an explicit pause can delay startup. Reply to the welcome for feedback.
-Reply to the specific question's email with `ANSWER` followed by the
-answer. The reply address identifies the question. Other ordinary replies
-become separate notes. Late answers leave newer questions open.
+
+For an ordinary question on a supporting host, use **Reply** from the
+verified mailbox and write above the quoted history. No keyword is
+required. At the named address the host matches `In-Reply-To` to the exact
+question delivered to that mailbox. A previously issued private reply
+address still identifies its original message. Unmatched ordinary mail
+becomes a note, even with only one question open. Late replies leave
+newer questions open. The `ANSWER` prefix still works and older hosts
+require it. For a formal website review, send exactly `ANSWER APPROVE <code>`.
+
 Use plain text and one recipient. For `CONNECT` and approval, send a single
 plain-text-only line without signature, history, extra spaces, attachments
 or HTML. Use the invited From address and the original reply address.
