@@ -457,14 +457,20 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
 - Colleagues send questions to the client manager. Its **Client contact**
   section governs when to contact the client, independently of initiatives.
   Respect owner restrictions, client preferences and channel rules.
-  Follow the wake's `TOOLS.md` for `communicate`. Omit `channel` in the
-  primary conversation. For updates
-  use `send` with a `body`. On Slack, `reply` stays in the note's thread.
+  Follow the wake's `TOOLS.md` for `communicate`. Start with `query`.
+  On `multi`, use the original `noteSeq` for replies and follow-ups.
+  For a new `send` or `ask`, choose the intended contact in `channels`
+  by name, time zone and prior messages. Pass its `key` as `channel`
+  (`messages` or `email`) and its `connectionId`. If the recipient is
+  unclear, ask for clarification. Never switch contacts after a failure.
+  On a single channel, omit `channel` in the primary conversation.
+  Use `send` with a `body` for updates. On Slack, `reply` stays in the note's thread.
   For `send` and `ask` in that thread, provide `noteSeq` from an unredacted
   Slack client note or answer visible this wake in the current generation.
-  Mentions require it. In a dedicated channel, omission starts a top-level
-  message. Only add `channel: "email"` when `query` offers
-  one-way email alongside Messages. It requires a verified mailbox and a
+  Mentions require it. On a Slack-only assignment with a dedicated
+  channel, omit it to start a top-level message. On Messages-only
+  assignments, add `channel: "email"` only
+  when `query` offers one-way email. It requires a verified mailbox and a
   visible owner Cc. All messages stay staged until the wake succeeds.
   The host copies the configured owner on manager email, including
   public replies. Keep verification and approval codes private.
@@ -481,12 +487,13 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   On supporting hosts, every manager automatically inherits
   `client-manager` whenever the active tree includes it, even before pairing.
   Leave that species in place. The editor can inherit its own species.
-  For Messages and email assign the pair before inviting and leave the
-  manager paused until the client joins. With a ready lead, Slack starts
-  the manager on activation without an invite. Supply `slack.teamId` for
-  explicit app mentions in that workspace. Add `slack.channelId` for all
+  For Messages or email alone, assign the pair before inviting and leave
+  the manager paused until the client joins. With a ready lead, `multi`
+  and Slack start the manager on activation. For Slack alone, supply
+  `slack.teamId` for explicit app mentions. Add `slack.channelId` for all
   human text in one dedicated channel. Check the audience first. Anyone
-  on the assignment can end it for everyone with `STOP`. Preserve the lead
+  in that Slack audience can disconnect Slack for everyone with `STOP`.
+  On `multi`, other connections stay active. Preserve the lead
   when replacing a direct manager. For `slack.delivery.state`, wait on
   `retry`, check app access on `failed` and reconcile only `uncertain`.
   Existing standalone sessions continue, but new standalone invites are
@@ -529,7 +536,8 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   `wake_ended.data.model` in the JSON log to see which model ran.
 - On supporting hosts, read `wake.spend` and `lastWake.spend` in
   `timds agent status --json`. The estimate includes temporary workers
-  chosen by the parent. Flag partial or missing costs. See
+  chosen by the parent. Native Codex and Claude Code wakes report
+  unpriced tokens and have no temporary workers. Flag missing costs. See
   `operate-timds-agents` for per-assignment estimates, task totals and
   setting a daily or weekly model budget for a lead with team management.
 - On supporting hosts, open **Connections** under **Team tools** in Studio.

@@ -85,6 +85,11 @@ export interface HostPrincipal {
   name: string;
   type: string;
   admin?: boolean;
+  /** On /me when personal Designer Request runners are available. */
+  personalRunners?: true;
+  runnerOrigin?: string;
+  /** When pairing is disabled, sources where this user can still disconnect. */
+  pairedRunnerSources?: string[];
 }
 export interface HostedSystem {
   id: string;
@@ -258,10 +263,14 @@ export type WebmasterCommand = { apiVersion?: 1 } & (
   | { action: "upgrade"; manager: string; editor: string; channel: "messages"; inviteId: string; managerSeq: number; generation?: never; lead?: never; slack?: never }
   /** Add independent channels to an existing direct assignment. */
   | { action: "enableChannels"; generation: string }
-  | { action: "connectSlack"; generation: string; slack: SlackTarget }
+  /** Pass the confirmed workspace's appRevision for customer apps. Only a fixed host installation accepts channelId. */
+  | { action: "connectSlack"; generation: string; slack: { teamId: string; channelId?: never }; appRevision?: string | null }
+  | { action: "connectSlack"; generation: string; slack: SlackTarget; appRevision?: null }
   | { action: "disconnectMessages" | "disconnectSlack" | "disconnectEmail"; generation: string; connectionId: string }
   | { action: "invite"; generation: string; email: string; timeZone: string }
-  | { action: "verifyEmail"; generation: string; email: string; timeZone: string }
+  | { action: "verifyEmail"; generation: string; email: string; timeZone: string; clientName?: string }
+  /** Challenge another mailbox without replacing the original one. */
+  | { action: "addEmail"; generation: string; email: string; timeZone: string; clientName?: string }
   | { action: "reconcile"; generation: string; messageId: string; outcome: "accepted"; channel?: "email"; ownerCopyRevision?: never; messageTs?: never }
   /** Use the Slack attempt's messageId UUID. The host requires messageTs for sent client questions. */
   | { action: "reconcile"; generation: string; messageId: string; outcome: "sent"; channel?: never; ownerCopyRevision?: never; messageTs?: string }
@@ -289,10 +298,21 @@ export type WebmasterStatus = HostResponse & {
   contact?: ClientContact | null;
   inbox?: { enabled: boolean; ready: boolean; pending: number; uncertain: number; failed: number };
   messages?: { connected: boolean; connectionId: string | null };
-  slackSetup?: { oauth: boolean; static: boolean; installations: Array<{ teamId: string; teamName: string }> };
+  /** Includes the original phone link and any additional links, including pending invitations. */
+  messageLinks?: Array<{ connectionId: string; connected: boolean; clientName: string | null; expiresAt: string; redeemedAt: string | null }>;
+  slackSetup?: {
+    oauth: boolean;
+    static: boolean;
+    customAllowed?: boolean;
+    hostOAuth?: boolean;
+    callbackUrl?: string;
+    customerApp?: { revision: string; eventsUrl: string } | null;
+    installations: Array<{ teamId: string; teamName: string; appRevision?: string }>;
+  };
   /** On an active direct assignment, the administrator who can change Slack and email. */
   canManageChannels?: boolean;
   clientEmail?: WebmasterStatus["mail"];
+  additionalEmails?: Array<NonNullable<WebmasterStatus["mail"]>>;
   manager?: WebmasterAgent;
   editor?: WebmasterAgent;
   /** Present on an enabled direct assignment. */
@@ -312,6 +332,7 @@ export type WebmasterStatus = HostResponse & {
   review?: { status: "pending" | "approved" | "dispatching" | "watching" | "finished" | "suppressed"; askSeq: number | null } | null;
   mail?: {
     connectionId?: string | null;
+    clientName?: string;
     configured: boolean;
     state: "unconfigured" | "unlinked" | "pending" | "verified" | "stopped" | "revoked" | "expired" | "blocked";
     verifiedAt: string | null;
@@ -331,7 +352,12 @@ export type WebmasterStatus = HostResponse & {
 type AgentStatus = HostResponse & {
   sourceId: string;
   agent?: HostAgent;
-  webmaster?: { channel: WebmasterChannel; role: "manager" | "editor"; enabled: boolean; generation: string; direct?: true; messagesId?: string | null; priorMessagesId?: string | null; priorThrough?: number | null };
+  webmaster?: {
+    channel: WebmasterChannel; role: "manager" | "editor"; enabled: boolean; generation: string; direct?: true;
+    /** Match the redeemed connection against messagesIds when present, otherwise messagesId. */
+    messagesIds?: string[]; messagesId?: string | null; priorMessagesId?: string | null; priorThrough?: number | null;
+    deliveryPaused?: boolean;
+  };
   paused: boolean;
   pausedBy: "default" | "owner" | "agent" | "webmaster" | null;
   held?: boolean;
@@ -341,7 +367,7 @@ type AgentStatus = HostResponse & {
   latestSeq: number;
   charter?: { source?: "own" | "default"; seq: number | null; at: string | null; text: string | null; webmaster?: string } | null;
   openAsks?: Array<{
-    seq: number; at: string; body: string | null; to?: "owner" | "client";
+    seq: number; at: string; body: string | null; to?: "owner" | "client"; messagesId?: string;
     /** True for a formal review, false for ordinary client questions. Absent for owner questions and older hosts. */
     review?: boolean;
     delivery?: ClientDelivery; sentAt?: string | null;
@@ -388,7 +414,10 @@ type AgentEvent = HostObject & {
     outcome?: string;
     /** On wake_ended after the host prepared the ordinary agent's folder. */
     guidanceIds?: number[]; guidanceHash?: string;
+    /** On wake_ended for a native subscription run. */
+    harness?: "codex" | "claude";
     deferredRetry?: true; webmaster?: true; clientAskSeq?: number; generation?: string;
+    messagesId?: string; clientEmail?: string;
     slack?: { generation: string; noteSeq?: number; channelId?: string; userId?: string; ts?: string; threadTs?: string };
     decider?: "client"; decisionId?: string; reported?: true; voice?: "coordinator" | "client"; to?: string;
   }) | null;

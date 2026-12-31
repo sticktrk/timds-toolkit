@@ -89,6 +89,23 @@ port is busy, use `timds dev --port 4322`; this supplies `PORT` to the workspace
 dev command. Frameworks that do not read `PORT` need their own port configuration.
 For a static review, use `timds preview --port 4401`.
 
+### Personal runners
+
+On supporting hosts, open **Overview → My runner…** in Studio to choose
+how your own Designer Requests run on the selected Design System. A
+personal pairing takes priority over staff settings for those Requests.
+Other users, agent wakes and follower updates keep their own settings.
+Choose **Pi** for the host model and API billing or select a Codex or
+Claude Code model on your paired machine. A subscription Request needs
+the chosen CLI online and never switches to API billing automatically.
+
+Check `principal.personalRunners` on `GET /api/timds/me` for availability.
+Use the full pairing command from Studio. It includes `runnerOrigin`
+and a scope tied to your account, source and revision. Keep the pairing
+code private. If the host disables pairing, `pairedRunnerSources` lists
+the sources where you can still disconnect. Changing the selection or
+disconnecting can interrupt a running Request.
+
 ### Give your agent the skills
 
 Designers work through Studio and an AI agent (Claude Code, Codex, Cursor,
@@ -349,6 +366,8 @@ over weekly guidance. Lifting a rule can expose an older limit. A note or
 coordinator message cannot set the allowance. With `--later` the policy
 applies at the next admission without requesting an immediate wake.
 
+Use Pi for agents subject to a daily dollar limit. The host refuses
+subscription wakes because it cannot check the limit before each call.
 The system shares the allowance across agents and temporary assignments.
 The default reset is midnight in America/New_York. On hosts with a morning
 reset option, add the exact second line `Daily reset: 10:00 America/New_York`
@@ -406,6 +425,10 @@ In status, check `lastWake.endedAt`, `lastWake.outcome` and
 `lastWake.spend.usd`. A future `nextWake.at` adds no charge now. If a wake
 is running, report `wake.spend` separately. Its cumulative estimate can
 lag behind the work. Replace it on each poll.
+
+For native subscription wakes, `wake_ended.data.harness` identifies
+`codex` or `claude`. Reported tokens are unpriced. Check the provider
+for charges and quota.
 
 For a period, count each `wake_ended` in the [log](#agent-identity-and-private-log)
 once by its end time `at`. Sum `data.spend.usd.low` and `high` separately.
@@ -732,6 +755,12 @@ takes precedence over a due timer. Both `event` and `stream` keep the
 configured model. A deferred note can reach the agent on a timer.
 Read `wake.model` once selected. After the wake, check
 `wake_ended.data.model` or, when a receipt is available, `lastWake.model`.
+
+After timer routing, eligible staff agents resumed by the administrator
+who selected a staff runner can use Codex or Claude Code. Client-role
+agents and sponsored wakes stay on Pi. Native wakes have no temporary
+workers or automatic fallback to API billing. The worker choices below
+apply to Pi.
 
 On hosts that support Google, use `google:` followed by a Gemini model ID
 without another colon, for example `google:gemini-4-neon`. A bare ID
@@ -1370,10 +1399,15 @@ the exact draft and recipients. A decision grants no sending rights.
 
 - Start with `query`. It returns the primary `conversation`, available
   alternatives in `channels` and recent update receipts in `recent`.
-- With `conversation: "multi"`, keep the original `noteSeq` for replies,
-  questions and follow-ups. Use the same audience as the request. For a
-  new conversation, choose a channel from `query` as directed by `TOOLS.md`.
-- In the primary conversation, omit `channel` even when the conversation
+- With `conversation: "multi"`, use the original note's `noteSeq` for
+  `reply`. Use the client note or answer's `noteSeq` for a follow-up
+  `ask` or `send`, including Slack threads. To start a conversation,
+  find the intended contact in `channels` by `clientName`, `timeZone`
+  and earlier exchanges. Pass its `key` as `channel` (`messages` or
+  `email`) and its `connectionId` instead of `noteSeq`. A channel alone
+  works only when it has a single destination. If the contact disconnects,
+  stop and check the intended recipient before sending again.
+- With a single primary channel, omit `channel` even when the conversation
   is email. Use `send` with a `body` for an update, `reply` with a
   `noteSeq` and `body` for a client note, or `ask` with a `label` and
   `body` for a question. Use `expire` with its `askSeq` and optional
@@ -1383,7 +1417,8 @@ the exact draft and recipients. A decision grants no sending rights.
   `send` and `ask`, use the `noteSeq` of an unredacted Slack client note
   or answer from the current assignment generation visible to this wake.
   This keeps the message in that thread. Mentions require `noteSeq`.
-  In a dedicated channel, omit it only to start a top-level message.
+  On a Slack-only assignment with a dedicated channel, omit it only to
+  start a top-level message.
   Keep Slack plain text within 40,000 characters after escaping
   `&`, `<` and `>`.
 - On hosts with [decisions](#decisions), `ask` opens a client decision
@@ -1522,52 +1557,97 @@ Other authorized administrators can manage Messages.
 The host delivers replies on the originating connection. A public
 correspondent has a separate conversation without access to private work.
 
-In Studio, **Manage channels** on **Home** or **Messages** opens the
-manager's **Channels** tab.
+In Studio, open **Agents**, select the manager and choose **Channels**.
+On **Home** or **Messages**, use **Email, phone & Slack** or **Manage
+channels**. Supporting hosts allow multiple mailboxes and phones on a
+non-sponsored direct assignment with independent channels. Give each
+contact a distinct name to help the manager [choose a recipient](#client-updates).
 
-| Connection | How to connect | What to verify |
-| --- | --- | --- |
-| Slack | In Studio, open **Agents**, select the manager and choose **Channels → Connect Slack…**. Check the workspace name and ID before choosing **Connect workspace**. Mention the app in every message, including thread replies. | Check `slack.teamId`, `slack.channelId` and the [audience and event delivery](#slack). |
-| Client email | With permission to send a challenge, use `verifyEmail` with `email` and the client's IANA `timeZone`. The client replies to that challenge with only `CONNECT` within 24 hours. | Wait for `clientEmail.state` to become `verified`. The same mailbox can then send requests to the manager's named address. To answer a question, reply to its specific email with `ANSWER` and the answer. |
-| Messages | Use **Connect Messages** in Studio to issue a private invitation. Use a relay that pins the current Messages connection ID for input and receipts. | Check `messages.connected` and `messages.connectionId`. Keep an active manager running across the join. |
+**Client email.** With permission, choose **Add email…** or use
+`verifyEmail` for the original mailbox and `addEmail` for each additional
+one. Supply the current `generation`, `email`, IANA `timeZone` and optional
+`clientName`. This example sends a challenge for an additional mailbox.
 
-For an existing direct installation, use `connectSlack` with the workspace
-from `slackSetup.installations` or a host-configured installation.
-Keep OAuth credentials out of CLI input. Supply only routing IDs.
-A dedicated channel requires a host installation with access to that
-channel's messages. Studio sign-in uses mention mode.
+```json
+{"action":"addEmail","generation":"CURRENT","clientName":"Alex at work","email":"alex@example.com","timeZone":"Europe/London"}
+```
+
+The client replies to that challenge with only `CONNECT` in plain text
+within 24 hours. Check `clientEmail` for the original mailbox and
+`additionalEmails` for the others. Wait for that contact's `state` to
+become `verified` before using the manager's named address for private
+requests. To answer a question, reply to its specific email with
+`ANSWER` and the answer. A pending, stopped or disconnected mailbox
+cannot use the public inbox as an alternate route. When
+`clientEmail.mailboxPinned` is true, `verifyEmail` can reconnect only
+the original address. Use `addEmail` to reverify an additional address.
+
+**Messages.** Update the relay before adding a second phone. Choose
+**Add phone…** once per phone. For the [invite API](#connect-the-client),
+include `additional: true` and the current `generation` with the time zone
+and name for an extra link. GET and a regular POST apply to the original
+invite. Check `connected` on each entry in `messageLinks`. This list
+includes pending links and the original invite also shown in `messages`.
+Leave an active manager running across the join.
+
+After redemption, match the lookup's `connectionId` against
+`webmaster.messagesIds` in manager status when present, otherwise
+`webmaster.messagesId`. Pin the sender, manager ID, generation and
+connection. In the hosted provider's `appendAgentEvent`, supply the
+manager key and that exact ID as `messagesId` on introductions, client
+notes, answers and sent receipts. Keep each phone's questions and
+delivery queue separate. Never retry a message against another link.
+
+**Slack.** The activating administrator can use the host default or
+choose **Set up Slack app…** for this Design System and assignment.
+For a customer app, check `canManageChannels` and `slackSetup.customAllowed`.
+With Slack disconnected, the activating human administrator registers
+the displayed OAuth redirect URL in Slack and enters the app credentials
+in Studio. After every save, update the Events API request URL in Slack
+and verify the `app_mention` subscription. A saved app takes precedence
+until removed or the assignment ends. Replacing or removing it cancels
+pending sign-ins. Keep credentials and sign-in proofs out of CLI input.
+
+Choose **Connect Slack…**. Check the workspace name, ID and
+[audience](#slack) before **Connect workspace**. Mention the app in
+every message, including thread replies. A mention route excludes other
+assignments in that workspace on this host, even across different apps.
+Only a fixed host installation can use a dedicated channel.
+
+For a confirmed installation in `slackSetup.installations`, pass its
+`teamId` in `slack` and its `appRevision`, when present, at the top level
+of `connectSlack`. Check that it matches `slackSetup.customerApp.revision`.
+For a host installation, omit `appRevision`.
 
 ```json
 {"action":"connectSlack","generation":"CURRENT","slack":{"teamId":"TEXAMPLE"}}
 ```
 
-Use `disconnectSlack`, `disconnectMessages` or `disconnectEmail` with
-the current `generation` and the exact `connectionId` from `slack`,
-`messages` or `clientEmail`, respectively. Disconnecting Slack leaves
-the app installed in Slack. A client opting out of a single connection
-leaves the other connections and the public inbox in place. Use `revoke`
-only to end the entire assignment. A public email opt-out applies to that
-sender. After a conflict or an uncertain response, read status again
-before taking further action.
+**Disconnect one contact.** Use the current `generation` and exact
+`connectionId` from the matching entry. Read status again after a
+conflict or uncertain response.
 
-A private mailbox awaiting verification, disconnected or stopped cannot
-use the public inbox as an alternate route. If `clientEmail.mailboxPinned`
-is true, only the previously verified address can reconnect.
+| Action | Where to find the connection |
+| --- | --- |
+| `disconnectEmail` | `clientEmail` or an entry in `additionalEmails` |
+| `disconnectMessages` | An entry in `messageLinks` or the original `messages` |
+| `disconnectSlack` | `slack`. The customer app stays saved and installed. |
 
-When calling the hosted provider's `appendAgentEvent` from a Messages relay,
-use the explicit manager key and set `messagesId` to the redeemed
-`messages.connectionId` on introductions, client notes, answers and sent
-receipts. Discard stale links. Never retry an event against another link.
+On a texted STOP, block that sender, clear their queue and disconnect
+only their link. A rejoin needs a fresh link. Email STOP affects only
+that mailbox. Other connections and the public inbox stay active. A public
+email opt-out applies to that sender. Use `revoke` only to end the assignment.
 
 **Lead notifications.** On a supporting host, the owner can approve email
 forwarding of site or app inquiries after the client confirms an address
-by Messages. A direct assignment with independent channels needs a current
-Messages link for this. Upgrading preserves an existing approval for that
+by Messages. A direct assignment with independent channels needs the
+original Messages link for this. Upgrading preserves an existing approval for that
 same link. After reconnecting Messages, disable the old forwarding route,
 obtain a new note on the new link and approve it again.
 
 For [email delivery recovery](#check-status-stop-or-reconnect), use
-`clientEmail.delivery.messageId` and include `"channel":"email"` with
+`delivery.messageId` from `clientEmail` or the matching entry in
+`additionalEmails`. Include `"channel":"email"` with
 `action: "reconcile"`, especially for an unsent message when Slack is
 also connected. Leave the channel field out for Slack.
 
@@ -1726,6 +1806,10 @@ supporting host. Existing agent commands work independently.
 | `upgrade` | `manager`, `editor`, `channel: "messages"`, `inviteId`, `managerSeq`. Omit `generation`. |
 | `lead` | Website pairs only. Use `generation` and `lead` (an ordinary agent key or `null` to disconnect). |
 | `invite` | `generation`, `email`, `timeZone` for private email only |
+| `enableChannels` | `generation` for an existing direct line. Review [independent channels](#independent-client-channels) first. |
+| `verifyEmail`, `addEmail` | `generation`, `email`, `timeZone` and optional `clientName` for the original or an additional mailbox, respectively. |
+| `connectSlack` | `generation`, `slack` and the confirmed workspace's top-level `appRevision` for a customer app. |
+| `disconnectEmail`, `disconnectMessages`, `disconnectSlack` | `generation` and the selected `connectionId` |
 | `reconcile` | Supply `generation`, the current delivery's `messageId` UUID and `outcome` of `accepted` for email, `sent` for [Slack](#slack), or `unsent`. Use `messageTs` only for `sent` Slack messages and always for sent client questions. Include `ownerCopyRevision` only to [approve changed recipients](#check-status-stop-or-reconnect) for proven `unsent` mail. |
 | `revoke` | `generation` |
 
@@ -1907,7 +1991,9 @@ in Messages closes email access for that generation.
 After redemption the authenticated relay can request the card details with
 `POST /api/timds/client-invites/contact`. This requires an administrator.
 Send `apiVersion: 1`, `systemId`, the manager's immutable `agentId` and
-the current `generation`. For a named card add `"named": true`. Omit `name` to
+the current `generation`. For a named card add `"named": true`. On
+`multi`, include the redeemed phone's `connectionId`. Omitting it
+selects only the original invitation. Omit `name` to
 use the reserved identity. On older hosts without an existing reservation,
 an administrator can supply `"name": "Avery"` on the first named request. Each
 manager’s name is unique and fixed once assigned. Check the four original
@@ -2029,8 +2115,9 @@ with the verified link.
   `sentAt`. The original `question` field gives the oldest or null when
   none are open. Older hosts may return only `question`. A receipt proves
   transport acceptance only.
-- Match `slack.delivery.messageSeq` or `mail.delivery.messageSeq` to
-  the question's `seq` before attributing a failure. If the question is
+- Before attributing a failure, match the question's `seq` to
+  `delivery.messageSeq` under `slack`, `mail`, `clientEmail` or the
+  relevant entry in `additionalEmails`. If the question is
   no longer open, look up the sequence in the manager's log. Follow
   [Slack recovery](#slack) for a Slack send. For email-only assignments,
   inspect `mail.state`, `mail.verifiedAt`, `mail.pendingInbound` and the
@@ -2232,7 +2319,8 @@ is marked as set on the host or inherited from its default. The wake bounds
 apply to every system agent on the host, and the soul to every agent whose
 species supplies none; the model and effort apply to every agent that has
 neither its own nor one from its species. The model and effort also apply to designer
-Requests, toolkit repairs and follower updates. Website authoring uses the
+Requests, toolkit repairs and follower updates. A [personal runner](#personal-runners)
+can override the Request model. Website authoring uses the
 host model and chooses its own effort. An unset host effort
 shows as `Effort: CLI default`, and a host that does not offer it gets no
 `Effort:` line. Use `--portal-url URL` to select the
@@ -3045,7 +3133,8 @@ and `X-TimDS-API-Version: 1`:
 | POST | `/api/timds/sessions/:id/claims` | `{patterns,note?}` |
 | GET | `/api/timds/design-systems/:id/active-work` | Members, claims, submissions and live URLs |
 | GET | `/api/timds/design-systems/:id/principals` | People and agents who can be invited |
-| GET | `/api/timds/me` | The signed-in principal `{id,type,name,admin}` |
+| GET | `/api/timds/me` | The signed-in principal `{id,type,name,admin}` and optional [personal runner](#personal-runners) fields |
+| GET/PATCH | `/api/timds/sources/:sourceId/my-runner` | Read or change your Designer Request runner for this source in Studio. Changes require the current `expectedRevision`. |
 | GET | `/api/timds/design-systems` | Systems visible to the signed-in principal |
 | GET | `/api/timds/design-systems/:id` | Source and published release history |
 | GET | `/api/timds/design-systems/:id/releases/:label/source` | Immutable source export for `shoot` / `feed` |
@@ -3061,7 +3150,7 @@ and `X-TimDS-API-Version: 1`:
 | GET/POST | `/api/timds/design-systems/:id/initiatives` | Read [initiatives](#initiatives) with optional `offset`, `id` or `q`. Configure agent access or record feedback via REST. |
 | GET/POST | `/api/timds/design-systems/:id/team-memory` | Read [team memory](#team-memory) with optional `kind`, `q` and `before`. Add or share guidance, or withdraw a memory item. |
 | GET/POST | `/api/timds/design-systems/:id/webmaster` | [Direct lead](#direct-line-to-a-company-lead) including [independent channels](#independent-client-channels) or [website editor](#website-only-webmaster) assignment and actions to activate, upgrade, connect a lead, invite by email, reconcile or revoke |
-| GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Messages invite status or creation with `{timeZone,clientName?}` for an assigned Messages manager |
+| GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Original Messages invite status or creation with `{timeZone,clientName?}`. For [another phone](#independent-client-channels), POST with `additional: true` and `generation` too. |
 | POST | `/api/timds/client-invites/lookup` | Authenticated Messages relay lookup with `{code,redemptionId}` via REST. Leaves an unused invite intact. |
 | POST | `/api/timds/client-invites/redemption` | Messages relay redemption with `{code,redemptionId}` via REST |
 | POST | `/api/timds/client-invites/contact` | [Named card or private email pairing](#email-notes-for-messages) for a linked Messages client via REST |
