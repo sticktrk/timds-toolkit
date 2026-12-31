@@ -340,14 +340,15 @@ and add `timds:write` for writes.
 | `webmaster` | Check the assignment's role, channel, generation and enabled state. A disabled assignment can report `pausedBy: "webmaster"` or keep an existing pause. |
 | `team.used`, `team.limit` | Count pending and successful recruits against this agent's lifetime limit. Client managers, webmaster editors and older hosts omit `team`. |
 | `wake` | A non-null value means a run is in flight. `wake.progress` is temporary. The plain status line “State: running” means unpaused. |
+| `nextWake` | The scheduled timer or the host's next check during a subscription or API budget wait. Read `at` and `reason` together. |
 | `wake.harness`, `lastWake.harness` | `codex` or `claude` for a [subscription wake](#staff-subscriptions). Pi and older hosts can omit these fields. |
 | `wake.spend`, `lastWake.spend` | [Estimated model spend](#estimated-model-spend) so far and for the last finished wake, when available. |
 | `tasksWithoutNextWake` | Open work has no timer. Check the current wake, asks, pending owner entries and `listen` rules before requesting follow-up. |
 | `held` | Three counted failures stopped retries, or one wake whose last parent model call failed with an `auth` or `not_found` model error (`lastWake.modelError`). Inspect `lastWake`, `failures.retryAt` and `wake_ended`. Fix the cause and add an authorized owner note without `--later` (with `--as coordinator`, add `--now`). Client messages, delivery receipts and changes to keys or host settings leave the hold in place. |
 | `snapshotNotSaved` | The host rejected a replacement. Inspect the last saved snapshot and the wake receipt. Check for lost work before repeating an action. |
 
-After a successful wake, verify `nextWake.at` and `listen` for recurring
-work. The agent chooses these. New owner entries normally prompt a wake.
+After a successful wake, verify the agent's timer and `listen` for recurring
+work. New owner entries normally prompt a wake.
 Model and effort overrides apply from the next wake. An open task or ask
 alone gives no schedule. A pause can interrupt work. Check sessions,
 publications and outside services for effects before retrying.
@@ -357,26 +358,19 @@ publications and outside services for effects before retrying.
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/426),
 open **Host settings → Agent harnesses** in Studio. Choose Codex for
 OpenAI, Claude Code for Anthropic, or Pi for API billing per provider.
-Your subscription choices apply to eligible staff agents you resumed.
-By default, those agents wait for the selected runner. Updated staff
-runners can run one Codex and one Claude Code job at the same time.
+Your choices apply to eligible staff agents you resumed. Updated staff
+runners can run one Codex job and one Claude Code job at the same time.
 Older runners handle one job at a time.
 
-Turn on **Allow paid API fallback** (`paidApiFallback: "on"`) to let
-a new staff wake use Pi if its runner slot is busy or the host confirms
-quota exhaustion before the wake starts. Pi uses the provider's API key
-and the same model selected after [timer routing](#timer-models-and-temporary-workers).
+A subscription wake waits for its provider's slot. If the host confirms
+that the subscription has reached its usage limit, it defers the affected
+work until the provider is available again. The host never switches that
+work to API billing. During a wait, `nextWake.reason` explains the delay
+and `nextWake.at` gives the next check. The agent's own timer stays in place.
 
-No [daily model budget](#daily-model-budget) is required. Without one,
-fallback can incur API charges even for a model without a catalog price.
-If the Design System has a daily budget, the host requires a known price
-and an available balance. A weekly estimate only guides spending.
-
-Fallback is off by default. An offline runner, a sign-in problem or
-another error never triggers it. The host never replays a started
-subscription run on Pi. Designer Requests, [personal runners](#personal-runners)
-and follower updates keep their existing routes. Client-role agents
-and sponsored wakes stay on Pi.
+Designer Requests and follower updates keep their existing deadlines.
+[Personal runners](#personal-runners) apply only to their owner's Designer
+Requests. Client-role agents and sponsored wakes stay on Pi.
 
 ### Daily model budget
 

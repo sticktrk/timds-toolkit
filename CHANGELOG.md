@@ -2,11 +2,11 @@
 
 ## Unreleased
 
-- Explain how to [allow paid API fallback](docs/timds-cloud.md#staff-subscriptions)
-  for staff agents using subscriptions on
+- Explain how [staff subscription wakes](docs/timds-cloud.md#staff-subscriptions)
+  wait for Codex or Claude Code on
   [supporting hosts](https://github.com/sticktrk/timds-host/pull/426).
-  The hosted client types now identify subscription runs in agent
-  status and count them separately in task costs.
+  The hosted client types expose the next check and subscription used
+  in agent status and count subscription wakes separately in task costs.
 
 - On supporting hosts, use `timds agent webmaster configure` to name and
   verify [additional client mailboxes](https://github.com/sticktrk/timds-host/pull/417)

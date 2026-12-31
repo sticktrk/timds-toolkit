@@ -264,12 +264,9 @@ ${AGENT_USAGE}
   Eastern by default. Hosts with morning resets accept the second line
   "Daily reset: 10:00 America/New_York" for 10 AM Eastern. Charges can
   arrive after a call. Check status for reset waits.
-  Subscription wakes can run with no API balance and count toward neither
-  budget. In Studio, "Allow paid API fallback" lets a new staff wake use
-  the same model on Pi when its runner slot is busy or the host confirms
-  quota exhaustion. The setting is off by default. A daily budget is
-  optional. If set, it requires a known price and available funds.
-  A started wake never switches routes.
+  Subscription wakes count toward neither budget. They wait for their
+  provider's slot or quota and never switch to API billing. During a wait,
+  nextWake.reason explains the delay and nextWake.at gives the next check.
 
   model and effort configure the agent's defaults. Timer wakes can use a
   cheaper model. Read wake.model and lastWake.model to see what ran.

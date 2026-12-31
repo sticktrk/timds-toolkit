@@ -1131,24 +1131,20 @@ own choices and species before predicting what a wake will use.
 A personal runner in Studio can override the model for its owner's
 Designer Requests on one Design System. It never selects an agent's runner.
 
-## Check how staff wakes are billed
+## Check a staff subscription wait
 
 In Studio, check **Host settings → Agent harnesses** for the provider
-selected after timer routing. Eligible staff agents resumed by the
-administrator who chose Codex or Claude Code normally wait for that
-runner. **Allow paid API fallback** is off by default. Confirm the
-owner wants paid API use before enabling it.
+selected after timer routing. The administrator's choice applies to
+eligible staff agents they resumed. Updated staff runners have one slot
+for Codex and one for Claude Code. The two can run concurrently.
 
-With fallback enabled and API access configured, a new staff wake may use
-the same model on Pi if the runner slot is busy or the host confirms quota
-exhaustion before the wake starts. A [daily model budget](#set-a-daily-model-budget)
-is optional. If one applies, the host checks the model price and available
-balance before allowing paid work. Without one, even models without a
-catalog price can incur charges. Weekly estimates only guide spending.
-An offline runner or sign-in error never triggers fallback. Never replay
-a started subscription wake on Pi.
+Subscription wakes wait for their provider. A confirmed quota limit
+defers the affected work until that provider is available again. The
+host never switches it to API billing. In `timds agent status --json`,
+read `nextWake.reason` for the delay and `nextWake.at` for the next check.
+Leave the pending work in place. The agent retains its own timer.
 
-Designer Requests and follower updates keep their existing routes.
+Designer Requests and follower updates keep their existing deadlines.
 Client-role agents and sponsored wakes stay on Pi.
 
 ## Choose its model and effort
@@ -1321,8 +1317,8 @@ timds agent task 'Review the latest submission and report missing alt text.' --a
   local pause. Check `webmaster.enabled` before acting.
   Running means enabled. Look for a non-null
   `wake` to tell whether work is in flight. Its `progress` is temporary.
-- `Next wake` is the scheduled wake or `none set`; `Wake` names one that is
-  running now; `Last wake` gives how the last one ended.
+- `Next wake` shows a timer, a subscription or budget check, or `none set`.
+  `Wake` names a run in progress. `Last wake` gives how the last one ended.
 - `Teammate creation` shows an ordinary agent's usage and lifetime limit
   when the host supports recruitment.
 - `Failures` counts consecutive wake failures and when a retry is due.
@@ -1445,7 +1441,7 @@ Tool counts alone cannot price a command.
 - Otherwise a due timer takes priority over a qualifying stream event.
   The agent requests its own timer. The host normally bounds it to one
   hour through 30 days. For recurring work, specify the cadence, time zone
-  and completion criteria, then verify `nextWake.at` after a wake.
+  and completion criteria, then verify `nextWake.at` and `nextWake.reason`.
 - Read `lastWake`, `failures.retryAt` and the `wake_ended` event for that
   `wakeId`. Failed, timed-out and refused runs count toward a hold after
   three, with 60 then 120 seconds of backoff. A lost wake does not count.

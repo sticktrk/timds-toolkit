@@ -387,6 +387,8 @@ type AgentStatus = HostResponse & {
   /** null for an agent without a species; an older host omits it. */
   species?: AgentSpecies | null;
   wake?: AgentWake | null;
+  /** The scheduled timer or the next check during a subscription or budget wait. */
+  nextWake?: (HostObject & { at: string; reason: string | null; requestedAt?: string | null }) | null;
   /** treeVersion and genome are null when the wake did not record them; an older host omits them. */
   lastWake?: (AgentWake & { treeVersion?: string | null; genome?: string | null }) | null;
   /** Present when the host could not read its host-wide settings or the agent's species; a null effective then means unknown. */

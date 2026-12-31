@@ -1640,11 +1640,11 @@ for a lead with team management. A direct standing instruction such as
 `Weekly model budget: USD 20` helps the lead pace work using an estimate
 of the team's Pi spending. Spending can exceed this amount.
 
-Codex and Claude Code subscription wakes can run with no API balance
-and count toward neither budget. Turn on [**Allow paid API fallback**](docs/timds-cloud.md#staff-subscriptions)
-in Studio to let a new staff wake use the same model on Pi if its runner
-slot is busy or the host confirms quota exhaustion. A daily budget is
-optional. Pi honors any daily limit you set.
+[Staff subscription wakes](docs/timds-cloud.md#staff-subscriptions) wait
+for the selected provider and never switch to API billing. Updated staff
+runners can run one Codex job and one Claude Code job at the same time.
+Subscription wakes count toward neither budget. Check `nextWake` in
+`timds agent status --json` to see when the host will check again.
 
 `timds agent tree` shows the tree and its versions. Download it with
 `--file PATH` and keep the active version ID. After editing,
