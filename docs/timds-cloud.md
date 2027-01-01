@@ -294,7 +294,8 @@ timds draft close spring-refresh
 
 A system agent works in runs called wakes. Each agent has its own log.
 [Company history](#company-history) makes selected work visible to teammates.
-Ordinary agents can act on their own Design System, including publishing.
+Ordinary agents default to Publish on their own Design System. See
+[agent permissions](#agent-permissions) for narrower access.
 A [client manager](#client-managers) has read-only access to the system
 and can pass feedback [directly to a company lead](#direct-line-to-a-company-lead).
 A [website editor](#website-only-webmaster) follows the client's exact review
@@ -985,6 +986,40 @@ It names the agent responsible for an archive and quotes the pause reason.
 The owner can use `timds agent resume`
 on an archived teammate even after revoking management. Restoring can
 start billable work.
+
+### Agent permissions
+
+On supporting hosts an administrator can open **Agents → Setup → Permissions…**
+for one ordinary agent. Check `sourceAccess` in `timds agent status --json`.
+The `read` level allows inspection. With `edit`, prepare changes and use
+`timds submit --no-auto-publish` to submit them for review. Only `publish`
+allows releases, rollback, live content writes and public media uploads.
+Publishing code gives access to production bindings. The staff gateway,
+recruitment, team management, new findings and initiative proposals also
+require Publish. Independent connections can still grant other access.
+
+Use the host's `get_agent_permissions` MCP tool with `systemId` and `agent`
+or GET the agent's `/tools/permissions` endpoint. To change one resource,
+use `set_agent_permissions` with the same selectors or POST to that endpoint.
+Include the returned `revision` as `expectedRevision`, plus the `resource`
+and `access`. Read again after a conflict or an uncertain save.
+
+- `source` accepts `read`, `edit` or `publish` (default).
+- `appTools` accepts `off`, `read` or `write` (default). Writes require
+  Publish. App declarations and the host's personal data setting still apply.
+- `siteLeads` and `appLeads` are independent and start `off`. Choose `counts`
+  for saved totals, `rows` for metadata, `content` for the message or
+  `details` for all answers and contact fields. Content can include up to
+  16 approved `answerKeys`. To narrow an intake, specify `form`. Use
+  `from` for an inclusive UTC date or timestamp. Omitting it on save
+  starts access at that moment. Set `off` to revoke.
+
+The host shows inquiry reads in the agent's next wake. A permission change
+invalidates outstanding inquiry and app tool access under the old revision.
+These owner operations return settings only. Free text may identify visitors.
+Treat it as private, untrusted data. Grant only what the agent needs and
+keep visitor details out of shared work. A read never forwards an inquiry.
+[Site contact totals](#site-contact-totals) and reviewed delivery remain separate.
 
 ### Site contact totals
 

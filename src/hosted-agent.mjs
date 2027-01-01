@@ -75,6 +75,11 @@ ${AGENT_USAGE}
   asks for a key or tells you there are no agents. Agents you
   create start paused. Rename changes only the name. Deleted keys stay reserved.
 
+  On supporting hosts, status --json includes sourceAccess for ordinary
+  agents. Read excludes editing. Edit allows submission for review with
+  --no-auto-publish. Publish includes releases and rollback. An administrator
+  sets source, app tool and inquiry access in Studio, Agents > Setup > Permissions.
+
   team-limit requires --agent KEY. It sets an ordinary agent's lifetime
   recruitment limit (0 to 24) without waking it. status shows usage and
   limit on supporting hosts. Pending and successful recruits count, even

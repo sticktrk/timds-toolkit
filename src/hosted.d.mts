@@ -403,6 +403,8 @@ type AgentStatus = HostResponse & {
   hostSettingsUnavailable?: true;
   openTasks?: Array<{ seq: number; at: string; writer: "owner" | "agent"; body: string | null; refs: { noteSeq?: number; streamSeq?: number }; cost: AgentTaskCost }>;
   tasksWithoutNextWake?: boolean;
+  /** Standing source access on hosts that support ordinary agent permissions. */
+  sourceAccess?: "read" | "edit" | "publish";
   /** Present when the host offers the tool gateway. */
   toolGatewayAvailable?: true;
 };

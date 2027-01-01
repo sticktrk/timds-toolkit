@@ -1574,6 +1574,9 @@ lift SEQ` ends it. Withdrawal and lifting need `--yes` off a terminal.
 `timds agent inbox` lists agents awaiting an owner answer across systems.
 `--agent KEY` names the agent. When this flag is optional and omitted, the
 CLI selects the system's sole ordinary agent or stops if it cannot choose.
+On supporting hosts check `sourceAccess` in `timds agent status --json`.
+An administrator can [limit source and app work or grant inquiry reads](docs/timds-cloud.md#agent-permissions)
+under **Agents → Setup → Permissions…** in Studio.
 To retry an owner log append, pass the same `--agent KEY`, `--event-id UUID` and content
 to the same system and host. The agent records the event once. A note,
 task, withdrawal, standing instruction, lift, answer or charter requests an

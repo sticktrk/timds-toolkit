@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Explain [agent permissions](docs/timds-cloud.md#agent-permissions) in
+  the CLI help and skills. Hosted agent status types include the optional
+  source access level.
+
 - Document [Design System API billing](docs/timds-cloud.md#design-system-api-billing)
   on [supporting hosts](https://github.com/sticktrk/timds-host/pull/428).
   The CLI help, agent skills and hosted types explain how to identify a
