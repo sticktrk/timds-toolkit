@@ -1383,6 +1383,12 @@ npm test
 npm run pack:check
 ```
 
+Release when the installed toolkit changes, including its CLI help,
+public types, bundled skills or templates. Use the package listing from
+`npm run pack:check` to identify shipped files. Host-only changes and
+edits to docs outside the package need no toolkit release, even when
+the repositories have paired PRs.
+
 To release the latest `master` from GitHub, open
 [Actions → Publish TimDS package and executables](https://github.com/sticktrk/timds-toolkit/actions/workflows/release.yml),
 click **Run workflow**, leave the branch set to **master**, and click **Run workflow**

@@ -124,11 +124,17 @@ from clean, synced `master`. Tag the package version as `v<version>` and keep
 to recover a missing [tarball](docs/release-metadata.md#published-npm-tarball).
 Binary distribution follows npm publication.
 
-For host-only deployments, keep the existing toolkit pin. Never publish
-a version-only toolkit release. When a host change needs a new toolkit,
-release the toolkit first. Confirm npm accepted it, then pin that exact
-version in the host manifest and lockfile. Deploy the reviewed host
-commit containing that pin from a clean checkout.
+**Release the toolkit only when the shipped toolkit changes.** This
+includes CLI behavior or help, public types, bundled skills and templates.
+Check `npm run pack:check` to see which files ship. A paired PR alone
+does not require a release. For host-only changes or edits to docs outside
+the package, keep the existing host pin. Never publish a version-only
+release for a host deploy.
+
+When deploying a host with toolkit changes, release the toolkit first.
+Confirm npm accepted it, then pin that exact version in the host manifest
+and lockfile. Deploy the reviewed host commit containing that pin from a
+clean checkout.
 
 ## Documentation requirement
 
