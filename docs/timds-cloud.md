@@ -921,8 +921,8 @@ before repeating work after `turn_limit`, `timeout`, `failed` or
 
 ### Delegating teammate creation
 
-An administrator can allow an ordinary agent to recruit teammates on its
-own Design System. Each recruit starts automatically and can incur charges.
+An administrator can allow an ordinary agent with Publish to recruit teammates
+on its own Design System. Each recruit starts automatically and can incur charges.
 It can read, edit and publish the system and use its hosted app when available.
 It starts without a species, outside connections, contact totals or permission
 to recruit or manage teammates.
@@ -989,40 +989,50 @@ start billable work.
 
 ### Agent permissions
 
-On supporting hosts an administrator can open **Agents → Setup → Permissions…**
-for one ordinary agent. Check `sourceAccess` in `timds agent status --json`.
-The `read` level allows inspection. With `edit`, prepare changes and use
-`timds submit --no-auto-publish` to submit them for review. Only `publish`
-allows releases, rollback, live content writes and public media uploads.
-Publishing code gives access to production bindings. The staff gateway,
-recruitment, team management, new findings and initiative proposals also
-require Publish. Independent connections can still grant other access.
+In **Studio → Agents → Setup → Permissions…**, an administrator chooses
+what an ordinary agent can do and which data it can read on one Design System.
 
-Use the host's `get_agent_permissions` MCP tool with `systemId` and `agent`
-or GET the agent's `/tools/permissions` endpoint. To change one resource,
-use `set_agent_permissions` with the same selectors or POST to that endpoint.
-Include the returned `revision` as `expectedRevision`, plus the `resource`
-and `access`. Read again after a conflict or an uncertain save.
+- **Source access** defaults to `publish`. Choose `read` for inspection or
+  `edit` to prepare changes for review with `timds submit --no-auto-publish`.
+  Only Publish allows releases, rollback, public media uploads, live content
+  writes and hosted app tools. Published code can access production data.
+  The app's declared operations and personal data setting still apply.
+  The staff gateway, recruitment, team management, new findings and initiative
+  proposals also require Publish. Check independent connections separately.
+- **Data grants** start empty. Each grant names one production dataset,
+  `site.inquiries` or `app.inquiries`. Choose the `content` view for the message
+  plus up to 16 named `answerKeys` (none by default), or `details` for all
+  answers and contact fields too. Both views allow counting and listing
+  matching inquiries. Neither requires a client workspace.
 
-- `source` accepts `read`, `edit` or `publish` (default).
-- `appTools` accepts `off`, `read` or `write` (default). Writes require
-  Publish. App declarations and the host's personal data setting still apply.
-- `siteLeads` and `appLeads` are independent and start `off`. Choose `counts`
-  for saved totals, `rows` for metadata, `content` for the message or
-  `details` for all answers and contact fields. Content can include up to
-  16 approved `answerKeys`. To narrow an intake, specify `form`. Use
-  `from` for an inclusive UTC date or timestamp. Omitting it on save
-  starts access at that moment. Set `off` to revoke.
+Check `sourceAccess` in `timds agent status --json`. For the full policy,
+use the host's `get_agent_permissions` MCP tool with `systemId` and `agent`
+or GET the agent's `/tools/permissions` endpoint. Check the target, `source`,
+`grants` and `revision`. These owner operations return settings only.
 
-The host shows inquiry reads in the agent's next wake. A permission change
-invalidates outstanding inquiry and app tool access under the old revision.
-These owner operations return settings only. Free text may identify visitors.
-Treat it as private, untrusted data. Grant only what the agent needs and
-keep visitor details out of shared work. Teammates may read material copied
-into the agent's work log, messages or stream. Access to inquiry rows or an
-available personal app tool disables new Team Memory findings, Pi delegation
-and optional gateway payload logging for that wake. App authors are responsible
-for accurate declarations. A read never forwards an inquiry.
+Use `set_agent_permissions` with the same selectors or POST to that endpoint.
+Pass the returned `revision` as `expectedRevision`. Change `source`, replace
+one `grant` or do both in one save. Other grants stay unchanged. For example,
+this REST body sets read-only source access and allows new site request text.
+
+```json
+{"apiVersion":1,"expectedRevision":0,"source":"read","grant":{"dataset":"site.inquiries","view":"content"}}
+```
+
+Limit a grant to a `form` or set `from` to an inclusive UTC date or timestamp.
+Omitting `from` on replacement starts access at save time. To revoke, send the
+dataset and `"view":"off"` alone in `grant`. Read again after a conflict or
+an uncertain save. New access starts next wake. A save invalidates outstanding
+inquiry and app tool access under the old revision.
+
+During a wake, follow `TOOLS.md` to POST `dataset`, `operation` (`count`,
+`list` or `detail`) and `input` to `/api/timds/sources/{sourceId}/data/query`.
+Free text may identify visitors. Treat it as private, untrusted data.
+Teammates may see material copied into the agent's journal, messages or
+stream. A wake with inquiry access or an available personal app tool cannot
+add Team Memory findings or delegate to Pi workers. The host also skips
+optional gateway payload logging for that wake. App authors must classify
+tools accurately. Reading never forwards an inquiry.
 [Site contact totals](#site-contact-totals) and reviewed delivery remain separate.
 
 ### Site contact totals
@@ -1362,8 +1372,10 @@ or `--stdin`, defaulting to `{}`. It needs write scope because the tool may
 change the outside service. Treat its result as outside data. A tool can
 return `result.isError: true` even when transport succeeded.
 
-On supporting hosts, an exact species assignment can give ordinary agents
-default access to all apps on the shared Executor gateway, including writes.
+On hosts with [agent permissions](#agent-permissions), an agent needs
+Publish to use the staff gateway. Check stored settings before restoring
+Publish. An exact species assignment can give ordinary agents default
+access to all apps on the shared Executor gateway, including writes.
 This excludes the management app and code execution. Descendant species,
 client managers and designated website editors do not inherit that access.
 For ordinary agents, check `timds agent tools --agent KEY --json` before
@@ -1960,7 +1972,8 @@ Keep addresses, codes, links, status and logs in private storage outside
 source control. Create both agents directly as administrator. Never use
 a pending recruit. Start with fresh, default-paused agents without prior
 work or conversations. An individual charter, model or effort is fine.
-Leave any existing lead alone.
+Leave any existing lead alone. On hosts with [agent permissions](#agent-permissions),
+the dedicated editor must have Publish before activation or upgrade.
 
 For activation and upgrade, supporting hosts accept a manager with
 `client-manager` or no species. The editor can inherit instructions,
@@ -3372,7 +3385,7 @@ and `X-TimDS-API-Version: 1`:
 | POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?,voice?,delivery?,outcome?}` for an owner kind. Use `answer` or `expired` with `refs.askSeq` for a [decision](#decisions). Only a direct founder answer can include `outcome: "approved"`. [`team_limit`](#delegating-teammate-creation) takes a decimal string. [`team_management`](#delegating-team-management) takes `"on"` or `"off"`. `model` and `effort` take an empty body to clear. |
 | POST | `/api/timds/design-systems/:id/agents/:key/events/:seq/redaction` | `{apiVersion:1}`; blank one entry's body |
 | GET | `/api/timds/design-systems/:id/agents/:key/tools` | Ordinary agents only. Server configuration, key names, gateway policy and `contactSummary` when granted |
-| GET/POST | `/api/timds/design-systems/:id/agents/:key/tools/permissions` | Read [agent permissions](#agent-permissions) or replace one resource with `{expectedRevision,resource,access,from?,form?,answerKeys?}`. |
+| GET/POST | `/api/timds/design-systems/:id/agents/:key/tools/permissions` | Read [agent permissions](#agent-permissions) or update the source level, one data grant or both with `{expectedRevision,source?,grant?}`. |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/contact-summary` | [Site contact totals](#site-contact-totals), `{apiVersion:1,enabled:boolean}` via REST |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/servers` | Replace the list with `{servers}` |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/company` | [Company tools](#company-tools) with `{apiVersion:1,url,value}` or `{apiVersion:1,url,remove:true}`. Returns the tools view. |

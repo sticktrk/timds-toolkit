@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- Explain [agent permissions](docs/timds-cloud.md#agent-permissions) in
-  the CLI help and skills. Hosted agent status types include the optional
-  source access level.
+- Explain [source access and data grants](docs/timds-cloud.md#agent-permissions)
+  in CLI help and skills for [supporting hosts](https://github.com/sticktrk/timds-host/pull/433).
+  Hosted agent status types include the optional source access level.
 
 - Document [Design System API billing](docs/timds-cloud.md#design-system-api-billing)
   on [supporting hosts](https://github.com/sticktrk/timds-host/pull/428).
