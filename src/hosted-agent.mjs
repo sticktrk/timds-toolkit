@@ -75,6 +75,12 @@ ${AGENT_USAGE}
   asks for a key or tells you there are no agents. Agents you
   create start paused. Rename changes only the name. Deleted keys stay reserved.
 
+  On supporting hosts, status --json includes sourceAccess for ordinary
+  agents. Read excludes editing. Edit allows submission for review with
+  --no-auto-publish. Only Publish allows releases, rollback and hosted app
+  tools. In Studio, Agents > Setup > Permissions, an administrator can set
+  source access and grant inquiry reads independently.
+
   team-limit requires --agent KEY. It sets an ordinary agent's lifetime
   recruitment limit (0 to 24) without waking it. status shows usage and
   limit on supporting hosts. Pending and successful recruits count, even
@@ -180,7 +186,7 @@ ${AGENT_USAGE}
   "multi" it disconnects only Slack. To reconcile unsent email with
   Slack connected, include channel "email".
   Reactivate with the same lead, workspace, mode and channel.
-  For a website pair use a fresh, default-paused editor.
+  For a website pair use a fresh, default-paused editor with Publish.
   To keep a connected manager and its history on a first assignment, use
   "upgrade" with channel "messages", manager and fresh editor keys, inviteId
   (the redeemed invite.id UUID from GET on the manager's /invite route)

@@ -409,7 +409,15 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   copy them into its charter or a standing instruction (see
   `operate-timds-agents`). `resume` can start a
   billable wake. Use `pause` to stop runs.
-- Recruits start automatically and can publish. Only on the owner's request,
+- Check `sourceAccess` in agent status on supporting hosts. Read excludes
+  edits. Edit allows sessions and `timds submit --no-auto-publish` for
+  review. Only Publish allows live releases and hosted app tools.
+  Published code can access production data. The owner can grant reads of
+  site or app inquiries independently in Studio → Agents → Setup →
+  Permissions… or through `set_agent_permissions`. Check the current source,
+  grants and revision with `get_agent_permissions` first. During a wake,
+  follow `TOOLS.md` and keep visitor data private.
+- Recruits start automatically and can publish by default. Only on the owner's request,
   use `timds agent team-limit N --agent KEY` to set an ordinary agent's
   lifetime recruitment limit (0–24). Check `team.used` and `team.limit` in
   `status --json`. Zero prevents new requests and leaves teammates running.

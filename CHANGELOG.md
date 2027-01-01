@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Explain [source access and data grants](docs/timds-cloud.md#agent-permissions)
+  in CLI help and skills for [supporting hosts](https://github.com/sticktrk/timds-host/pull/433).
+  Hosted agent status types include the optional source access level.
+
 - Explain how [staff subscription wakes](docs/timds-cloud.md#staff-subscriptions)
   rotate between Design Systems on supporting hosts. The CLI help and agent
   skills cover the automatic 50-wake daily allowance and how a
