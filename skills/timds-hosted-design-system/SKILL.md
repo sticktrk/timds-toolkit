@@ -534,11 +534,13 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   `google:`, for example `google:gemini-4-neon`. A timer wake can use
   a cheaper model. Check
   `wake_ended.data.model` in the JSON log to see which model ran.
-- On supporting hosts, check `wake.harness` and `lastWake.harness` in
-  `timds agent status --json`. Count `codex` and `claude` subscription
-  wakes separately. They have no temporary workers and use no API budget.
-  Pi estimates in `wake.spend` and `lastWake.spend` include workers.
-  Flag partial or missing API costs. Subscription wakes wait for their
+- On supporting hosts, check `wake.funding` and `lastWake.funding` in
+  `timds agent status --json`. Count `subscription` wakes separately
+  from `api` wakes. If `funding` is absent, count the `codex` and `claude`
+  harnesses as subscriptions and other wakes as API.
+  API estimates in `wake.spend` and `lastWake.spend` include workers.
+  Flag partial or missing API costs. Unpriced tokens can delay API work
+  until the daily reset. Subscription wakes use no API budget, wait for their
   provider and never switch to API billing. During a wait, check
   `nextWake.reason` and `nextWake.at` for the next availability check. See
   `operate-timds-agents` for billing rules, task totals and budget setup.

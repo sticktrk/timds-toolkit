@@ -212,7 +212,9 @@ type AgentWakeSpend = AgentModelSpend & {
   }>;
 };
 type AgentWake = HostObject & {
-  /** Subscription used for this wake. Absent on Pi and possibly on older hosts. */
+  /** Only API-funded wakes count toward team model budgets. Older hosts may omit this field. */
+  funding?: "api" | "subscription";
+  /** Native execution harness. Absent on Pi and possibly on older hosts. */
   harness?: "codex" | "claude";
   model?: string | null;
   effort?: string | null;

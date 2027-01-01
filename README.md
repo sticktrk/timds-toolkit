@@ -1541,7 +1541,9 @@ for a single assignment without recruiting a teammate.
 Read [estimated model spend](docs/timds-cloud.md#estimated-model-spend) in
 `timds agent status --json` for the current and latest wakes, or in
 `timds agent log --json` for history. API estimates include temporary
-workers. Count subscription wakes separately using `harness`.
+workers. Use `funding` to count subscription wakes separately. On older
+hosts without that field, count the `codex` and `claude` harnesses as
+subscriptions and other wakes as API.
 
 On supporting hosts, `timds agent decisions --status open` lists
 [founder and client decisions](docs/timds-cloud.md#decisions) for the selected
@@ -1630,15 +1632,15 @@ the manager's messages only when the wake succeeds.
 
 On hosts with [daily model budgets](docs/timds-cloud.md#daily-model-budget),
 a direct owner standing instruction like `Daily model budget: USD 15` on
-a team manager gives the system one daily allowance for Pi (API) wakes.
+a team manager gives the system one daily allowance for API-funded wakes.
 It resets at midnight Eastern by default. Supporting hosts also offer
-10 AM Eastern. When the allowance runs out, pending Pi work waits for
-the reset.
+10 AM Eastern. If the allowance runs out or measured tokens lack a price,
+pending API work waits for the reset.
 
 On supporting hosts, the owner can set a [weekly model budget](docs/timds-cloud.md#weekly-model-budget)
 for a lead with team management. A direct standing instruction such as
 `Weekly model budget: USD 20` helps the lead pace work using an estimate
-of the team's Pi spending. Spending can exceed this amount.
+of the team's API spending. Spending can exceed this amount.
 
 [Staff subscription wakes](docs/timds-cloud.md#staff-subscriptions) wait
 for the selected provider and never switch to API billing. Updated staff

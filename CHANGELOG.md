@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Show API or subscription funding for current and recent wakes in
+  `timds agent status`. The hosted client types and
+  [spend guide](docs/timds-cloud.md#estimated-model-spend) cover the optional
+  `funding` field and daily API budget waits on
+  [supporting hosts](https://github.com/sticktrk/timds-host/pull/427).
+
 - Explain how [staff subscription wakes](docs/timds-cloud.md#staff-subscriptions)
   wait for Codex or Claude Code on
   [supporting hosts](https://github.com/sticktrk/timds-host/pull/426).
