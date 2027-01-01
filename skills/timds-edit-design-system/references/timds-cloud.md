@@ -34,6 +34,15 @@ like `start`, `join`, `whoami` and `systems`; `--portal-url URL`,
 `TIMDS_PORTAL_URL` and a workspace provider take precedence, in that order.
 Pass the known host explicitly when working across systems.
 
+**If a Pi Designer Request stops for billing**, check the selected source,
+existing sessions and submissions before starting another Request. Have
+a human publisher on that source or a host administrator check **Settings
+→ AI billing** in Studio. A missing or rejected client key blocks that
+provider without falling back to host funds. A billing save can interrupt
+active work. Check Rolling publish and any queued publication before
+retrying the original Request. Never ask for a key in chat or store one
+in the workspace. A paired subscription has separate authorization.
+
 **Join before you start a duplicate session for the same task.**
 Check `timds active-work --brief --system-id ID --json` first (omit
 `--brief` on an older CLI). When the human names an open session (a session id, a

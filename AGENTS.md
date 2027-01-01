@@ -124,23 +124,27 @@ from clean, synced `master`. Tag the package version as `v<version>` and keep
 to recover a missing [tarball](docs/release-metadata.md#published-npm-tarball).
 Binary distribution follows npm publication.
 
-**Every host deployment requires a companion toolkit update.** Release
-the toolkit first. Confirm npm accepted it, then pin that exact version
-in the host manifest and lockfile. Deploy the reviewed host commit
-containing that pin from a clean checkout.
+For host-only deployments, keep the existing toolkit pin. Never publish
+a version-only toolkit release. When a host change needs a new toolkit,
+release the toolkit first. Confirm npm accepted it, then pin that exact
+version in the host manifest and lockfile. Deploy the reviewed host
+commit containing that pin from a clean checkout.
 
 ## Documentation requirement
 
-Document every observable change in the same PR. Keep CLI help, [README](README.md),
+**Always update the affected documentation with the change.** This applies
+to fixes, maintenance and work without a PR. For internal changes, document
+the invariant or operating procedure in the relevant guide. Documentation-only
+changes count on their own. Keep CLI help, [README](README.md),
 affected guides, skills and templates consistent. Update declarations for
 public contracts and add user-visible changes under Unreleased in
 [CHANGELOG.md](CHANGELOG.md). Link the paired host PR for hosted changes.
 For scaffold changes, check the [upgrade rules](docs/upgrade.md). Update
-this guide when checks, ownership or repository layout change. Never mark
-a feature PR ready while its documentation is stale.
+this guide when checks, ownership or repository layout change. Include
+the updates in the same PR and never mark it ready with stale docs.
 
-**At the end of every task that creates a PR**, compare the final diff with
-all affected documentation, including guides that refer to the change.
-Fix gaps in that PR. In the [PR template](.github/PULL_REQUEST_TEMPLATE.md),
-list updated docs or explain why none needed changes. Report checks and
-anything left unverified.
+**Before finishing any change**, compare the final diff with all affected
+guides, examples and agent instructions. For hosted behavior, check the
+paired host documentation and API contract too. Fix gaps in the same
+change. In the handoff and any [PR](.github/PULL_REQUEST_TEMPLATE.md),
+list the updated docs, checks and anything left unverified.

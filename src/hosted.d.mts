@@ -214,6 +214,10 @@ type AgentWakeSpend = AgentModelSpend & {
 type AgentWake = HostObject & {
   /** Only API-funded wakes count toward team model budgets. Older hosts may omit this field. */
   funding?: "api" | "subscription";
+  /** API billing selected at admission. Older records and refusals before selection can omit it. */
+  billing?: { mode: "default" | "byok"; revision: number };
+  /** On a failed wake, billing_key can hold it before dispatch. billing_changed permits a fresh retry. */
+  modelError?: { kind: string; status: number | null; count: number } | null;
   /** Native execution harness. Absent on Pi and possibly on older hosts. */
   harness?: "codex" | "claude";
   model?: string | null;
@@ -321,6 +325,8 @@ export type WebmasterStatus = HostResponse & {
   };
   /** On an active direct assignment, the administrator who can change Slack and email. */
   canManageChannels?: boolean;
+  /** Whether the activating administrator can change the lead in Studio, subject to readiness checks. */
+  canChangeLead?: boolean;
   clientEmail?: WebmasterStatus["mail"];
   additionalEmails?: Array<NonNullable<WebmasterStatus["mail"]>>;
   manager?: WebmasterAgent;
