@@ -1567,9 +1567,9 @@ question in Studio Decisions and choose **Approve** with your current
 administrator login. Typing `Approved.` records an ordinary answer.
 Check for `outcome: "approved"` on the decision.
 
-Open tasks stay in `status` until closed
-or withdrawn. An open task alone does not schedule a wake. `timds agent
-standing TEXT` gives an instruction shown at every wake until `timds agent
+Open tasks stay in `status` until closed or withdrawn. Check `nextWake`
+for a timer, including a [daily manager's reset check](docs/timds-cloud.md#daily-model-budget).
+`timds agent standing TEXT` gives an instruction shown at every wake until `timds agent
 lift SEQ` ends it. Withdrawal and lifting need `--yes` off a terminal.
 `timds agent inbox` lists agents awaiting an owner answer across systems.
 `--agent KEY` names the agent. When this flag is optional and omitted, the
@@ -1662,7 +1662,9 @@ of the team's API spending. Spending can exceed this amount.
 [Staff subscription wakes](docs/timds-cloud.md#staff-subscriptions) wait
 for the selected provider and never switch to API billing. Updated staff
 runners can run one Codex job and one Claude Code job at the same time.
-Subscription wakes count toward neither budget. Check `nextWake` in
+On supporting hosts, waiting Design Systems take turns on each available
+slot. Each system automatically shares 50 subscription wakes per day
+across both providers, separate from API spending. Check `nextWake` in
 `timds agent status --json` to see when the host will check again.
 
 `timds agent tree` shows the tree and its versions. Download it with

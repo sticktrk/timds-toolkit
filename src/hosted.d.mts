@@ -212,7 +212,7 @@ type AgentWakeSpend = AgentModelSpend & {
   }>;
 };
 type AgentWake = HostObject & {
-  /** Only API-funded wakes count toward team model budgets. Older hosts may omit this field. */
+  /** API spending and the team's subscription wake allowance are separate. Older hosts may omit this field. */
   funding?: "api" | "subscription";
   /** API billing selected at admission. Older records and refusals before selection can omit it. */
   billing?: { mode: "default" | "byok"; revision: number };

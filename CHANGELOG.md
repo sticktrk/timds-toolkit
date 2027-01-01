@@ -6,6 +6,12 @@
   in CLI help and skills for [supporting hosts](https://github.com/sticktrk/timds-host/pull/433).
   Hosted agent status types include the optional source access level.
 
+- Explain how [staff subscription wakes](docs/timds-cloud.md#staff-subscriptions)
+  rotate between Design Systems on supporting hosts. The CLI help and agent
+  skills cover the automatic 50-wake daily allowance and how a
+  [daily manager](docs/timds-cloud.md#daily-model-budget) can continue work
+  on either funding route.
+
 - Document [Design System API billing](docs/timds-cloud.md#design-system-api-billing)
   on [supporting hosts](https://github.com/sticktrk/timds-host/pull/428).
   The CLI help, agent skills and hosted types explain how to identify a
