@@ -25,6 +25,8 @@ export const AGENT_USAGE = `  timds agent list ${common}
   timds agent tool list SERVER ${one}
   timds agent tool call SERVER TOOL [--file PATH|--stdin] ${one}
   timds agent inbox [--root PATH] [--portal-url URL] [--json]
+  timds agent workstream KEY (--file PATH|--stdin) ${common}
+  timds agent retire KEY [--yes] ${common}
   timds agent create KEY --name NAME ${common}
   timds agent create [KEY] --role client --name NAME ${common}
   timds agent delete KEY [--yes] ${common}
@@ -81,8 +83,19 @@ ${AGENT_USAGE}
   tools. In Studio, Agents > Setup > Permissions, an administrator can set
   source access and grant inquiry reads independently.
 
-  team-limit requires --agent KEY. It sets an ordinary agent's lifetime
-  recruitment limit (0 to 24) without waking it. status shows usage and
+  workstream saves a standing responsibility as JSON with purpose,
+  objective, measure, evidenceSource and optional cadenceSeconds. Supply
+  name only to create a paused Workstream with Read. To convert a paused
+  ordinary agent in place, check canConvertToWorkstream in status --json
+  and confirm the retained sourceAccess with reviewAccess. Check team
+  grants too. Only an owner can start it after conversion. After transfer,
+  use the current reviewGeneration. Review permissions before resume.
+  retire blocks execution and revokes grants. If state is retiring, check
+  remaining and retry. Only delete removes history. Both commands print JSON.
+
+  team-limit requires --agent KEY. It sets the lifetime recruitment limit
+  (0 to 24) for an ordinary agent or active Workstream without waking it.
+  Recruitment requires Publish. status shows usage and
   limit on supporting hosts. Pending and successful recruits count, even
   after deletion. A refusal frees its place. Recruits start automatically
   with editing and publishing rights and can incur charges. They inherit
@@ -253,8 +266,9 @@ ${AGENT_USAGE}
   a pause, a retry delay or a hold. Three counted failures hold the agent,
   as does one auth, not_found or billing_key failure. Check lastWake.modelError.
   For billing_key, have an authorized person check Settings → AI billing
-  in Studio. Saving a newer revision rechecks earlier key holds. If still
-  held after fixing the cause, send an authorized immediate owner note.
+  in Studio. Saving a newer revision rechecks earlier key holds. Workstreams
+  and agents with dated tasks need this even after a balance top-up.
+  For other holds, fix the cause and send an authorized immediate owner note.
   The host retries billing_changed after backoff without counting a failure.
   Client messages, delivery receipts and entries left for later
   (--later, the default with --as coordinator) leave the hold in place.
@@ -487,6 +501,11 @@ function describeStatus(status) {
   const agent = status.agent ? [`Agent ${terminalText(status.agent.name)} (${terminalText(status.agent.key)})`] : [];
   if (status.agent?.role === "client") agent.push("Role: client manager");
   else if (status.team) agent.push(terminalText(`Teammate creation: ${status.team.used} used, lifetime limit ${status.team.limit}`));
+  if (status.workstream) {
+    const { state, nextCheckAt, remaining } = status.workstream;
+    agent.push(terminalText(`Workstream: ${state}, source access ${status.sourceAccess}, next standing check ${nextCheckAt ? when(nextCheckAt) : "none"}`));
+    if (remaining?.length) agent.push(terminalText(`Retirement pending: ${remaining.join(", ")}`));
+  }
   const pair = status.webmaster;
   if (pair) agent.push(terminalText(`${pair.direct ? "Client manager: direct lead" : "Webmaster: " + pair.role} via ${pair.channel} (${pair.enabled ? "enabled" : "disabled"}, generation ${pair.generation})`));
   const pausedBy = { default: "not started yet", owner: "by an owner", agent: "by the agent", webmaster: pair?.direct ? "by the disabled client assignment" : "by the disabled webmaster assignment" }[status.pausedBy] || terminalText(status.pausedBy);
@@ -506,7 +525,9 @@ function describeStatus(status) {
     if (built.length) lines.push(`Last wake ran with ${built.join(" and ")}`);
   }
   if (status.failures && typeof status.failures === "object") lines.push(`Failures: ${Number(status.failures.count) || 0}${status.failures.retryAt ? `, retry due ${when(status.failures.retryAt)}` : ""}`);
-  if (status.held) lines.push("Held: yes, wake failures stopped retries. Fix the cause and recheck status. If still held, an immediate owner note can lift the hold.");
+  if (status.held) lines.push(status.lastWake?.modelError?.kind === "billing_key"
+    ? "Held: check the provider balance and key. Save an updated AI billing revision in Studio to recheck."
+    : "Held: yes, wake failures stopped retries. Fix the cause and recheck status. If still held, an immediate owner note can lift the hold.");
   if (Object.hasOwn(status, "snapshot")) {
     const snapshot = status.snapshot;
     const files = Array.isArray(snapshot?.files) ? snapshot.files.map(file => `${terminalText(file.name)} (${file.bytes} bytes)`).join(", ") : "";
@@ -922,12 +943,21 @@ export async function runSystemAgentCli(args, { output, afterSuccess = result =>
 
 async function runAgentAction(positionals, values, output) {
   const [action, ...rest] = positionals;
-  const registry = ["list", "create", "delete", "rename"].includes(action);
+  const registry = ["list", "create", "workstream", "retire", "delete", "rename"].includes(action);
   const key = registry ? rest[0] : values.agent;
   const run = (command, agent) => runHostedCommand(command, {
     root: values.root, systemId: values["system-id"], portalUrl: values["portal-url"], credentialsPath: values["credentials-path"], agent: { key, ...agent },
   });
   const print = result => { output(terminalJson(result)); return result; };
+  if (action === "workstream" || action === "retire") {
+    const save = action === "workstream";
+    const allowed = ["system-id", "portal-url", "root", "credentials-path", "json", ...(save ? ["file", "stdin"] : ["yes"])];
+    if (rest.length !== 1 || !/^[a-z][a-z0-9-]{0,31}$/.test(key) || Object.keys(values).some(name => !allowed.includes(name))) throw new Error(help);
+    if (save) return print(await run("agent-workstream", { workstream: await readJsonInput(values) }));
+    const warning = `Retiring ${key} permanently stops runs, revokes grants and releases Initiatives. History stays available.`;
+    if (!values.yes && !await confirm(`${warning} Retire it?`, `${warning} Pass --yes to confirm in noninteractive sessions.`)) throw new Error("Retirement cancelled.");
+    return print(await run("agent-retire"));
+  }
   if (action === "memory") return print(await runMemoryCli(rest, values, run));
   if (action === "decisions") {
     const allowed = ["system-id", "portal-url", "root", "credentials-path", "json", "limit", ...decisionFlags];
@@ -1020,7 +1050,7 @@ async function runAgentAction(positionals, values, output) {
   if (action === "list") {
     const result = await run("agent-list");
     if (values.json) return print(result);
-    for (const agent of result.agents || []) output(`${terminalText(agent.key)}  ${terminalText(agent.name)}  ${when(agent.createdAt)}${describeAgentCounts(agent)}`);
+    for (const agent of result.agents || []) output(`${terminalText(agent.key)}  ${terminalText(agent.name)}  ${when(agent.createdAt)}${agent.workstream ? "  Workstream " + terminalText(agent.workstream.state) : ""}${describeAgentCounts(agent)}`);
     if (!result.agents?.length) output("This design system has no agents. Create one with timds agent create KEY --name NAME.");
     return result;
   }

@@ -2504,8 +2504,10 @@ ${STREAM_USAGE}
   extract --publish uploads the derived layer, provenance and referenced assets;
   consumer bundles also get an immutable v/<version>/ prefix.
   consumer update --draft replaces only the ignored bundle, never the pin.
-  agent manages a hosted design system's agents (list, create, rename,
-  delete, fleet, inbox, settings) and reads and writes one agent's private
+  agent workstream KEY --stdin saves a standing responsibility. Use
+  agent retire KEY to stop it and keep history. Other registry commands
+  include list, create, rename,
+  delete, fleet, inbox and settings. Read and write one agent's private
   log, chosen with --agent KEY (without it, the sole ordinary agent):
   status, log, notes, tasks, standing instructions, answers, charter, model,
   effort, pause, resume, redaction and outside tools. team-limit N requires

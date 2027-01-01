@@ -310,6 +310,14 @@ export function createHostProvider({ url, token, resolveToken, fetchImpl = fetch
       if (input.role === "client" && result.agent?.role !== "client") throw new Error("The host did not confirm the client role. Check the agent list before resuming anyone.");
       return result;
     },
+    saveWorkstream: (id, key, input) => {
+      checkAgentKey(key);
+      return request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/workstream`, input, "design-systems");
+    },
+    retireWorkstream: (id, key) => {
+      checkAgentKey(key);
+      return request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/retirement`, {}, "design-systems");
+    },
     deleteAgent: (id, key) => request("POST", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/deletion`, {}, 'design-systems'),
     agentStatus: (id, key) => request("GET", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}`, undefined, 'design-systems'),
     agentEvents: (id, key, { after = 0, limit } = {}) => request("GET", `/${encodeURIComponent(id)}/agents/${encodeURIComponent(key)}/events?after=${encodeURIComponent(after)}${limit === undefined ? "" : `&limit=${encodeURIComponent(limit)}`}`, undefined, 'design-systems'),
@@ -667,7 +675,7 @@ async function syncWorkspace(root, snapshot, previous, provider, { sent, baselin
   return { ...snapshot, conflicts: [], applied: true };
 }
 
-const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-company", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "agent-species", "agent-initiatives", "agent-memory", "agent-memory-change", "agent-decisions", "agent-webmaster", "agent-webmaster-configure", "stream-senders", "stream-add", "stream-remove", "stream-events"];
+const SYSTEM_AGENT_COMMANDS = ["agent-tools", "agent-servers", "agent-company", "agent-gateway", "agent-key-set", "agent-key-remove", "agent-tool-list", "agent-tool-call", "agent-list", "agent-create", "agent-workstream", "agent-retire", "agent-delete", "agent-rename", "agent-status", "agent-snapshot", "agent-events", "agent-append", "agent-redact", "agent-species", "agent-initiatives", "agent-memory", "agent-memory-change", "agent-decisions", "agent-webmaster", "agent-webmaster-configure", "stream-senders", "stream-add", "stream-remove", "stream-events"];
 // The host-wide settings for system agents. The host's settings
 // answer also holds other settings and a secret's state; only these leave it.
 // Each is optional: a host older than agentEffort answers without it.
@@ -843,9 +851,9 @@ function soleAgent({ agents }) {
   if (agents.some(agent => typeof agent?.key !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(agent.key))) throw new Error("The host returned an invalid agent key.");
   // A client manager always needs an explicit key. Its presence leaves
   // existing commands against the system's sole ordinary agent unchanged.
-  const ordinary = agents.filter(agent => agent.role !== "client");
+  const ordinary = agents.filter(agent => agent.role !== "client" && agent.workstream?.state !== "retired");
   if (ordinary.length === 1) return ordinary[0].key;
-  if (!ordinary.length) throw new Error(`This system has only a client manager. Pass --agent ${agents[0].key} to select it.`);
+  if (!ordinary.length && agents.length === 1 && agents[0].role === "client") throw new Error(`This system has only a client manager. Pass --agent ${agents[0].key} to select it.`);
   throw new Error([`This design system has ${agents.length} agents. Pass --agent KEY to choose one:`,
     ...agents.map(agent => `  ${terminalText(agent.key)}  ${terminalText(agent.name)}`)].join("\n"));
 }
@@ -909,8 +917,10 @@ async function systemAgentRequest(command, host, system, agent = {}) {
     }
     if (key !== undefined) checkAgentKey(key);
     if (command === "agent-company" && key === undefined) throw new Error("Provide agent.key to change a company connection.");
-    if ((["agent-delete", "agent-rename"].includes(command) || (command === "agent-create" && role !== "client")) && !key) throw new Error("Name the agent to manage.");
+    if ((["agent-delete", "agent-rename", "agent-workstream", "agent-retire"].includes(command) || (command === "agent-create" && role !== "client")) && !key) throw new Error("Name the agent to manage.");
     if (command === "agent-create") return await host.createAgent(system, { key, name, role });
+    if (command === "agent-workstream") return await host.saveWorkstream(system, key, agent.workstream);
+    if (command === "agent-retire") return await host.retireWorkstream(system, key);
     if (command === "agent-delete") return await host.deleteAgent(system, key);
     if (command === "agent-rename") return await host.renameAgent(system, key, { name });
     if (key === undefined && command === "agent-append" && event?.outcome !== undefined) {
@@ -968,6 +978,7 @@ async function systemAgentRequest(command, host, system, agent = {}) {
     // Any other 404 (an unknown system, sender, ask or entry) is shown as the host gave it.
     const missing = error.details?.error;
     const feature = {
+      "agent-workstream": "Workstreams", "agent-retire": "Workstream retirement",
       "agent-inbox": "the agent inbox", "agent-fleet": "the cross-system agent list", "agent-rename": "agent renaming",
       "agent-tools": "outside agent servers", "agent-servers": "outside agent servers", "agent-key-remove": "outside agent keys",
       "agent-gateway": "the tool gateway",

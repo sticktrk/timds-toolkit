@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add optional [Workstreams](docs/timds-cloud.md#workstreams) for
+  [TimDS Host #436](https://github.com/sticktrk/timds-host/issues/436).
+  Use `timds agent workstream KEY` to create a standing responsibility
+  or convert a paused ordinary agent after reviewing access. Use
+  `timds agent retire KEY` to revoke grants and retain history. The hosted
+  client, guide and owner skill cover standing checks and Initiative reviews.
+
 - Explain [source access and data grants](docs/timds-cloud.md#agent-permissions)
   in CLI help and skills for [supporting hosts](https://github.com/sticktrk/timds-host/pull/433).
   Hosted agent status types include the optional source access level.

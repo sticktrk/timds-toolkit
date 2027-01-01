@@ -1,6 +1,6 @@
 ---
 name: operate-timds-agents
-description: Manage a hosted Design System’s agents as their owner with the TimDS CLI. Give shared guidance and search team findings. Manage client agents, named inboxes and independent Slack, Messages and email connections for a company lead, or connect a website editor and check reviews. Create an agent, set its limit for recruiting teammates, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, assign its species and change the host's shared agent family tree, resume or pause it, inspect wakes, the fleet, inbox, log, snapshot and system stream, estimate model spend by wake, task and temporary worker, track work between agents, recover from failures, review founder and client decisions, answer or withdraw questions, open or withdraw tasks, give or lift standing instructions, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
+description: Manage a hosted Design System’s agents as their owner with the TimDS CLI. Give shared guidance and search team findings. Manage client agents, named inboxes and independent Slack, Messages and email connections for a company lead, or connect a website editor and check reviews. Set up or retire optional Workstreams, create an agent, set its limit for recruiting teammates, connect an outside MCP server and give the host its key or opt it into the host's tool gateway, set the charter, choose its model and reasoning effort, assign its species and change the host's shared agent family tree, resume or pause it, inspect wakes, the fleet, inbox, log, snapshot and system stream, estimate model spend by wake, task and temporary worker, track work between agents, recover from failures, review founder and client decisions, answer or withdraw questions, open or withdraw tasks, give or lift standing instructions, and call its allowed outside tools. Use when asked to set up, start, check on, or direct a system's agent.
 ---
 
 # Operate a Design System's agents
@@ -14,7 +14,8 @@ these owner commands.
 For an existing agent, start with `status --json` and the recent log. For
 new work, decide with the owner's request whether success means a review,
 a submission, an accepted publication or a verified live release. An ordinary
-agent defaults to Publish. Check `sourceAccess` in status on supporting
+agent defaults to Publish. A new [Workstream](#set-up-a-workstream)
+starts with Read. Check `sourceAccess` in status on supporting
 hosts. Read excludes edits. Edit requires `timds submit --no-auto-publish`
 and a separate publisher. A client manager has
 read-only access to the system. If `webmaster.direct` is true, follow
@@ -74,7 +75,7 @@ Pass `--system-id ID --portal-url URL` on each system command. In a hosted
 session workspace, or with `--root PATH` pointing at one, the CLI can read
 the system and host from the workspace. Pass `--agent KEY` on commands for
 one agent. Use `list` at system scope and pass the key positionally to
-`create`, `rename` and `delete`. The CLI can infer a sole ordinary agent,
+`create`, `workstream`, `retire`, `rename` and `delete`. The CLI can infer a sole ordinary agent,
 excluding the client manager. Always supply `--agent KEY` for `team-limit`,
 `company connect`, `company disconnect`, client manager commands and log retries.
 `fleet`, `inbox` and `settings` take only the host
@@ -715,6 +716,11 @@ idea. Saving an idea sends no message. Keep the record and owner feedback
 internal. With company history, every agent on the system can read ideas,
 feedback and reasons unless initiatives are off, even without a matching lead.
 
+When the owner asks to assign a review, use Studio or authenticated MCP
+`assign_initiative`. Check the current revision, eligible Workstream ID,
+expected effect and UTC due date. A pending assignment has no confirmed
+task date. Check `reviewAt` and `lastVerdict`. Keep raw evidence private.
+
 For a report that needs evidence outside company history, send the lead
 a note with the initiative ID. Ask it to check tasks, logs and authorized sources
 and report what it can verify. Check the reply in the lead's log. Flag
@@ -783,6 +789,59 @@ When `agentMailOwnerEmail` is set, the host copies the owner on manager
 email, including ordinary and public replies. Both recipients see each
 other's addresses. Challenges, welcomes, review codes and publication
 receipts stay private.
+
+## Set up a Workstream
+
+Use a Workstream when the owner wants ongoing responsibility for an
+outcome such as growing qualified inquiries from search. Making the quote
+form easier to find could be an Initiative. Editing the page is a task.
+Keep ordinary agents as they are unless the owner chooses to convert one.
+
+1. Check `timds agent list --json` for the selected Design System. Use
+   `timds agent workstream KEY --file PATH` or `--stdin` with the full
+   responsibility. Keep `purpose` safe for the Lead's roster and private
+   details in the objective, measure and evidence source. This example
+   requests a weekly assessment.
+
+   ```json
+   {
+     "name": "Organic inquiries",
+     "purpose": "Monitor qualified inquiries from organic search.",
+     "objective": "Maintain qualified inquiries within the approved budget.",
+     "measure": "Weekly inquiries compared with the prior four weeks",
+     "evidenceSource": "Approved weekly aggregate report",
+     "cadenceSeconds": 604800
+   }
+   ```
+
+2. For a new key, include `name`. Verify that the new Workstream is paused
+   with Read. For conversion, review one Design System at a time. Exclude
+   the selected or connected Lead, workspace Leads, client managers, website
+   pairs, pending recruits and sponsored agents. Check
+   `canConvertToWorkstream` on the paused agent's status.
+   Read the existing agent's log, open work, permissions, tools and `team`
+   settings. Review the recruitment limit and team management grant. Pause
+   it and wait for any running wake to end. Omit `name` and include
+   `reviewAccess` equal to the displayed `sourceAccess`. Existing access,
+   including Publish and delegation, carries over. Only the owner can
+   resume for the first time after conversion.
+3. For an update, pause and wait for the run to end. Omit `name` and
+   `reviewAccess`. For a suspended transfer, review the new owner and
+   grants and pass the displayed `reviewGeneration`. Verify the result in
+   `agent.workstream`. Review permissions and billing before resuming
+   with `timds agent resume --agent KEY`.
+4. Check `workstream.nextCheckAt` and `workstream.lastAssessment` in
+   `status --json`. Verify evidence or report the blocker. A pause or hold
+   can delay a check. Private Workstream logs stay out of teammate search.
+
+Pause to stop temporarily. For an explicitly authorized retirement, use
+`timds agent retire KEY`. Confirm at the prompt or pass `--yes` for a
+noninteractive retirement. Check `agent.workstream.state`. For `retiring`,
+inspect `remaining` and retry. Retirement revokes grants and releases
+Initiatives. Only `retired` releases the slot. If the owner requests
+redaction, `timds agent redact SEQ --agent KEY` also works during
+suspension, retirement cleanup and after retirement. Separate deletion
+erases the retained history.
 
 ## Set up an ordinary agent
 
@@ -866,14 +925,15 @@ teammates keep their schedules.
 ## Check team management and site contact access
 
 On supporting hosts, use only the permissions the owner requests for
-the named ordinary agent. These are separate from recruitment.
+the named ordinary agent or active Workstream. These are separate from recruitment.
 
 - For team management use Studio or an owner event via REST with
   `apiVersion: 1`, `kind: "team_management"`, `body: "on"` or `"off"` and a
   fresh `eventId`.
   Omit `voice` and `delivery`. Check `team.management` in `status --json`.
-  The manager can archive ordinary teammates on the same system and
-  restore only its own archives. It cannot manage itself, other team
+  The manager can archive ordinary teammates and active Workstreams on the
+  same system and restore only its own archives. The owner must resume
+  first after conversion. A manager cannot manage itself, other team
   managers, client managers or designated webmaster editors. It cannot
   override other pauses or lift holds.
   Archiving stops runs and preserves the agent's history and slot.
@@ -1234,7 +1294,7 @@ suits design work. Change them only when the owner asks.
   a model's name. Check the first wake to confirm the provider accepts it.
 - A change applies from the agent's next wake. It does not wake the agent
   and does not interrupt a wake that is running.
-- A model or effort change lifts a hold caused by wake failures. When
+- A model or effort change can lift a model error hold. When
   the log shows wakes failing on a wrong model name, correcting the model lets
   the agent retry its pending work.
 
@@ -1385,12 +1445,13 @@ timds agent task 'Review the latest submission and report missing alt text.' --a
 - `Next wake` shows a timer, a subscription or budget check, or `none set`.
   `Wake` names a run in progress. `Last wake` gives how the last one ended.
   Both show API or subscription funding when known.
-- `Teammate creation` shows an ordinary agent's usage and lifetime limit
+- `Teammate creation` shows recruitment usage and the lifetime limit
   when the host supports recruitment.
 - `Failures` counts consecutive wake failures and when a retry is due.
   `Held: yes` means failures stopped retries. Read `timds agent log` for
   the cause. For `billing_key`, look for `billing_rechecked` after a key change.
-  If still held after the fix, send an authorized owner note or task
+  Workstreams and agents with dated tasks require a newer billing revision
+  for a key hold. For other holds, fix the cause and send an authorized owner note or task
   without `--later`. With `--as coordinator`, add `--now`.
 - `Open asks`, `Unheard notes`, `Open tasks`, `Standing instructions` and
   `Charter` follow, then each standing instruction in force and each open
@@ -1564,8 +1625,9 @@ Tool counts alone cannot price a command.
   dispatch. Have an authorized person check the provider key and quota.
   A save in **AI billing** requests a recheck of older key holds on active
   agents. Look for `billing_rechecked`. Pauses and unrelated holds remain.
-  If only the balance changed or notification failed, an authorized
-  immediate owner note can release the hold.
+  Workstreams and agents with dated tasks require a newer billing revision,
+  even after a balance top-up. An authorized immediate owner note can
+  prompt a recheck if the notification failed.
 - After `ok`, inspect `data.droppedCount` and `data.dropped`. A rejected
   snapshot leaves earlier files in place. `status --json` shows
   `snapshotNotSaved`. Read `timds agent snapshot` or export with `--out DIR`
