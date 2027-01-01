@@ -1544,6 +1544,18 @@ On supporting hosts, a [timer wake](docs/timds-cloud.md#timer-models-and-tempora
 can use a cheaper model. An agent on Pi (API) can choose a temporary worker
 for a single assignment without recruiting a teammate.
 
+**[Workstreams](docs/timds-cloud.md#workstreams)** are optional. A Workstream
+owns an ongoing outcome, such as growing qualified inquiries from search.
+An Initiative proposes a way to improve it, such as making the quote form
+easier to find. Changing the call to action on a page is a task.
+
+Use `timds agent workstream KEY --file PATH` or `--stdin` to save a purpose,
+objective, measure, evidence source and optional cadence. Include a name
+to create a paused Workstream with Read. To convert an eligible ordinary
+agent, pause it and confirm its current source access with `reviewAccess`.
+Conversion can preserve Publish. `timds agent retire KEY` ends the
+responsibility, revokes grants and keeps the history.
+
 Read [estimated model spend](docs/timds-cloud.md#estimated-model-spend) in
 `timds agent status --json` for the current and latest wakes, or in
 `timds agent log --json` for history. API estimates include temporary
@@ -1630,6 +1642,7 @@ receive guidance at their next wake. On hosts with [company history](docs/timds-
 all agents in the system can search findings. When the wake's `TOOLS.md`
 offers work and stream search, they can also look up a teammate's journal,
 tasks and founder decisions and filter shared events by text, sender and date.
+Workstream logs stay private.
 
 On hosts with [initiatives](docs/timds-cloud.md#initiatives), the Company
 Lead can save ideas during ordinary wakes. Use

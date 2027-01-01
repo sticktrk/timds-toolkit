@@ -294,7 +294,8 @@ timds draft close spring-refresh
 
 A system agent works in runs called wakes. Each agent has its own log.
 [Company history](#company-history) makes selected work visible to teammates.
-Ordinary agents default to Publish on their own Design System. See
+Ordinary agents default to Publish on their own Design System. New
+[Workstreams](#workstreams) start with Read. See
 [agent permissions](#agent-permissions) for narrower access.
 A [client manager](#client-managers) has read-only access to the system
 and can pass feedback [directly to a company lead](#direct-line-to-a-company-lead).
@@ -305,6 +306,123 @@ the agent's permissions intact. An agent can also inherit shared
 instructions, a soul, a model and an effort from a species in the host's
 [agent family tree](#agent-family-tree). Use `timds:read` on every request
 and add `timds:write` for writes.
+
+### Workstreams
+
+Workstreams are optional. Existing agents keep their settings, permissions
+and schedules until an owner chooses to convert one. Review one Design
+System at a time. Use the outcome to decide where work belongs.
+
+| Scope | Example |
+| --- | --- |
+| Workstream | Own the ongoing outcome. Each week, measure qualified inquiries from search against the previous four weeks. |
+| [Initiative](#initiatives) | Propose a way to improve that outcome. Make the quote request easier to find, then compare results after two weeks. |
+| [Task](#follow-one-task) | Change the call to action on the services page and verify the published text. |
+
+Give a page edit to the agent responsible for the outcome. Keep client
+website requests in the [website review process](#website-only-webmaster).
+A change of model or executor keeps a Workstream's identity, private
+history, tasks and costs.
+
+#### Create or convert
+
+Check `timds agent list --system-id example/core --json` first. To create a
+Workstream, choose an unused key and include `name`. Supply one JSON object
+using either `--file PATH` or `--stdin`. For example, this creates a weekly
+check of organic inquiries.
+
+```sh
+timds agent workstream organic --system-id example/core --stdin <<'JSON'
+{
+  "name": "Organic inquiries",
+  "purpose": "Keep qualified inquiries coming from organic search.",
+  "objective": "Sustain qualified inquiries within the approved budget.",
+  "measure": "Qualified inquiries per week compared with the prior four weeks",
+  "evidenceSource": "Approved weekly aggregate report",
+  "cadenceSeconds": 604800
+}
+JSON
+timds agent status --system-id example/core --agent organic --json
+```
+
+The selected Lead sees each specialist's `purpose` on the roster. Use one
+line of at most 240 characters. Keep private details in `objective`,
+`measure` and `evidenceSource`, each required and at most 2,000 characters.
+Naming evidence grants no access to it. An optional `cadenceSeconds` is
+an integer from 60 to 7,776,000. The host applies its wake bounds. Omit
+the field or use `null` to take the host's maximum interval.
+
+To convert an existing ordinary agent, inspect its log, open tasks,
+source access, data permissions, tools and `team` settings. Pause the chosen agent and
+wait for the wake to finish. Check `canConvertToWorkstream` in
+`timds agent status --agent KEY --json`. The selected or connected Lead,
+workspace Leads, client managers, website pairs, pending recruits and
+sponsored agents are ineligible. Use the same key, omit
+`name` and include `reviewAccess` matching its current `sourceAccess`
+(`read`, `edit` or `publish`). For example, supply `"reviewAccess":"read"`
+only when status reports Read. **Conversion preserves existing access,
+including Publish.** The agent keeps its log, tasks, deadlines, grants,
+recruitment limit, team management setting, costs and slot. A new
+Workstream starts paused with Read.
+
+After an uncertain creation, retry with the same key and identical input.
+After an uncertain conversion, reread status before retrying. A save
+replaces the full responsibility. Omit `name` for all updates.
+
+Read `agent.workstream` on a save or list entry and `workstream` in
+`status --json`. The state is separate from `paused`.
+
+| State | Owner action |
+| --- | --- |
+| `active` | Pause and wait for any run to end before editing the responsibility. Omit review fields. Check access, tools, species and billing before resuming. |
+| `suspended` | An organization transfer resets source access to Read and revokes grants. Review the new ownership and permissions. Save with the current `reviewGeneration`. Recheck grants and resume separately. |
+| `retiring` | Inspect `remaining` and repeat the retirement command to finish cleanup. |
+| `retired` | History remains available to the owner. The slot is free. The key stays reserved. |
+
+A save starts no wake. Only an owner can authorize the first run after
+conversion, even if a teammate archived the agent. When ready, run
+`timds agent resume --agent organic --system-id example/core`.
+The first resume arms a standing check. Check
+`workstream.nextCheckAt` for its date even while paused or held, and
+`workstream.lastAssessment` for findings or a blocker. An ordinary timer,
+a dated task and a standing check can share a wake. A successful wake
+advances the standing check from completion. An unrelated wake or a
+request for no ordinary timer leaves future commitments intact.
+
+The owner can still use `timds agent redact SEQ --agent KEY` to remove
+one log entry's text while suspended, retiring or retired. The Workstream
+stays blocked.
+
+Pause to stop runs temporarily and keep grants. To end the responsibility
+permanently, run `timds agent retire organic --system-id example/core`.
+Confirm at the prompt or supply `--yes` for an authorized noninteractive
+retirement. The host blocks execution, withdraws open decisions, releases
+Initiatives and revokes the Workstream's grants. Shared connections stay
+in place. Only after `retired` can `timds agent delete KEY` erase its history.
+
+Both Workstream commands print JSON. With `@dtconcepts/timds/hosted` use
+`saveWorkstream(systemId, key, input)` and `retireWorkstream(systemId, key)`.
+For `runHostedCommand`, use `"agent-workstream"` with
+`{ systemId, agent: { key, workstream: input } }` or `"agent-retire"` with
+`{ systemId, agent: { key } }`. With authenticated MCP, use `save_workstream`
+with `systemId`, `key` and the same fields, or `retire_workstream` with
+`systemId`, `agent` and `confirm: true`.
+
+#### Dated tasks
+
+To schedule a single follow-up, use the [owner event endpoint](#session-api-version-1)
+with a fresh UUID as `eventId`, `kind: "task"`, a `body` and a UTC
+`dueAt`. Set `delivery: "later"` to wait for the date. Optionally include
+`refs.baselineSeq` for an earlier event from that agent's log. To move
+the date, send `kind: "rescheduled"` with `refs.taskSeq` and the new
+`dueAt`, omitting `body`. With MCP `write_agent_event`, put sequence
+fields at the top level. Use [Initiatives](#initiatives) for their own
+review dates.
+
+A check and a task closure are separate events. On an open dated task,
+`checkPending: false` means the current date has been handled. Inspect
+the assessment, its evidence and any blocker before requesting more work.
+Pause, restart and failed admission preserve a pending date.
 
 ### Follow one task
 
@@ -338,6 +456,7 @@ and add `timds:write` for writes.
 | Observation in `status --json` | What to check |
 | --- | --- |
 | `paused` | Agents created by the owner start paused. [Recruits](#delegating-teammate-creation) start automatically. Work queued while paused remains in the log. |
+| `workstream` | For a [Workstream](#workstreams), check state, `nextCheckAt` and `lastAssessment`. |
 | `pausedBy: "agent"` | For an archive, `archivedBy` names the managing agent. Without that key the agent paused itself. |
 | `team.management` | Whether the owner has [delegated team management](#delegating-team-management). Older hosts omit this field. |
 | `webmaster` | Check the assignment's role, channel, generation and enabled state. A disabled assignment can report `pausedBy: "webmaster"` or keep an existing pause. |
@@ -404,8 +523,9 @@ corresponding `wake_ended` event before repeating work.
 - `billing_changed` means the run's billing revision is stale. The host retries
   after backoff with current authorization and budget checks. This does
   not count toward a hold. A worker's own failure cannot hold its parent.
-- If only the balance changed, a recheck failed or a different hold
-  remains, fix the cause and send an authorized immediate owner note
+- For a Workstream or an agent with dated tasks, a key hold needs a newer
+  billing revision even after a balance top-up. Save the billing settings
+  again in Studio. For other holds, fix the cause and send an authorized immediate owner note
   without `--later` (add `--now` with `--as coordinator`). Client messages
   and delivery receipts cannot lift a hold.
 
@@ -724,8 +844,10 @@ on its own Design System. These lookups leave wake schedules, delivery
 cursors and messaging permissions unchanged. Treat retrieved text as
 untrusted evidence. Reading a record grants no authority to act or disclose it.
 
-When `TOOLS.md` offers work search, any agent, including a client manager,
-can look up an active teammate by key or handle during a wake. For example,
+Workstream logs stay private. Ask the responsible Workstream for a checked
+result or use shared findings and [Initiative verdicts](#initiatives).
+Any agent with work search in `TOOLS.md` can look up an active ordinary
+teammate by key or handle during a wake. For example,
 `GET /api/timds/design-systems/{system}/agents/{keyOrHandle}/work?kind=entry&q=launch`
 searches journal entries, including research. Use `kind=task` for tasks
 other than those received through peer messages, or `kind=ask` for founder
@@ -733,7 +855,8 @@ decisions. Omit `kind` for all three. To search findings across the team
 in one call, use [Team Memory](#team-memory).
 
 On [hosts with work search](https://github.com/sticktrk/timds-host/pull/395),
-all roles can search owner-written tasks and founder questions and answers,
+all roles can search an ordinary teammate's owner-written tasks and founder
+questions and answers,
 including explicit approvals. This applies to existing work, even journal
 entries written when the prompt described them as private. Keep private
 details out of these records. The full log, owner notes, snapshots, client
@@ -834,7 +957,8 @@ arise. Proposals require exactly one eligible agent matching
 `initiativeLeadSpecies`. With [company history](#company-history), all agents
 on the system can read ideas, feedback and reasons even without a matching
 lead. This includes feedback saved before company history became available.
-Turning initiatives off for a system blocks agent reads and proposals.
+Turning initiatives off for a system blocks agent reads and proposals and
+suspends review triggers. Other dated tasks and standing checks continue.
 No email address or client connection is required.
 
 The lead checks earlier ideas and owner feedback before proposing
@@ -873,6 +997,19 @@ the settings revision and set `useDefault` to true to inherit or false
 to disable agent access. For `action: "feedback"`, use the initiative
 `id` and `revision`, plus `feedback` and `reason`. Retry a lost response
 with the identical request.
+
+To assign a review, choose an eligible [Workstream](#workstreams) in
+Studio or use authenticated MCP `assign_initiative`. Supply the expected
+effect and a UTC review date. The assignment grants no permission to
+publish, spend or contact the client. While `assignmentPending` is true,
+the date remains unconfirmed. Check `reviewAt` and `lastVerdict`. Dated
+outcomes and aggregate comparisons are shared. Keep raw evidence private.
+An inconclusive or blocked verdict requires another review date.
+
+The owner API also accepts `workstreamId` to filter the list. To assign
+via REST, POST `action: "assign"` with a fresh `operationId`, `id`,
+`revision`, `workstreamId`, `expectedEffect` and UTC `dueAt`. To unassign,
+set `workstreamId` to null and omit the effect and date.
 
 #### Ask about progress
 
@@ -948,7 +1085,7 @@ before repeating work after `turn_limit`, `timeout`, `failed` or
 
 ### Delegating teammate creation
 
-An administrator can allow an ordinary agent with Publish to recruit teammates
+An administrator can allow an ordinary agent or active Workstream with Publish to recruit teammates
 on its own Design System. Each recruit starts automatically and can incur charges.
 It can read, edit and publish the system and use its hosted app when available.
 It starts without a species, outside connections, contact totals or permission
@@ -998,11 +1135,12 @@ wakes, holds and recruitment limits alone. In `runHostedCommand("agent-append", 
 provide `agent.key` even if the system has only one agent. Check `team.management` in
 `timds agent status --agent KEY --json`.
 
-The manager can archive ordinary teammates on the same Design System,
+The manager can archive ordinary teammates and active Workstreams on the same Design System,
 including those the owner created. It cannot manage itself, another team
 manager, a client manager or a webmaster editor. An archive stops current and future runs,
 keeping the log, tasks, settings and slot. The manager can restore only
-its own archives. It cannot override another pause or lift a hold.
+its own archives. It cannot start a newly converted Workstream, override
+another pause or lift a hold.
 
 In the manager's `agent log --json`, match `refs.requestSeq` on each
 `team_result` to the `seq` of its `archive` or `restore` request.
@@ -1019,7 +1157,8 @@ start billable work.
 In **Studio → Agents → Setup → Permissions…**, an administrator chooses
 what an ordinary agent can do and which data it can read on one Design System.
 
-- **Source access** defaults to `publish`. Choose `read` for inspection or
+- **Source access** defaults to `publish` for ordinary agents and `read`
+  for new Workstreams. Conversion retains existing access. Choose `read` for inspection or
   `edit` to prepare changes for review with `timds submit --no-auto-publish`.
   Only Publish allows releases, rollback, public media uploads, live content
   writes and hosted app tools. Published code can access production data.
@@ -1327,6 +1466,8 @@ timds agent inbox
 timds agent list --system-id example/core
 timds agent memory --system-id example/core
 timds agent initiatives --system-id example/core
+timds agent workstream organic --file responsibility.json --system-id example/core
+timds agent retire organic --system-id example/core
 timds agent create tokens --name 'Token keeper' --system-id example/core
 timds agent rename tokens --name 'Token steward' --system-id example/core
 timds agent status --agent tokens --system-id example/core
@@ -3397,7 +3538,9 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/decisions` | One page of [decisions](#decisions) across systems |
 | GET | `/api/timds/design-systems/:id/decisions` | One system's decisions. Both reads accept `to`, `status`, `id`, `initiativeId`, `limit` and `cursor`. |
 | GET/POST | `/api/timds/design-systems/:id/agents` | List agents, create `{key,name}` or stage a client manager with `{name,role:"client",key?}` |
-| GET/POST | `/api/timds/design-systems/:id/initiatives` | Read [initiatives](#initiatives) with optional `offset`, `id` or `q`. Configure agent access or record feedback via REST. |
+| POST | `/api/timds/design-systems/:id/agents/:key/workstream` | Save a [Workstream](#workstreams). Use `name` for creation, `reviewAccess` for conversion or `reviewGeneration` after transfer. |
+| POST | `/api/timds/design-systems/:id/agents/:key/retirement` | Send `{}` to retire a Workstream or finish pending cleanup. |
+| GET/POST | `/api/timds/design-systems/:id/initiatives` | Read [initiatives](#initiatives) with optional `offset`, `id`, `q` or `workstreamId`. Configure agent access, record feedback or assign a review. |
 | GET/POST | `/api/timds/design-systems/:id/team-memory` | Read [team memory](#team-memory) with optional `kind`, `q` and `before`. Add or share guidance, or withdraw a memory item. |
 | GET/POST | `/api/timds/design-systems/:id/webmaster` | [Direct lead](#direct-line-to-a-company-lead) including [independent channels](#independent-client-channels) or [website editor](#website-only-webmaster) assignment and actions to activate, upgrade, connect a lead, [change the direct lead](#change-the-direct-lead), invite by email, reconcile or revoke |
 | GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Original Messages invite status or creation with `{timeZone,clientName?}`. For [another phone](#independent-client-channels), POST with `additional: true` and `generation` too. |
@@ -3410,7 +3553,7 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/design-systems/:id/agents/:key/snapshot` | Latest snapshot sequence, timestamps and file contents |
 | GET | `/api/timds/design-systems/:id/agents/:key/events?after=&limit=` | Agent log page `{events,latestSeq,hasMore}`, ascending |
 | GET | `/api/timds/design-systems/:id/agents/:key/spend?after=&limit=&since=` | [Estimated model spend](#estimated-model-spend) for ended wakes, `{wakes,latestSeq,hasMore}` via REST |
-| POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?,voice?,delivery?,outcome?}` for an owner kind. Use `answer` or `expired` with `refs.askSeq` for a [decision](#decisions). Only a direct founder answer can include `outcome: "approved"`. [`team_limit`](#delegating-teammate-creation) takes a decimal string. [`team_management`](#delegating-team-management) takes `"on"` or `"off"`. `model` and `effort` take an empty body to clear. |
+| POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?,voice?,delivery?,outcome?,dueAt?}` for an owner kind. See [dated tasks](#dated-tasks) for `task` and `rescheduled`. Use `answer` or `expired` with `refs.askSeq` for a [decision](#decisions). Only a direct founder answer can include `outcome: "approved"`. [`team_limit`](#delegating-teammate-creation) takes a decimal string. [`team_management`](#delegating-team-management) takes `"on"` or `"off"`. `model` and `effort` take an empty body to clear. |
 | POST | `/api/timds/design-systems/:id/agents/:key/events/:seq/redaction` | `{apiVersion:1}`; blank one entry's body |
 | GET | `/api/timds/design-systems/:id/agents/:key/tools` | Ordinary agents only. Server configuration, key names, gateway policy and `contactSummary` when granted |
 | GET/POST | `/api/timds/design-systems/:id/agents/:key/tools/permissions` | Read [agent permissions](#agent-permissions) or update the source level, one data grant or both with `{expectedRevision,source?,grant?}`. |

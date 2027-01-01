@@ -151,10 +151,25 @@ type SessionDiagnostics = HostResponse & {
   wakeStartedAt?: string | null;
   wakePhases?: Record<string, number> | null;
 };
-type HostAgent = { id: string; key: string; handle?: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
+type WorkstreamResponsibility = { purpose: string; objective: string; measure: string; evidenceSource: string; cadenceSeconds?: number | null };
+type WorkstreamInput = WorkstreamResponsibility & { name?: string; reviewAccess?: "read" | "edit" | "publish"; reviewGeneration?: number };
+type Workstream = WorkstreamResponsibility & {
+  state: "active" | "suspended" | "retiring" | "retired";
+  reviewGeneration?: number;
+  remaining: ("execution" | "initiatives" | "source" | "company")[];
+  nextCheckAt?: string | null;
+  lastAssessment?: { at: string; body: string | null; blocker: boolean } | null;
+};
+type HostAgent = { workstream?: Workstream; sourceAccess?: "read" | "edit" | "publish"; id: string; key: string; handle?: string; name: string; role?: "client" | null; paused?: boolean; createdAt?: string; createdBy?: string | null; openAskCount?: number; openTaskCount?: number; oldestAskAt?: string | null; species?: string | null };
 /** A new client manager starts paused. Slack and multi-channel activation start it immediately. */
 type AgentCreateInput = { name: string } & ({ key: string; role?: "client" } | { key?: string; role: "client" });
+type InitiativeAggregate = { count: number; costCents?: number };
 type AgentInitiative = {
+  workstreamId?: string | null; expectedEffect?: string; assignmentPending?: boolean; reviewAt?: string | null;
+  lastVerdict?: {
+    at: string; outcome: "improved" | "unchanged" | "worse" | "inconclusive" | "blocked";
+    baseline?: InitiativeAggregate; observed?: InitiativeAggregate; nextReviewAt?: string;
+  };
   id: string; revision: number; createdAt: string; idea: string;
   feedback?: "prepare" | "later" | "decline"; reason?: string; feedbackAt?: string;
 };
@@ -368,6 +383,8 @@ export type WebmasterStatus = HostResponse & {
 type AgentStatus = HostResponse & {
   sourceId: string;
   agent?: HostAgent;
+  workstream?: Workstream;
+  canConvertToWorkstream?: true;
   webmaster?: {
     channel: WebmasterChannel; role: "manager" | "editor"; enabled: boolean; generation: string; direct?: true;
     /** Match the redeemed connection against messagesIds when present, otherwise messagesId. */
@@ -424,7 +441,7 @@ type AgentAppendInput<E extends AgentEventInput> = { event: AgentEventWrite<E> }
   (Extract<E, AgentEventRequiringKey> extends never ? { key?: string } : { key: string });
 // Keep generic command dispatchers callable. These commands must match their
 // specific overloads instead of falling through to the optional options below.
-type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-append": never; "agent-company": never; "agent-initiatives": never; "agent-memory": never; "agent-memory-change": never; "agent-decisions": never; "agent-webmaster-configure": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
+type FallbackCommand = { [command: string]: string; "agent-create": never; "agent-workstream": never; "agent-retire": never; "agent-append": never; "agent-company": never; "agent-initiatives": never; "agent-memory": never; "agent-memory-change": never; "agent-decisions": never; "agent-webmaster-configure": never; "agent-species": never; "agent-tree-version": never; "agent-tree-publish": never; "agent-tree-activate": never };
 type EventPage<T = HostObject> = HostResponse & { events: Array<T & { seq: number }>; latestSeq: number; hasMore: boolean };
 type AgentEvent = HostObject & {
   id: string; seq: number; kind: string; writer: "owner" | "host" | "agent"; at: string; body: string | null;
@@ -496,6 +513,8 @@ export interface HostProvider {
   webmaster(id: string): Promise<WebmasterStatus>;
   configureWebmaster(id: string, input: WebmasterCommand): Promise<WebmasterStatus>;
   createAgent(id: string, input: AgentCreateInput): Promise<AgentResponse>;
+  saveWorkstream(id: string, key: string, input: WorkstreamInput): Promise<AgentResponse>;
+  retireWorkstream(id: string, key: string): Promise<AgentResponse>;
   deleteAgent(id: string, key: string): Promise<AgentResponse>;
   agentStatus(id: string, key: string): Promise<AgentStatus>;
   agentEvents(id: string, key: string, options?: EventPageOptions): Promise<AgentEventPage>;
@@ -603,6 +622,7 @@ export interface HostedCommandOptions {
     name?: string;
     /** Selects a role on creation. To address a manager, pass its key. */
     role?: "client";
+    workstream?: WorkstreamInput;
     servers?: AgentServer[];
     company?: AgentCompanyChange;
     gateway?: AgentGatewayPolicy;
@@ -662,7 +682,10 @@ export function runHostedCommand(command: "agent-tools", options?: HostedCommand
 export function runHostedCommand(command: "agent-company", options: HostedCommandOptions & { agent: { key: string; company: AgentCompanyChange } }): Promise<AgentCompanyReceipt>;
 export function runHostedCommand(command: "agent-inbox", options?: HostedCommandOptions): ReturnType<HostProvider["agentInbox"]>;
 export function runHostedCommand(command: "agent-list", options?: HostedCommandOptions): ReturnType<HostProvider["agents"]>;
-export function runHostedCommand(command: "agent-create" | "agent-delete" | "agent-rename", options: HostedCommandOptions & { agent: AgentCreateInput }): Promise<AgentResponse>;
+export function runHostedCommand(command: "agent-create", options: HostedCommandOptions & { agent: AgentCreateInput }): Promise<AgentResponse>;
+export function runHostedCommand(command: "agent-workstream", options: HostedCommandOptions & { agent: { key: string; workstream: WorkstreamInput } }): Promise<AgentResponse>;
+export function runHostedCommand(command: "agent-delete" | "agent-retire", options: HostedCommandOptions & { agent: { key: string } }): Promise<AgentResponse>;
+export function runHostedCommand(command: "agent-rename", options: HostedCommandOptions & { agent: { key: string; name: string } }): Promise<AgentResponse>;
 export function runHostedCommand(command: "agent-delete" | "agent-rename", options?: HostedCommandOptions): Promise<AgentResponse>;
 export function runHostedCommand<const E extends AgentEventInput>(command: "agent-append", options: HostedCommandOptions & { agent: AgentAppendInput<E> }): Promise<AgentEventReceipt>;
 export function runHostedCommand(command: "agent-settings" | "agent-settings-update", options?: HostedCommandOptions): Promise<SettingsResponse>;
