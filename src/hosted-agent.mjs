@@ -194,6 +194,8 @@ ${AGENT_USAGE}
   inviting a new client. Include assignment.generation as generation on every
   later action, including reactivation. On conflict read status again.
   Only on website pairs, use action "lead" with the lead's key or null.
+  For an active direct line with canChangeLead, the activating administrator
+  can use Change lead… in Studio for future handoffs.
   On supporting hosts the lead can ask the editor privately for changes
   and review them live. Only the manager talks to the client.
   Use "revoke" to disconnect the client. Check assignment.retiredAt before
@@ -210,9 +212,13 @@ ${AGENT_USAGE}
   Leave uncertain outcomes on hold. If a changed Cc blocks "unsent", review
   agentMailOwnerEmail in GET /api/timds/admin/host-settings. Only to approve
   the new recipients, pass that response's revision as ownerCopyRevision.
+  For an email invitation, reply with CONNECT in its own first paragraph
+  without attachments. Once verified, reply directly to an ordinary
+  question's email above quoted history. No keyword is needed.
   For client edits by a website editor the host asks for exact approval.
   The client replies APPROVE <code> in Messages or ANSWER APPROVE <code>
-  by email. Feedback grants no approval.
+  as the only plain-text line on the review email, without quoted history,
+  signature, HTML or files. Feedback grants no approval.
   status shows the role, channel, generation and client question delivery.
   See status --json for charter.webmaster. charter prints only personal
   text for the pair. Keep client messages and results private.
@@ -239,8 +245,11 @@ ${AGENT_USAGE}
   Read status --json for the current wake, nextWake, listen rules and last
   outcome. Open tasks alone do not schedule wakes. Check for open asks,
   a pause, a retry delay or a hold. Three counted failures hold the agent,
-  as does a failed parent model call with auth or not_found at wake end.
-  Correct the cause and add an immediate owner note to lift the hold.
+  as does one auth, not_found or billing_key failure. Check lastWake.modelError.
+  For billing_key, have an authorized person check Settings → AI billing
+  in Studio. Saving a newer revision rechecks earlier key holds. If still
+  held after fixing the cause, send an authorized immediate owner note.
+  The host retries billing_changed after backoff without counting a failure.
   Client messages, delivery receipts and entries left for later
   (--later, the default with --as coordinator) leave the hold in place.
   Check outside effects before requesting another run.
@@ -255,6 +264,10 @@ ${AGENT_USAGE}
   api or subscription. When funding is absent, count codex and claude
   harnesses as subscriptions and other wakes as API. Count subscriptionWakes
   separately. Subscription tokens have no API price.
+  For API wakes, billing.mode (default for host billing or byok for the
+  system's own provider keys) and billing.revision identify the selection
+  for that run when available. A missing client key blocks that provider.
+  Changing billing keeps earlier API spending in the daily total.
 
   On supporting hosts, a direct owner standing instruction starting with
   the line "Weekly model budget: USD 20" gives a team manager a weekly
@@ -481,7 +494,7 @@ function describeStatus(status) {
     if (built.length) lines.push(`Last wake ran with ${built.join(" and ")}`);
   }
   if (status.failures && typeof status.failures === "object") lines.push(`Failures: ${Number(status.failures.count) || 0}${status.failures.retryAt ? `, retry due ${when(status.failures.retryAt)}` : ""}`);
-  if (status.held) lines.push("Held: yes, wake failures stopped retries. After fixing the cause, add an immediate owner note to lift the hold.");
+  if (status.held) lines.push("Held: yes, wake failures stopped retries. Fix the cause and recheck status. If still held, an immediate owner note can lift the hold.");
   if (Object.hasOwn(status, "snapshot")) {
     const snapshot = status.snapshot;
     const files = Array.isArray(snapshot?.files) ? snapshot.files.map(file => `${terminalText(file.name)} (${file.bytes} bytes)`).join(", ") : "";

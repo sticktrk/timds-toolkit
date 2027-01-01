@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Document [Design System API billing](docs/timds-cloud.md#design-system-api-billing)
+  on [supporting hosts](https://github.com/sticktrk/timds-host/pull/428).
+  The CLI help, agent skills and hosted types explain how to identify a
+  wake's billing selection. A held agent's status now suggests checking
+  again after a fix before requesting another wake. The editing skill
+  covers interrupted Designer Requests.
+
+- Update the [client email guide](docs/timds-cloud.md#verified-client-email)
+  and skills for formatted verification replies, private attachments and
+  threaded answers. Explain how the activating administrator can
+  [change a direct line's lead](docs/timds-cloud.md#direct-line-to-a-company-lead)
+  in Studio. Hosted status types include `canChangeLead`.
+
 - Show API or subscription funding for current and recent wakes in
   `timds agent status`. The hosted client types and
   [spend guide](docs/timds-cloud.md#estimated-model-spend) cover the optional

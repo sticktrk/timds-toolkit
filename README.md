@@ -1383,6 +1383,12 @@ npm test
 npm run pack:check
 ```
 
+Release when the installed toolkit changes, including its CLI help,
+public types, bundled skills or templates. Use the package listing from
+`npm run pack:check` to identify shipped files. Host-only changes and
+edits to docs outside the package need no toolkit release, even when
+the repositories have paired PRs.
+
 To release the latest `master` from GitHub, open
 [Actions → Publish TimDS package and executables](https://github.com/sticktrk/timds-toolkit/actions/workflows/release.yml),
 click **Run workflow**, leave the branch set to **master**, and click **Run workflow**
@@ -1464,8 +1470,8 @@ deprecated and will be removed in a later release. See the
 TimDS Cloud is the optional hosted layer on top of the toolkit. The toolkit
 calls the host's public API (`@dtconcepts/timds/hosted`, session API version
 1) and nothing else; it ships no server. Everything above keeps working
-without it. The full command reference is
-[docs/timds-cloud.md](docs/timds-cloud.md).
+without it. See the [TimDS Cloud command reference](https://github.com/sticktrk/timds-toolkit/blob/master/docs/timds-cloud.md)
+for the complete guide.
 
 **Choose review or release for each submission to main.** Use
 `timds submit --no-auto-publish` for a frozen Preview and manual review.
@@ -1544,6 +1550,12 @@ Read [estimated model spend](docs/timds-cloud.md#estimated-model-spend) in
 workers. Use `funding` to count subscription wakes separately. On older
 hosts without that field, count the `codex` and `claude` harnesses as
 subscriptions and other wakes as API.
+
+For Pi, check [Settings → AI billing](docs/timds-cloud.md#design-system-api-billing)
+on the selected Design System. Host billing uses the installation gateway.
+With **Bring your own keys**, each provider needs its own key and a failed
+call never switches to host funds. Check the wake's `billing.mode` and
+`billing.revision` in JSON to see which settings applied at the time.
 
 On supporting hosts, `timds agent decisions --status open` lists
 [founder and client decisions](docs/timds-cloud.md#decisions) for the selected
@@ -1632,7 +1644,9 @@ the manager's messages only when the wake succeeds.
 
 On hosts with [daily model budgets](docs/timds-cloud.md#daily-model-budget),
 a direct owner standing instruction like `Daily model budget: USD 15` on
-a team manager gives the system one daily allowance for API-funded wakes.
+a team manager gives the system one daily allowance for API-funded wakes
+and their temporary workers. Changing keys or billing mode keeps earlier
+spending in the total. Designer Requests and follower updates are separate.
 It resets at midnight Eastern by default. Supporting hosts also offer
 10 AM Eastern. If the allowance runs out or measured tokens lack a price,
 pending API work waits for the reset.
@@ -1685,6 +1699,9 @@ On supporting hosts, [connect the manager directly to a company lead](docs/timds
 to collect bugs, requests and feedback without a hosted site. Use
 `timds agent webmaster configure` with `action: "activate"`, `manager`,
 `lead` and `channel`. The lead keeps its normal work, team and tools.
+On an eligible active direct line, the activating administrator can use
+**Change lead…** in Studio for future handoffs without replacing the manager.
+The CLI's `lead` action is for website pairs only.
 Use [independent client channels](docs/timds-cloud.md#independent-client-channels)
 to start the manager with `channel: "multi"` and a ready lead. Check
 `contact.email` for the manager's reserved address and `inbox.ready`
@@ -1692,6 +1709,10 @@ for public replies. In Studio, open **Agents**, select the manager and
 choose **Channels**. On supporting non-sponsored assignments, give each
 phone its own Messages link and verify each mailbox separately. Use
 `verifyEmail` for the original mailbox and `addEmail` for another.
+For [verified client email](docs/timds-cloud.md#verified-client-email),
+reply with `CONNECT` in its own first paragraph. Once verified, send notes
+and files to the named address and answer ordinary questions by replying
+directly to their email. Formal approvals still require the exact command.
 The activating administrator can connect Slack using the host app or
 set up a customer app in Studio for this assignment.
 The manager shares context across linked contacts. Replies follow the

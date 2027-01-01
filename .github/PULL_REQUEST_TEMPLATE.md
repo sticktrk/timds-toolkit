@@ -4,11 +4,11 @@
 
 ## Documentation
 
-<!-- List updated documents or explain why no updates were needed.
+<!-- List the documents updated with this change, including for fixes and maintenance.
      Link the paired host PR for changes that depend on host behavior.
      See "Documentation requirement" in AGENTS.md. -->
 
-- [ ] I checked the final diff against all affected guides, CLI help, skills, templates, API declarations and changelog entries and updated them as needed.
+- [ ] I updated the affected docs and checked the final diff against related guides, CLI help, skills, templates, API declarations and changelog entries.
 
 ## Verification
 
