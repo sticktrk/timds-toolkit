@@ -1319,6 +1319,7 @@ timds agent task 'Review the latest submission and report missing alt text.' --a
   `wake` to tell whether work is in flight. Its `progress` is temporary.
 - `Next wake` shows a timer, a subscription or budget check, or `none set`.
   `Wake` names a run in progress. `Last wake` gives how the last one ended.
+  Both show API or subscription funding when known.
 - `Teammate creation` shows an ordinary agent's usage and lifetime limit
   when the host supports recruitment.
 - `Failures` counts consecutive wake failures and when a retry is due.
@@ -1349,10 +1350,10 @@ An older host leaves some of these lines out.
 ## Set a daily model budget
 
 Confirm support, the owner's amount and `team.management: true`. Check
-today's Pi (API) spend first. Use a direct owner instruction such as
+today's API spend first. Use a direct owner instruction such as
 `timds agent standing 'Daily model budget: USD 15' --agent lead --system-id ID --later`.
-Use the selected portal. The amount covers Pi wakes across the team,
-including temporary workers and earlier Pi wakes since the last reset.
+Use the selected portal. The amount covers API-funded wakes across the team,
+including temporary workers and earlier API wakes since the last reset.
 It resets at midnight Eastern by default, without rollover. On supporting hosts
 use the exact second line `Daily reset: 10:00 America/New_York` to reset
 at 10 AM Eastern. This leaves overnight work available. Daily limits supersede
@@ -1360,11 +1361,17 @@ weekly guidance. An admitted call can exceed the limit. Check `nextWake` for
 budget waits. Incoming requests can also wait. Check existing effects
 before retrying interrupted work. Managers can see recent API costs on
 either route. The subscription summary is read-only and may be unavailable.
-Only a daily manager on Pi can set `now` in `next-wake.md` to continue immediately.
+Only an API-funded daily manager can set `now` in `next-wake.md` to continue immediately.
+
+Keep known charges when a worker reports unpriced tokens. Measured tokens
+without a price or a successful API wake without an estimate block further
+API work until reset. A partial receipt or missing breakdown alone does not.
 
 Codex and Claude Code subscription wakes can run even when the API
 balance is zero, exhausted or unknown. They do not consume the daily
-allowance or count as missing API charges.
+allowance or count as missing API charges. Each agent sees its own funding
+in `WAKE.md`. For a pending handoff, check the recipient's `nextWake.reason`
+and `nextWake.at`. Its next wake can use different funding from the sender's.
 
 ## Set a weekly model budget
 
@@ -1375,7 +1382,7 @@ owner standing instruction with the owner's amount, for example
 `timds agent standing 'Weekly model budget: USD 20' --agent lead --system-id ID --later`.
 The exact first line sets the budget. The newest active match wins.
 On either route, the lead can see an estimate in `AGENT.md` for completed
-Pi wakes across the system since Monday 00:00 UTC, including temporary
+API-funded wakes across the system since Monday 00:00 UTC, including temporary
 workers once. Exclude subscription wakes, work in progress, deleted agents
 and external services. Report incomplete or unknown totals as such.
 The lead paces spending across the week. The host does not enforce a cap.
@@ -1383,10 +1390,11 @@ The lead paces spending across the week. The host does not enforce a cap.
 ## Estimate model spend
 
 1. Read `timds agent status --json` with the selected host, system and
-   agent. Check `wake.harness` and `lastWake.harness` in status or
-   `wake_ended.data.harness` in the log. Count `codex` and `claude` wakes
-   separately. Report subscription tokens as unpriced. Pi omits `harness`
-   and older hosts can omit it on either route.
+   agent. Check `wake.funding` and `lastWake.funding` in status or
+   `wake_ended.data.funding` in the log. Count `subscription` wakes
+   separately from `api` wakes even without usage. When `funding` is
+   absent, count `codex` and `claude` harnesses as subscriptions and
+   other wakes as API. Report subscription tokens as unpriced.
    Report `lastWake.endedAt`, outcome, actual model and any API estimate
    from `lastWake.spend.usd.low` through `high`. A future `nextWake.at` adds no
    cost now. For work in flight, report `wake.spend` separately. Replace
@@ -1495,7 +1503,7 @@ When `hasMore`, continue from the last returned event's `seq`.
   up to six wakes in any 24 hours solely in response to peer messages
   or requested results. On supporting hosts,
   an active [daily model budget](#set-a-daily-model-budget) replaces that
-  limit only on Pi. Subscription wakes keep the six-start limit.
+  limit only for API-funded wakes. Subscription wakes keep the six-start limit.
   The usual spacing, pauses, holds and retry delays still apply.
   Other agents can collect these messages too,
   except a client manager's or paired editor's messages and task results.

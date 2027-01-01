@@ -251,19 +251,21 @@ ${AGENT_USAGE}
   workers. Use spend.direct and spend.assignments for the breakdown.
   Check usd.low, usd.high and partial. A missing API price is unknown.
   Each task's cost repeats on related entries. Read it once per task.
-  Count subscriptionWakes separately. On subscription runs, wake.harness,
-  lastWake.harness and wake_ended.data.harness identify codex or claude.
-  These wakes have no temporary workers. Reported tokens are unpriced.
+  Check wake.funding, lastWake.funding or wake_ended.data.funding for
+  api or subscription. When funding is absent, count codex and claude
+  harnesses as subscriptions and other wakes as API. Count subscriptionWakes
+  separately. Subscription tokens have no API price.
 
   On supporting hosts, a direct owner standing instruction starting with
   the line "Weekly model budget: USD 20" gives a team manager a weekly
-  estimate of Pi (API) spending across the system. Use the owner's amount.
+  estimate of API spending across the system. Use the owner's amount.
   The manager paces spending from Monday at 00:00 UTC.
   On hosts with daily enforcement, "Daily model budget: USD 15" instead
-  shares a daily Pi allowance across all agents, resetting at midnight
+  shares a daily API allowance across all agents, resetting at midnight
   Eastern by default. Hosts with morning resets accept the second line
   "Daily reset: 10:00 America/New_York" for 10 AM Eastern. Charges can
-  arrive after a call. Check status for reset waits.
+  arrive after a call. Unpriced tokens can block further API work until
+  reset even when a subtotal is available. Check status for reset waits.
   Subscription wakes count toward neither budget. They wait for their
   provider's slot or quota and never switch to API billing. During a wait,
   nextWake.reason explains the delay and nextWake.at gives the next check.
@@ -450,6 +452,12 @@ const gatewayFailures = {
   gateway_unavailable: "  The tool gateway could not be reached; the host retries on its own and this does not count toward a hold.",
 };
 
+function fundingLabel(wake) {
+  if (wake.funding === "api") return ", API";
+  if (wake.funding === "subscription" || (wake.funding === undefined && ["codex", "claude"].includes(wake.harness))) return ", subscription";
+  return "";
+}
+
 function describeStatus(status) {
   const agent = status.agent ? [`Agent ${terminalText(status.agent.name)} (${terminalText(status.agent.key)})`] : [];
   if (status.agent?.role === "client") agent.push("Role: client manager");
@@ -462,12 +470,12 @@ function describeStatus(status) {
   lines.push(status.nextWake ? `Next wake: ${when(status.nextWake.at)}${status.nextWake.reason ? ` (${terminalText(status.nextWake.reason)})` : ""}` : "Next wake: none set");
   // A wake that uses the tool gateway counts its admitted tool calls.
   const toolCalls = Number.isSafeInteger(status.wake?.progress?.toolCalls) ? `, ${status.wake.progress.toolCalls} gateway tool ${status.wake.progress.toolCalls === 1 ? "call" : "calls"}` : "";
-  lines.push(status.wake ? `Wake: running since ${when(status.wake.startedAt)} (${terminalText(status.wake.id)})${toolCalls}` : "Wake: none running");
+  lines.push(status.wake ? `Wake: running since ${when(status.wake.startedAt)} (${terminalText(status.wake.id)})${fundingLabel(status.wake)}${toolCalls}` : "Wake: none running");
   // An older host's answer has none of these four; each is shown only when present.
   if (Object.hasOwn(status, "lastWake")) {
     const last = status.lastWake;
     const detail = last && [last.reason && terminalText(last.reason), last.step && `step ${terminalText(last.step)}`].filter(Boolean).join(", ");
-    lines.push(last ? `Last wake: ended ${when(last.endedAt)}, ${last.outcome ? terminalText(last.outcome) : "no outcome"}${detail ? ` (${detail})` : ""}` : "Last wake: none");
+    lines.push(last ? `Last wake: ended ${when(last.endedAt)}, ${last.outcome ? terminalText(last.outcome) : "no outcome"}${detail ? ` (${detail})` : ""}${fundingLabel(last)}` : "Last wake: none");
     if (last?.step === "gateway" && gatewayFailures[last.reason]) lines.push(gatewayFailures[last.reason]);
     const built = [last?.treeVersion && `tree version ${terminalText(last.treeVersion)}`, last?.genome && `genome ${terminalText(last.genome)}`].filter(Boolean);
     if (built.length) lines.push(`Last wake ran with ${built.join(" and ")}`);
