@@ -559,8 +559,10 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   API estimates in `wake.spend` and `lastWake.spend` include workers.
   Flag partial or missing API costs. Unpriced tokens can delay API work
   until the daily reset. Subscription wakes use no API budget, wait for their
-  provider and never switch to API billing. During a wait, check
-  `nextWake.reason` and `nextWake.at` for the next availability check. See
+  provider and never switch to API billing. On hosts with rotation, waiting
+  Design Systems take turns per slot. Each system shares 50 staff subscription
+  wakes per day across Codex and Claude Code automatically. During a wait,
+  read `nextWake.reason` and `nextWake.at` for the cause and next check. See
   `operate-timds-agents` for billing rules, task totals and budget setup.
 - On supporting hosts, open **Connections** under **Team tools** in Studio.
   Choose **Company apps → Browse apps**. Check the selected Design System

@@ -1172,6 +1172,13 @@ selected after timer routing. The administrator's choice applies to
 eligible staff agents they resumed. Updated staff runners have one slot
 for Codex and one for Claude Code. The two can run concurrently.
 
+On hosts with rotation, waiting Design Systems take turns on each available
+slot. All agents in one Design System automatically share 50 subscription
+wakes per day across both providers. Count starts, including retries and failures.
+Exclude runner waits and confirmed provider quota rejections. At 50,
+pending subscription work waits for the [daily reset](#set-a-daily-model-budget) at
+midnight Eastern or the team's existing 10 AM Eastern reset.
+
 Subscription wakes wait for their provider. A confirmed quota limit
 defers the affected work until that provider is available again. The
 host never switches it to API billing. In `timds agent status --json`,
@@ -1413,15 +1420,25 @@ at 10 AM Eastern. This leaves overnight work available. Daily limits supersede
 weekly guidance. An admitted call can exceed the limit. Check `nextWake` for
 budget waits. Incoming requests can also wait. Check existing effects
 before retrying interrupted work. Managers can see recent API costs on
-either route. The subscription summary is read-only and may be unavailable.
-Only an API-funded daily manager can set `now` in `next-wake.md` to continue immediately.
+either route. The API summary on a subscription is read-only and may be
+unavailable.
+
+On hosts with [subscription rotation](#check-a-staff-subscription-wait),
+a manager with this instruction can request the next available turn on
+either route with `now` on line one of `next-wake.md`. A timestamp has a
+minimum delay of five minutes or the host minimum, whichever is shorter.
+For other agents, `now` requests the earliest allowed timer.
+If the manager finishes successfully with open tasks and a missing or
+invalid timer, check for a wake at the next reset. Respect an explicit
+`none` or later timestamp. For a lead already idle before the change,
+check its status before requesting a wake with an authorized owner note.
 
 Keep known charges when a worker reports unpriced tokens. Measured tokens
 without a price or a successful API wake without an estimate block further
 API work until reset. A partial receipt or missing breakdown alone does not.
 
 Codex and Claude Code subscription wakes can run even when the API
-balance is zero, exhausted or unknown. They do not consume the daily
+balance is zero, exhausted or unknown. They do not consume the daily API
 allowance or count as missing API charges. Each agent sees its own funding
 in `WAKE.md`. For a pending handoff, check the recipient's `nextWake.reason`
 and `nextWake.at`. Its next wake can use different funding from the sender's.
@@ -1505,7 +1522,8 @@ Tool counts alone cannot price a command.
   who resumed it lost authority.
 - Otherwise a due timer takes priority over a qualifying stream event.
   The agent requests its own timer. The host normally bounds it to one
-  hour through 30 days. For recurring work, specify the cadence, time zone
+  hour through 30 days. Check [daily manager timing](#set-a-daily-model-budget)
+  for exceptions. For recurring work, specify the cadence, time zone
   and completion criteria, then verify `nextWake.at` and `nextWake.reason`.
 - Read `lastWake`, `failures.retryAt` and the `wake_ended` event for that
   `wakeId`. Failed, timed-out and refused runs count toward a hold after
@@ -1567,7 +1585,9 @@ When `hasMore`, continue from the last returned event's `seq`.
   up to six wakes in any 24 hours solely in response to peer messages
   or requested results. On supporting hosts,
   an active [daily model budget](#set-a-daily-model-budget) replaces that
-  limit only for API-funded wakes. Subscription wakes keep the six-start limit.
+  limit for API wakes. On hosts with rotation, the automatic
+  [subscription allowance](#check-a-staff-subscription-wait) replaces it
+  for subscription wakes.
   The usual spacing, pauses, holds and retry delays still apply.
   Other agents can collect these messages too,
   except a client manager's or paired editor's messages and task results.
