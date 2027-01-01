@@ -243,7 +243,7 @@ ${AGENT_USAGE}
 
   For an archived teammate, status names the agent that archived it.
   Read status --json for the current wake, nextWake, listen rules and last
-  outcome. Open tasks alone do not schedule wakes. Check for open asks,
+  outcome. Check for open tasks without a timer, open asks,
   a pause, a retry delay or a hold. Three counted failures hold the agent,
   as does one auth, not_found or billing_key failure. Check lastWake.modelError.
   For billing_key, have an authorized person check Settings → AI billing
@@ -279,9 +279,15 @@ ${AGENT_USAGE}
   "Daily reset: 10:00 America/New_York" for 10 AM Eastern. Charges can
   arrive after a call. Unpriced tokens can block further API work until
   reset even when a subtotal is available. Check status for reset waits.
-  Subscription wakes count toward neither budget. They wait for their
-  provider's slot or quota and never switch to API billing. During a wait,
+  Subscription wakes use no API funds and never switch to API billing.
+  On hosts with rotation, waiting Design Systems take turns per slot.
+  Each system shares 50 staff subscription wakes per day across Codex and
+  Claude Code, with the same daily reset. No setup is needed. During a wait,
   nextWake.reason explains the delay and nextWake.at gives the next check.
+  On these hosts, a manager with a daily budget can request the next turn
+  with "now" in next-wake.md on either route. If that manager finishes
+  with open tasks and a missing or invalid timer, the host schedules a
+  reset check. An explicit "none" clears the timer.
 
   model and effort configure the agent's defaults. Timer wakes can use a
   cheaper model. Read wake.model and lastWake.model to see what ran.
