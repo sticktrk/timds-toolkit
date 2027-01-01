@@ -436,11 +436,13 @@ system is waiting, the same system can go again immediately.
 
 Each Design System automatically gets **50 staff subscription wakes per
 day** across Codex and Claude Code combined. A wake counts on the day it
-starts, including retries and failed starts. Runner waits and confirmed
-provider quota rejections cost no wakes. Once the team uses all 50, pending
+starts, including retries and failed starts. Runner waits cost no wakes.
+The host returns a start after a confirmed quota rejection. If the refund
+fails, the start can remain counted. Once the team uses all 50, pending
 subscription work waits for the [daily reset](#daily-model-budget) at
 midnight Eastern or the team's existing 10 AM Eastern reset. Unused wakes
-expire. No setup is required.
+expire. No setup is required. If the host cannot confirm the reset time,
+work can continue while both possible daily windows have room.
 
 If the provider rejects a wake for exceeding its quota, the host defers that
 work until the provider is available again. The host never switches that

@@ -1175,7 +1175,8 @@ for Codex and one for Claude Code. The two can run concurrently.
 On hosts with rotation, waiting Design Systems take turns on each available
 slot. All agents in one Design System automatically share 50 subscription
 wakes per day across both providers. Count starts, including retries and failures.
-Exclude runner waits and confirmed provider quota rejections. At 50,
+Runner waits use no starts. The host refunds confirmed quota rejections
+in the background. Check the host's count if a refund fails. At 50,
 pending subscription work waits for the [daily reset](#set-a-daily-model-budget) at
 midnight Eastern or the team's existing 10 AM Eastern reset.
 
