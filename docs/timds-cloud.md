@@ -404,7 +404,10 @@ Both Workstream commands print JSON. With `@dtconcepts/timds/hosted` use
 `saveWorkstream(systemId, key, input)` and `retireWorkstream(systemId, key)`.
 For `runHostedCommand`, use `"agent-workstream"` with
 `{ systemId, agent: { key, workstream: input } }` or `"agent-retire"` with
-`{ systemId, agent: { key } }`. With authenticated MCP, use `save_workstream`
+`{ systemId, agent: { key } }`. Both return a typed `result.agent`. A TypeScript
+caller choosing between `"agent-create"` and `"agent-rename"` at runtime
+can pass `{ systemId, agent: { key, name } }` and read the same typed result.
+With authenticated MCP, use `save_workstream`
 with `systemId`, `key` and the same fields, or `retire_workstream` with
 `systemId`, `agent` and `confirm: true`.
 

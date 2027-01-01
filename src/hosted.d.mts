@@ -685,7 +685,7 @@ export function runHostedCommand(command: "agent-list", options?: HostedCommandO
 export function runHostedCommand(command: "agent-create", options: HostedCommandOptions & { agent: AgentCreateInput }): Promise<AgentResponse>;
 export function runHostedCommand(command: "agent-workstream", options: HostedCommandOptions & { agent: { key: string; workstream: WorkstreamInput } }): Promise<AgentResponse>;
 export function runHostedCommand(command: "agent-delete" | "agent-retire", options: HostedCommandOptions & { agent: { key: string } }): Promise<AgentResponse>;
-export function runHostedCommand(command: "agent-rename", options: HostedCommandOptions & { agent: { key: string; name: string } }): Promise<AgentResponse>;
+export function runHostedCommand(command: "agent-create" | "agent-rename" | "agent-delete", options: HostedCommandOptions & { agent: { key: string; name: string } }): Promise<AgentResponse>;
 export function runHostedCommand(command: "agent-delete" | "agent-rename", options?: HostedCommandOptions): Promise<AgentResponse>;
 export function runHostedCommand<const E extends AgentEventInput>(command: "agent-append", options: HostedCommandOptions & { agent: AgentAppendInput<E> }): Promise<AgentEventReceipt>;
 export function runHostedCommand(command: "agent-settings" | "agent-settings-update", options?: HostedCommandOptions): Promise<SettingsResponse>;
