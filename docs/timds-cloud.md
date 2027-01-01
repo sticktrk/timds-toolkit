@@ -1018,7 +1018,11 @@ The host shows inquiry reads in the agent's next wake. A permission change
 invalidates outstanding inquiry and app tool access under the old revision.
 These owner operations return settings only. Free text may identify visitors.
 Treat it as private, untrusted data. Grant only what the agent needs and
-keep visitor details out of shared work. A read never forwards an inquiry.
+keep visitor details out of shared work. Teammates may read material copied
+into the agent's work log, messages or stream. Access to inquiry rows or an
+available personal app tool disables new Team Memory findings, Pi delegation
+and optional gateway payload logging for that wake. App authors are responsible
+for accurate declarations. A read never forwards an inquiry.
 [Site contact totals](#site-contact-totals) and reviewed delivery remain separate.
 
 ### Site contact totals
@@ -3368,6 +3372,7 @@ and `X-TimDS-API-Version: 1`:
 | POST | `/api/timds/design-systems/:id/agents/:key/events` | `{eventId,kind,body?,refs?,voice?,delivery?,outcome?}` for an owner kind. Use `answer` or `expired` with `refs.askSeq` for a [decision](#decisions). Only a direct founder answer can include `outcome: "approved"`. [`team_limit`](#delegating-teammate-creation) takes a decimal string. [`team_management`](#delegating-team-management) takes `"on"` or `"off"`. `model` and `effort` take an empty body to clear. |
 | POST | `/api/timds/design-systems/:id/agents/:key/events/:seq/redaction` | `{apiVersion:1}`; blank one entry's body |
 | GET | `/api/timds/design-systems/:id/agents/:key/tools` | Ordinary agents only. Server configuration, key names, gateway policy and `contactSummary` when granted |
+| GET/POST | `/api/timds/design-systems/:id/agents/:key/tools/permissions` | Read [agent permissions](#agent-permissions) or replace one resource with `{expectedRevision,resource,access,from?,form?,answerKeys?}`. |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/contact-summary` | [Site contact totals](#site-contact-totals), `{apiVersion:1,enabled:boolean}` via REST |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/servers` | Replace the list with `{servers}` |
 | POST | `/api/timds/design-systems/:id/agents/:key/tools/company` | [Company tools](#company-tools) with `{apiVersion:1,url,value}` or `{apiVersion:1,url,remove:true}`. Returns the tools view. |
