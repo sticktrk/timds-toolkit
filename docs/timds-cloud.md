@@ -437,8 +437,9 @@ For older clients, API v1 also accepts `objective`, `measure` and
 Responses retain the previous fields for compatibility. When
 `workstream.charter` is present, use it even when empty. For a new
 Workstream the previous fields can describe the purpose and general
-assessment guidance. Copying them into an edit can replace the owner's
-private charter.
+assessment guidance. The host rejects a legacy edit that would replace
+a nonempty charter saved in the new format. Review the charter and use
+the current format instead.
 
 #### Dated tasks
 
