@@ -1555,6 +1555,8 @@ to create a paused Workstream with Read. To convert an eligible ordinary
 agent, pause it and confirm its current source access with `reviewAccess`.
 Conversion can preserve Publish. `timds agent retire KEY` ends the
 responsibility, revokes grants and keeps the history.
+Move one Design System at a time. Ordinary agents, existing client
+assignments and their grants can stay in place alongside Workstreams.
 
 Read [estimated model spend](docs/timds-cloud.md#estimated-model-spend) in
 `timds agent status --json` for the current and latest wakes, or in
@@ -1645,7 +1647,9 @@ tasks and founder decisions and filter shared events by text, sender and date.
 Workstream logs stay private.
 
 On hosts with [initiatives](docs/timds-cloud.md#initiatives), the Company
-Lead can save ideas during ordinary wakes. Use
+Lead can save ideas during ordinary wakes. On supporting hosts a Workstream
+can [propose an idea or claim an unassigned review](docs/timds-cloud.md#workstream-proposals-and-claims)
+without a Lead when the wake permits shared text. Use
 `timds agent initiatives --system-id example/core` to read the internal
 history and owner feedback. Add `--offset 20` for the next page. With
 company history, the client manager can [check progress](docs/timds-cloud.md#ask-about-progress)
@@ -1694,10 +1698,10 @@ defaults to `client`. On supporting hosts, all client managers automatically
 inherit `client-manager` whenever the active tree includes it, even during
 setup. You cannot clear or switch that species while the tree provides it.
 For a single Messages or email channel, assign a lead or website editor
-before inviting the client. Leave the manager paused until the client joins. Existing
-standalone connections continue, but standalone invites are disabled.
-Select the manager with
-`--agent KEY`. The question counts in `list` and `inbox` cover owner questions.
+before inviting the client. Leave the manager paused until the client joins.
+Existing unassigned managers keep their connections but cannot issue new
+invites. Select the manager with `--agent KEY`. The question counts in
+`list` and `inbox` cover owner questions.
 On supporting hosts, several client questions can be open at once.
 Check `status --json` for each outgoing question's `seq`, delivery and
 `review` flag. For enabled assignments, `timds agent webmaster` lists
@@ -1713,15 +1717,27 @@ and receipts never clear a failure hold.
 On supporting hosts, `--agent` also accepts the permanent `handle` from
 `timds agent list --json`. `timds agent settings` shows the ordinary manager's default charter.
 
-On supporting hosts, [connect the manager directly to a company lead](docs/timds-cloud.md#direct-line-to-a-company-lead)
-to collect bugs, requests and feedback without a hosted site. Use
+On supporting hosts, [start a Client Agent on independent channels](docs/timds-cloud.md#client-agent-without-a-lead-or-editor)
+without a lead or editor. Pass
+`{"action":"activate","manager":"client","channel":"multi","standalone":true}`
+to `timds agent webmaster configure --system-id ID --stdin` with the
+manager's key. Activation starts the manager and can incur model charges.
+Use `workstreamRoute` on the same command to [connect or disconnect one
+Workstream](docs/timds-cloud.md#private-workstream-routes) on an eligible
+assignment. Only the Client Agent contacts people. Private handoffs grant
+no approval, access or spending authority.
+
+To collect bugs, requests and feedback without a hosted site,
+[connect the manager directly to a company lead](docs/timds-cloud.md#direct-line-to-a-company-lead).
+Use
 `timds agent webmaster configure` with `action: "activate"`, `manager`,
 `lead` and `channel`. The lead keeps its normal work, team and tools.
 On an eligible active direct line, the activating administrator can use
 **Change lead…** in Studio for future handoffs without replacing the manager.
 The CLI's `lead` action is for website pairs only.
 Use [independent client channels](docs/timds-cloud.md#independent-client-channels)
-to start the manager with `channel: "multi"` and a ready lead. Check
+to start the manager with `channel: "multi"` and either a ready lead or
+`standalone: true`. Check
 `contact.email` for the manager's reserved address and `inbox.ready`
 for public replies. In Studio, open **Agents**, select the manager and
 choose **Channels**. On supporting non-sponsored assignments, give each
@@ -1789,8 +1805,8 @@ On supporting hosts, a new Messages client receives a
 saved contact shows TimDS followed by the manager’s name, such as
 `TimDS Avery Lane`. The card includes the phone number and email address.
 Direct managers use the title `AI contact`. Website pairs include the
-client’s public website when available. With a lead connected,
-the manager introduces itself to the client as the team's AI contact.
+client’s public website when available. On a direct line or with a lead
+connected, the manager introduces itself to the client as the team's AI contact.
 Text `CARD` for another copy or `EMAIL` for the address. Anyone can email
 the named address without pairing. Replies go to the verified sender
 with the configured owner on Cc. Only the linked client can approve
@@ -1846,7 +1862,9 @@ include publication and site outcomes. These never wake their initiator.
 `timds stream senders|add|remove` manages who can send, and
 `timds stream log` reads one page. Advance with `--after SEQ`. `add` prints a sender's web address
 once, and that address is the credential. The same administrators use these
-commands. Outside the webmaster pair, agents on one system can also write to each other: the agent that
+commands. Agents on one system can also write to permitted peers.
+Client assignments limit handoffs to assigned colleagues and explicitly
+connected Workstreams. For ordinary messages, the agent that
 writes chooses whether its message wakes the other agent or waits for that
 agent's next wake. These messages show in `timds stream log` too, from the
 source `agent` with the type `agent.<from>.<to>`.

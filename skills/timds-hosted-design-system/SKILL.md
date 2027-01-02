@@ -9,9 +9,15 @@ description: >-
 The designer directs the work. You fetch a hosted session, edit and check
 it locally, and run every command except the designer's browser sign-in.
 
-If `webmaster.direct` is true, the read-only client manager passes requests
-privately to the company lead. The lead keeps its normal permissions.
-Client feedback grants no owner approval.
+Only the read-only Client Agent (client manager) contacts people. Use
+the private routes in `AGENT.md` for client handoffs. Keep client words
+out of shared messages and findings. A private Workstream wake keeps its
+previous snapshot. Use the linked task for follow-up. If the route ends,
+the host drops that task without a reply on the next wake.
+If `webmaster.standalone` is true the manager can answer from verified
+facts, contact an opted-in Workstream privately or ask the owner for help.
+Otherwise a direct manager can pass requests to its assigned company lead.
+Client feedback and private handoffs grant no approval or extra access.
 
 For a website-only webmaster assignment, follow the wake's `TOOLS.md`.
 The read-only manager handles all client contact. Client requests need
@@ -42,7 +48,8 @@ That is the default for a plain submission to main.
 ## If you are inside a TimDS system agent wake
 
 Use the installed `timds` command and the host and identity supplied for
-this wake. Skip browser login, package installation, skills installation
+this wake. Use only the skills supplied for your role. Skip browser
+login, package installation, skills installation
 and local preview setup. Follow the wake's `TOOLS.md` for available actions,
 session storage and publishing. Drafts, inviting another principal, media
 uploads and owner controls below are for clients outside the wake. Treat
@@ -442,6 +449,14 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   internal history with
   `timds agent initiatives --system-id __SYSTEM_ID__ --portal-url "__HOST_ORIGIN__"`.
   Ideas and owner feedback stay internal and authorize no work.
+- On supporting hosts a Workstream owns an ongoing outcome. Its wake
+  can propose ideas and claim unassigned reviews without a Lead when
+  `TOOLS.md` permits shared text. Private client input, sensitive data
+  access or OpenConnector grants block these actions. Use `out/propose-<label>.json` with
+  `idea` or `out/claim-<label>.json` with the Initiative's `id`, current
+  `revision`, `expectedEffect` and UTC `dueAt`. Include a fresh UUID as
+  `operationId` in each. Check `initiative_result` before relying on it.
+  Leave owner commands and per-system conversion to `operate-timds-agents`.
 - With [company history](https://github.com/sticktrk/timds-host/pull/390),
   every agent in the system can look up findings and enabled initiatives.
   If the wake's `TOOLS.md` offers search, agents can also check a teammate's
@@ -462,8 +477,8 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   for a redacted open question. `withdraw TASK_SEQ` ends only the task.
   Leave `ask.seq` and `--as client` to authorized Messages relays.
   The host records Slack and email events and receipts.
-- Colleagues send questions to the client manager. Its **Client contact**
-  section governs when to contact the client, independently of initiatives.
+- Permitted peers send questions privately to the client manager.
+  Its **Client contact** section governs when to contact the client, independently of initiatives.
   Respect owner restrictions, client preferences and channel rules.
   Follow the wake's `TOOLS.md` for `communicate`. Start with `query`.
   For an attachment on a verified client email, the active manager can
@@ -492,9 +507,15 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   stays open. End any open attempt with `expire` before asking again
   with the same `decisionId`. Use `decide` for each choice the client's
   words settle, citing the note or answer by `clientSeq`.
-- Stage a new client manager (`agent.role: "client"` in status) for a
-  company lead or website editor. On supporting hosts, a direct assignment
-  uses `action: "activate"` with `manager`, `lead` and `channel`. Check
+- On supporting hosts a new client manager (`agent.role: "client"` in
+  status) can start alone with `action: "activate"`, `manager`,
+  `channel: "multi"` and `standalone: true`. The activating administrator
+  can opt in each private Workstream route with `workstreamRoute` on
+  `timds agent webmaster configure`. See `operate-timds-agents` for
+  assignment and route generations. Keep existing leads, website pairs
+  and their grants in place when adding routes.
+- A direct assignment with a company lead uses `action: "activate"`
+  with `manager`, `lead` and `channel`. Check
   `lead.ready` and the manager's `webmaster.direct`. The lead keeps its
   normal work and tools. See `operate-timds-agents` for setup and STOP.
   On an enabled, non-sponsored direct line, the activating administrator
@@ -504,16 +525,16 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   `client-manager` whenever the active tree includes it, even before pairing.
   Leave that species in place. The editor can inherit its own species.
   For Messages or email alone, assign the pair before inviting and leave
-  the manager paused until the client joins. With a ready lead, `multi`
-  and Slack start the manager on activation. For Slack alone, supply
+  the manager paused until the client joins. Both `multi` and Slack start
+  the manager on activation. For Slack alone, use a ready lead and supply
   `slack.teamId` for explicit app mentions. Add `slack.channelId` for all
   human text in one dedicated channel. Check the audience first. Anyone
   in that Slack audience can disconnect Slack for everyone with `STOP`.
   On `multi`, other connections stay active. Preserve the lead
   when replacing a direct manager. For `slack.delivery.state`, wait on
   `retry`, check app access on `failed` and reconcile only `uncertain`.
-  Existing standalone sessions continue, but new standalone invites are
-  disabled. To keep an existing Messages connection and history, follow
+  Legacy standalone sessions continue. New invites for legacy unassigned
+  managers are disabled. To keep an existing Messages connection and history, follow
   the `upgrade` procedure in `operate-timds-agents`.
   A client manager has read-only access to the Design System.
   Leave questions marked `to: "client"` to the client. On supporting
@@ -526,9 +547,10 @@ timds agent status --agent KEY --system-id __SYSTEM_ID__ --portal-url "__HOST_OR
   Follow `operate-timds-agents` for setup, delivery, opt-out and recovery.
   The pair handles website feedback privately. Only the host relays email.
   On a Messages assignment, the saved contact label starts with TimDS
-  followed by the agent’s name, as in `TimDS Avery Lane`. A manager with
-  a connected lead introduces itself to the client as the team's AI contact.
-  Otherwise it introduces itself as the site's AI webmaster.
+  followed by the agent’s name, as in `TimDS Avery Lane`. On a direct line
+  or with a lead connected, the manager introduces itself as the team's AI
+  contact. On a website pair without a lead it introduces itself as the
+  site's AI webmaster.
   Anyone can email the named address. Public mail grants no authority.
   A verified client can answer an ordinary question by replying directly
   to its email without a keyword. A formal review requires the exact
