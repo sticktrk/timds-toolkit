@@ -151,9 +151,23 @@ type SessionDiagnostics = HostResponse & {
   wakeStartedAt?: string | null;
   wakePhases?: Record<string, number> | null;
 };
-type WorkstreamResponsibility = { purpose: string; objective: string; measure: string; evidenceSource: string; cadenceSeconds?: number | null };
-type WorkstreamInput = WorkstreamResponsibility & { name?: string; reviewAccess?: "read" | "edit" | "publish"; reviewGeneration?: number };
-type Workstream = WorkstreamResponsibility & {
+type WorkstreamResponsibility = {
+  /** One line safe for teammate rosters, up to 240 characters. */
+  purpose: string;
+  cadenceSeconds?: number | null;
+};
+type LegacyWorkstreamDetails = { objective: string; measure: string; evidenceSource: string };
+type WorkstreamInput = WorkstreamResponsibility & { name?: string; reviewAccess?: "read" | "edit" | "publish" } & (
+  /** Omit charter to preserve it on edits. Transfer review requires an explicit value, even when empty. */
+  | ({ objective?: never; measure?: never; evidenceSource?: never } & (
+    | { charter?: string; reviewGeneration?: never }
+    | { charter: string; reviewGeneration: number }
+  ))
+  | (LegacyWorkstreamDetails & { charter?: never; reviewGeneration?: number })
+);
+type Workstream = WorkstreamResponsibility & LegacyWorkstreamDetails & {
+  /** Authoritative private guidance, even when empty. Only older hosts omit it. */
+  charter?: string;
   state: "active" | "suspended" | "retiring" | "retired";
   /** Current registration generation for private Client Agent routes. Older hosts omit it. */
   generation?: number;

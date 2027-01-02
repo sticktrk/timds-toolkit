@@ -1549,10 +1549,13 @@ owns an ongoing outcome, such as growing qualified inquiries from search.
 An Initiative proposes a way to improve it, such as making the quote form
 easier to find. Changing the call to action on a page is a task.
 
-Use `timds agent workstream KEY --file PATH` or `--stdin` to save a purpose,
-objective, measure, evidence source and optional cadence. Include a name
-to create a paused Workstream with Read. To convert an eligible ordinary
-agent, pause it and confirm its current source access with `reviewAccess`.
+Use `timds agent workstream KEY --file PATH` or `--stdin` with a one-line
+`purpose` safe to share with teammates. Include `name` to create a paused
+Workstream with Read. The worker chooses how to assess progress using
+authorized evidence. Add a private `charter` for owner limits or success
+criteria and `cadenceSeconds` for a specific interval. Both are optional.
+To convert an eligible ordinary agent, pause it and confirm its current
+source access with `reviewAccess`.
 Conversion can preserve Publish. `timds agent retire KEY` ends the
 responsibility, revokes grants and keeps the history.
 Move one Design System at a time. Ordinary agents, existing client

@@ -876,19 +876,19 @@ and grants in place unless the owner selects a specific change. Check for
 an existing responsibility before creating one.
 
 1. Check `timds agent list --json` for the selected Design System. Use
-   `timds agent workstream KEY --file PATH` or `--stdin` with the full
-   responsibility. Keep `purpose` safe for peer and Client Agent rosters.
-   Keep private details in the objective, measure and evidence source. This example
-   requests a weekly assessment.
+   `timds agent workstream KEY --file PATH` or `--stdin`. Write `purpose`
+   as one nonempty line of up to 240 characters safe for peer and Client
+   Agent rosters. Let the worker choose methods, measures and authorized
+   evidence. Add a private `charter` (up to 8,192 characters) only for
+   limits or success criteria the owner specifies. It grants no access.
+   Read it in `workstream.charter` in status. `timds agent charter` manages
+   the worker's separate instructions. Include `cadenceSeconds` for a
+   specific interval.
 
    ```json
    {
      "name": "Organic inquiries",
-     "purpose": "Monitor qualified inquiries from organic search.",
-     "objective": "Maintain qualified inquiries within the approved budget.",
-     "measure": "Weekly inquiries compared with the prior four weeks",
-     "evidenceSource": "Approved weekly aggregate report",
-     "cadenceSeconds": 604800
+     "purpose": "Grow qualified inquiries from organic search."
    }
    ```
 
@@ -905,10 +905,13 @@ an existing responsibility before creating one.
    `reviewAccess` equal to the displayed `sourceAccess`. Existing access,
    including Publish and delegation, carries over. Only the owner can
    resume for the first time after conversion.
-3. For an update, pause and wait for the run to end. Omit `name` and
-   `reviewAccess`. For a suspended transfer, review the new owner and
-   grants and pass the displayed `reviewGeneration`. Verify the result in
-   `agent.workstream`. Review permissions and billing before resuming
+3. For an update, pause and wait for the run to end. Include `purpose` and
+   repeat any custom `cadenceSeconds` to keep it. Omit `name` and `reviewAccess`.
+   On ordinary edits, omit `charter` to keep it or send `""` to clear it.
+   After a transfer, review the new owner, grants and private guidance.
+   Send the displayed `reviewGeneration` and an explicit `charter`, even
+   if empty. Verify the result in `agent.workstream`. Review permissions
+   and billing before resuming
    with `timds agent resume --agent KEY`.
 4. Check `workstream.nextCheckAt` and `workstream.lastAssessment` in
    `status --json`. Verify evidence or report the blocker. A pause or hold
