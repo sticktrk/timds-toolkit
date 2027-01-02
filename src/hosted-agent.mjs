@@ -83,15 +83,20 @@ ${AGENT_USAGE}
   tools. In Studio, Agents > Setup > Permissions, an administrator can set
   source access and grant inquiry reads independently.
 
-  workstream saves a standing responsibility as JSON with purpose,
-  objective, measure, evidenceSource and optional cadenceSeconds. Supply
-  name only to create a paused Workstream with Read. To convert a paused
-  ordinary agent in place, check canConvertToWorkstream in status --json
-  and confirm the retained sourceAccess with reviewAccess. Check team
-  grants and conversionDailyBudget. That daily API cap applies across the
-  team immediately, even while paused. Only an owner can start the
-  Workstream after conversion. After transfer,
-  use the current reviewGeneration. Review permissions before resume.
+  workstream takes JSON with purpose, one line safe for teammate rosters
+  (1 to 240 characters). Optional fields are cadenceSeconds and a private
+  charter for owner limits or success criteria (up to 8192 characters).
+  Omit charter on edits to keep it or send "" to clear it. Read it in
+  status --json under workstream.charter. The agent charter command
+  manages separate instructions. Include name only to create a paused
+  Workstream with Read. To convert a paused ordinary agent in place,
+  check canConvertToWorkstream in status --json and confirm the retained
+  sourceAccess with reviewAccess. Check team grants and
+  conversionDailyBudget. That daily API cap applies across the team
+  immediately, even while paused. Only an owner can start the
+  Workstream after conversion. After transfer, send the current
+  reviewGeneration and a reviewed charter, even if empty. Check permissions
+  before resuming.
   retire blocks execution and revokes grants. If state is retiring, check
   remaining and retry. Only delete removes history. Both commands print JSON.
 

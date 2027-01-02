@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Set up a [Workstream](docs/timds-cloud.md#workstreams) on supporting
+  hosts with a name and a one-line purpose. The CLI help, hosted client
+  types and owner skill cover the optional private charter and its review
+  after a transfer. API v1 still accepts the previous three fields together.
+
 - Start a [Client Agent without a lead or editor](docs/timds-cloud.md#client-agent-without-a-lead-or-editor)
   and manage [private Workstream routes](docs/timds-cloud.md#private-workstream-routes)
   with `timds agent webmaster configure` on supporting hosts. Update the

@@ -323,7 +323,7 @@ Check the first assessment and pending decisions before moving on.
 
 | Scope | Example |
 | --- | --- |
-| Workstream | Own the ongoing outcome. Each week, measure qualified inquiries from search against the previous four weeks. |
+| Workstream | Own the ongoing outcome. Grow qualified inquiries from search. |
 | [Initiative](#initiatives) | Propose a way to improve that outcome. Make the quote request easier to find, then compare results after two weeks. |
 | [Task](#follow-one-task) | Change the call to action on the services page and verify the published text. |
 
@@ -339,30 +339,33 @@ history, tasks and costs.
 
 Check `timds agent list --system-id example/core --json` first. To create a
 Workstream, choose an unused key and include `name`. Supply one JSON object
-using either `--file PATH` or `--stdin`. For example, this creates a weekly
-check of organic inquiries.
+using either `--file PATH` or `--stdin`. On supporting hosts, a name and
+purpose are enough to get started.
 
 ```sh
 timds agent workstream organic --system-id example/core --stdin <<'JSON'
 {
   "name": "Organic inquiries",
-  "purpose": "Keep qualified inquiries coming from organic search.",
-  "objective": "Sustain qualified inquiries within the approved budget.",
-  "measure": "Qualified inquiries per week compared with the prior four weeks",
-  "evidenceSource": "Approved weekly aggregate report",
-  "cadenceSeconds": 604800
+  "purpose": "Grow qualified inquiries from organic search."
 }
 JSON
 timds agent status --system-id example/core --agent organic --json
 ```
 
 Other Workstreams, a selected Lead and an explicitly connected Client
-Agent can see `purpose` on their rosters. Use one line of at most 240
-characters. Keep private details in `objective`,
-`measure` and `evidenceSource`, each required and at most 2,000 characters.
-Naming evidence grants no access to it. An optional `cadenceSeconds` is
-an integer from 60 to 7,776,000. The host applies its wake bounds. Omit
-the field or use `null` to take the host's maximum interval.
+Agent can see `purpose` on their rosters. Use one nonempty line of at most
+240 characters. The worker chooses how to pursue the outcome, measure
+progress and gather evidence within its permissions. Check its assessment
+for evidence or a blocker.
+
+- Add a private `charter` of up to 8,192 characters only for limits or
+  success criteria the owner specifies. For example, an owner might count
+  only inquiries from the service area. A charter grants no access. Read
+  it in `workstream.charter` in status. The `timds agent charter` command
+  manages the worker's separate instructions.
+- Set `cadenceSeconds` to an integer from 60 to 7,776,000 for a specific
+  interval, such as 604800 for weekly checks. The host applies its wake
+  bounds. Omit the field or use `null` to take the host's maximum interval.
 
 To convert an existing ordinary agent, inspect its log, open tasks,
 source access, data permissions, tools and `team` settings. Pause the chosen agent and
@@ -381,8 +384,10 @@ recruitment limit, team management setting, costs and slot. A new
 Workstream starts paused with Read.
 
 After an uncertain creation, retry with the same key and identical input.
-After an uncertain conversion, reread status before retrying. A save
-replaces the full responsibility. Omit `name` for all updates.
+After an uncertain conversion, reread status before retrying. On updates,
+include `purpose` and omit `name`. On ordinary edits, omit `charter` to keep
+it, send a replacement string or send `""` to clear it. Repeat any custom
+`cadenceSeconds` you want to keep.
 
 Read `agent.workstream` on a save or list entry and `workstream` in
 `status --json`. The state is separate from `paused`.
@@ -390,7 +395,7 @@ Read `agent.workstream` on a save or list entry and `workstream` in
 | State | Owner action |
 | --- | --- |
 | `active` | Pause and wait for any run to end before editing the responsibility. Omit review fields. Check access, tools, species and billing before resuming. |
-| `suspended` | An organization transfer resets source access to Read and revokes grants. Review the new ownership and permissions. Save with the current `reviewGeneration`. Recheck grants and resume separately. |
+| `suspended` | An organization transfer resets source access to Read and revokes grants. Review ownership, permissions and private guidance. Save with the current `reviewGeneration` and an explicit `charter`, even if empty. Recheck grants and resume separately. |
 | `retiring` | Inspect `remaining` and repeat the retirement command to finish cleanup. |
 | `retired` | History remains available to the owner. The slot is free. The key stays reserved. |
 
@@ -425,6 +430,16 @@ can pass `{ systemId, agent: { key, name } }` and read the same typed result.
 With authenticated MCP, use `save_workstream`
 with `systemId`, `key` and the same fields, or `retire_workstream` with
 `systemId`, `agent` and `confirm: true`.
+
+For older clients, API v1 also accepts `objective`, `measure` and
+`evidenceSource` together in place of `charter`. Each must contain 1 to
+2,000 characters. The host rejects partial sets and mixed formats.
+Responses retain the previous fields for compatibility. When
+`workstream.charter` is present, use it even when empty. For a new
+Workstream the previous fields can describe the purpose and general
+assessment guidance. The host rejects a legacy edit that would replace
+a nonempty charter saved in the new format. Review the charter and use
+the current format instead.
 
 #### Dated tasks
 
@@ -3712,7 +3727,7 @@ and `X-TimDS-API-Version: 1`:
 | GET | `/api/timds/decisions` | One page of [decisions](#decisions) across systems |
 | GET | `/api/timds/design-systems/:id/decisions` | One system's decisions. Both reads accept `to`, `status`, `id`, `initiativeId`, `limit` and `cursor`. |
 | GET/POST | `/api/timds/design-systems/:id/agents` | List agents, create `{key,name}` or stage a client manager with `{name,role:"client",key?}` |
-| POST | `/api/timds/design-systems/:id/agents/:key/workstream` | Save a [Workstream](#workstreams). Use `name` for creation, `reviewAccess` for conversion or `reviewGeneration` after transfer. |
+| POST | `/api/timds/design-systems/:id/agents/:key/workstream` | Save a [Workstream](#workstreams) with `purpose`. Use `name` for creation, `reviewAccess` for conversion or `reviewGeneration` and an explicit `charter` after transfer. |
 | POST | `/api/timds/design-systems/:id/agents/:key/retirement` | Send `{}` to retire a Workstream or finish pending cleanup. |
 | GET/POST | `/api/timds/design-systems/:id/initiatives` | Read [initiatives](#initiatives) with optional `offset`, `id`, `q` or `workstreamId`. Configure agent access, record feedback or assign a review. |
 | GET/POST | `/api/timds/design-systems/:id/team-memory` | Read [team memory](#team-memory) with optional `kind`, `q` and `before`. Add or share guidance, or withdraw a memory item. |
