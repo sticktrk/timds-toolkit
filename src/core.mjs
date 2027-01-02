@@ -2512,18 +2512,19 @@ ${STREAM_USAGE}
   status, log, notes, tasks, standing instructions, answers, charter, model,
   effort, pause, resume, redaction and outside tools. team-limit N requires
   --agent KEY and sets a lifetime recruitment limit. create --role client
-  stages a paused manager for a lead or website editor. A direct lead can
-  use Slack without an invitation. The Messages relay needs --agent KEY
+  stages a paused Client Agent. On supporting hosts, start it alone on
+  independent channels or connect a lead or website editor. A direct lead
+  can use Slack without an invitation. The Messages relay needs --agent KEY
   for client notes, answers, receipts and opt-out. agent decisions lists
   private questions for founders and clients. Use answer or withdraw-decision
   with the private question's sequence number. For explicit approval,
   choose Approve in Studio Decisions. agent initiatives reads
   the system's initiative history as JSON. agent memory reads shared
   guidance and findings. To add, share or withdraw an item, supply
-  --system-id. agent webmaster reads the
-  client manager assignment. agent webmaster configure takes one private
-  JSON action via --file or --stdin. The host allows these commands to
-  its administrators today. agent --help describes each command.
+  --system-id. agent webmaster reads the assignment and private Workstream
+  routes. agent webmaster configure takes one private JSON action via
+  --file or --stdin, including activate and workstreamRoute. These commands
+  require a host administrator. agent --help describes each command.
   stream manages the senders of a hosted design system's private event
   stream (mail and web posts from other tools) and reads it: senders, add,
   remove and log. The same administrators use it. stream --help describes

@@ -155,6 +155,8 @@ type WorkstreamResponsibility = { purpose: string; objective: string; measure: s
 type WorkstreamInput = WorkstreamResponsibility & { name?: string; reviewAccess?: "read" | "edit" | "publish"; reviewGeneration?: number };
 type Workstream = WorkstreamResponsibility & {
   state: "active" | "suspended" | "retiring" | "retired";
+  /** Current registration generation for private Client Agent routes. Older hosts omit it. */
+  generation?: number;
   reviewGeneration?: number;
   remaining: ("execution" | "initiatives" | "source" | "company")[];
   nextCheckAt?: string | null;
@@ -281,15 +283,21 @@ type SlackTarget = { teamId: string; channelId?: string };
 type ClientDelivery = "queued" | "sent" | "stalled";
 type WebmasterQuestion = { seq: number; delivery: ClientDelivery | "retry" | "failed" | "uncertain"; sentAt: string | null };
 type WebmasterAgent = { ready: boolean; paused: boolean; held: boolean; lastWakeAt: string | null; nextWakeAt: string | null };
-/** Omit generation for a first activation or a connected Messages upgrade. */
-export type WebmasterCommand = { apiVersion?: 1 } & (
-  | { action: "activate"; manager: string; editor: string; lead?: never; channel: InviteChannel; slack?: never; generation?: string }
+/** The id identifies the Workstream. The generation UUID identifies its private route. */
+export type ClientWorkstreamRoute = {
+  id: string; key: string; handle: string; name: string; purpose: string;
+  generation: string; paused: boolean; held: boolean;
+};
+type ClientAssignmentCommand =
+  | { action: "activate"; manager: string; editor: string; lead?: never; standalone?: never; channel: InviteChannel; slack?: never; generation?: string }
   /** Connect an ordinary lead directly, without a website editor. */
-  | { action: "activate"; manager: string; lead: string; editor?: never; channel: InviteChannel | "multi"; slack?: never; generation?: string }
+  | { action: "activate"; manager: string; lead: string; editor?: never; standalone?: never; channel: InviteChannel | "multi"; slack?: never; generation?: string }
   /** Omit channelId for app mentions only. A dedicated channel accepts every human message. */
-  | { action: "activate"; manager: string; lead: string; editor?: never; channel: "slack"; slack: SlackTarget; generation?: string }
+  | { action: "activate"; manager: string; lead: string; editor?: never; standalone?: never; channel: "slack"; slack: SlackTarget; generation?: string }
+  /** Start the Client Agent alone. Workstream routes require separate opt-in. */
+  | { action: "activate"; manager: string; standalone: true; lead?: never; editor?: never; channel: "multi"; slack?: never; generation?: string }
   /** Keep the current relay and history. Use the redeemed invite.id UUID and the manager's latestSeq. */
-  | { action: "upgrade"; manager: string; editor: string; channel: "messages"; inviteId: string; managerSeq: number; generation?: never; lead?: never; slack?: never }
+  | { action: "upgrade"; manager: string; editor: string; channel: "messages"; inviteId: string; managerSeq: number; generation?: never; lead?: never; standalone?: never; slack?: never }
   /** Add independent channels to an existing direct assignment. */
   | { action: "enableChannels"; generation: string }
   /** Pass the confirmed workspace's appRevision for customer apps. Only a fixed host installation accepts channelId. */
@@ -307,7 +315,13 @@ export type WebmasterCommand = { apiVersion?: 1 } & (
   | { action: "reconcile"; generation: string; messageId: string; outcome: "unsent"; channel?: "email"; ownerCopyRevision?: number; messageTs?: never }
   /** Website pairs only. Connect an ordinary agent outside the pair, or null to disconnect it. */
   | { action: "lead"; generation: string; lead: string | null }
-  | { action: "revoke"; generation: string }
+  | { action: "revoke"; generation: string };
+/** Omit generation for a first activation or a connected Messages upgrade. */
+export type WebmasterCommand = { apiVersion?: 1 } & (
+  | (ClientAssignmentCommand & { enabled?: never; expectedRoute?: never })
+  /** Pin the assignment UUID, Workstream ID and workstream.generation. To disconnect, also pin the route UUID. */
+  | ({ action: "workstreamRoute"; generation: string; workstreamId: string; workstreamGeneration: number } &
+    ({ enabled: true; expectedRoute: null } | { enabled: false; expectedRoute: string }))
 );
 export type WebmasterStatus = HostResponse & {
   assignment: {
@@ -315,6 +329,10 @@ export type WebmasterStatus = HostResponse & {
     generation: string;
     channel: WebmasterChannel;
     manager: string;
+    managerId?: string;
+    /** A multi-channel Client Agent without a lead or editor. */
+    standalone?: true;
+    routes?: ClientWorkstreamRoute[];
     /** Null on a direct assignment or after the assigned agent was deleted. */
     editor: string | null;
     /** The agent connected to the client manager. Older hosts omit it. */
@@ -346,7 +364,7 @@ export type WebmasterStatus = HostResponse & {
   additionalEmails?: Array<NonNullable<WebmasterStatus["mail"]>>;
   manager?: WebmasterAgent;
   editor?: WebmasterAgent;
-  /** Present on an enabled direct assignment. */
+  /** Present on an enabled direct assignment with a lead. */
   lead?: WebmasterAgent;
   slack?: {
     connectionId?: string;
@@ -385,8 +403,10 @@ type AgentStatus = HostResponse & {
   agent?: HostAgent;
   workstream?: Workstream;
   canConvertToWorkstream?: true;
+  /** The retained team-wide daily API cap upon conversion, in USD and Eastern time. */
+  conversionDailyBudget?: { limit: number; resetHour: 0 | 10 };
   webmaster?: {
-    channel: WebmasterChannel; role: "manager" | "editor"; enabled: boolean; generation: string; direct?: true;
+    channel: WebmasterChannel; role: "manager" | "editor"; enabled: boolean; generation: string; direct?: true; standalone?: true;
     /** Match the redeemed connection against messagesIds when present, otherwise messagesId. */
     messagesIds?: string[]; messagesId?: string | null; priorMessagesId?: string | null; priorThrough?: number | null;
     deliveryPaused?: boolean;
@@ -418,7 +438,11 @@ type AgentStatus = HostResponse & {
   lastWake?: (AgentWake & { treeVersion?: string | null; genome?: string | null }) | null;
   /** Present when the host could not read its host-wide settings or the agent's species; a null effective then means unknown. */
   hostSettingsUnavailable?: true;
-  openTasks?: Array<{ seq: number; at: string; writer: "owner" | "agent"; body: string | null; refs: { noteSeq?: number; streamSeq?: number }; cost: AgentTaskCost }>;
+  openTasks?: Array<{
+    seq: number; at: string; writer: "owner" | "agent" | "host"; body: string | null;
+    refs: { noteSeq?: number; streamSeq?: number; initiativeId?: string }; cost: AgentTaskCost;
+    dueAt?: string; overdue?: boolean; checkPending?: boolean;
+  }>;
   tasksWithoutNextWake?: boolean;
   /** Standing source access on hosts that support ordinary agent permissions. */
   sourceAccess?: "read" | "edit" | "publish";
@@ -449,6 +473,8 @@ type AgentEvent = HostObject & {
   data?: (AgentWake & {
     /** On a founder answer, "approved" indicates explicit approval. Other events have their own outcomes. */
     outcome?: string;
+    /** Match an initiative_result to a Workstream outbox operation. Accepted results include the revision. */
+    operationId?: string; action?: string; revision?: number;
     /** On wake_ended after the host prepared the ordinary agent's folder. */
     guidanceIds?: number[]; guidanceHash?: string;
     deferredRetry?: true; webmaster?: true; clientAskSeq?: number; generation?: string;

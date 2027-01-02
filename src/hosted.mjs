@@ -769,14 +769,16 @@ function checkAgentKey(key) {
 // contact details and the assignment or connected manager the caller saw.
 function checkWebmasterCommand(input) {
   const action = input?.action;
-  const direct = action === "activate" && Object.hasOwn(input, "lead");
-  const slack = direct && input.channel === "slack";
-  const multi = direct && input.channel === "multi";
-  if (action === "activate" && direct === Object.hasOwn(input, "editor")) {
-    throw new Error("For activation, provide exactly one lead or website editor.");
+  const targets = action === "activate" ? ["lead", "editor", "standalone"].filter(key => Object.hasOwn(input, key)) : [];
+  if (action === "activate" && targets.length !== 1) {
+    throw new Error("For activation, choose exactly one of lead, editor or standalone.");
   }
+  const [assignment] = targets;
+  const slack = assignment === "lead" && input.channel === "slack";
+  const multi = (assignment === "lead" || assignment === "standalone") && input.channel === "multi";
   const fields = {
-    activate: ["manager", direct ? "lead" : "editor", "channel", "generation", ...(slack ? ["slack"] : [])],
+    activate: ["manager", assignment, "channel", "generation", ...(slack ? ["slack"] : [])],
+    workstreamRoute: ["generation", "workstreamId", "workstreamGeneration", "enabled", "expectedRoute"],
     upgrade: ["manager", "editor", "channel", "inviteId", "managerSeq"],
     enableChannels: ["generation"],
     connectSlack: ["generation", "slack", "appRevision"],
@@ -797,11 +799,27 @@ function checkWebmasterCommand(input) {
     || Object.keys(input).some(key => !["action", "apiVersion", ...fields[action]].includes(key))) {
     throw new Error("Unexpected fields or API version for this webmaster action.");
   }
+  if (action === "workstreamRoute" || (assignment === "standalone" && input.generation !== undefined)) {
+    if (typeof input.generation !== "string" || !uuid.test(input.generation)) throw new Error("Use the current assignment.generation UUID.");
+  }
+  if (action === "workstreamRoute") {
+    if (typeof input.workstreamId !== "string" || !uuid.test(input.workstreamId)) throw new Error("Use the Workstream's agent.id UUID for workstreamId.");
+    if (!Number.isSafeInteger(input.workstreamGeneration) || input.workstreamGeneration < 0) {
+      throw new Error("Use workstream.generation from the Workstream's status as a nonnegative safe integer.");
+    }
+    if (typeof input.enabled !== "boolean") throw new Error("Set enabled to true or false for this Workstream route.");
+    if (input.enabled ? input.expectedRoute !== null : typeof input.expectedRoute !== "string" || !uuid.test(input.expectedRoute)) {
+      throw new Error("Set expectedRoute to null when connecting or the current route generation UUID when disconnecting.");
+    }
+    return;
+  }
   for (const key of fields[action]) {
     if (action === "activate" && key === "generation" && input.generation === undefined) continue;
     // An explicit null disconnects the lead. A missing key is a mistake.
     if (action === "lead" && key === "lead" && input.lead === null) continue;
-    if (action === "reconcile" && key === "channel") {
+    if (key === "standalone") {
+      if (input.standalone !== true || !multi) throw new Error('Use standalone: true only with channel "multi".');
+    } else if (action === "reconcile" && key === "channel") {
       if (input.channel !== undefined && input.channel !== "email") throw new Error('Use channel "email" only to reconcile email delivery.');
     } else if (key === "slack") {
       const target = input.slack;

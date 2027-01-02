@@ -131,6 +131,12 @@ previously recorded systems too. If your agent assumes every submission
 needs a separate publish command, rerun the install in the original folder
 and have it reread the system's skill before submitting.
 
+Inside a system agent wake, use the installed CLI, identity and only the
+skills supplied for that role. Follow `AGENT.md` for permitted peers and
+`TOOLS.md` for current grants. Skip owner sign-in and skills installation.
+Changing the worker or skill leaves the Workstream's tasks, history and
+permissions in place.
+
 The hosted folder name uses the normalized
 last segment of the system id. Two systems named `example/core` and
 `other/core` both use `timds-core`. The new selection takes that slot.
@@ -297,8 +303,9 @@ A system agent works in runs called wakes. Each agent has its own log.
 Ordinary agents default to Publish on their own Design System. New
 [Workstreams](#workstreams) start with Read. See
 [agent permissions](#agent-permissions) for narrower access.
-A [client manager](#client-managers) has read-only access to the system
-and can pass feedback [directly to a company lead](#direct-line-to-a-company-lead).
+A [Client Agent](#client-managers) has read-only access to the system.
+It can handle client contact alone, pass feedback [to a company lead](#direct-line-to-a-company-lead)
+or use [private Workstream routes](#private-workstream-routes).
 A [website editor](#website-only-webmaster) follows the client's exact review
 process or publishes for a [connected lead](#connect-a-lead).
 Host administrators operate agents. A charter describes the work and leaves
@@ -309,9 +316,10 @@ and add `timds:write` for writes.
 
 ### Workstreams
 
-Workstreams are optional. Existing agents keep their settings, permissions
-and schedules until an owner chooses to convert one. Review one Design
-System at a time. Use the outcome to decide where work belongs.
+Workstreams are optional. Move one Design System at a time. Check existing
+responsibilities before creating one. Keep ordinary agents, client lines,
+website pairs and grants in place as you move individual responsibilities.
+Check the first assessment and pending decisions before moving on.
 
 | Scope | Example |
 | --- | --- |
@@ -319,8 +327,11 @@ System at a time. Use the outcome to decide where work belongs.
 | [Initiative](#initiatives) | Propose a way to improve that outcome. Make the quote request easier to find, then compare results after two weeks. |
 | [Task](#follow-one-task) | Change the call to action on the services page and verify the published text. |
 
-Give a page edit to the agent responsible for the outcome. Keep client
-website requests in the [website review process](#website-only-webmaster).
+A Workstream can own site quality. Give individual edits to the worker
+responsible for the outcome. With Read on a supporting host, its active
+wake can check the current public release through `POST /api/timds/webmaster/verify`.
+Follow the wake instructions and omit `streamSeq`. This supplies evidence
+only. Existing website pairs keep their [client review process](#website-only-webmaster).
 A change of model or executor keeps a Workstream's identity, private
 history, tasks and costs.
 
@@ -345,8 +356,9 @@ JSON
 timds agent status --system-id example/core --agent organic --json
 ```
 
-The selected Lead sees each specialist's `purpose` on the roster. Use one
-line of at most 240 characters. Keep private details in `objective`,
+Other Workstreams, a selected Lead and an explicitly connected Client
+Agent can see `purpose` on their rosters. Use one line of at most 240
+characters. Keep private details in `objective`,
 `measure` and `evidenceSource`, each required and at most 2,000 characters.
 Naming evidence grants no access to it. An optional `cadenceSeconds` is
 an integer from 60 to 7,776,000. The host applies its wake bounds. Omit
@@ -354,7 +366,10 @@ the field or use `null` to take the host's maximum interval.
 
 To convert an existing ordinary agent, inspect its log, open tasks,
 source access, data permissions, tools and `team` settings. Pause the chosen agent and
-wait for the wake to finish. Check `canConvertToWorkstream` in
+wait for the wake to finish. Review `conversionDailyBudget` if present.
+Its USD limit and Eastern reset hour take effect across the team on
+conversion, even while paused. Lift any unintended standing cap first.
+Check `canConvertToWorkstream` in
 `timds agent status --agent KEY --json`. The selected or connected Lead,
 workspace Leads, client managers, website pairs, pending recruits and
 sponsored agents are ineligible. Use the same key, omit
@@ -459,7 +474,7 @@ Pause, restart and failed admission preserve a pending date.
 | Observation in `status --json` | What to check |
 | --- | --- |
 | `paused` | Agents created by the owner start paused. [Recruits](#delegating-teammate-creation) start automatically. Work queued while paused remains in the log. |
-| `workstream` | For a [Workstream](#workstreams), check state, `nextCheckAt` and `lastAssessment`. |
+| `workstream` | For a [Workstream](#workstreams), check state, `nextCheckAt` and `lastAssessment`. Use `generation` for [private routes](#private-workstream-routes). |
 | `pausedBy: "agent"` | For an archive, `archivedBy` names the managing agent. Without that key the agent paused itself. |
 | `team.management` | Whether the owner has [delegated team management](#delegating-team-management). Older hosts omit this field. |
 | `webmaster` | Check the assignment's role, channel, generation and enabled state. A disabled assignment can report `pausedBy: "webmaster"` or keep an existing pause. |
@@ -580,15 +595,17 @@ Requests. Client-role agents and sponsored wakes stay on Pi.
 
 ### Daily model budget
 
-Verify host support and `team.management: true`. Put the amount authorized by
-the owner on the first line of a direct standing instruction. For example,
+On supporting hosts, use an active Workstream or an ordinary agent with
+`team.management: true`. Choose a continuing responsibility. A Workstream
+can carry a team cap without staffing powers or access to team cost history.
+Put the owner-approved amount on the first line of a direct standing instruction.
 
 ```sh
 timds agent standing 'Daily model budget: USD 15' --agent lead --system-id example/core --later
 ```
 
 Use one to nine digits with up to two decimal places. The latest active
-match for each manager applies. The lowest daily limit takes precedence
+match on each eligible registration applies. The lowest daily limit takes precedence
 over weekly guidance. Lifting a rule can expose an older limit. A note or
 coordinator message cannot set the allowance. With `--later` the policy
 applies at the next admission without requesting an immediate wake.
@@ -955,13 +972,14 @@ the write. Throw from the callback to cancel.
 ### Initiatives
 
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/367),
-the Company Lead saves ideas during ordinary wakes as useful opportunities
-arise. Proposals require exactly one eligible agent matching
-`initiativeLeadSpecies`. With [company history](#company-history), all agents
+the Company Lead saves ideas during ordinary wakes. That role requires
+exactly one eligible agent matching `initiativeLeadSpecies`.
+[Workstreams can propose and claim independently](#workstream-proposals-and-claims).
+With [company history](#company-history), all agents
 on the system can read ideas, feedback and reasons even without a matching
 lead. This includes feedback saved before company history became available.
-Turning initiatives off for a system blocks agent reads and proposals and
-suspends review triggers. Other dated tasks and standing checks continue.
+Turning initiatives off for a system blocks agent reads, proposals and
+claims. It suspends review triggers. Other dated tasks and standing checks continue.
 No email address or client connection is required.
 
 The lead checks earlier ideas and owner feedback before proposing
@@ -1014,19 +1032,70 @@ via REST, POST `action: "assign"` with a fresh `operationId`, `id`,
 `revision`, `workstreamId`, `expectedEffect` and UTC `dueAt`. To unassign,
 set `workstreamId` to null and omit the effect and date.
 
+#### Workstream proposals and claims
+
+On supporting hosts an active Workstream with Read can propose an idea or
+take responsibility for reviewing an unassigned Initiative without a Lead
+or a client connection. Follow the role skills and `TOOLS.md` supplied
+for that wake. These are wake files. The owner's `timds agent initiatives`
+command only reads history.
+
+Use these actions only when the host offers them. A wake with private
+client input, sensitive data access or OpenConnector grants cannot share this free text. Keep
+client messages, raw evidence, contact details and private notes out of
+`idea` and `expectedEffect`. Everyone with Initiative access on this system
+can read them. Use a short lowercase label per file. The host accepts up
+to two proposals and claims combined per wake, with 1–1,200 characters
+per text field.
+
+1. Check existing ideas, feedback and current evidence. To propose an idea,
+   write `out/propose-<label>.json` with only `idea` and a fresh UUID as
+   `operationId`. For example, use `out/propose-quote.json`.
+
+   ```json
+   {"operationId":"00000000-0000-4000-8000-000000000001","idea":"Move the quote link closer to the service description."}
+   ```
+
+2. A proposal starts unassigned. To claim a review in a later wake, read
+   the current idea and check it is still open and within your purpose.
+   Respect owner unassignment and `later` or `decline` feedback.
+   Write `out/claim-<label>.json` with its
+   `id`, current `revision`, `expectedEffect`, UTC `dueAt` and a new
+   `operationId`. Replace these example values with the reviewed ones.
+
+   ```json
+   {
+     "operationId": "00000000-0000-4000-8000-000000000002",
+     "id": "00000000-0000-4000-8000-000000000003",
+     "revision": 1,
+     "expectedEffect": "More qualified inquiries per week",
+     "dueAt": "2027-02-01T15:00:00Z"
+   }
+   ```
+
+The filename selects the action and the host identifies the Workstream.
+Omit `action`, actor and assignee fields. After a successful wake match
+`initiative_result` by `data.operationId`. For an accepted proposal use
+`refs.initiativeId` to look it up. Retry an uncertain operation with
+identical fields and UUID. On conflict or refusal reread the record.
+The first valid claim wins. Leave reassignment to the owner. A claim
+opens a dated task in the Workstream's `status --json`. Check
+`openTasks[].refs.initiativeId` and `dueAt`. A claim grants no authority
+to publish, spend, contact people or change permissions.
+
 #### Ask about progress
 
 The client manager can check [company history](#company-history) without
 a handoff. For an owner report that needs evidence outside the shared view,
-send the lead a note with the initiative ID. Substitute the actual ID
-and lead key. This can start a paid wake.
+send the responsible Workstream or lead a note with the initiative ID.
+Substitute the actual ID and agent key. This can start a paid wake.
 
 ```sh
 timds agent note 'What has happened so far on initiative ID? Check current tasks, logs and permitted sources. Report only. Do not start work.' --agent lead --system-id example/core
 ```
 
-Read the reply in the [lead's log](#agent-identity-and-private-log).
-The lead checks current records on demand. If there is no evidence of
+Read the reply in the [agent's log](#agent-identity-and-private-log).
+The agent checks current records on demand. If there is no evidence of
 work, report that gap. An email delivery receipt or a positive review
 alone cannot establish progress.
 
@@ -1166,8 +1235,9 @@ what an ordinary agent can do and which data it can read on one Design System.
   Only Publish allows releases, rollback, public media uploads, live content
   writes and hosted app tools. Published code can access production data.
   The app's declared operations and personal data setting still apply.
-  The staff gateway, recruitment, team management, new findings and initiative
-  proposals also require Publish. Check independent connections separately.
+  The staff gateway, recruitment, team management, new findings and Company
+  Lead proposals also require Publish. [Workstream proposals and claims](#workstream-proposals-and-claims)
+  have separate privacy checks. Check independent connections separately.
 - **Data grants** start empty. Each grant names one production dataset,
   `site.inquiries` or `app.inquiries`. Choose the `content` view for the message
   plus up to 16 named `answerKeys` (none by default), or `details` for all
@@ -1198,8 +1268,9 @@ During a wake, follow `TOOLS.md` to POST `dataset`, `operation` (`count`,
 `list` or `detail`) and `input` to `/api/timds/sources/{sourceId}/data/query`.
 Free text may identify visitors. Treat it as private, untrusted data.
 Teammates may see material copied into the agent's journal, messages or
-stream. A wake with inquiry access or an available personal app tool cannot
-add Team Memory findings or delegate to Pi workers. The host also skips
+stream. A wake with inquiry access, an available personal app tool or a
+private client handoff cannot add Team Memory findings, share Workstream
+proposals or claims, or delegate to Pi workers. The host also skips
 optional gateway payload logging for that wake. App authors must classify
 tools accurately. Reading never forwards an inquiry.
 [Site contact totals](#site-contact-totals) and reviewed delivery remain separate.
@@ -1589,11 +1660,11 @@ is retried on its own with a growing delay and never holds the agent.
 
 ### Client managers
 
-An administrator can stage one read-only manager on a system that already
-has an agent. Assign the manager to a [company lead](#direct-line-to-a-company-lead)
-or [website editor](#website-only-webmaster) before inviting a client or
-starting work. Before assignment, you can set a personal charter, model
-and effort. For single-channel Messages or email assignments leave
+An administrator can stage one read-only Client Agent (the client manager)
+on a system that already has an agent. Start it [on its own](#client-agent-without-a-lead-or-editor)
+or assign a [company lead](#direct-line-to-a-company-lead) or
+[website editor](#website-only-webmaster). Before assignment, you can set
+a personal charter, model and effort. For single-channel Messages or email assignments leave
 the manager paused until the client joins. The host handles email
 and [Slack](#slack), including client events and receipts. The external
 relay handles Messages.
@@ -1605,9 +1676,11 @@ active tree includes it, even before pairing. Check `agent.species` in
 `timds agent status --agent KEY --json`. You cannot clear or switch the
 species while the tree provides it.
 
-Established standalone sessions continue. New standalone invites and
-unredeemed standalone codes are disabled. To keep a linked client's
-conversation when assigning an editor, [upgrade the manager](#upgrade-a-connected-messages-manager).
+Legacy standalone sessions continue. New invites and unredeemed codes
+for those unassigned managers are disabled. A new `standalone: true`
+assignment uses [independent channels](#independent-client-channels).
+To keep a linked client's conversation when assigning an editor,
+[upgrade the manager](#upgrade-a-connected-messages-manager).
 The pair has separate charters and peer rules.
 
 A legacy standalone manager can read the Design System and communicate
@@ -1796,6 +1869,97 @@ conversation. **Reply All** can also reach the owner. Challenges,
 welcomes, review codes and publication receipts stay private.
 Without an owner address, ordinary email and public replies still work.
 
+### Client Agent without a lead or editor
+
+On supporting hosts a non-sponsored Design System can run a Client Agent
+on [independent channels](#independent-client-channels) with no Lead,
+website editor or private routes. The manager handles client contact,
+answers from verified facts and asks the owner for help when no current
+route covers the request.
+
+1. Check `timds agent webmaster --system-id example/core` and
+   `timds agent list --system-id example/core --json`. Keep any existing
+   assignment in place. You can [add a route](#private-workstream-routes)
+   to an eligible assignment without replacing it.
+2. For a first assignment (`assignment: null`), use a fresh, default-paused
+   [client manager](#client-managers). Confirm authorization for a billable
+   wake. Activation starts the manager immediately and can enable public
+   replies. Substitute the manager's key in this example.
+
+   ```sh
+   timds agent webmaster configure --system-id example/core --stdin <<'JSON'
+   {"action":"activate","channel":"multi","manager":"client","standalone":true}
+   JSON
+   ```
+
+3. Verify `assignment.enabled`, `assignment.standalone`, `assignment.channel`
+   (`multi`) and `assignment.managerId` against the manager's ID. Check
+   `manager.ready` before connecting anyone. Verify each channel separately.
+   The manager's `status --json` shows both `webmaster.direct` and
+   `webmaster.standalone`.
+   Check the latter first. This assignment has no lead to start or replace.
+
+#### Private Workstream routes
+
+Only the administrator who activated an enabled, non-sponsored assignment
+can opt individual Workstreams in or out. A route permits private handoffs
+between the Client Agent and one active Workstream on the same Design
+System. Existing leads, website pairs and tool grants stay in place.
+
+Read both records before a change. Use the same host and system throughout.
+
+```sh
+timds agent webmaster --system-id example/core
+timds agent status --system-id example/core --agent organic --json
+```
+
+| Input to `workstreamRoute` | Value to copy |
+| --- | --- |
+| `generation` | The assignment UUID from `assignment.generation`. Check the manager's key and `assignment.managerId` first. |
+| `workstreamId` | The Workstream's `agent.id` UUID from owner status. |
+| `workstreamGeneration` | The nonnegative safe integer in `workstream.generation` from the same status. Zero is valid. |
+| `enabled`, `expectedRoute` | To connect, use `true` and `null` when no route matches. To disconnect, use `false` and the `generation` UUID of the entry in `assignment.routes` whose `id` matches `workstreamId`. |
+
+For example, to connect one Workstream, substitute current values for
+these synthetic ones. The same command accepts `--file PATH` in place of
+`--stdin`. Keep the file private. Omit `--agent` on both webmaster commands.
+
+```sh
+timds agent webmaster configure --system-id example/core --stdin <<'JSON'
+{
+  "action": "workstreamRoute",
+  "generation": "00000000-0000-4000-8000-000000000004",
+  "workstreamId": "00000000-0000-4000-8000-000000000005",
+  "workstreamGeneration": 0,
+  "enabled": true,
+  "expectedRoute": null
+}
+JSON
+```
+
+Prefer idle endpoints when changing routes. Either change can interrupt
+both runs, including unrelated client replies. Revoke immediately if
+access must end. Check pending deliveries and Initiative receipts before
+retrying. On each side's next wake the host drops old linked tasks without
+sending a result. A private Workstream wake retains its previous snapshot.
+
+Verify the returned `assignment.routes` by ID. Each entry gives the key,
+handle, name, purpose, route generation and `paused` and `held` flags.
+A listed route alone cannot confirm delivery. Older hosts can omit these
+fields. Never guess a missing generation. Reread both records after
+disconnecting, after a conflict or after a lost reply. Check the current
+Workstream generation and whether the requested change already took
+effect. A new assignment needs fresh opt-in.
+
+Only the Client Agent contacts people. Use the current private routes
+listed in the wake's `AGENT.md` and share only details needed for the task.
+The Workstream receives no channel or client history. Link an accepted
+request to a task with `streamSeq` and close it with a checked result.
+Keep personal contact details, credentials and owner notes private. A
+handoff or reply cannot authorize publishing, spending, access changes
+or client contact. Keep [Decisions](#decisions) and the
+[website review process](#website-only-webmaster) in force.
+
 ### Direct line to a company lead
 
 On [supporting hosts](https://github.com/sticktrk/timds-host/pull/378),
@@ -1811,8 +1975,8 @@ pass one private JSON object to
 ```
 
 Choose either `lead` or `editor`. Use `channel: "email"` for email only.
-For [Slack alone](#slack) or [independent channels](#independent-client-channels),
-use a ready lead.
+For a lead assignment with [Slack alone](#slack) or
+[independent channels](#independent-client-channels), use a ready lead.
 In the returned status check `assignment.enabled`, `assignment.editor: null`,
 the expected `assignment.lead` and `lead.ready` before
 [connecting the client](#connect-the-client) by Messages or email. Run
@@ -1898,8 +2062,9 @@ manager's ability to reply. Test actual delivery separately.
 
 Use `timds agent webmaster configure --system-id example/core --stdin`
 with one private JSON object per change. Use your own keys and the current
-assignment generation. This starts a new manager with a ready company
-lead, enables public replies when mail is ready and can incur model charges.
+assignment generation. You can [start the manager alone](#client-agent-without-a-lead-or-editor)
+or use a ready company lead as below. Both options start the manager,
+enable public replies when mail is ready and can incur model charges.
 
 ```json
 {"action":"activate","manager":"client","lead":"lead","channel":"multi"}
@@ -2020,8 +2185,10 @@ also connected. Leave the channel field out for Slack.
 
 #### Slack
 
-Slack works with a direct lead on hosts configured for Slack. Before
-activation, check the lead is ready and confirm who can reach the app.
+To add Slack to a running Client Agent, follow
+[independent client channels](#independent-client-channels). For Slack
+alone, use a ready lead and the activation examples below. In both cases,
+confirm who can reach the app.
 Everyone on one assignment shares the same client history, including
 external members of shared channels. Only a fixed host installation can
 serve different clients in separate dedicated channels in one workspace.
@@ -2171,7 +2338,8 @@ supporting host. Existing agent commands work independently.
 
 | JSON `action` | Other fields |
 | --- | --- |
-| `activate` | `manager`, either `editor` or `lead`, and `channel`. [Slack](#slack) requires `lead` and a `slack` object. Include `generation` for every reactivation. |
+| `activate` | `manager`, `channel` and exactly one of `editor`, `lead` or [`standalone: true`](#client-agent-without-a-lead-or-editor). Standalone requires `multi`. [Slack alone](#slack) requires `lead` and a `slack` object. Include `generation` for every reactivation. |
+| `workstreamRoute` | `generation`, `workstreamId`, `workstreamGeneration`, `enabled` and `expectedRoute` for one [private route](#private-workstream-routes). |
 | `upgrade` | `manager`, `editor`, `channel: "messages"`, `inviteId`, `managerSeq`. Omit `generation`. |
 | `lead` | Website pairs only. Use `generation` and `lead` (an ordinary agent key or `null` to disconnect). |
 | `invite` | `generation`, `email`, `timeZone` for private email only |
@@ -2395,8 +2563,8 @@ organization. For a website pair a named contact response can include `website`,
 public hostname. Use it for the card’s organization and title, for
 example `example.org` and `AI webmaster for example.org`. If `website` is
 absent or null, omit the organization and use the title `AI webmaster`.
-Never infer the site from the contact label or email address. With a lead
-connected, the manager introduces itself to the client as the team's AI
+Never infer the site from the contact label or email address. On a direct
+line or with a lead connected, the manager introduces itself as the team's AI
 contact. Otherwise, use “Avery Lane, the AI webmaster for example.org”
 or “Avery Lane, your website’s AI webmaster” when the hostname is unknown.
 
@@ -2490,10 +2658,10 @@ with the verified link.
 #### Check status, stop or reconnect
 
 - `assignment` gives the keys, channel, generation, `enabled`, `changedAt`,
-  `stalledAt` and `retiredAt`. When enabled, `manager` and its counterpart
-  (`lead` on a direct line, otherwise `editor`) each show
+  `stalledAt` and `retiredAt`. When enabled, `manager` and any counterpart
+  (`lead` or `editor`) each show
   `paused`, `held`, `ready`, `lastWakeAt` and `nextWakeAt`. On a stall check
-  administrator access, both logs, pauses, holds, owner questions and
+  administrator access, agent logs, pauses, holds, owner questions and
   existing handoffs. Incoming client messages cannot release a hold.
 - Read `timds agent status --agent KEY --json` for the manager and any
   dedicated editor. Check `webmaster` (`role`, `channel`, `enabled`,
@@ -2501,7 +2669,8 @@ with the verified link.
   `agent charter` prints only individual `charter.text` and leaves standard
   output empty if absent. A disabled assignment shows them as paused even
   while retirement is pending. On a direct connection the manager has
-  `webmaster.direct: true` and the lead keeps ordinary agent status.
+  `webmaster.direct: true`. Check `webmaster.standalone` before expecting
+  a lead. A connected lead keeps ordinary agent status.
 - For enabled assignments, `timds agent webmaster` lists open client
   questions in `questions`, oldest first. Each has `seq`, `delivery` and
   `sentAt`. The original `question` field gives the oldest or null when
@@ -2550,8 +2719,9 @@ with the verified link.
   A dedicated editor stays restricted. Private review records survive
   revocation and log redaction.
 - **Reconnect the same client.** Wait for `assignment.retiredAt`. Activate
-  the idle manager with the same lead or editor, the same channel and
-  the previous generation. For Slack, verify the audience and reuse the
+  the idle manager with the same assignment type, lead or editor if any,
+  channel and previous generation. Recheck [private routes](#private-workstream-routes)
+  separately. For Slack, verify the audience and reuse the
   same workspace, mode and channel ID if present. For Messages or email,
   require a fresh join with the same pinned sender or mailbox. Messages
   reuse requires a recorded STOP for that generation. Leave any prior
@@ -2854,10 +3024,11 @@ or rate limit. Without a return request, the sender reads an ordinary
 result at its next wake. A peer can decline to take the work, so arrange
 a follow-up if a decision is time-sensitive.
 
-A [direct manager](#direct-line-to-a-company-lead) receives stream messages
-and task results only from its lead. Each member of a
-[website pair](#website-only-webmaster) receives them from its partner
-and any connected lead. Each exchange is private to its participants and
+A Client Agent can exchange private messages and task results with
+[explicitly connected Workstreams](#private-workstream-routes) and its
+[assigned lead](#direct-line-to-a-company-lead) if present. Each member of
+a [website pair](#website-only-webmaster) can also exchange them with its
+partner and any connected lead. Each exchange is private to its participants and
 the owner. Posts from managers and dedicated editors, and task results
 on these private connections, request a wake. A lead can leave a message
 for later. Shared host facts and outside events stay out of this conversation.
@@ -3545,7 +3716,7 @@ and `X-TimDS-API-Version: 1`:
 | POST | `/api/timds/design-systems/:id/agents/:key/retirement` | Send `{}` to retire a Workstream or finish pending cleanup. |
 | GET/POST | `/api/timds/design-systems/:id/initiatives` | Read [initiatives](#initiatives) with optional `offset`, `id`, `q` or `workstreamId`. Configure agent access, record feedback or assign a review. |
 | GET/POST | `/api/timds/design-systems/:id/team-memory` | Read [team memory](#team-memory) with optional `kind`, `q` and `before`. Add or share guidance, or withdraw a memory item. |
-| GET/POST | `/api/timds/design-systems/:id/webmaster` | [Direct lead](#direct-line-to-a-company-lead) including [independent channels](#independent-client-channels) or [website editor](#website-only-webmaster) assignment and actions to activate, upgrade, connect a lead, [change the direct lead](#change-the-direct-lead), invite by email, reconcile or revoke |
+| GET/POST | `/api/timds/design-systems/:id/webmaster` | [Client Agent](#client-agent-without-a-lead-or-editor), [direct lead](#direct-line-to-a-company-lead) or [website editor](#website-only-webmaster) assignment. Manage [private Workstream routes](#private-workstream-routes), [independent channels](#independent-client-channels), activation, upgrades, [lead changes](#change-the-direct-lead), invitations, reconciliation and revocation. |
 | GET/POST | `/api/timds/design-systems/:id/agents/:key/invite` | Original Messages invite status or creation with `{timeZone,clientName?}`. For [another phone](#independent-client-channels), POST with `additional: true` and `generation` too. |
 | POST | `/api/timds/client-invites/lookup` | Authenticated Messages relay lookup with `{code,redemptionId}` via REST. Leaves an unused invite intact. |
 | POST | `/api/timds/client-invites/redemption` | Messages relay redemption with `{code,redemptionId}` via REST |

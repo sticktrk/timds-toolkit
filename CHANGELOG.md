@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Start a [Client Agent without a lead or editor](docs/timds-cloud.md#client-agent-without-a-lead-or-editor)
+  and manage [private Workstream routes](docs/timds-cloud.md#private-workstream-routes)
+  with `timds agent webmaster configure` on supporting hosts. Update the
+  hosted client types, CLI help and skills for these actions and for
+  [Workstream proposals and claims](docs/timds-cloud.md#workstream-proposals-and-claims)
+  without a Lead.
+
 - Add optional [Workstreams](docs/timds-cloud.md#workstreams) for
   [TimDS Host #436](https://github.com/sticktrk/timds-host/issues/436).
   Use `timds agent workstream KEY` to create a standing responsibility
